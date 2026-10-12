@@ -1,0 +1,119 @@
+# Action Creates Clarity
+
+A local daily business copilot for VB: save an unfiltered thought dump, connect it to prior context, and turn it into a reflection, three X post candidates, one real People conversation when configured, and one concrete BUILD action.
+
+## Launch locally
+
+Requires **Python 3.11 or newer** and a modern browser. The app uses only Python's standard library; there are no packages to install and no frontend build step.
+
+In PowerShell:
+
+```powershell
+cd "C:\Users\Vaibhav\Documents\Codex\2026-09-04\action-creates-clarity-v0"
+python run.py
+```
+
+Open **http://127.0.0.1:8000**. Keep the terminal running. Stop with `Ctrl+C`, and use the same command to reopen the app later. If needed, use `py -3 run.py` instead of `python run.py`.
+
+If port 8000 is occupied:
+
+```powershell
+python run.py --port 8001
+```
+
+Open the URL printed in the terminal. Run only one server against a given database.
+
+## Your daily flow
+
+1. Open **Today**, choose a date and title, and paste your thoughts. Multiple sessions on one date are supported.
+2. Click **Process Session**. The raw session is committed to SQLite before generation starts. When People is configured, ACC finds one evidence-backed commenter under Dan Koe's newest usable public post.
+4. Read the reflection, copy a post, consider a genuine conversation, and complete the one BUILD action. Post status and build completion are saved locally; the app does not publish or contact anyone.
+5. Use **History** to reopen original text and outputs, and **Memory** to read personal/business context with source-session links.
+
+Unsaved form drafts are retained in this browser. Processed sessions are stored in the database and survive browser/server restarts. Long inputs are supported up to 100,000 characters. Older sessions with manually supplied networking candidates remain readable.
+
+## Enable the AI partner
+
+Copy the example configuration once (do not overwrite an existing `.env`):
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edit `.env` locally:
+
+```dotenv
+OPENAI_API_KEY=your-key-here
+OPENAI_MODEL=gpt-5.6-terra
+ACC_AI_MODE=auto
+```
+
+Restart the server and refresh the page. The key stays on the server. `gpt-5.6-terra` is the recommended default live model. Its live requests use `reasoning.effort: low` and `max_output_tokens: 3000` to keep experiments bounded. After a provider response, the processed session records and displays API-reported input, cached input, output, reasoning, and total tokens. For Terra, it also shows an estimated USD cost using the configured current token rates; API token counts remain the source of truth. AI processing sends today's text, legacy supplied accounts when present, up to seven preceding sessions (6,000 characters each), source-linked Person and Business Memory, and recorded BUILD-action status to OpenAI. Memory entries distinguish goals, reported behavior, beliefs, hypotheses, decisions, observations, and reported external evidence. The exact context snapshot is retained with each result. The integration uses the [Responses API's structured output format](https://developers.openai.com/api/docs/guides/structured-outputs), with `store: false`, a 60-second request timeout, and local validation of counts, candidate identities, quote provenance, and post length.
+
+Without a key, or with `ACC_AI_MODE=offline`, the core workflow runs as an **offline preview**. It produces rule-based prompts, standalone drafts assembled from the session, and quoted memory entries. These are not intelligent AI interpretations. Very short input may yield repeated language. An OpenAI provider failure or invalid output falls back to this mode with a visible explanation. People discovery is isolated: its failure never changes Reflection, Posts, BUILD, or Memory.
+
+## People discovery
+
+People is provider-independent. It can use the local `fixture` mode for development or SocialData to retrieve public X profiles, posts, and direct comments. People V1 begins with Dan Koe's newest usable original post, reads a small bounded set of direct comments, and selects one commenter whose actual comment adds a specific thought. It does not use popularity, follower count, business keywords, or bio length as a qualification gate.
+
+To enable SocialData, add these lines to your uncommitted `.env`, then restart the server:
+
+```dotenv
+ACC_SOCIAL_PROVIDER=socialdata
+SOCIALDATA_API_KEY=your-socialdata-key
+# People V1 uses Dan Koe only. It checks up to three recent original posts.
+ACC_SOCIAL_ANCHOR_POST_LIMIT=3
+ACC_SOCIAL_ANCHOR_COMMENT_LIMIT=6
+```
+
+ACC never sends the raw session or ACC memory text to SocialData. It stores normalized public profile, post, and direct-comment snapshots locally as provenance. The People card shows Dan's post, the selected actual comment, a short explanation tied to that comment, the commenter's profile, and up to three recent original posts. You write inside ACC, then **Reply on X** opens X's reply composer for the exact post or comment; ACC never publishes, likes, follows, or messages on your behalf. Progress markers are user-reported only. SocialData failures remain isolated to People and do not change Reflection, Posts, BUILD, or Memory.
+
+People V1 does not use broad public search or a configurable anchor list: it uses Dan Koe only. Set `ACC_SOCIAL_PROVIDER=disabled` to hide People, or `fixture` to exercise the clearly labelled local fictional-data preview without a key.
+
+Completed outputs are retained as generated; opening or processing a completed session again does not charge for another call. To explore the same thoughts with AI after an offline preview, create a new clearly titled session. An interrupted generation leaves a saved session that can be processed from History after restarting.
+
+## Sample workflow
+
+The **September 4 example** button loads the supplied voice sample and explicitly labeled development themes. Nothing is saved until you click Process Session. Loading an example will not replace an existing draft.
+
+Use a separate database for experimentation so examples do not enter your real memory:
+
+```powershell
+python run.py --port 8001 --db data/dev.sqlite3
+```
+
+## Persistence and backups
+
+The default database is `data/clarity.sqlite3`, created automatically beside this project. `ACC_DB_PATH` or `--db` overrides it. Keep `data/` when moving the project. Raw-session edits and deletion are blocked by database triggers; outputs and memory are committed in one transaction. Personal and business memory are distinguished by `kind`, evidence type (for example, stated goal, reported behavior, hypothesis, or external evidence), and source references. Changed beliefs are appended rather than replacing earlier statements.
+
+**Export** downloads a readable JSON copy of every session, output and memory entry. JSON import is not included in V0. For a restorable backup, stop the server and copy the entire `data/` directory; restore that copy while the server is stopped. SQLite WAL files may exist while the app is running, so do not copy only the main database during a live session.
+
+This is a single-user laptop app bound to loopback. `.env`, SQLite files and local drafts contain private data; they are excluded from Git where applicable. Static serving is restricted to the UI assets. There is no authentication, billing, cloud deployment, or multi-user support.
+
+## Development and verification
+
+```powershell
+python -m unittest discover -s tests -v
+python tools/check.py
+```
+
+Tests use temporary databases and mock external AI calls. They cover the HTTP daily flow, immutable raw logs, transaction rollback, restart recovery, prior context, output grounding, candidate parsing, status persistence, and long inputs. `tools/check.py` checks Python/JSON syntax and JavaScript syntax when Node.js is available; Node is not needed to run the app. No numeric coverage threshold is configured.
+
+Source changes require a server restart for Python and a browser refresh for HTML/CSS/JavaScript. `.editorconfig` defines indentation and whitespace conventions. There is no dependency lockfile because there are no third-party runtime dependencies.
+
+```text
+run.py                  Local entry point
+src/server.py           Loopback HTTP routes and input validation
+src/db.py               SQLite schema, persistence and source references
+src/processing.py       AI prompt/schema, validation, offline processor and People isolation
+src/config.py           Environment configuration
+src/social_provider.py  Provider-neutral social account and post contracts
+src/social_discovery.py Local discovery, filtering, caching and ranking service
+src/fixture_social_provider.py  Local-only Phase A1 fixture adapter
+src/socialdata_provider.py  SocialData public-X adapter
+src/static/             HTML, JavaScript, CSS and favicon
+data-samples/           Explicit development sample
+tests/                  Standard-library regression and HTTP tests
+tools/check.py          Syntax checks
+data/                   Private local SQLite files (ignored)
+```

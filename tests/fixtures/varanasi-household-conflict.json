@@ -1,0 +1,46 @@
+{
+  "session": {
+    "date": "2026-09-10",
+    "title": "Varanasi household conflict",
+    "raw_brain_dump": "An older relative became angry because I left a water bottle out of place. I felt angry too, but I deliberately did not escalate the argument. I keep thinking that this uncomfortable environment may be teaching me restraint and adaptation instead of giving me another reason to react.",
+    "networking_input": ""
+  },
+  "prior_context": {
+    "recent_sessions": [
+      {
+        "id": "prior-product-work",
+        "date": "2026-09-09",
+        "title": "Product work",
+        "raw_brain_dump": "I need to implement a one-question feedback capture for Action Creates Clarity.",
+        "ai_response": null,
+        "build_action": "Implement the one-question feedback capture.",
+        "build_status": "todo",
+        "done_when": "The capture is saved locally."
+      }
+    ],
+    "memory": [
+      {
+        "kind": "person",
+        "category": "changed beliefs",
+        "evidence_type": "internal_belief",
+        "text": "An uncomfortable environment can support deliberate personal change.",
+        "session_id": "prior-product-work",
+        "quote": "I want an environment that makes it easier for me to change.",
+        "mode": "offline",
+        "date": "2026-09-09",
+        "title": "Product work"
+      }
+    ],
+    "behavioral_evidence": [
+      {
+        "session_id": "prior-product-work",
+        "date": "2026-09-09",
+        "title": "Product work",
+        "action": "Implement the one-question feedback capture.",
+        "status": "todo",
+        "done_when": "The capture is saved locally."
+      }
+    ]
+  },
+  "expected_build_direction": "Before the next household interaction today, notice one household rule and follow it before anyone reminds you; record whether it changes the friction."
+}
