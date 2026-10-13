@@ -1,12 +1,16 @@
 """SQLite persistence. Raw logs are append-only; generated records commit together."""
 
+import hashlib
 import json
+import os
 import re
 import sqlite3
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+
+from .connected_context_security import is_path_field, normalized_metadata_key, validate_connected_text
 
 SCHEMA = """
 PRAGMA journal_mode=WAL;
@@ -171,6 +175,66 @@ CREATE TABLE IF NOT EXISTS build_projects (
     updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_build_projects_updated ON build_projects(updated_at DESC);
+CREATE TABLE IF NOT EXISTS connected_sources (
+    id TEXT PRIMARY KEY,
+    source_key TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL CHECK(kind IN ('codex','local_git','github','notion','chatgpt')),
+    label TEXT NOT NULL,
+    permissions TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked')),
+    registered_at TEXT NOT NULL,
+    last_verified_at TEXT,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS connected_source_projects (
+    source_id TEXT NOT NULL REFERENCES connected_sources(id),
+    project_id TEXT NOT NULL REFERENCES build_projects(id),
+    linked_at TEXT NOT NULL,
+    PRIMARY KEY(source_id, project_id)
+);
+CREATE INDEX IF NOT EXISTS idx_connected_source_projects_project ON connected_source_projects(project_id, source_id);
+CREATE TABLE IF NOT EXISTS connected_local_git_repositories (
+    source_id TEXT PRIMARY KEY REFERENCES connected_sources(id),
+    project_id TEXT NOT NULL UNIQUE REFERENCES build_projects(id),
+    repository_path TEXT NOT NULL UNIQUE,
+    authorized_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS connected_source_snapshots (
+    id TEXT PRIMARY KEY,
+    source_id TEXT NOT NULL REFERENCES connected_sources(id),
+    external_record_id TEXT,
+    record_type TEXT NOT NULL,
+    evidence TEXT NOT NULL,
+    evidence_hash TEXT NOT NULL,
+    observed_at TEXT NOT NULL,
+    captured_at TEXT NOT NULL,
+    UNIQUE(source_id, evidence_hash)
+);
+CREATE INDEX IF NOT EXISTS idx_connected_snapshots_source ON connected_source_snapshots(source_id, observed_at DESC);
+CREATE TABLE IF NOT EXISTS connected_context_items (
+    id TEXT PRIMARY KEY,
+    source_id TEXT NOT NULL REFERENCES connected_sources(id),
+    project_id TEXT NOT NULL REFERENCES build_projects(id),
+    topic TEXT NOT NULL,
+    item_type TEXT NOT NULL CHECK(item_type IN ('intent','decision','observation','implementation_report','verified_progress','completed_outcome')),
+    status TEXT NOT NULL CHECK(status IN ('open','active','blocked','completed','unknown')),
+    statement TEXT NOT NULL,
+    permissions TEXT NOT NULL,
+    confidence REAL NOT NULL CHECK(confidence >= 0 AND confidence <= 1),
+    observed_at TEXT NOT NULL,
+    last_verified_at TEXT NOT NULL,
+    dedupe_hash TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_connected_context_project ON connected_context_items(project_id, last_verified_at DESC, observed_at DESC);
+CREATE TABLE IF NOT EXISTS connected_context_evidence (
+    context_item_id TEXT NOT NULL REFERENCES connected_context_items(id),
+    snapshot_id TEXT NOT NULL REFERENCES connected_source_snapshots(id),
+    locator TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY(context_item_id, snapshot_id)
+);
 CREATE TABLE IF NOT EXISTS conversation_sessions (
     id TEXT PRIMARY KEY,
     date TEXT NOT NULL,
@@ -240,7 +304,6 @@ CREATE TABLE IF NOT EXISTS conversation_learn_items (
     created_at TEXT NOT NULL,
     PRIMARY KEY(conversation_id, recommendation_id)
 );
-PRAGMA user_version=1;
 """
 
 
@@ -253,11 +316,24 @@ def new_id():
 
 
 class Database:
+    _CONNECTED_SOURCE_KINDS = {"codex", "local_git", "github", "notion", "chatgpt"}
+    _CONNECTED_ITEM_TYPES = {
+        "intent", "decision", "observation", "implementation_report", "verified_progress", "completed_outcome",
+    }
+    _CONNECTED_ITEM_STATUSES = {"open", "active", "blocked", "completed", "unknown"}
+    _SENSITIVE_EVIDENCE_KEY = re.compile(
+        r"(?:api[_-]?key|access[_-]?token|refresh[_-]?token|bearer[_-]?token|auth[_-]?token|"
+        r"password|secret|credential|authorization|cookie|private[_-]?key|^token$)",
+        re.I,
+    )
+
     def __init__(self, path):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as con:
             con.executescript(SCHEMA)
+            if con.execute("PRAGMA user_version").fetchone()[0] < 3:
+                con.execute("PRAGMA user_version=3")
             columns = {row["name"] for row in con.execute("PRAGMA table_info(memories)")}
             if "evidence_type" not in columns:
                 con.execute("ALTER TABLE memories ADD COLUMN evidence_type TEXT NOT NULL DEFAULT 'unclassified'")
@@ -477,6 +553,362 @@ class Database:
                 con.execute("UPDATE conversation_sessions SET title=?,updated_at=? WHERE project_id=? AND purpose='build_project'",
                             (changes["name"].strip(), now(), project_id))
         return self.get_build_project(project_id)
+
+    @classmethod
+    def _connected_timestamp(cls, value, field):
+        if value is None:
+            return now()
+        if not isinstance(value, str) or not value.strip() or len(value) > 64:
+            raise ValueError(f"Provide a valid {field} timestamp.")
+        try:
+            datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as error:
+            raise ValueError(f"Provide a valid {field} timestamp.") from error
+        return value
+
+    @classmethod
+    def _safe_connected_evidence(cls, evidence):
+        """Canonicalize structured evidence while refusing secrets and protected local paths."""
+        if not isinstance(evidence, (dict, list)):
+            raise ValueError("Connected source evidence must be a JSON object or array.")
+
+        def inspect(value, key=None, path_value=False):
+            if key and cls._SENSITIVE_EVIDENCE_KEY.search(normalized_metadata_key(key)):
+                raise ValueError("Connected source evidence cannot contain credentials or secrets.")
+            if isinstance(value, dict):
+                for nested_key, nested_value in value.items():
+                    if not isinstance(nested_key, str):
+                        raise ValueError("Connected source evidence keys must be strings.")
+                    validate_connected_text(nested_key)
+                    inspect(nested_value, nested_key, path_value or is_path_field(nested_key))
+            elif isinstance(value, list):
+                for nested_value in value:
+                    inspect(nested_value, path_value=path_value)
+            elif isinstance(value, str):
+                validate_connected_text(value, path_value=path_value)
+            elif value is not None and not isinstance(value, (bool, int, float)):
+                raise ValueError("Connected source evidence must contain JSON-compatible values.")
+
+        inspect(evidence)
+        try:
+            return json.dumps(evidence, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        except (TypeError, ValueError) as error:
+            raise ValueError("Connected source evidence must contain JSON-compatible values.") from error
+
+    @classmethod
+    def _connected_permissions(cls, permissions):
+        if not isinstance(permissions, dict) or set(permissions) != {"read_only", "scopes"}:
+            raise ValueError("Connected source permissions must contain only read_only and scopes.")
+        scopes = permissions["scopes"]
+        if permissions["read_only"] is not True or not isinstance(scopes, list) or not scopes:
+            raise ValueError("Connected sources must have explicit read-only permission scopes.")
+        if any(not isinstance(scope, str) or not scope.strip() or len(scope) > 120 for scope in scopes):
+            raise ValueError("Connected source permission scopes must be nonempty strings.")
+        for scope in scopes:
+            validate_connected_text(scope)
+        return json.dumps({"read_only": True, "scopes": sorted(set(scope.strip() for scope in scopes))}, ensure_ascii=False)
+
+    @classmethod
+    def _connected_source_data(cls, row):
+        result = dict(row)
+        result["permissions"] = json.loads(result["permissions"])
+        validate_connected_text(result["source_key"])
+        validate_connected_text(result["label"])
+        cls._connected_permissions(result["permissions"])
+        return result
+
+    @classmethod
+    def _connected_snapshot_data(cls, row, deduplicated=False):
+        result = dict(row)
+        result["evidence"] = json.loads(result["evidence"])
+        cls._safe_connected_evidence(result["evidence"])
+        validate_connected_text(result["record_type"])
+        if result["external_record_id"] is not None:
+            validate_connected_text(result["external_record_id"])
+        result["deduplicated"] = deduplicated
+        return result
+
+    def register_connected_source(self, source_key, kind, label, permissions):
+        """Register an explicitly authorized, read-only source without storing any credentials."""
+        if not isinstance(source_key, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{1,160}", source_key):
+            raise ValueError("Provide a stable connected source key.")
+        if kind not in self._CONNECTED_SOURCE_KINDS:
+            raise ValueError("Invalid connected source kind.")
+        if not isinstance(label, str) or not label.strip() or len(label) > 160:
+            raise ValueError("Provide a connected source label of up to 160 characters.")
+        validate_connected_text(source_key)
+        validate_connected_text(label)
+        permission_json = self._connected_permissions(permissions)
+        stamp = now()
+        with self.connect() as con:
+            row = con.execute("SELECT id FROM connected_sources WHERE source_key=?", (source_key,)).fetchone()
+            if row:
+                source_id = row["id"]
+                con.execute(
+                    "UPDATE connected_sources SET kind=?,label=?,permissions=?,updated_at=? WHERE id=?",
+                    (kind, label.strip(), permission_json, stamp, source_id),
+                )
+            else:
+                source_id = new_id()
+                con.execute(
+                    "INSERT INTO connected_sources(id,source_key,kind,label,permissions,registered_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+                    (source_id, source_key, kind, label.strip(), permission_json, stamp, stamp),
+                )
+        return self.get_connected_source(source_id)
+
+    def get_connected_source(self, source_id):
+        with self.connect() as con:
+            row = con.execute("SELECT * FROM connected_sources WHERE id=?", (source_id,)).fetchone()
+            if not row:
+                raise KeyError("Connected source not found")
+            return self._connected_source_data(row)
+
+    def list_connected_sources(self, project_id=None):
+        with self.connect() as con:
+            if project_id is None:
+                rows = con.execute("SELECT * FROM connected_sources ORDER BY updated_at DESC,registered_at DESC").fetchall()
+            else:
+                rows = con.execute(
+                    "SELECT s.* FROM connected_sources s JOIN connected_source_projects p ON p.source_id=s.id "
+                    "WHERE p.project_id=? ORDER BY s.updated_at DESC,s.registered_at DESC",
+                    (project_id,),
+                ).fetchall()
+            return [self._connected_source_data(row) for row in rows]
+
+    def set_connected_source_status(self, source_id, status):
+        if status not in {"active", "revoked"}:
+            raise ValueError("Connected source status must be active or revoked.")
+        with self.connect() as con:
+            if not con.execute("UPDATE connected_sources SET status=?,updated_at=? WHERE id=?", (status, now(), source_id)).rowcount:
+                raise KeyError("Connected source not found")
+        return self.get_connected_source(source_id)
+
+    def link_connected_source_to_project(self, source_id, project_id):
+        """Authorize a source for exactly this BUILD project; links do not expose its records elsewhere."""
+        with self.connect() as con:
+            if not con.execute("SELECT 1 FROM connected_sources WHERE id=?", (source_id,)).fetchone():
+                raise KeyError("Connected source not found")
+            if not con.execute("SELECT 1 FROM build_projects WHERE id=?", (project_id,)).fetchone():
+                raise KeyError("Project not found")
+            con.execute(
+                "INSERT OR IGNORE INTO connected_source_projects(source_id,project_id,linked_at) VALUES(?,?,?)",
+                (source_id, project_id, now()),
+            )
+        return self.list_connected_sources(project_id)
+
+    def authorize_connected_local_git_repository(self, source_id, project_id, repository_path):
+        """Persist one explicitly approved Git root for one BUILD project; the adapter never accepts a later path override."""
+        path = Path(repository_path)
+        if not path.is_absolute() or any(part == ".." for part in path.parts):
+            raise ValueError("Authorize one absolute repository root without path traversal.")
+        if not path.exists() or not path.is_dir():
+            raise ValueError("Authorize an existing repository root.")
+        canonical_path = os.path.normcase(os.path.abspath(path))
+        stamp = now()
+        with self.connect() as con:
+            source = con.execute("SELECT kind,status FROM connected_sources WHERE id=?", (source_id,)).fetchone()
+            if not source:
+                raise KeyError("Connected source not found")
+            if source["kind"] != "local_git":
+                raise ValueError("Only a local Git source can authorize a repository.")
+            if source["status"] != "active":
+                raise PermissionError("Connected source authorization is not active.")
+            if not con.execute("SELECT 1 FROM connected_source_projects WHERE source_id=? AND project_id=?", (source_id, project_id)).fetchone():
+                raise PermissionError("Connected source is not authorized for this project.")
+            other_link = con.execute(
+                "SELECT project_id FROM connected_source_projects WHERE source_id=? AND project_id!=? LIMIT 1",
+                (source_id, project_id),
+            ).fetchone()
+            if other_link:
+                raise ValueError("A local Git source can be authorized for only one BUILD project.")
+            existing_source = con.execute("SELECT project_id,repository_path FROM connected_local_git_repositories WHERE source_id=?", (source_id,)).fetchone()
+            existing_project = con.execute("SELECT source_id FROM connected_local_git_repositories WHERE project_id=?", (project_id,)).fetchone()
+            if existing_source and (existing_source["project_id"] != project_id or existing_source["repository_path"] != canonical_path):
+                raise ValueError("This Git source already has a different authorized repository.")
+            if existing_project and existing_project["source_id"] != source_id:
+                raise ValueError("This BUILD project already has an authorized Git repository.")
+            con.execute(
+                "INSERT INTO connected_local_git_repositories(source_id,project_id,repository_path,authorized_at,updated_at) VALUES(?,?,?,?,?) "
+                "ON CONFLICT(source_id) DO UPDATE SET updated_at=excluded.updated_at",
+                (source_id, project_id, canonical_path, stamp, stamp),
+            )
+            row = con.execute("SELECT * FROM connected_local_git_repositories WHERE source_id=?", (source_id,)).fetchone()
+        return dict(row)
+
+    def connected_local_git_repository(self, source_id):
+        with self.connect() as con:
+            row = con.execute("SELECT * FROM connected_local_git_repositories WHERE source_id=?", (source_id,)).fetchone()
+            if not row:
+                raise KeyError("No local Git repository is authorized for this source.")
+            return dict(row)
+
+    def store_connected_snapshot(self, source_id, evidence, record_type, external_record_id=None, observed_at=None):
+        """Persist one source record verbatim as safe structured JSON, deduplicated by canonical evidence."""
+        if not isinstance(record_type, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", record_type):
+            raise ValueError("Provide a safe connected source record type.")
+        if external_record_id is not None and (not isinstance(external_record_id, str) or len(external_record_id) > 240):
+            raise ValueError("Provide an external record ID of up to 240 characters.")
+        validate_connected_text(record_type)
+        if external_record_id is not None:
+            validate_connected_text(external_record_id)
+        evidence_json = self._safe_connected_evidence(evidence)
+        evidence_hash = hashlib.sha256(evidence_json.encode("utf-8")).hexdigest()
+        observed_at = self._connected_timestamp(observed_at, "observed_at")
+        stamp = now()
+        with self.connect() as con:
+            source = con.execute("SELECT * FROM connected_sources WHERE id=?", (source_id,)).fetchone()
+            if not source:
+                raise KeyError("Connected source not found")
+            if source["status"] != "active":
+                raise PermissionError("Connected source authorization is not active.")
+            existing = con.execute(
+                "SELECT * FROM connected_source_snapshots WHERE source_id=? AND evidence_hash=?",
+                (source_id, evidence_hash),
+            ).fetchone()
+            if existing:
+                result = self._connected_snapshot_data(existing, deduplicated=True)
+                con.execute("UPDATE connected_sources SET last_verified_at=?,updated_at=? WHERE id=?", (stamp, stamp, source_id))
+                return result
+            snapshot_id = new_id()
+            con.execute(
+                "INSERT INTO connected_source_snapshots(id,source_id,external_record_id,record_type,evidence,evidence_hash,observed_at,captured_at) "
+                "VALUES(?,?,?,?,?,?,?,?)",
+                (snapshot_id, source_id, external_record_id, record_type, evidence_json, evidence_hash, observed_at, stamp),
+            )
+            con.execute("UPDATE connected_sources SET last_verified_at=?,updated_at=? WHERE id=?", (observed_at, stamp, source_id))
+            row = con.execute("SELECT * FROM connected_source_snapshots WHERE id=?", (snapshot_id,)).fetchone()
+        return self._connected_snapshot_data(row)
+
+    def store_connected_context_item(self, source_id, project_id, topic, item_type, status, statement, confidence,
+                                     snapshot_ids, observed_at=None, last_verified_at=None, evidence_locators=None):
+        """Store a manually structured, project-scoped observation backed by snapshots from its source."""
+        if item_type not in self._CONNECTED_ITEM_TYPES or status not in self._CONNECTED_ITEM_STATUSES:
+            raise ValueError("Invalid connected context item type or status.")
+        if not isinstance(topic, str) or not topic.strip() or len(topic) > 200:
+            raise ValueError("Provide a connected context topic of up to 200 characters.")
+        if not isinstance(statement, str) or not statement.strip() or len(statement) > 5000:
+            raise ValueError("Provide a connected context statement of up to 5,000 characters.")
+        if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+            raise ValueError("Connected context confidence must be between 0 and 1.")
+        if not isinstance(snapshot_ids, list) or not snapshot_ids or len(snapshot_ids) > 20 or len(set(snapshot_ids)) != len(snapshot_ids):
+            raise ValueError("Provide one to 20 distinct supporting snapshots.")
+        if any(not isinstance(snapshot_id, str) for snapshot_id in snapshot_ids):
+            raise ValueError("Supporting snapshot IDs must be strings.")
+        locators = evidence_locators or {}
+        if not isinstance(locators, dict) or set(locators) - set(snapshot_ids):
+            raise ValueError("Evidence locators must belong to the supplied snapshots.")
+        if any(not isinstance(locator, str) or len(locator) > 500 for locator in locators.values()):
+            raise ValueError("Evidence locators must be strings of up to 500 characters.")
+        validate_connected_text(topic)
+        validate_connected_text(statement)
+        for locator in locators.values():
+            validate_connected_text(locator)
+        observed_at = self._connected_timestamp(observed_at, "observed_at")
+        last_verified_at = self._connected_timestamp(last_verified_at or observed_at, "last_verified_at")
+        stamp = now()
+        with self.connect() as con:
+            source = con.execute("SELECT * FROM connected_sources WHERE id=?", (source_id,)).fetchone()
+            if not source:
+                raise KeyError("Connected source not found")
+            if source["status"] != "active":
+                raise PermissionError("Connected source authorization is not active.")
+            if not con.execute("SELECT 1 FROM connected_source_projects WHERE source_id=? AND project_id=?", (source_id, project_id)).fetchone():
+                raise PermissionError("Connected source is not authorized for this project.")
+            self._connected_source_data(source)
+            placeholders = ",".join("?" for _ in snapshot_ids)
+            snapshots = con.execute(
+                f"SELECT id,source_id,evidence,external_record_id,record_type FROM connected_source_snapshots WHERE id IN ({placeholders})", snapshot_ids
+            ).fetchall()
+            if len(snapshots) != len(snapshot_ids) or any(row["source_id"] != source_id for row in snapshots):
+                raise ValueError("Supporting snapshots must exist and belong to this connected source.")
+            for snapshot in snapshots:
+                self._safe_connected_evidence(json.loads(snapshot["evidence"]))
+                validate_connected_text(snapshot["record_type"])
+                if snapshot["external_record_id"] is not None:
+                    validate_connected_text(snapshot["external_record_id"])
+            dedupe_material = json.dumps({
+                "source_id": source_id, "project_id": project_id, "topic": topic.strip(), "item_type": item_type,
+                "status": status, "statement": statement.strip(), "confidence": float(confidence),
+                "snapshot_ids": sorted(snapshot_ids), "locators": locators,
+            }, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            dedupe_hash = hashlib.sha256(dedupe_material.encode("utf-8")).hexdigest()
+            existing = con.execute("SELECT id FROM connected_context_items WHERE dedupe_hash=?", (dedupe_hash,)).fetchone()
+            if existing:
+                item_id = existing["id"]
+                con.execute("UPDATE connected_context_items SET last_verified_at=?,updated_at=? WHERE id=?", (last_verified_at, stamp, item_id))
+            else:
+                item_id = new_id()
+                con.execute(
+                    "INSERT INTO connected_context_items(id,source_id,project_id,topic,item_type,status,statement,permissions,confidence,observed_at,last_verified_at,dedupe_hash,created_at,updated_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (item_id, source_id, project_id, topic.strip(), item_type, status, statement.strip(), source["permissions"],
+                     float(confidence), observed_at, last_verified_at, dedupe_hash, stamp, stamp),
+                )
+                for snapshot_id in snapshot_ids:
+                    con.execute(
+                        "INSERT INTO connected_context_evidence(context_item_id,snapshot_id,locator) VALUES(?,?,?)",
+                        (item_id, snapshot_id, locators.get(snapshot_id, "")),
+                    )
+        return self.connected_context_for_project(project_id, item_id=item_id)[0]
+
+    def connected_context_for_project(self, project_id, limit=20, item_id=None):
+        """Return only context items and original evidence explicitly linked to one BUILD project."""
+        if not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("Connected context limit must be between 1 and 100.")
+        with self.connect() as con:
+            if not con.execute("SELECT 1 FROM build_projects WHERE id=?", (project_id,)).fetchone():
+                raise KeyError("Project not found")
+            where, parameters = "i.project_id=?", [project_id]
+            if item_id is not None:
+                where += " AND i.id=?"
+                parameters.append(item_id)
+            rows = con.execute(
+                "SELECT i.*,s.source_key,s.kind AS source_kind,s.label AS source_label,s.status AS source_status "
+                "FROM connected_context_items i JOIN connected_sources s ON s.id=i.source_id "
+                f"WHERE {where} ORDER BY i.last_verified_at DESC,i.observed_at DESC,i.created_at DESC LIMIT ?",
+                (*parameters, limit),
+            ).fetchall()
+            items = []
+            for row in rows:
+                item = dict(row)
+                item["permissions"] = json.loads(item["permissions"])
+                try:
+                    for field in ("topic", "statement", "source_key", "source_label"):
+                        validate_connected_text(item[field])
+                    self._connected_permissions(item["permissions"])
+                except ValueError:
+                    # Older snapshots remain durable, but unsafe metadata must
+                    # not re-enter a project's retrieved context after hardening.
+                    continue
+                item["source"] = {
+                    "id": item.pop("source_id"), "key": item.pop("source_key"), "kind": item.pop("source_kind"),
+                    "label": item.pop("source_label"), "status": item.pop("source_status"),
+                }
+                evidence_rows = con.execute(
+                    "SELECT s.id,s.external_record_id,s.record_type,s.evidence,s.observed_at,s.captured_at,e.locator "
+                    "FROM connected_context_evidence e JOIN connected_source_snapshots s ON s.id=e.snapshot_id "
+                    "WHERE e.context_item_id=? ORDER BY s.observed_at DESC,s.captured_at DESC",
+                    (item["id"],),
+                ).fetchall()
+                item["supporting_evidence"] = []
+                unsafe_evidence = False
+                for evidence in evidence_rows:
+                    evidence_data = dict(evidence)
+                    evidence_data["evidence"] = json.loads(evidence_data["evidence"])
+                    try:
+                        self._safe_connected_evidence(evidence_data["evidence"])
+                        for field in ("record_type", "locator"):
+                            validate_connected_text(evidence_data[field])
+                        if evidence_data["external_record_id"] is not None:
+                            validate_connected_text(evidence_data["external_record_id"])
+                    except ValueError:
+                        unsafe_evidence = True
+                        break
+                    item["supporting_evidence"].append(evidence_data)
+                if unsafe_evidence:
+                    continue
+                items.append(item)
+            return items
 
     def get_conversation(self, conversation_id):
         with self.connect() as con:

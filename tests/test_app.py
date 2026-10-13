@@ -643,7 +643,9 @@ class DailyFlowTests(unittest.TestCase):
 
     def test_api_failure_produces_labeled_fallback_and_keeps_raw(self):
         saved = self.session()
-        with patch("src.processing.ai_enabled", return_value=True), patch("src.processing.call_openai", side_effect=RuntimeError("AI could not be reached.")):
+        with patch("src.processing.ai_enabled", return_value=True), patch(
+            "src.processing.call_understanding_gate", return_value=(PROCESS_GATE, None)
+        ), patch("src.processing.call_openai", side_effect=RuntimeError("AI could not be reached.")):
             result = process_session(self.db, saved["id"])
         self.assertEqual(result["mode"], "offline")
         self.assertIn("AI could not be reached", result["notice"])
@@ -655,8 +657,8 @@ class DailyFlowTests(unittest.TestCase):
                  "cache_write_tokens": 0, "output_tokens": 50, "reasoning_tokens": 15,
                  "total_tokens": 150, "estimated_cost_usd": 0.000696}
         with patch("src.processing.ai_enabled", return_value=True), patch(
-            "src.processing.call_openai", side_effect=LiveRequestError("AI output failed checks.", usage)
-        ):
+            "src.processing.call_understanding_gate", return_value=(PROCESS_GATE, None)
+        ), patch("src.processing.call_openai", side_effect=LiveRequestError("AI output failed checks.", usage)):
             result = process_session(self.db, saved["id"])
         self.assertEqual(result["mode"], "offline")
         self.assertEqual(result["api_usage"], usage)
@@ -2010,6 +2012,109 @@ class DailyFlowTests(unittest.TestCase):
         self.assertIn("first session", " ".join(turn["text"] for turn in context["build_context"]["recent_project_turns"]))
         self.assertNotIn("newsletter", " ".join(turn["text"].lower() for turn in context["build_context"]["recent_project_turns"]))
         self.assertEqual(self.db.get_build_project(second["id"])["conversation"]["id"], second_exploration["id"])
+
+    def test_connected_context_migrates_an_existing_database_additively(self):
+        legacy_path = Path(self.temp.name) / "legacy-connected-context.sqlite3"
+        con = sqlite3.connect(legacy_path)
+        try:
+            con.execute(
+                "CREATE TABLE build_projects (id TEXT PRIMARY KEY,name TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',"
+                "status TEXT NOT NULL DEFAULT 'active',created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"
+            )
+            con.commit()
+        finally:
+            con.close()
+
+        migrated = Database(legacy_path)
+        with migrated.connect() as con:
+            tables = {row["name"] for row in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            version = con.execute("PRAGMA user_version").fetchone()[0]
+        self.assertTrue({
+            "connected_sources", "connected_source_projects", "connected_local_git_repositories", "connected_source_snapshots",
+            "connected_context_items", "connected_context_evidence",
+        }.issubset(tables))
+        self.assertEqual(version, 3)
+        self.assertEqual(migrated.list_build_projects(), [])
+
+    def test_connected_source_registration_preserves_read_only_permissions_and_project_links(self):
+        exploration = self.db.get_or_create_build_exploration("2026-10-10")
+        self.db.start_conversation_turn(exploration["id"], "I want a project-aware development record.", "text")
+        self.db.save_conversation_assistant_turn(exploration["id"], "What project should keep that record?")
+        project = self.db.create_build_project_from_exploration(exploration["id"], "Connected context", "Record development evidence.")
+        permissions = {"read_only": True, "scopes": ["project_status", "test_results"]}
+        source = self.db.register_connected_source("codex:acc-local", "codex", "ACC Codex workspace", permissions)
+        repeated = self.db.register_connected_source("codex:acc-local", "codex", "ACC Codex workspace", permissions)
+        linked = self.db.link_connected_source_to_project(source["id"], project["id"])
+
+        self.assertEqual(repeated["id"], source["id"])
+        self.assertEqual(source["permissions"], permissions)
+        self.assertEqual([item["id"] for item in linked], [source["id"]])
+        with self.assertRaisesRegex(ValueError, "read-only"):
+            self.db.register_connected_source("codex:write", "codex", "Unsafe source", {"read_only": False, "scopes": ["write"]})
+
+    def test_connected_snapshots_deduplicate_and_reject_secrets_or_protected_paths(self):
+        source = self.db.register_connected_source(
+            "git:acc-local", "local_git", "ACC local repository", {"read_only": True, "scopes": ["repository_status"]}
+        )
+        evidence = {"branch": "main", "head": "synthetic-commit", "status": "clean"}
+        first = self.db.store_connected_snapshot(source["id"], evidence, "git_status", "status-1", "2026-10-10T10:00:00+00:00")
+        duplicate = self.db.store_connected_snapshot(source["id"], {"status": "clean", "head": "synthetic-commit", "branch": "main"}, "git_status")
+
+        self.assertFalse(first["deduplicated"])
+        self.assertTrue(duplicate["deduplicated"])
+        self.assertEqual(duplicate["id"], first["id"])
+        self.assertEqual(first["evidence"], evidence)
+        with self.assertRaisesRegex(ValueError, "credentials or secrets"):
+            self.db.store_connected_snapshot(source["id"], {"api_key": "not-stored"}, "git_status")
+        with self.assertRaisesRegex(ValueError, "protected local files"):
+            self.db.store_connected_snapshot(source["id"], {"path": ".env"}, "git_status")
+        self.db.set_connected_source_status(source["id"], "revoked")
+        with self.assertRaises(PermissionError):
+            self.db.store_connected_snapshot(source["id"], {"branch": "main"}, "git_status")
+
+    def test_connected_context_is_project_scoped_and_keeps_original_evidence(self):
+        first_exploration = self.db.get_or_create_build_exploration("2026-10-10")
+        self.db.start_conversation_turn(first_exploration["id"], "I want project evidence for onboarding.", "text")
+        self.db.save_conversation_assistant_turn(first_exploration["id"], "What should count as onboarding evidence?")
+        first = self.db.create_build_project_from_exploration(first_exploration["id"], "Onboarding", "Explain first use.")
+        second_exploration = self.db.get_or_create_build_exploration("2026-10-11")
+        self.db.start_conversation_turn(second_exploration["id"], "I want project evidence for a newsletter.", "text")
+        self.db.save_conversation_assistant_turn(second_exploration["id"], "What should count as newsletter evidence?")
+        second = self.db.create_build_project_from_exploration(second_exploration["id"], "Newsletter", "Share product lessons.")
+        source = self.db.register_connected_source(
+            "codex:acc-local", "codex", "ACC Codex workspace", {"read_only": True, "scopes": ["implementation_reports"]}
+        )
+        self.db.link_connected_source_to_project(source["id"], first["id"])
+        snapshot = self.db.store_connected_snapshot(
+            source["id"], {"report": "The fictional onboarding view is implemented.", "verification": "tests passed"},
+            "codex_report", "report-1", "2026-10-10T11:00:00+00:00",
+        )
+        item = self.db.store_connected_context_item(
+            source["id"], first["id"], "onboarding", "implementation_report", "completed",
+            "The onboarding view is implemented and has a reported passing test result.", 0.8, [snapshot["id"]],
+            observed_at="2026-10-10T11:00:00+00:00", last_verified_at="2026-10-10T11:05:00+00:00",
+            evidence_locators={snapshot["id"]: "report and verification fields"},
+        )
+        duplicate = self.db.store_connected_context_item(
+            source["id"], first["id"], "onboarding", "implementation_report", "completed",
+            "The onboarding view is implemented and has a reported passing test result.", 0.8, [snapshot["id"]],
+            observed_at="2026-10-10T11:00:00+00:00", last_verified_at="2026-10-10T11:05:00+00:00",
+            evidence_locators={snapshot["id"]: "report and verification fields"},
+        )
+
+        self.assertEqual(duplicate["id"], item["id"])
+        context = self.db.connected_context_for_project(first["id"])
+        self.assertEqual(len(context), 1)
+        self.assertEqual(context[0]["source"]["id"], source["id"])
+        self.assertEqual(context[0]["permissions"], {"read_only": True, "scopes": ["implementation_reports"]})
+        self.assertEqual(context[0]["confidence"], 0.8)
+        self.assertEqual(context[0]["supporting_evidence"][0]["evidence"], snapshot["evidence"])
+        self.assertEqual(self.db.connected_context_for_project(second["id"]), [])
+        with self.assertRaises(PermissionError):
+            self.db.store_connected_context_item(
+                source["id"], second["id"], "newsletter", "observation", "open", "Unrelated project item.", 0.5,
+                [snapshot["id"]], observed_at="2026-10-10T11:00:00+00:00",
+            )
 
     def test_build_conversation_cannot_finalize_a_daily_session(self):
         exploration = self.db.get_or_create_build_exploration("2026-10-09")
