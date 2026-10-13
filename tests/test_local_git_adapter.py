@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -382,6 +383,111 @@ class LocalGitSnapshotAdapterTests(unittest.TestCase):
         self.assertEqual(working_tree["excluded_tracked_path_count"], 1)
         self.assertEqual(working_tree["changes"], [])
         self.assertNotIn(".env", str(captured))
+
+    @staticmethod
+    def _metadata_copy(metadata, **overrides):
+        fields = {name: getattr(metadata, name) for name in dir(metadata) if name.startswith("st_")}
+        return SimpleNamespace(**{**fields, **overrides})
+
+    def test_metadata_hardlinks_and_unknown_link_counts_are_rejected_before_reads_or_git(self):
+        root = self.repository / ".git"
+        targets = ["config", "config.worktree", "index", "HEAD", "packed-refs", "refs/heads/main", "objects/info/commit-graph", "objects/aa/synthetic-object"]
+        for name in targets:
+            target = root / name
+            if not target.exists():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("Synthetic metadata fixture.\n", encoding="utf-8")
+            for links in (2, 0, None):
+                with self.subTest(name=name, link_count=links):
+                    original = Path.lstat
+                    def aliased_metadata(path, *args, **kwargs):
+                        metadata = original(path, *args, **kwargs)
+                        return self._metadata_copy(metadata, st_nlink=links) if path == target else metadata
+                    with patch.object(Path, "lstat", aliased_metadata), patch.object(Path, "open", side_effect=AssertionError("Aliased metadata body read")), patch("src.local_git_adapter.subprocess.run") as execution:
+                        with self.assertRaisesRegex(LocalGitSnapshotError, "Linked or unverifiable"):
+                            self._authorize()
+                        execution.assert_not_called()
+            # Remove only test-added metadata; preserve the real synthetic index/config/refs.
+            if name in {"config.worktree", "packed-refs", "objects/info/commit-graph", "objects/aa/synthetic-object"}:
+                target.unlink()
+        self.assertEqual(self.db.list_connected_sources(), [])
+
+    def test_metadata_reparse_files_and_directories_are_rejected_without_following(self):
+        from src.local_git_adapter import _is_reparse_metadata
+        for name in ("index", "refs", "objects", "logs/refs"):
+            target = self.repository / ".git" / name
+            original = Path.lstat
+            with self.subTest(name=name):
+                def reparse_metadata(path, *args, **kwargs):
+                    metadata = original(path, *args, **kwargs)
+                    if path == target:
+                        return self._metadata_copy(metadata, st_file_attributes=0x400)
+                    return metadata
+                with patch.object(Path, "lstat", reparse_metadata), patch("src.local_git_adapter._is_reparse_metadata", side_effect=lambda metadata: bool(getattr(metadata, "st_file_attributes", 0) & 0x400) or _is_reparse_metadata(metadata)), patch.object(Path, "open", side_effect=AssertionError("Linked metadata body read")), patch("src.local_git_adapter.subprocess.run") as execution:
+                    with self.assertRaises(LocalGitSnapshotError):
+                        self._authorize()
+                    execution.assert_not_called()
+
+    def test_open_config_handle_is_revalidated_before_content_is_read(self):
+        for override in ({"st_nlink": 2}, {"st_ino": 0}, {"st_ino": 12345}):
+            with self.subTest(override=override):
+                original = os.fstat
+                def unsafe_handle(fd):
+                    return self._metadata_copy(original(fd), **override)
+                with patch("src.local_git_adapter.os.fstat", side_effect=unsafe_handle), patch("src.local_git_adapter.subprocess.run") as execution:
+                    with self.assertRaises(LocalGitSnapshotError):
+                        self._authorize()
+                    execution.assert_not_called()
+
+    def test_alias_introduced_during_git_command_discards_its_output(self):
+        changed = False
+        original = Path.lstat
+        target = self.repository / ".git" / "index"
+        def metadata(path, *args, **kwargs):
+            current = original(path, *args, **kwargs)
+            return self._metadata_copy(current, st_nlink=2) if path == target and changed else current
+        def command(*args, **kwargs):
+            nonlocal changed
+            changed = True
+            return SimpleNamespace(returncode=0, stdout=b"untrusted synthetic output\n")
+        with patch.object(Path, "lstat", metadata), patch("src.local_git_adapter.subprocess.run", side_effect=command) as execution:
+            with self.assertRaisesRegex(LocalGitSnapshotError, "Linked or unverifiable"):
+                _git_bytes(self.repository, "branch", "--show-current")
+        execution.assert_called_once()
+
+    def test_metadata_entry_safety_limit_prevents_unbounded_traversal(self):
+        with patch("src.local_git_adapter._GIT_METADATA_ENTRY_LIMIT", 0), patch("src.local_git_adapter.subprocess.run") as execution:
+            with self.assertRaisesRegex(LocalGitSnapshotError, "safety limit"):
+                self._authorize()
+        execution.assert_not_called()
+
+    def test_unverifiable_directory_and_cross_filesystem_metadata_are_rejected(self):
+        target = self.repository / ".git" / "objects"
+        for override in ({"st_ino": 0}, {"st_dev": -1}):
+            original = Path.lstat
+            with self.subTest(override=override):
+                def unsupported_metadata(path, *args, **kwargs):
+                    metadata = original(path, *args, **kwargs)
+                    return self._metadata_copy(metadata, **override) if path == target else metadata
+                with patch.object(Path, "lstat", unsupported_metadata), patch("src.local_git_adapter.subprocess.run") as execution:
+                    with self.assertRaises(LocalGitSnapshotError):
+                        self._authorize()
+                    execution.assert_not_called()
+
+    def test_native_metadata_hardlink_is_rejected_when_filesystem_allows_creation(self):
+        private = self.root / "synthetic-private" / "credentials.json"
+        private.parent.mkdir()
+        private.write_text("Fictional protected metadata; no real credentials.\n", encoding="utf-8")
+        alias = self.repository / ".git" / "refs" / "heads" / "hardlink-probe"
+        try:
+            os.link(private, alias)
+        except OSError as error:
+            self.skipTest(f"Native hard-link creation unavailable: {type(error).__name__}, errno={error.errno}")
+        with patch.object(Path, "open", side_effect=AssertionError("Protected alias opened")), patch("src.local_git_adapter.subprocess.run") as execution:
+            with self.assertRaisesRegex(LocalGitSnapshotError, "Linked or unverifiable"):
+                self._authorize()
+        execution.assert_not_called()
+        self.assertEqual(self.db.list_connected_sources(), [])
 
 
 if __name__ == "__main__":

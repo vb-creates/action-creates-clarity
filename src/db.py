@@ -7,10 +7,12 @@ import re
 import sqlite3
 import uuid
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 
 from .connected_context_security import is_path_field, normalized_metadata_key, validate_connected_text
+from .git_response_guard import git_authorization_fence
 
 SCHEMA = """
 PRAGMA journal_mode=WAL;
@@ -172,7 +174,8 @@ CREATE TABLE IF NOT EXISTS build_projects (
     description TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('draft','active','paused','completed','archived')),
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    git_authorization_revision INTEGER NOT NULL DEFAULT 0 CHECK(git_authorization_revision >= 0)
 );
 CREATE INDEX IF NOT EXISTS idx_build_projects_updated ON build_projects(updated_at DESC);
 CREATE TABLE IF NOT EXISTS connected_sources (
@@ -198,7 +201,14 @@ CREATE TABLE IF NOT EXISTS connected_local_git_repositories (
     project_id TEXT NOT NULL UNIQUE REFERENCES build_projects(id),
     repository_path TEXT NOT NULL UNIQUE,
     authorized_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    capture_status TEXT NOT NULL DEFAULT 'never' CHECK(capture_status IN ('never','ready','failed')),
+    last_attempt_at TEXT,
+    last_success_at TEXT,
+    last_snapshot_id TEXT REFERENCES connected_source_snapshots(id),
+    capture_error_kind TEXT,
+    capture_exception_type TEXT,
+    last_capture_revision INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS connected_source_snapshots (
     id TEXT PRIMARY KEY,
@@ -244,6 +254,7 @@ CREATE TABLE IF NOT EXISTS conversation_sessions (
     status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','thinking','response_failed','finalizing','finalized')),
     final_session_id TEXT UNIQUE REFERENCES daily_sessions(id),
     response_failure_diagnostic TEXT,
+    response_attempt_id TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     finalized_at TEXT
@@ -329,11 +340,28 @@ class Database:
 
     def __init__(self, path):
         self.path = Path(path)
+        self._git_write_connection = ContextVar("acc_git_write_connection", default=None)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as con:
             con.executescript(SCHEMA)
-            if con.execute("PRAGMA user_version").fetchone()[0] < 3:
-                con.execute("PRAGMA user_version=3")
+            conversation_columns = {row["name"] for row in con.execute("PRAGMA table_info(conversation_sessions)")}
+            if "response_attempt_id" not in conversation_columns:
+                con.execute("ALTER TABLE conversation_sessions ADD COLUMN response_attempt_id TEXT")
+            project_columns = {row["name"] for row in con.execute("PRAGMA table_info(build_projects)")}
+            if "git_authorization_revision" not in project_columns:
+                con.execute("ALTER TABLE build_projects ADD COLUMN git_authorization_revision INTEGER NOT NULL DEFAULT 0 CHECK(git_authorization_revision >= 0)")
+            git_connection_columns = {row["name"] for row in con.execute("PRAGMA table_info(connected_local_git_repositories)")}
+            for column, definition in (
+                ("capture_status", "TEXT NOT NULL DEFAULT 'never' CHECK(capture_status IN ('never','ready','failed'))"),
+                ("last_attempt_at", "TEXT"), ("last_success_at", "TEXT"),
+                ("last_snapshot_id", "TEXT REFERENCES connected_source_snapshots(id)"),
+                ("capture_error_kind", "TEXT"), ("capture_exception_type", "TEXT"),
+                ("last_capture_revision", "INTEGER NOT NULL DEFAULT 0"),
+            ):
+                if column not in git_connection_columns:
+                    con.execute(f"ALTER TABLE connected_local_git_repositories ADD COLUMN {column} {definition}")
+            if con.execute("PRAGMA user_version").fetchone()[0] < 5:
+                con.execute("PRAGMA user_version=5")
             columns = {row["name"] for row in con.execute("PRAGMA table_info(memories)")}
             if "evidence_type" not in columns:
                 con.execute("ALTER TABLE memories ADD COLUMN evidence_type TEXT NOT NULL DEFAULT 'unclassified'")
@@ -410,6 +438,10 @@ class Database:
 
     @contextmanager
     def connect(self):
+        existing = self._git_write_connection.get()
+        if existing is not None:
+            yield existing
+            return
         con = sqlite3.connect(self.path, timeout=15)
         con.row_factory = sqlite3.Row
         con.execute("PRAGMA foreign_keys=ON")
@@ -640,10 +672,13 @@ class Database:
         validate_connected_text(label)
         permission_json = self._connected_permissions(permissions)
         stamp = now()
-        with self.connect() as con:
-            row = con.execute("SELECT id FROM connected_sources WHERE source_key=?", (source_key,)).fetchone()
+        with git_authorization_fence(self.path), self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            row = con.execute("SELECT id,kind,permissions FROM connected_sources WHERE source_key=?", (source_key,)).fetchone()
             if row:
                 source_id = row["id"]
+                if row["kind"] != kind or row["permissions"] != permission_json:
+                    con.execute("UPDATE build_projects SET git_authorization_revision=git_authorization_revision+1 WHERE id IN (SELECT project_id FROM connected_local_git_repositories WHERE source_id=?)", (source_id,))
                 con.execute(
                     "UPDATE connected_sources SET kind=?,label=?,permissions=?,updated_at=? WHERE id=?",
                     (kind, label.strip(), permission_json, stamp, source_id),
@@ -678,7 +713,13 @@ class Database:
     def set_connected_source_status(self, source_id, status):
         if status not in {"active", "revoked"}:
             raise ValueError("Connected source status must be active or revoked.")
-        with self.connect() as con:
+        with git_authorization_fence(self.path), self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            repository = con.execute("SELECT project_id FROM connected_local_git_repositories WHERE source_id=?", (source_id,)).fetchone()
+            if repository:
+                if status == "active":
+                    raise PermissionError("Local Git access requires a new explicit project authorization.")
+                con.execute("UPDATE build_projects SET git_authorization_revision=git_authorization_revision+1 WHERE id=?", (repository["project_id"],))
             if not con.execute("UPDATE connected_sources SET status=?,updated_at=? WHERE id=?", (status, now(), source_id)).rowcount:
                 raise KeyError("Connected source not found")
         return self.get_connected_source(source_id)
@@ -690,6 +731,11 @@ class Database:
                 raise KeyError("Connected source not found")
             if not con.execute("SELECT 1 FROM build_projects WHERE id=?", (project_id,)).fetchone():
                 raise KeyError("Project not found")
+            authorization = con.execute(
+                "SELECT project_id FROM connected_local_git_repositories WHERE source_id=?", (source_id,)
+            ).fetchone()
+            if authorization and authorization["project_id"] != project_id:
+                raise PermissionError("This local Git source is authorized only for its existing BUILD project.")
             con.execute(
                 "INSERT OR IGNORE INTO connected_source_projects(source_id,project_id,linked_at) VALUES(?,?,?)",
                 (source_id, project_id, now()),
@@ -741,6 +787,223 @@ class Database:
             if not row:
                 raise KeyError("No local Git repository is authorized for this source.")
             return dict(row)
+
+    def get_project_git_authorization_revision(self, project_id):
+        with self.connect() as con:
+            row = con.execute("SELECT git_authorization_revision FROM build_projects WHERE id=?", (project_id,)).fetchone()
+            if not row:
+                raise KeyError("Project not found")
+            return row["git_authorization_revision"]
+
+    def check_project_git_revision(self, project_id, revision):
+        if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
+            raise PermissionError("Repository authorization changed; a fresh explicit action is required.")
+        if self.get_project_git_authorization_revision(project_id) != revision:
+            raise PermissionError("Repository authorization changed; a fresh explicit action is required.")
+
+    def grant_project_git_authorization(self, project_id, repository_path, expected_revision):
+        """Compare and grant in one short write transaction; a newer revoke always wins."""
+        path = Path(repository_path)
+        if not path.is_absolute() or ".." in path.parts:
+            raise ValueError("Authorize one absolute repository root without path traversal.")
+        if not path.is_dir():
+            raise ValueError("Authorize an existing repository root.")
+        canonical_path = os.path.normcase(os.path.abspath(path))
+        permissions = self._connected_permissions({"read_only": True, "scopes": ["repository_metadata", "working_tree_status"]})
+        stamp = now()
+        with git_authorization_fence(self.path), self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            project = con.execute("SELECT git_authorization_revision FROM build_projects WHERE id=?", (project_id,)).fetchone()
+            if not project:
+                raise KeyError("Project not found")
+            if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or project["git_authorization_revision"] != expected_revision:
+                raise PermissionError("Repository authorization changed; a fresh explicit action is required.")
+            previous = con.execute("SELECT * FROM connected_local_git_repositories WHERE project_id=?", (project_id,)).fetchone()
+            if previous and previous["repository_path"] != canonical_path:
+                raise ValueError("This project already has a different repository authorization.")
+            if con.execute("SELECT 1 FROM connected_local_git_repositories WHERE repository_path=? AND project_id!=?", (canonical_path, project_id)).fetchone():
+                raise PermissionError("This repository is already authorized for another BUILD project.")
+            if previous:
+                source_id = previous["source_id"]
+                source = con.execute("SELECT * FROM connected_sources WHERE id=? AND kind='local_git'", (source_id,)).fetchone()
+                if not source or not con.execute("SELECT 1 FROM connected_source_projects WHERE source_id=? AND project_id=?", (source_id, project_id)).fetchone():
+                    raise PermissionError("Repository authorization does not belong to this project.")
+                self._connected_source_data(source)
+            else:
+                source_key = f"git:build:{project_id}"
+                source = con.execute("SELECT * FROM connected_sources WHERE source_key=?", (source_key,)).fetchone()
+                if source and source["kind"] != "local_git":
+                    raise PermissionError("Repository authorization does not belong to this project.")
+                if source:
+                    self._connected_source_data(source)
+                source_id = source["id"] if source else new_id()
+                if not source:
+                    con.execute("INSERT INTO connected_sources(id,source_key,kind,label,permissions,status,registered_at,updated_at) VALUES(?,?,?,?,?,'active',?,?)",
+                                (source_id, source_key, "local_git", "Authorized project repository", permissions, stamp, stamp))
+            if con.execute("SELECT 1 FROM connected_source_projects WHERE source_id=? AND project_id!=?", (source_id, project_id)).fetchone():
+                raise PermissionError("This local Git source belongs only to its existing BUILD project.")
+            con.execute("UPDATE build_projects SET git_authorization_revision=git_authorization_revision+1 WHERE id=? AND git_authorization_revision=?", (project_id, expected_revision))
+            con.execute("UPDATE connected_sources SET status='active',permissions=?,updated_at=? WHERE id=?", (permissions, stamp, source_id))
+            con.execute("INSERT OR IGNORE INTO connected_source_projects(source_id,project_id,linked_at) VALUES(?,?,?)", (source_id, project_id, stamp))
+            if not previous:
+                con.execute("INSERT INTO connected_local_git_repositories(source_id,project_id,repository_path,authorized_at,updated_at) VALUES(?,?,?,?,?)", (source_id, project_id, canonical_path, stamp, stamp))
+        granted = self.get_project_git_connection(project_id)
+        # Do not accidentally adopt the revision of a newer grant completed
+        # between our commit and this read.
+        granted["authorization_revision"] = expected_revision + 1
+        return granted
+
+    def revoke_project_git_authorization(self, project_id):
+        """Invalidate pending grants even before the first connection has been created."""
+        with git_authorization_fence(self.path), self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            if not con.execute("UPDATE build_projects SET git_authorization_revision=git_authorization_revision+1 WHERE id=?", (project_id,)).rowcount:
+                raise KeyError("Project not found")
+            con.execute("UPDATE connected_sources SET status='revoked',updated_at=? WHERE id IN (SELECT source_id FROM connected_local_git_repositories WHERE project_id=?)", (now(), project_id))
+
+    def _check_git_capture_authorization(self, con, source_id, revision):
+        row = con.execute("SELECT b.git_authorization_revision,s.kind,s.status,s.permissions FROM connected_local_git_repositories r JOIN build_projects b ON b.id=r.project_id JOIN connected_sources s ON s.id=r.source_id JOIN connected_source_projects p ON p.source_id=r.source_id AND p.project_id=r.project_id WHERE r.source_id=?", (source_id,)).fetchone()
+        if not row:
+            raise PermissionError("Local Git capture authorization is not active.")
+        permissions = json.loads(row["permissions"])
+        self._connected_permissions(permissions)
+        if (isinstance(revision, bool) or not isinstance(revision, int) or row["git_authorization_revision"] != revision
+                or row["status"] != "active" or row["kind"] != "local_git"
+                or not {"repository_metadata", "working_tree_status"}.issubset(permissions["scopes"])):
+            raise PermissionError("Local Git capture authorization changed or is not active.")
+
+    def check_git_capture_authorization(self, source_id, revision):
+        with self.connect() as con:
+            self._check_git_capture_authorization(con, source_id, revision)
+
+    def _check_git_response_authorization(self, con, project_id, source_id, revision):
+        self._check_git_capture_authorization(con, source_id, revision)
+        if not con.execute("SELECT 1 FROM connected_local_git_repositories WHERE source_id=? AND project_id=?",
+                           (source_id, project_id)).fetchone():
+            raise PermissionError("Git response evidence does not belong to this project.")
+
+    def check_git_response_authorization(self, project_id, source_id, revision):
+        with self.connect() as con:
+            self._check_git_response_authorization(con, project_id, source_id, revision)
+
+    @contextmanager
+    def git_capture_write(self, source_id, revision):
+        """Commit snapshot, context, and health together after Git has finished reading."""
+        if self._git_write_connection.get() is not None:
+            raise RuntimeError("Nested Git capture transactions are not supported.")
+        with self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            self._check_git_capture_authorization(con, source_id, revision)
+            token = self._git_write_connection.set(con)
+            try:
+                yield
+            finally:
+                self._git_write_connection.reset(token)
+
+    def get_project_git_connection(self, project_id):
+        """Return only this project's authorized Git connection and its safe source configuration."""
+        with self.connect() as con:
+            if not con.execute("SELECT 1 FROM build_projects WHERE id=?", (project_id,)).fetchone():
+                raise KeyError("Project not found")
+            row = con.execute(
+                "SELECT r.*,s.status AS source_status,s.kind AS source_kind,s.label AS source_label,"
+                "s.source_key,s.permissions,b.git_authorization_revision AS authorization_revision FROM connected_local_git_repositories r "
+                "JOIN build_projects b ON b.id=r.project_id "
+                "JOIN connected_sources s ON s.id=r.source_id "
+                "JOIN connected_source_projects p ON p.source_id=r.source_id AND p.project_id=r.project_id "
+                "WHERE r.project_id=?", (project_id,),
+            ).fetchone()
+            if not row:
+                return None
+            result = dict(row)
+            result["permissions"] = json.loads(result["permissions"])
+            self._connected_permissions(result["permissions"])
+            validate_connected_text(result["source_label"])
+            validate_connected_text(result["source_key"])
+            return result
+
+    def record_project_git_capture(self, source_id, *, success, snapshot_id=None, error_kind=None,
+                                   exception_type=None, authorization_revision=None):
+        """Record sanitized capture health while retaining the last successfully verified snapshot."""
+        error_kinds = {
+            "repository_unavailable", "permission_denied", "capture_timeout", "invalid_metadata",
+            "git_error", "capture_failed",
+        }
+        if not isinstance(success, bool):
+            raise ValueError("Git capture success must be a boolean.")
+        if success and (not isinstance(snapshot_id, str) or error_kind is not None or exception_type is not None):
+            raise ValueError("A successful Git capture requires only its supporting snapshot ID.")
+        if not success:
+            if snapshot_id is not None or error_kind not in error_kinds:
+                raise ValueError("A failed Git capture requires a safe failure category.")
+            if exception_type is not None and (not isinstance(exception_type, str)
+                    or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,79}", exception_type)):
+                raise ValueError("Git capture diagnostics may contain only an exception class name.")
+        stamp = now()
+        with self.connect() as con:
+            if self._git_write_connection.get() is None:
+                con.execute("BEGIN IMMEDIATE")
+            self._check_git_capture_authorization(con, source_id, authorization_revision)
+            row = con.execute(
+                "SELECT r.project_id,s.kind,s.status,s.permissions FROM connected_local_git_repositories r "
+                "JOIN connected_sources s ON s.id=r.source_id "
+                "JOIN connected_source_projects p ON p.source_id=r.source_id AND p.project_id=r.project_id "
+                "WHERE r.source_id=?", (source_id,),
+            ).fetchone()
+            if not row:
+                raise KeyError("No local Git repository is authorized for this source.")
+            permissions = json.loads(row["permissions"])
+            self._connected_permissions(permissions)
+            if row["kind"] != "local_git" or row["status"] != "active" or not {
+                    "repository_metadata", "working_tree_status"}.issubset(permissions["scopes"]):
+                raise PermissionError("Local Git capture authorization is not active.")
+            if success:
+                snapshot = con.execute(
+                    "SELECT * FROM connected_source_snapshots WHERE id=? AND source_id=?", (snapshot_id, source_id),
+                ).fetchone()
+                if not snapshot:
+                    raise ValueError("A Git capture snapshot must exist and belong to its connected source.")
+                self._connected_snapshot_data(snapshot)
+                con.execute(
+                    "UPDATE connected_local_git_repositories SET capture_status='ready',last_attempt_at=?,"
+                    "last_success_at=?,last_snapshot_id=?,capture_error_kind=NULL,capture_exception_type=NULL,"
+                    "updated_at=?,last_capture_revision=? WHERE source_id=?", (stamp, stamp, snapshot_id, stamp, authorization_revision, source_id),
+                )
+            else:
+                con.execute(
+                    "UPDATE connected_local_git_repositories SET capture_status='failed',last_attempt_at=?,"
+                    "capture_error_kind=?,capture_exception_type=?,updated_at=? WHERE source_id=?",
+                    (stamp, error_kind, exception_type, stamp, source_id),
+                )
+            project_id = row["project_id"]
+        return self.get_project_git_connection(project_id)
+
+    def get_project_git_snapshot(self, project_id, authorization_revision=None):
+        """Retrieve exactly this authorized project's last successful, source-backed Git snapshot."""
+        with self.connect() as con:
+            if not con.execute("SELECT 1 FROM build_projects WHERE id=?", (project_id,)).fetchone():
+                raise KeyError("Project not found")
+            row = con.execute(
+                "SELECT x.*,s.permissions AS source_permissions FROM connected_local_git_repositories r "
+                "JOIN build_projects b ON b.id=r.project_id "
+                "JOIN connected_sources s ON s.id=r.source_id "
+                "JOIN connected_source_projects p ON p.source_id=r.source_id AND p.project_id=r.project_id "
+                "JOIN connected_source_snapshots x ON x.id=r.last_snapshot_id AND x.source_id=r.source_id "
+                "WHERE r.project_id=? AND s.status='active' AND s.kind='local_git' "
+                "AND r.last_capture_revision=b.git_authorization_revision "
+                "AND (? IS NULL OR b.git_authorization_revision=?) "
+                "AND EXISTS(SELECT 1 FROM connected_context_evidence e JOIN connected_context_items i "
+                "ON i.id=e.context_item_id WHERE e.snapshot_id=x.id AND i.source_id=r.source_id "
+                "AND i.project_id=r.project_id)", (project_id, authorization_revision, authorization_revision),
+            ).fetchone()
+            if not row:
+                return None
+            snapshot = dict(row)
+            permissions = json.loads(snapshot.pop("source_permissions"))
+            self._connected_permissions(permissions)
+            if not {"repository_metadata", "working_tree_status"}.issubset(permissions["scopes"]):
+                return None
+            return self._connected_snapshot_data(snapshot)
 
     def store_connected_snapshot(self, source_id, evidence, record_type, external_record_id=None, observed_at=None):
         """Persist one source record verbatim as safe structured JSON, deduplicated by canonical evidence."""
@@ -940,6 +1203,7 @@ class Database:
     def start_conversation_turn(self, conversation_id, text, input_method):
         """Commit the exact user turn before a conversational provider is called."""
         with self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
             conversation = con.execute("SELECT status FROM conversation_sessions WHERE id=?", (conversation_id,)).fetchone()
             if not conversation:
                 raise KeyError("Conversation not found")
@@ -957,16 +1221,35 @@ class Database:
                 "INSERT INTO conversation_turns(id,conversation_id,sequence,speaker,text,input_method,created_at) VALUES(?,?,?,?,?,?,?)",
                 (new_id(), conversation_id, sequence, "user", text, input_method, stamp),
             )
-            con.execute("UPDATE conversation_sessions SET status='thinking',response_failure_diagnostic=NULL,updated_at=? WHERE id=?", (stamp, conversation_id))
+            con.execute("UPDATE conversation_sessions SET status='thinking',response_failure_diagnostic=NULL,response_attempt_id=?,updated_at=? WHERE id=?", (new_id(), stamp, conversation_id))
         return self.get_conversation(conversation_id)
 
-    def save_conversation_assistant_turn(self, conversation_id, text, model=None, api_usage=None, response_diagnostic=None):
+    @staticmethod
+    def _check_response_attempt(con, conversation_id, expected_response):
+        if expected_response is None:
+            return True
+        latest = con.execute("SELECT id FROM conversation_turns WHERE conversation_id=? ORDER BY sequence DESC LIMIT 1",
+                             (conversation_id,)).fetchone()
+        return bool(latest and latest["id"] == expected_response["user_turn_id"] and con.execute(
+            "SELECT 1 FROM conversation_sessions WHERE id=? AND status='thinking' AND response_attempt_id=?",
+            (conversation_id, expected_response["attempt_id"])).fetchone())
+
+    def save_conversation_assistant_turn(self, conversation_id, text, model=None, api_usage=None, response_diagnostic=None,
+                                         *, git_authorization=None, expected_response=None):
         with self.connect() as con:
-            conversation = con.execute("SELECT status FROM conversation_sessions WHERE id=?", (conversation_id,)).fetchone()
+            con.execute("BEGIN IMMEDIATE")
+            conversation = con.execute("SELECT status,project_id,purpose FROM conversation_sessions WHERE id=?", (conversation_id,)).fetchone()
             if not conversation:
                 raise KeyError("Conversation not found")
             if conversation["status"] != "thinking":
                 raise ValueError("This conversation is not waiting for an ACC response.")
+            if not self._check_response_attempt(con, conversation_id, expected_response):
+                raise BlockingIOError("This response belongs to an earlier conversation attempt.")
+            if git_authorization is not None:
+                if conversation["purpose"] != "build_project" or conversation["project_id"] != git_authorization.project_id:
+                    raise PermissionError("Git response evidence does not belong to this conversation.")
+                self._check_git_response_authorization(con, git_authorization.project_id,
+                                                      git_authorization.source_id, git_authorization.revision)
             sequence = con.execute(
                 "SELECT COALESCE(MAX(sequence), 0) + 1 FROM conversation_turns WHERE conversation_id=?", (conversation_id,)
             ).fetchone()[0]
@@ -976,13 +1259,16 @@ class Database:
                 (new_id(), conversation_id, sequence, "assistant", text, "system", model,
                  json.dumps(api_usage) if api_usage else None, json.dumps(response_diagnostic) if response_diagnostic else None, stamp),
             )
-            con.execute("UPDATE conversation_sessions SET status='active',response_failure_diagnostic=NULL,updated_at=? WHERE id=?", (stamp, conversation_id))
+            con.execute("UPDATE conversation_sessions SET status='active',response_failure_diagnostic=NULL,response_attempt_id=NULL,updated_at=? WHERE id=?", (stamp, conversation_id))
         return self.get_conversation(conversation_id)
 
-    def mark_conversation_response_failed(self, conversation_id, diagnostic=None):
+    def mark_conversation_response_failed(self, conversation_id, diagnostic=None, *, expected_response=None):
         with self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            if not self._check_response_attempt(con, conversation_id, expected_response):
+                return None  # A stale worker must not mark a newer attempt failed.
             updated = con.execute(
-                "UPDATE conversation_sessions SET status='response_failed',response_failure_diagnostic=?,updated_at=? WHERE id=? AND status='thinking'",
+                "UPDATE conversation_sessions SET status='response_failed',response_failure_diagnostic=?,response_attempt_id=NULL,updated_at=? WHERE id=? AND status='thinking'",
                 (json.dumps(diagnostic) if diagnostic else None, now(), conversation_id),
             ).rowcount
             if not updated:
@@ -993,8 +1279,8 @@ class Database:
         """Retry only a failed assistant response; user text is never duplicated."""
         with self.connect() as con:
             updated = con.execute(
-                "UPDATE conversation_sessions SET status='thinking',updated_at=? WHERE id=? AND status='response_failed'",
-                (now(), conversation_id),
+                "UPDATE conversation_sessions SET status='thinking',response_attempt_id=?,updated_at=? WHERE id=? AND status='response_failed'",
+                (new_id(), now(), conversation_id),
             ).rowcount
             if not updated:
                 raise BlockingIOError("ACC is not waiting for a retry.")

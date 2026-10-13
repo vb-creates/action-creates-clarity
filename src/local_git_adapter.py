@@ -4,6 +4,9 @@ import os
 import re
 import stat
 import subprocess
+import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path, PureWindowsPath
 
 from .connected_context_security import is_sensitive_path, validate_connected_text
@@ -15,7 +18,47 @@ class LocalGitSnapshotError(RuntimeError):
 
 
 _GIT_TIMEOUT_SECONDS = 5
+_CAPTURE_DEADLINE = ContextVar("local_git_capture_deadline", default=None)
+_AUTHORIZATION_CHECK = ContextVar("local_git_authorization_check", default=None)
+
+
+@contextmanager
+def git_authorization_guard(check):
+    token = _AUTHORIZATION_CHECK.set(check)
+    try:
+        check()
+        yield
+    finally:
+        _AUTHORIZATION_CHECK.reset(token)
+
+
+def _check_authorization():
+    check = _AUTHORIZATION_CHECK.get()
+    if check is not None:
+        check()
+
+
+@contextmanager
+def git_capture_budget(seconds):
+    """Bound one in-process capture without changing other request threads."""
+    deadline = time.monotonic() + seconds
+    previous = _CAPTURE_DEADLINE.get()
+    token = _CAPTURE_DEADLINE.set(min(deadline, previous) if previous is not None else deadline)
+    try:
+        yield
+    finally:
+        _CAPTURE_DEADLINE.reset(token)
+
+
+def _capture_timeout():
+    deadline = _CAPTURE_DEADLINE.get()
+    remaining = _GIT_TIMEOUT_SECONDS if deadline is None else min(_GIT_TIMEOUT_SECONDS, deadline - time.monotonic())
+    if remaining <= 0:
+        raise LocalGitSnapshotError("Git metadata capture timed out.")
+    return remaining
+
 _GIT_CONFIG_BYTES_LIMIT = 65_536
+_GIT_METADATA_ENTRY_LIMIT = 10_000
 _INDEX_COMMAND = ("ls-files", "--stage", "--debug", "-z", "--cached", "--")
 _STAGED_COMMAND = (
     "diff-index", "--cached", "--raw", "-z", "--no-ext-diff", "--no-textconv",
@@ -53,14 +96,23 @@ def authorize_local_git_repository(db, source_key, label, project_id, repository
     return {"source": source, "repository": repository}
 
 
-def capture_local_git_snapshot(db, source_id):
+def capture_local_git_snapshot(db, source_id, *, authorization_revision=None):
     """Capture fixed Git metadata from the one root previously authorized for this source."""
     source = db.get_connected_source(source_id)
     if source["kind"] != "local_git":
         raise ValueError("This connected source is not a local Git repository.")
     if source["status"] != "active":
         raise PermissionError("Connected source authorization is not active.")
+    if not {"repository_metadata", "working_tree_status"}.issubset(source["permissions"]["scopes"]):
+        raise PermissionError("Repository metadata permission scopes are not active.")
     authorization = db.connected_local_git_repository(source_id)
+    current = db.get_project_git_connection(authorization["project_id"])
+    revision = current["authorization_revision"] if authorization_revision is None else authorization_revision
+    with git_authorization_guard(lambda: db.check_git_capture_authorization(source_id, revision)):
+        return _collect_local_git_snapshot(db, source_id, authorization, revision)
+
+
+def _collect_local_git_snapshot(db, source_id, authorization, revision):
     root = _authorized_git_root(authorization["repository_path"])
     branch = _git_text(root, "branch", "--show-current")
     detached_head = not bool(branch)
@@ -94,45 +146,48 @@ def capture_local_git_snapshot(db, source_id):
         },
     }
     captured_at = now()
-    snapshot = db.store_connected_snapshot(
-        source_id,
-        evidence,
-        "local_git_status",
-        external_record_id=head,
-        observed_at=captured_at,
-    )
-    snapshot_id = snapshot["id"]
-    commit_statement = _commit_statement(evidence["repository"])
-    working_tree_statement = _working_tree_statement(evidence["working_tree"])
-    context_items = [
-        db.store_connected_context_item(
+    _check_authorization()
+    with db.git_capture_write(source_id, revision):
+        snapshot = db.store_connected_snapshot(
             source_id,
-            authorization["project_id"],
-            "local development repository",
-            "implementation_report",
-            "unknown",
-            commit_statement,
-            1.0,
-            [snapshot_id],
-            observed_at=latest_commit["timestamp"],
-            last_verified_at=captured_at,
-            evidence_locators={snapshot_id: "repository.latest_commit"},
-        ),
-        db.store_connected_context_item(
-            source_id,
-            authorization["project_id"],
-            "local development repository",
-            "observation",
-            "unknown",
-            working_tree_statement,
-            1.0,
-            [snapshot_id],
+            evidence,
+            "local_git_status",
+            external_record_id=head,
             observed_at=captured_at,
-            last_verified_at=captured_at,
-            evidence_locators={snapshot_id: "working_tree"},
-        ),
-    ]
-    return {"repository": authorization, "snapshot": snapshot, "context_items": context_items}
+        )
+        snapshot_id = snapshot["id"]
+        commit_statement = _commit_statement(evidence["repository"])
+        working_tree_statement = _working_tree_statement(evidence["working_tree"])
+        context_items = [
+            db.store_connected_context_item(
+                source_id,
+                authorization["project_id"],
+                "local development repository",
+                "implementation_report",
+                "unknown",
+                commit_statement,
+                1.0,
+                [snapshot_id],
+                observed_at=latest_commit["timestamp"],
+                last_verified_at=captured_at,
+                evidence_locators={snapshot_id: "repository.latest_commit"},
+            ),
+            db.store_connected_context_item(
+                source_id,
+                authorization["project_id"],
+                "local development repository",
+                "observation",
+                "unknown",
+                working_tree_statement,
+                1.0,
+                [snapshot_id],
+                observed_at=captured_at,
+                last_verified_at=captured_at,
+                evidence_locators={snapshot_id: "working_tree"},
+            ),
+        ]
+        db.record_project_git_capture(source_id, success=True, snapshot_id=snapshot_id, authorization_revision=revision)
+        return {"repository": authorization, "snapshot": snapshot, "context_items": context_items}
 
 
 def _authorized_git_root(repository_path):
@@ -171,9 +226,11 @@ def _git_text(root, *arguments):
 
 
 def _git_bytes(root, *arguments):
+    _check_authorization()
+    _capture_timeout()
     if tuple(arguments) not in _ALLOWED_GIT_COMMANDS:
         raise LocalGitSnapshotError("The requested Git operation is not permitted.")
-    _preflight_repository_metadata(root)
+    metadata_identity = _preflight_repository_metadata(root)
     executable, environment = _git_execution_options(root)
     try:
         completed = subprocess.run(
@@ -194,7 +251,7 @@ def _git_bytes(root, *arguments):
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            timeout=_GIT_TIMEOUT_SECONDS,
+            timeout=_capture_timeout(),
         )
     except FileNotFoundError as error:
         raise LocalGitSnapshotError("Git is not available for the authorized repository.") from error
@@ -204,6 +261,9 @@ def _git_bytes(root, *arguments):
         raise LocalGitSnapshotError("Git metadata capture could not run.") from error
     if completed.returncode:
         raise LocalGitSnapshotError("Git metadata is unavailable for the authorized repository.")
+    _check_authorization()
+    if _preflight_repository_metadata(root) != metadata_identity:
+        raise LocalGitSnapshotError("Git metadata changed during collection; try a fresh check.")
     return completed.stdout
 
 
@@ -212,8 +272,10 @@ def _preflight_repository_metadata(root):
     metadata_root = root / ".git"
     try:
         directory = metadata_root.lstat()
-        if not stat.S_ISDIR(directory.st_mode) or _is_reparse_metadata(directory):
+        if (not stat.S_ISDIR(directory.st_mode) or _is_reparse_metadata(directory)
+                or directory.st_dev != root.lstat().st_dev):
             raise LocalGitSnapshotError("Git metadata must be a directory inside the authorized repository.")
+        identity = _git_metadata_identity(metadata_root)
         for name in ("objects", "objects/info"):
             directory = metadata_root / name
             if directory.exists():
@@ -225,28 +287,74 @@ def _preflight_repository_metadata(root):
                 continue
             raise LocalGitSnapshotError("External Git metadata roots require separate authorization.")
         for name in ("config", "config.worktree"):
+            _capture_timeout()
             configuration = metadata_root / name
             try:
                 metadata = configuration.lstat()
             except FileNotFoundError:
                 continue
-            if not stat.S_ISREG(metadata.st_mode) or _is_reparse_metadata(metadata):
-                raise LocalGitSnapshotError("Git configuration metadata is not a regular local file.")
+            _validate_metadata_file(metadata)
             with configuration.open("rb") as handle:
+                opened = os.fstat(handle.fileno())
+                _validate_metadata_file(opened)
+                if (opened.st_dev, opened.st_ino) != (metadata.st_dev, metadata.st_ino):
+                    raise LocalGitSnapshotError("Git configuration metadata changed during collection.")
                 content = handle.read(_GIT_CONFIG_BYTES_LIMIT + 1)
             if len(content) > _GIT_CONFIG_BYTES_LIMIT:
                 raise LocalGitSnapshotError("Git configuration metadata exceeds the capture safety limit.")
             content = content.replace(b"\\\r\n", b"").replace(b"\\\n", b"")
             if re.search(rb'\[\s*include(?:if)?(?:\s|\]|\.|\")', content, flags=re.IGNORECASE):
                 raise LocalGitSnapshotError("Git configuration includes require separate authorization.")
+        return identity
     except OSError as error:
         raise LocalGitSnapshotError("Git metadata is unavailable for the authorized repository.") from error
+
+
+def _validate_metadata_file(metadata):
+    if (not stat.S_ISREG(metadata.st_mode) or _is_reparse_metadata(metadata)
+            or getattr(metadata, "st_nlink", None) != 1
+            or not getattr(metadata, "st_ino", None)):
+        raise LocalGitSnapshotError("Linked or unverifiable Git metadata is not supported.")
+
+
+def _git_metadata_identity(metadata_root):
+    """Inspect metadata identities only; never follow links or read file bodies."""
+    pending = [metadata_root]
+    identity = {}
+    device = metadata_root.lstat().st_dev
+    while pending:
+        directory = pending.pop()
+        _capture_timeout()
+        current = directory.lstat()
+        if (not stat.S_ISDIR(current.st_mode) or _is_reparse_metadata(current)
+                or not getattr(current, "st_ino", None) or current.st_dev != device):
+            raise LocalGitSnapshotError("Linked Git metadata directories are not supported.")
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                _capture_timeout()
+                path = Path(entry.path)
+                metadata = path.lstat()
+                if metadata.st_dev != device:
+                    raise LocalGitSnapshotError("Cross-filesystem Git metadata is not supported.")
+                if _is_reparse_metadata(metadata):
+                    raise LocalGitSnapshotError("Linked Git metadata is not supported.")
+                if stat.S_ISDIR(metadata.st_mode):
+                    pending.append(path)
+                else:
+                    _validate_metadata_file(metadata)
+                identity[str(path.relative_to(metadata_root))] = (
+                    metadata.st_mode, metadata.st_dev, metadata.st_ino, getattr(metadata, "st_nlink", None),
+                )
+                if len(identity) > _GIT_METADATA_ENTRY_LIMIT:
+                    raise LocalGitSnapshotError("Git metadata exceeds the collection safety limit.")
+    return identity
 
 
 def _git_execution_options(root):
     """Ignore inherited Git redirects/configuration and never launch Git from the repository."""
     directories = []
     for value in os.environ.get("PATH", os.defpath).split(os.pathsep):
+        _capture_timeout()
         path = Path(value.strip('"'))
         if not path.is_absolute():
             continue
@@ -290,6 +398,7 @@ def _working_tree_changes(root):
     excluded_paths = set()
     excluded_tracked_paths = set()
     for index in range(0, len(staged) - 1, 2):
+        _capture_timeout()
         header, path = staged[index], _decode(staged[index + 1])
         if not header.startswith(b":") or not path:
             raise LocalGitSnapshotError("Git working-tree metadata was malformed.")
@@ -301,6 +410,7 @@ def _working_tree_changes(root):
     records = _git_bytes(root, *_INDEX_COMMAND)
     offset = 0
     while offset < len(records):
+        _capture_timeout()
         end = records.find(b"\x00", offset)
         if end < 0:
             raise LocalGitSnapshotError("Git index metadata was malformed.")

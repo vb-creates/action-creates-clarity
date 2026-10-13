@@ -10,6 +10,10 @@ from urllib.parse import urlparse
 
 from src.config import DB_PATH, MODEL, PORT, ROOT, ai_enabled
 from src.db import Database
+from src.build_git_context import (
+    authorize_project_repository, open_build_project, project_git_connection,
+    refresh_project_git, revoke_project_repository,
+)
 from src.processing import (finalize_conversation, parse_candidates, process_session,
                             refresh_session_learn, retry_conversation_turn, retry_learn, submit_conversation_turn)
 
@@ -132,11 +136,14 @@ def make_handler(db):
                 if path == "/api/build/projects":
                     return self.respond(200, db.list_build_projects())
                 if re.fullmatch(r"/api/build/projects/[A-Za-z0-9_-]+", path):
-                    return self.respond(200, db.get_build_project(path.rsplit("/", 1)[1]))
+                    return self.respond(200, open_build_project(db, path.rsplit("/", 1)[1]))
                 if re.fullmatch(r"/api/learn/[A-Za-z0-9_-]+", path):
                     return self.respond(200, db.get_learn_run(path.rsplit("/", 1)[1]))
                 if re.fullmatch(r"/api/conversations/[A-Za-z0-9_-]+", path):
-                    return self.respond(200, db.get_conversation(path.rsplit("/", 1)[1]))
+                    conversation = db.get_conversation(path.rsplit("/", 1)[1])
+                    if conversation["purpose"] == "build_project" and conversation["project_id"]:
+                        conversation["git_connection"] = project_git_connection(db, conversation["project_id"])
+                    return self.respond(200, conversation)
                 if re.fullmatch(r"/api/sessions/[A-Za-z0-9_-]+", path):
                     return self.respond(200, db.get_session(path.rsplit("/", 1)[1]))
                 if path == "/api/memory":
@@ -145,7 +152,7 @@ def make_handler(db):
                     return self.respond(200, db.export())
                 if path == "/api/sample":
                     return self.respond(200, (ROOT / "data-samples" / "september-4.json").read_bytes())
-                filename = {"/": "index.html", "/app.js": "app.js", "/voice-selection.js": "voice-selection.js", "/conversation-scroll.js": "conversation-scroll.js", "/learn-refresh.js": "learn-refresh.js", "/styles.css": "styles.css", "/icon.svg": "icon.svg"}.get(path)
+                filename = {"/": "index.html", "/app.js": "app.js", "/voice-selection.js": "voice-selection.js", "/conversation-scroll.js": "conversation-scroll.js", "/learn-refresh.js": "learn-refresh.js", "/build-git.js": "build-git.js", "/styles.css": "styles.css", "/icon.svg": "icon.svg"}.get(path)
                 if filename:
                     mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
                     return self.respond(200, (STATIC / filename).read_bytes(), mime + "; charset=utf-8")
@@ -186,6 +193,18 @@ def make_handler(db):
                 if self.command == "POST" and path == "/api/build/projects":
                     conversation_id, name, description = validate_build_project_confirmation(data)
                     return self.respond(201, db.create_build_project_from_exploration(conversation_id, name, description))
+                match = re.fullmatch(r"/api/build/projects/([A-Za-z0-9_-]+)/repository", path)
+                if self.command == "POST" and match:
+                    if set(data) != {"repository_path", "authorized"}:
+                        raise ValueError("Provide a repository path and explicit authorization.")
+                    return self.respond(200, authorize_project_repository(db, match[1], data["repository_path"], data["authorized"]))
+                match = re.fullmatch(r"/api/build/projects/([A-Za-z0-9_-]+)/repository/(revoke|capture)", path)
+                if self.command == "POST" and match:
+                    if data:
+                        raise ValueError("Repository actions do not accept request fields.")
+                    result = (revoke_project_repository(db, match[1]) if match[2] == "revoke" else
+                              {"git_connection": refresh_project_git(db, match[1], force=True)})
+                    return self.respond(200, result)
                 match = re.fullmatch(r"/api/learn/([A-Za-z0-9_-]+)/retry", path)
                 if self.command == "POST" and match:
                     if data:
@@ -228,7 +247,11 @@ def make_handler(db):
                     return self.respond(200, {"progress": db.update_people_progress(match[1], data["action"], data["completed"])})
                 match = re.fullmatch(r"/api/build/projects/([A-Za-z0-9_-]+)", path)
                 if self.command == "PATCH" and match:
-                    return self.respond(200, db.update_build_project(match[1], validate_build_project_update(data)))
+                    project = db.update_build_project(match[1], validate_build_project_update(data))
+                    project["git_connection"] = project_git_connection(db, match[1])
+                    if project["conversation"]:
+                        project["conversation"]["git_connection"] = project["git_connection"]
+                    return self.respond(200, project)
                 match = re.fullmatch(r"/api/(posts|actions)/([A-Za-z0-9_-]+)", path)
                 if self.command == "PATCH" and match:
                     db.update_status(match[1], match[2], data.get("status"))

@@ -1629,6 +1629,33 @@ main {
 .build-project-empty { margin-top:14px; }
 .build-project-settings summary { cursor:pointer; color:var(--muted); font-size:12px; }
 
+.build-git-connection {
+  margin-top:24px;
+  padding:24px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:var(--paper);
+}
+.build-git-connection .section-heading { margin-bottom:14px; }
+.build-git-connection .section-heading h2 { font-size:26px; }
+.build-git-connection form { display:grid; gap:12px; }
+.build-git-connection input:not([type=checkbox]) {
+  width:100%;
+  padding:10px 12px;
+  border:1px solid var(--line);
+  border-radius:5px;
+  background:var(--white);
+  color:var(--ink);
+}
+.build-git-consent { display:flex; align-items:flex-start; gap:8px; font-size:12px; }
+.build-git-consent input { flex:0 0 auto; margin-top:4px; }
+.build-git-path { overflow-wrap:anywhere; font-size:12px; }
+.build-git-checks { display:grid; gap:6px; margin:16px 0; font-size:11px; }
+.build-git-checks div { display:flex; flex-wrap:wrap; gap:8px; }
+.build-git-checks dt { color:var(--muted); }
+.build-git-checks dd { margin:0; }
+.build-git-connection .form-actions { flex-wrap:wrap; }
+
 .raw-log {
   border:1px solid var(--line);
   border-radius:6px;
