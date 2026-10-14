@@ -83,7 +83,7 @@ class BuildGitDatabaseTests(unittest.TestCase):
         self.assertEqual(connection["capture_status"], "never")
         self.assertIsNone(connection["last_success_at"])
         with migrated.connect() as con:
-            self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 5)
+            self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 6)
             preserved = con.execute("SELECT evidence FROM connected_source_snapshots WHERE id=?", (snapshot["id"],)).fetchone()
             self.assertIsNotNone(preserved)
 
@@ -231,7 +231,7 @@ class BuildGitDatabaseTests(unittest.TestCase):
         self.assertEqual(current["capture_status"], "ready")
         self.assertEqual(migrated.get_project_git_snapshot(self.project_id)["id"], snapshot["id"])
         with migrated.connect() as con:
-            self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 5)
+            self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 6)
 
     def test_stale_revision_cannot_grant_or_write_health_after_revocation_and_renewal(self):
         old = self.db.get_project_git_authorization_revision(self.project_id)

@@ -175,7 +175,8 @@ CREATE TABLE IF NOT EXISTS build_projects (
     status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('draft','active','paused','completed','archived')),
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
-    git_authorization_revision INTEGER NOT NULL DEFAULT 0 CHECK(git_authorization_revision >= 0)
+    git_authorization_revision INTEGER NOT NULL DEFAULT 0 CHECK(git_authorization_revision >= 0),
+    codex_authorization_revision INTEGER NOT NULL DEFAULT 0 CHECK(codex_authorization_revision >= 0)
 );
 CREATE INDEX IF NOT EXISTS idx_build_projects_updated ON build_projects(updated_at DESC);
 CREATE TABLE IF NOT EXISTS connected_sources (
@@ -209,6 +210,21 @@ CREATE TABLE IF NOT EXISTS connected_local_git_repositories (
     capture_error_kind TEXT,
     capture_exception_type TEXT,
     last_capture_revision INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS connected_local_codex_sources (
+    source_id TEXT PRIMARY KEY REFERENCES connected_sources(id),
+    project_id TEXT NOT NULL UNIQUE REFERENCES build_projects(id),
+    source_root TEXT NOT NULL,
+    repository_path TEXT NOT NULL,
+    authorized_at TEXT NOT NULL,
+    discovery_status TEXT NOT NULL DEFAULT 'never' CHECK(discovery_status IN ('never','ready','failed')),
+    last_attempt_at TEXT,
+    last_success_at TEXT,
+    last_discovery_revision INTEGER NOT NULL DEFAULT 0,
+    discovery_attempt_id TEXT,
+    discovery_summary TEXT,
+    discovery_error_kind TEXT,
+    UNIQUE(source_root,repository_path)
 );
 CREATE TABLE IF NOT EXISTS connected_source_snapshots (
     id TEXT PRIMARY KEY,
@@ -350,6 +366,8 @@ class Database:
             project_columns = {row["name"] for row in con.execute("PRAGMA table_info(build_projects)")}
             if "git_authorization_revision" not in project_columns:
                 con.execute("ALTER TABLE build_projects ADD COLUMN git_authorization_revision INTEGER NOT NULL DEFAULT 0 CHECK(git_authorization_revision >= 0)")
+            if "codex_authorization_revision" not in project_columns:
+                con.execute("ALTER TABLE build_projects ADD COLUMN codex_authorization_revision INTEGER NOT NULL DEFAULT 0 CHECK(codex_authorization_revision >= 0)")
             git_connection_columns = {row["name"] for row in con.execute("PRAGMA table_info(connected_local_git_repositories)")}
             for column, definition in (
                 ("capture_status", "TEXT NOT NULL DEFAULT 'never' CHECK(capture_status IN ('never','ready','failed'))"),
@@ -360,8 +378,8 @@ class Database:
             ):
                 if column not in git_connection_columns:
                     con.execute(f"ALTER TABLE connected_local_git_repositories ADD COLUMN {column} {definition}")
-            if con.execute("PRAGMA user_version").fetchone()[0] < 5:
-                con.execute("PRAGMA user_version=5")
+            if con.execute("PRAGMA user_version").fetchone()[0] < 6:
+                con.execute("PRAGMA user_version=6")
             columns = {row["name"] for row in con.execute("PRAGMA table_info(memories)")}
             if "evidence_type" not in columns:
                 con.execute("ALTER TABLE memories ADD COLUMN evidence_type TEXT NOT NULL DEFAULT 'unclassified'")
@@ -679,6 +697,10 @@ class Database:
                 source_id = row["id"]
                 if row["kind"] != kind or row["permissions"] != permission_json:
                     con.execute("UPDATE build_projects SET git_authorization_revision=git_authorization_revision+1 WHERE id IN (SELECT project_id FROM connected_local_git_repositories WHERE source_id=?)", (source_id,))
+                    # A scoped adapter's permissions can only be renewed by its
+                    # explicit project grant, never by generic registration.
+                    if con.execute("SELECT 1 FROM connected_local_codex_sources WHERE source_id=?", (source_id,)).fetchone():
+                        raise PermissionError("Codex permissions require explicit project authorization.")
                 con.execute(
                     "UPDATE connected_sources SET kind=?,label=?,permissions=?,updated_at=? WHERE id=?",
                     (kind, label.strip(), permission_json, stamp, source_id),
@@ -720,6 +742,11 @@ class Database:
                 if status == "active":
                     raise PermissionError("Local Git access requires a new explicit project authorization.")
                 con.execute("UPDATE build_projects SET git_authorization_revision=git_authorization_revision+1 WHERE id=?", (repository["project_id"],))
+            codex = con.execute("SELECT project_id FROM connected_local_codex_sources WHERE source_id=?", (source_id,)).fetchone()
+            if codex:
+                if status == "active":
+                    raise PermissionError("Codex access requires a new explicit project authorization.")
+                con.execute("UPDATE build_projects SET codex_authorization_revision=codex_authorization_revision+1 WHERE id=?", (codex["project_id"],))
             if not con.execute("UPDATE connected_sources SET status=?,updated_at=? WHERE id=?", (status, now(), source_id)).rowcount:
                 raise KeyError("Connected source not found")
         return self.get_connected_source(source_id)
@@ -727,6 +754,7 @@ class Database:
     def link_connected_source_to_project(self, source_id, project_id):
         """Authorize a source for exactly this BUILD project; links do not expose its records elsewhere."""
         with self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
             if not con.execute("SELECT 1 FROM connected_sources WHERE id=?", (source_id,)).fetchone():
                 raise KeyError("Connected source not found")
             if not con.execute("SELECT 1 FROM build_projects WHERE id=?", (project_id,)).fetchone():
@@ -736,6 +764,9 @@ class Database:
             ).fetchone()
             if authorization and authorization["project_id"] != project_id:
                 raise PermissionError("This local Git source is authorized only for its existing BUILD project.")
+            codex = con.execute("SELECT project_id FROM connected_local_codex_sources WHERE source_id=?", (source_id,)).fetchone()
+            if codex and codex["project_id"] != project_id:
+                raise PermissionError("This Codex source is authorized only for its existing BUILD project.")
             con.execute(
                 "INSERT OR IGNORE INTO connected_source_projects(source_id,project_id,linked_at) VALUES(?,?,?)",
                 (source_id, project_id, now()),
@@ -751,7 +782,8 @@ class Database:
             raise ValueError("Authorize an existing repository root.")
         canonical_path = os.path.normcase(os.path.abspath(path))
         stamp = now()
-        with self.connect() as con:
+        with git_authorization_fence(self.path), self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
             source = con.execute("SELECT kind,status FROM connected_sources WHERE id=?", (source_id,)).fetchone()
             if not source:
                 raise KeyError("Connected source not found")
@@ -767,6 +799,9 @@ class Database:
             ).fetchone()
             if other_link:
                 raise ValueError("A local Git source can be authorized for only one BUILD project.")
+            codex = con.execute("SELECT repository_path FROM connected_local_codex_sources WHERE project_id=?", (project_id,)).fetchone()
+            if codex and codex[0] != canonical_path:
+                raise ValueError("The Git association must match this project's linked Codex repository.")
             existing_source = con.execute("SELECT project_id,repository_path FROM connected_local_git_repositories WHERE source_id=?", (source_id,)).fetchone()
             existing_project = con.execute("SELECT source_id FROM connected_local_git_repositories WHERE project_id=?", (project_id,)).fetchone()
             if existing_source and (existing_source["project_id"] != project_id or existing_source["repository_path"] != canonical_path):
@@ -787,6 +822,146 @@ class Database:
             if not row:
                 raise KeyError("No local Git repository is authorized for this source.")
             return dict(row)
+
+    def get_project_codex_authorization_revision(self, project_id):
+        # Exploratory conversations have no build_projects record. "draft" is
+        # an editable status of a confirmed project, not lack of confirmation.
+        with self.connect() as con:
+            row = con.execute("SELECT codex_authorization_revision FROM build_projects WHERE id=?", (project_id,)).fetchone()
+            if not row:
+                raise KeyError("Confirmed BUILD project not found")
+            return row[0]
+
+    def grant_project_codex_authorization(self, project_id, source_root, repository_path, expected_revision, *, authorized):
+        """Compare-and-grant in one write transaction, after explicit consent.
+
+        Roots are immutable. One Codex home may serve several distinct projects,
+        but each approved repository belongs to only one scoped Codex connection.
+        No source data is inspected here; only safe directory identities.
+        """
+        from .codex_activity_adapter import validate_connection_paths
+        if authorized is not True:
+            raise ValueError("Explicit Codex metadata authorization is required.")
+        source_root, repository_path = validate_connection_paths(source_root, repository_path)
+        permissions = self._connected_permissions({"read_only": True, "scopes": ["codex_activity_metadata"]})
+        stamp = now()
+        with git_authorization_fence(self.path), self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            project = con.execute("SELECT codex_authorization_revision FROM build_projects WHERE id=?", (project_id,)).fetchone()
+            if not project:
+                raise KeyError("Confirmed BUILD project not found")
+            if type(expected_revision) is not int or project[0] != expected_revision:
+                raise PermissionError("Codex authorization changed.")
+            previous = con.execute("SELECT * FROM connected_local_codex_sources WHERE project_id=?", (project_id,)).fetchone()
+            if previous and (previous["source_root"], previous["repository_path"]) != (source_root, repository_path):
+                raise ValueError("This project already has a different Codex source association.")
+            if con.execute("SELECT 1 FROM connected_local_codex_sources WHERE repository_path=? AND project_id!=?", (repository_path, project_id)).fetchone():
+                raise PermissionError("This Codex repository association belongs to another BUILD project.")
+            git = con.execute("SELECT repository_path FROM connected_local_git_repositories WHERE project_id=?", (project_id,)).fetchone()
+            if git and git[0] != repository_path:
+                raise ValueError("The Codex association must match this project's linked Git repository.")
+            source_key = "codex:build:" + project_id
+            source = con.execute("SELECT * FROM connected_sources WHERE source_key=?", (source_key,)).fetchone()
+            if source:
+                source_id = source["id"]
+                if source["kind"] != "codex" or con.execute("SELECT 1 FROM connected_source_projects WHERE source_id=? AND project_id!=?", (source_id, project_id)).fetchone():
+                    raise PermissionError("Codex source association is not project scoped.")
+            else:
+                source_id = new_id()
+                con.execute("INSERT INTO connected_sources(id,source_key,kind,label,permissions,registered_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+                            (source_id, source_key, "codex", "Authorized local Codex metadata", permissions, stamp, stamp))
+            if previous and previous["source_id"] != source_id:
+                raise PermissionError("Codex source association changed.")
+            con.execute("UPDATE build_projects SET codex_authorization_revision=codex_authorization_revision+1 WHERE id=?", (project_id,))
+            con.execute("UPDATE connected_sources SET status='active',permissions=?,updated_at=? WHERE id=?", (permissions, stamp, source_id))
+            con.execute("INSERT OR IGNORE INTO connected_source_projects VALUES(?,?,?)", (source_id, project_id, stamp))
+            if previous:
+                # Historical last-success time is retained, but the old result
+                # can never become current again under the new revision.
+                con.execute("UPDATE connected_local_codex_sources SET authorized_at=?,discovery_status='never',discovery_attempt_id=NULL,discovery_summary=NULL,discovery_error_kind=NULL WHERE source_id=?", (stamp, source_id))
+            else:
+                con.execute("INSERT INTO connected_local_codex_sources(source_id,project_id,source_root,repository_path,authorized_at) VALUES(?,?,?,?,?)",
+                            (source_id, project_id, source_root, repository_path, stamp))
+        return {"source_id": source_id, "authorization_revision": expected_revision + 1}
+
+    def revoke_project_codex_authorization(self, project_id):
+        with git_authorization_fence(self.path), self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            if not con.execute("UPDATE build_projects SET codex_authorization_revision=codex_authorization_revision+1 WHERE id=?", (project_id,)).rowcount:
+                raise KeyError("Confirmed BUILD project not found")
+            con.execute("UPDATE connected_sources SET status='revoked',updated_at=? WHERE id IN (SELECT source_id FROM connected_local_codex_sources WHERE project_id=?)", (now(), project_id))
+
+    @staticmethod
+    def _check_codex_authorization(con, project_id, source_id, revision):
+        row = con.execute(
+            "SELECT b.codex_authorization_revision,s.kind,s.status,s.permissions FROM connected_local_codex_sources c "
+            "JOIN build_projects b ON b.id=c.project_id JOIN connected_sources s ON s.id=c.source_id "
+            "JOIN connected_source_projects p ON p.source_id=c.source_id AND p.project_id=c.project_id "
+            "WHERE c.project_id=? AND c.source_id=?", (project_id, source_id),
+        ).fetchone()
+        if (not row or type(revision) is not int or row[0] != revision or row[1:3] != ("codex", "active")
+                or json.loads(row[3]) != {"read_only": True, "scopes": ["codex_activity_metadata"]}):
+            raise PermissionError("Codex authorization changed.")
+
+    def check_codex_authorization(self, project_id, source_id, revision):
+        with self.connect() as con:
+            self._check_codex_authorization(con, project_id, source_id, revision)
+
+    def get_project_codex_connection(self, project_id):
+        self.get_project_codex_authorization_revision(project_id)
+        with self.connect() as con:
+            row = con.execute(
+                "SELECT c.*,s.status AS source_status,s.kind AS source_kind,s.permissions,"
+                "b.codex_authorization_revision AS authorization_revision FROM connected_local_codex_sources c "
+                "JOIN connected_sources s ON s.id=c.source_id JOIN build_projects b ON b.id=c.project_id "
+                "JOIN connected_source_projects p ON p.source_id=c.source_id AND p.project_id=c.project_id WHERE c.project_id=?", (project_id,),
+            ).fetchone()
+            if not row:
+                return None
+            result = dict(row)
+            result["permissions"] = json.loads(result["permissions"])
+            # Never return discovery metadata after revoke or a new consent epoch.
+            current = (result["source_status"] == "active" and result["source_kind"] == "codex"
+                       and result["permissions"] == {"read_only": True, "scopes": ["codex_activity_metadata"]}
+                       and result["last_discovery_revision"] == result["authorization_revision"])
+            result["discovery_summary"] = json.loads(result["discovery_summary"]) if current and result["discovery_summary"] else None
+            return result
+
+    def begin_project_codex_discovery(self, project_id, source_id, revision):
+        attempt = new_id()
+        with git_authorization_fence(self.path), self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            self._check_codex_authorization(con, project_id, source_id, revision)
+            con.execute("UPDATE connected_local_codex_sources SET discovery_attempt_id=?,last_attempt_at=? WHERE source_id=?", (attempt, now(), source_id))
+        return attempt
+
+    def finish_project_codex_discovery(self, project_id, source_id, revision, attempt, *, summary=None, error_kind=None):
+        from .codex_activity_adapter import DISCOVERY_FAILURES, SKIP_REASONS, MAX_RECORDS
+        # A strict aggregate contract: no paths, transcripts, arbitrary messages,
+        # provider payloads or free text can reach this persistence boundary.
+        if summary is not None:
+            if (not isinstance(summary, dict) or set(summary) != {"matched_records", "available_files", "skipped", "bounded", "index_may_lag", "adapter_version"}
+                    or not isinstance(summary["skipped"], dict) or set(summary["skipped"]) != SKIP_REASONS
+                    or type(summary["bounded"]) is not bool or type(summary["index_may_lag"]) is not bool
+                    or type(summary["adapter_version"]) is not int or summary["adapter_version"] != 1
+                    or any(type(v) is not int or not 0 <= v <= MAX_RECORDS for v in [summary["matched_records"], summary["available_files"], *summary["skipped"].values()])
+                    or summary["available_files"] + sum(summary["skipped"].values()) != summary["matched_records"] or error_kind is not None):
+                raise ValueError("Invalid Codex structural discovery summary.")
+        elif not isinstance(error_kind, str) or error_kind not in DISCOVERY_FAILURES:
+            raise ValueError("Invalid Codex discovery error category.")
+        with git_authorization_fence(self.path), self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            self._check_codex_authorization(con, project_id, source_id, revision)
+            row = con.execute("SELECT discovery_attempt_id FROM connected_local_codex_sources WHERE source_id=?", (source_id,)).fetchone()
+            if not row or row[0] != attempt:
+                raise PermissionError("Codex discovery attempt was superseded.")
+            stamp = now()
+            if summary is not None:
+                con.execute("UPDATE connected_local_codex_sources SET discovery_status='ready',last_success_at=?,last_discovery_revision=?,discovery_summary=?,discovery_error_kind=NULL WHERE source_id=?",
+                            (stamp, revision, json.dumps(summary, sort_keys=True), source_id))
+                con.execute("UPDATE connected_sources SET last_verified_at=? WHERE id=?", (stamp, source_id))
+            else:
+                con.execute("UPDATE connected_local_codex_sources SET discovery_status='failed',discovery_error_kind=? WHERE source_id=?", (error_kind, source_id))
 
     def get_project_git_authorization_revision(self, project_id):
         with self.connect() as con:
@@ -823,6 +998,9 @@ class Database:
                 raise ValueError("This project already has a different repository authorization.")
             if con.execute("SELECT 1 FROM connected_local_git_repositories WHERE repository_path=? AND project_id!=?", (canonical_path, project_id)).fetchone():
                 raise PermissionError("This repository is already authorized for another BUILD project.")
+            codex = con.execute("SELECT repository_path FROM connected_local_codex_sources WHERE project_id=?", (project_id,)).fetchone()
+            if codex and codex[0] != canonical_path:
+                raise ValueError("The Git association must match this project's linked Codex repository.")
             if previous:
                 source_id = previous["source_id"]
                 source = con.execute("SELECT * FROM connected_sources WHERE id=? AND kind='local_git'", (source_id,)).fetchone()

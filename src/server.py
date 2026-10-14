@@ -10,6 +10,10 @@ from urllib.parse import urlparse
 
 from src.config import DB_PATH, MODEL, PORT, ROOT, ai_enabled
 from src.db import Database
+from src.build_codex_context import (
+    authorize_project_codex, discover_project_codex, project_codex_connection, revoke_project_codex,
+)
+from src.git_response_guard import git_authorization_fence
 from src.build_git_context import (
     authorize_project_repository, open_build_project, project_git_connection,
     refresh_project_git, revoke_project_repository,
@@ -122,6 +126,21 @@ def make_handler(db):
             origin = self.headers.get("Origin")
             return not origin or origin in {f"http://{host}" for host in hosts}
 
+        def respond_codex(self, project_id, payload):
+            # Rehydrate under the same single-process fence as Disconnect. A
+            # prepared discovery response cannot publish a revoked summary.
+            # Loopback transmission is bounded; no SQLite transaction spans it.
+            with git_authorization_fence(db.path):
+                payload["codex_connection"] = project_codex_connection(db, project_id)
+                if isinstance(payload.get("conversation"), dict):
+                    payload["conversation"]["codex_connection"] = payload["codex_connection"]
+                old_timeout = self.connection.gettimeout()
+                try:
+                    self.connection.settimeout(5)
+                    return self.respond(200, payload)
+                finally:
+                    self.connection.settimeout(old_timeout)
+
         def do_GET(self):
             if not self.safe_origin():
                 return self.respond(403, {"error": "Local access only"})
@@ -136,13 +155,15 @@ def make_handler(db):
                 if path == "/api/build/projects":
                     return self.respond(200, db.list_build_projects())
                 if re.fullmatch(r"/api/build/projects/[A-Za-z0-9_-]+", path):
-                    return self.respond(200, open_build_project(db, path.rsplit("/", 1)[1]))
+                    project_id = path.rsplit("/", 1)[1]
+                    return self.respond_codex(project_id, open_build_project(db, project_id))
                 if re.fullmatch(r"/api/learn/[A-Za-z0-9_-]+", path):
                     return self.respond(200, db.get_learn_run(path.rsplit("/", 1)[1]))
                 if re.fullmatch(r"/api/conversations/[A-Za-z0-9_-]+", path):
                     conversation = db.get_conversation(path.rsplit("/", 1)[1])
                     if conversation["purpose"] == "build_project" and conversation["project_id"]:
                         conversation["git_connection"] = project_git_connection(db, conversation["project_id"])
+                        return self.respond_codex(conversation["project_id"], conversation)
                     return self.respond(200, conversation)
                 if re.fullmatch(r"/api/sessions/[A-Za-z0-9_-]+", path):
                     return self.respond(200, db.get_session(path.rsplit("/", 1)[1]))
@@ -152,7 +173,7 @@ def make_handler(db):
                     return self.respond(200, db.export())
                 if path == "/api/sample":
                     return self.respond(200, (ROOT / "data-samples" / "september-4.json").read_bytes())
-                filename = {"/": "index.html", "/app.js": "app.js", "/voice-selection.js": "voice-selection.js", "/conversation-scroll.js": "conversation-scroll.js", "/learn-refresh.js": "learn-refresh.js", "/build-git.js": "build-git.js", "/styles.css": "styles.css", "/icon.svg": "icon.svg"}.get(path)
+                filename = {"/": "index.html", "/app.js": "app.js", "/voice-selection.js": "voice-selection.js", "/conversation-scroll.js": "conversation-scroll.js", "/learn-refresh.js": "learn-refresh.js", "/build-git.js": "build-git.js", "/build-codex.js": "build-codex.js", "/styles.css": "styles.css", "/icon.svg": "icon.svg"}.get(path)
                 if filename:
                     mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
                     return self.respond(200, (STATIC / filename).read_bytes(), mime + "; charset=utf-8")
@@ -193,6 +214,17 @@ def make_handler(db):
                 if self.command == "POST" and path == "/api/build/projects":
                     conversation_id, name, description = validate_build_project_confirmation(data)
                     return self.respond(201, db.create_build_project_from_exploration(conversation_id, name, description))
+                codex = re.fullmatch(r"/api/build/projects/([A-Za-z0-9_-]+)/codex(?:/(revoke|discover))?", path)
+                if self.command == "POST" and codex:
+                    if codex[2]:
+                        if data:
+                            raise ValueError("Codex actions do not accept request fields.")
+                        result = revoke_project_codex(db, codex[1]) if codex[2] == "revoke" else discover_project_codex(db, codex[1])
+                    else:
+                        if set(data) != {"source_root", "repository_path", "authorized"}:
+                            raise ValueError("Provide a Codex root, repository association and explicit authorization.")
+                        result = authorize_project_codex(db, codex[1], data["source_root"], data["repository_path"], data["authorized"])
+                    return self.respond_codex(codex[1], result)
                 match = re.fullmatch(r"/api/build/projects/([A-Za-z0-9_-]+)/repository", path)
                 if self.command == "POST" and match:
                     if set(data) != {"repository_path", "authorized"}:
@@ -251,7 +283,7 @@ def make_handler(db):
                     project["git_connection"] = project_git_connection(db, match[1])
                     if project["conversation"]:
                         project["conversation"]["git_connection"] = project["git_connection"]
-                    return self.respond(200, project)
+                    return self.respond_codex(match[1], project)
                 match = re.fullmatch(r"/api/(posts|actions)/([A-Za-z0-9_-]+)", path)
                 if self.command == "PATCH" and match:
                     db.update_status(match[1], match[2], data.get("status"))
