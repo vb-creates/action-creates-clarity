@@ -469,11 +469,20 @@ def quote_source_kind(quote, session):
     return None
 
 
+class GeneratedDailyResult(dict):
+    """Validated output plus local generation facts outside the model's JSON schema."""
+
+    def __init__(self, result, post_generation_modes):
+        super().__init__(result)
+        self.post_generation_modes = tuple(post_generation_modes)
+
+
 def result_source_origins(result, session):
     """Derive persisted provenance after validation, without adding model-controlled fields to the schema."""
     return {
         "posts": [quote_source_kind(post["source_quote"], session) for post in result["posts"]],
         "memory": [quote_source_kind(fact["source_quote"], session) for fact in result["memory"]],
+        "post_generation_modes": list(getattr(result, "post_generation_modes", ())),
     }
 
 
@@ -677,9 +686,11 @@ def source_post_fallback(session):
     }
 
 
-def recover_overlong_posts(result, session, candidates, context):
+def recover_overlong_posts(result, session, candidates, context, generation_modes=None):
     """Replace only posts that violate the documented weighted-X contract, without another provider call."""
     validate_schema(result, SCHEMA)
+    if generation_modes is not None:
+        generation_modes[:] = ["ai"] * len(result["posts"])
     invalid = [index for index, post in enumerate(result["posts"]) if x_length(post["text"]) > 280]
     if not invalid:
         return result
@@ -699,6 +710,8 @@ def recover_overlong_posts(result, session, candidates, context):
             + candidate["rationale"]
         )
         result["posts"][index] = candidate
+        if generation_modes is not None:
+            generation_modes[index] = "local_recovery"
     return result
 
 
@@ -936,9 +949,10 @@ def call_openai(session, candidates, context):
             "details": {"line": exc.lineno, "column": exc.colno, "position": exc.pos, "output_length": len(output), "output_preview": diagnostic_preview(output)},
         }, output) from None
     try:
-        result = recover_overlong_posts(result, session, candidates, context)
+        generation_modes = []
+        result = recover_overlong_posts(result, session, candidates, context, generation_modes)
         result = recover_memory_source_quotes(result, session)
-        return validate_result(result, session, candidates), request_usage
+        return GeneratedDailyResult(validate_result(result, session, candidates), generation_modes), request_usage
     except ValidationError as exc:
         raise LiveRequestError(
             f"AI output failed validation at {exc.diagnostic['path']}: {exc.diagnostic['message']}",
@@ -1552,6 +1566,9 @@ def process_session(db, session_id, skip_understanding_gate=False):
         validate_result(result, session, candidates)
         request_usage = combine_usage(gate_usage, request_usage)
         source_origins = result_source_origins(result, session)
+        if mode == "offline":
+            # This branch actually ran the local builder (including provider failure).
+            source_origins["post_generation_modes"] = ["offline"] * len(result["posts"])
         saved = db.save_result(session, result, candidates, context, mode, notice, request_usage, validation_diagnostic, rejected_live_output, source_origins)
         # Legacy manual candidate sessions retain their original People output. New sessions discover independently
         # after the core result commits, so a provider issue cannot change Reflection, Posts, BUILD, or Memory.

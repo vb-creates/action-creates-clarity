@@ -32,6 +32,38 @@ Open the URL printed in the terminal. Run only one server against a given databa
 
 Unsaved form drafts are retained in this browser. Processed sessions are stored in the database and survive browser/server restarts. Long inputs are supported up to 100,000 characters. Older sessions with manually supplied networking candidates remain readable.
 
+## POSTS: durable session writing
+
+Open **Posts**, choose a saved session, and select words from its original thoughts or clarification answer. Choose **Use selected words** (or **Use entire source**), select **X post** or **Builder journal**, then **Create draft**. You can also start from an existing candidate in that session. Daily processing is not required to write from an already saved raw session.
+
+The new writing record is separate from original sessions and candidates. Source selections start as a clearly described local excerpt; long starting material is shortened to fit. Existing candidates retain their original text, rationale, and individual generation mode as provenance. Local recoveries inside an AI-mode session are labeled separately. Older candidates without reliable generation facts show **Generation mode unknown**; a parent session's mode is never used as proof. Draft creation performs no provider calls and uses no connected Git/Codex context. Review the excerpt/candidate and write your own version in the editor.
+
+**Save draft** persists the exact submitted text to SQLite. Reopen from the session's saved writing list or the draft's URL after refreshing/restarting. **Duplicate saved draft** creates an independent copy and retains its source and parent revision. **Copy saved draft** checks the current saved revision before copying; a readonly saved-text fallback is available if clipboard access fails. Publishing is manual. JSON Export includes each session's `writing_drafts`.
+
+X drafts use ACC's existing URL-aware weighted 280-character contract; builder journals allow 10,000 Unicode characters. Both have a 10,000-character physical text ceiling. Saves reject overlong text rather than truncating it. This is ACC's local contract, not certification against every X platform counting rule. The editor displays character counts and disables invalid saves.
+
+Save before navigating away: unsaved edits stay only on the current page. Refresh/close warns while edits or an editor operation are pending. A stale save or duplicate returns HTTP 409; your unsaved text remains visible. Copy any local edits you need before selecting **Reopen saved text**, which deliberately replaces the editor with the current saved version. Revision counters prevent conflicting writes; historical edit versions and post-body search are not implemented.
+
+Duplicate/Reopen visibly pause editing while pending and restore editing after a response or failure. A late input event is preserved defensively: Reopen will not apply its response over newer edits, and Duplicate will keep those edits on the current page instead of navigating away. A successful copy still appears in the session's saved writing list. Typing during Save remains supported.
+
+Duplicate keeps that protection through destination loading as well as the POST. The original URL/editor stays in place until the copy mounts. If navigation fails, editing resumes with an error and **Retry opening saved duplicate** reopens the same saved copy without creating another. Save any local edits before retrying; the copy retains the snapshot originally duplicated. Late input during routing cancels replacement and keeps the source editor and revision basis.
+
+The additive `writing_drafts` table and its provenance trigger are installed idempotently, independently of BUILD's schema-version sequence. Source fields are immutable. Per-candidate `content_candidates.generation_mode` and draft `candidate_rationale` metadata are additive. Generation modes are assigned locally after response validation/recovery, outside the provider's JSON schema. The initial POSTS schema upgrades atomically: only unsupported inherited mode labels and missing rationale are repaired, matched to the original candidate's ID/session/text/source; saved text, revisions, source quotes, timestamps, and BUILD metadata remain intact. Identifiable legacy local fallbacks retain their application-written rationale; other legacy modes remain unknown. A failed upgrade rolls back its columns, labels, and provenance guard together.
+
+`PATCH /api/posts/{id}` remains a candidate-status operation and now rejects submitted text/unknown fields; editable text belongs to `PATCH /api/writing/{id}` with `{text, revision}`.
+
+To exercise POSTS using only a disposable synthetic database, from the POSTS worktree:
+
+```powershell
+python -B tools/preview_posts.py
+```
+
+Open its printed loopback URL. This preview skips `.env`, clears provider settings, and permits POSTS mutations only. Ctrl+C removes the temporary database. It does not open the normal ACC database. Browser acceptance evidence and limitations are recorded in [the verification report](docs/posts-v1-verification.md).
+
+Use `python -B tools/preview_posts.py --review-races` for synthetic three-second editor delays and one injected failure on each draft's first Duplicate/Reopen. The GET probe also applies to reload/copy: the first GET opens a draft, its second GET fails, and later GETs succeed. This flag is confined to the disposable preview. Its two candidate fixtures simulate AI generation and local recovery within the same AI-mode session; neither invokes a provider.
+
+Use `--review-navigation` instead to delay the actual post-duplicate router refresh and destination GET by three seconds, failing the first request at each stage. This exercises retained text and retries during navigation, after the Duplicate POST has already succeeded.
+
 ## Enable the AI partner
 
 Copy the example configuration once (do not overwrite an existing `.env`):
@@ -126,6 +158,8 @@ This is a single-user laptop app bound to loopback. `.env`, SQLite files and loc
 python -m unittest discover -s tests -v
 python tools/check.py
 ```
+
+For synthetic verification that must skip `.env` and deny external sockets, use `python -B tools/test_offline.py discover -s tests -v`. Tests use temporary databases and mocked providers; the POSTS suite also stops/restarts real disposable server processes. `tools/check.py` includes the POSTS editor's Node tests when Node is installed.
 
 Tests use temporary databases and mock external AI calls. They cover the HTTP daily flow, immutable raw logs, transaction rollback, restart recovery, prior context, output grounding, candidate parsing, status persistence, and long inputs. `tools/check.py` checks Python/JSON syntax and JavaScript syntax when Node.js is available; Node is not needed to run the app. No numeric coverage threshold is configured.
 

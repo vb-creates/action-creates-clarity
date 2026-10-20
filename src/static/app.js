@@ -675,7 +675,7 @@ function renderSession(session) {
   const clarificationAnswer = session.clarification?.status === "answered" ? `<h3>Your clarification</h3><pre>${e(session.clarification.answer)}</pre>` : "";
   const raw = `<details class="raw-log"><summary>Read your original thoughts <span aria-hidden="true">↗</span></summary><p>Saved ${e(new Date(session.created_at).toLocaleString())}. Your original text cannot be edited or overwritten.</p><pre>${e(session.raw_brain_dump)}</pre>${clarificationAnswer}${session.networking_input ? `<h3>Supplied networking candidates</h3><pre>${e(session.networking_input)}</pre>` : ""}</details>`;
   const modeLabel = session.status === "clarifying" ? "One question before advice" : session.mode === "ai" ? "AI partner" : "Offline preview";
-  const intro = `<a class="back-link" href="#history">← All sessions</a><div class="intro-row result-intro"><div><div class="eyebrow">${e(dateLabel(session.date, { weekday: "long", month: "long", day: "numeric" }))}</div><h1>${e(session.title)}</h1></div><a class="secondary-button" href="#today">New session <span aria-hidden="true">+</span></a></div><div class="result-meta"><span>Original thoughts saved</span><span>${e(session.raw_brain_dump.trim().split(/\s+/).length)} words</span><span>${modeLabel}</span></div>`;
+  const intro = `<a class="back-link" href="#history">← All sessions</a><div class="intro-row result-intro"><div><div class="eyebrow">${e(dateLabel(session.date, { weekday: "long", month: "long", day: "numeric" }))}</div><h1>${e(session.title)}</h1></div><a class="secondary-button" href="#today">New session <span aria-hidden="true">+</span></a></div><div class="result-meta"><span>Original thoughts saved</span><span>${e(session.raw_brain_dump.trim().split(/\s+/).length)} words</span><span>${modeLabel}</span><a href="#posts/session/${e(session.id)}">Write / reopen saved drafts ↗</a></div>`;
   if (session.status === "clarifying" && session.clarification?.status === "awaiting_answer") {
     const clarification = session.clarification;
     main.innerHTML = `${intro}${renderUsage(clarification.api_usage)}<section class="section"><div class="reflection-card"><div class="copilot-label"><img src="/icon.svg" alt=""> ACTION CREATES CLARITY <span>· FINDING THE THREAD</span></div><h3>${e(clarification.summary)}</h3><div class="reflection-row challenge"><strong>ONE QUESTION</strong><p>${e(clarification.question)}</p></div><form id="clarification-form"><label class="writing-heading" for="clarification-answer">Your answer</label><textarea id="clarification-answer" class="brain-dump" maxlength="10000" required placeholder="Answer in your own words…"></textarea><div id="clarification-error" class="error-box" role="alert"></div><div class="form-footer"><p>Your answer is saved separately as your own words.</p><button class="primary-button" type="submit">Continue <span class="arrow">↗</span></button></div></form></div></section><div class="section">${raw}</div>`;
@@ -920,16 +920,31 @@ async function renderBuildProject(projectId) {
   renderConversation(project.conversation, null, "preserve", { project, projects });
 }
 
-async function route() {
+async function route(options = {}) {
   const version = ++routeVersion;
-  const path = location.hash.slice(1) || "today";
-  const view = path === "build" || path.startsWith("build/project/") ? "build" : path.startsWith("session/") ? "history" : path.startsWith("conversation/") ? "today" : ["today", "history", "learn", "memory"].includes(path) ? path : "today";
+  const preserveWriting = options.preserveWriting === true;
+  const path = preserveWriting ? options.path : location.hash.slice(1) || "today";
+  const view = path === "posts" || path.startsWith("posts/") ? "posts" : path === "build" || path.startsWith("build/project/") ? "build" : path.startsWith("session/") ? "history" : path.startsWith("conversation/") ? "today" : ["today", "history", "learn", "memory"].includes(path) ? path : "today";
+  if (!preserveWriting) window.ACCPosts.release();
   setNavigation(view);
   document.title = "Action Creates Clarity";
   try {
     await refreshData();
-    if (version !== routeVersion) return;
-    if (path === "build") {
+    if (version !== routeVersion) return false;
+    if (path === "posts") {
+      main.innerHTML = window.ACCPosts.indexHtml(state.sessions);
+    } else if (path.startsWith("posts/session/")) {
+      const sessionId = encodeURIComponent(path.split("/")[2]);
+      const [session, drafts] = await Promise.all([api(`/api/sessions/${sessionId}`), api(`/api/sessions/${sessionId}/writing`)]);
+      if (version === routeVersion) window.ACCPosts.mountSession({ host: main, session, drafts, request: api, navigate: (hash) => { location.hash = hash; } });
+    } else if (path.startsWith("posts/draft/")) {
+      const draft = await api(`/api/writing/${encodeURIComponent(path.split("/")[2])}`);
+      if (version !== routeVersion || (preserveWriting && !options.canLeave())) return false;
+      window.ACCPosts.mountEditor({ host: main, draft, request: api, navigate: (nextPath, canLeave) => route({ path: nextPath, preserveWriting: true, canLeave }), clipboard: navigator.clipboard });
+      // Commit the URL only once the destination has mounted. Failed loads leave
+      // the original URL/editor available, including its pending/dirty guards.
+      if (preserveWriting) window.history.pushState(null, "", `#${path}`);
+    } else if (path === "build") {
       await renderBuildHome();
     } else if (path.startsWith("build/project/")) {
       await renderBuildProject(path.split("/")[2]);
@@ -944,7 +959,9 @@ async function route() {
     else if (view === "memory") renderMemory();
     else renderToday();
     window.scrollTo(0, 0);
+    return true;
   } catch (error) {
+    if (preserveWriting) throw error;
     if (version === routeVersion) main.innerHTML = `<div class="empty-state"><h2>Couldn't open this page.</h2><p>${e(error.message)}</p><a class="secondary-button" href="#today">Back to today</a><button class="secondary-button" id="reload-button">Try again</button></div>`;
     $("#reload-button")?.addEventListener("click", () => location.reload());
   }
@@ -960,7 +977,7 @@ $("#export-button").addEventListener("click", async () => {
 });
 
 window.addEventListener("hashchange", route);
-window.addEventListener("beforeunload", (event) => { if (state.busy) { event.preventDefault(); event.returnValue = ""; } });
+window.addEventListener("beforeunload", (event) => { if (state.busy || window.ACCPosts.hasUnsavedChanges() || window.ACCPosts.isPending()) { event.preventDefault(); event.returnValue = ""; } });
 
 async function init() {
   try { state.config = await api("/api/config"); await route(); }

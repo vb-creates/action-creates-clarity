@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 
 from src.config import DB_PATH, MODEL, PORT, ROOT, ai_enabled
 from src.db import Database
+from src.posts import WritingStore, exact_fields, strict_json
 from src.build_codex_context import (
     authorize_project_codex, discover_project_codex, project_codex_connection, revoke_project_codex,
 )
@@ -98,6 +99,8 @@ def validate_build_project_update(data):
 
 
 def make_handler(db):
+    writing = WritingStore(db)
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
             # Log route/status only, never thought text or provider payloads.
@@ -150,6 +153,12 @@ def make_handler(db):
                     return self.respond(200, {"mode": "ai" if ai_enabled() else "offline", "model": MODEL, "today": date.today().isoformat()})
                 if path == "/api/sessions":
                     return self.respond(200, db.list_sessions())
+                match = re.fullmatch(r"/api/sessions/([A-Za-z0-9_-]{1,80})/writing", path)
+                if match:
+                    return self.respond(200, writing.list(match[1]))
+                match = re.fullmatch(r"/api/writing/([A-Za-z0-9_-]{1,80})", path)
+                if match:
+                    return self.respond(200, writing.get(match[1]))
                 if path == "/api/learn":
                     return self.respond(200, db.list_learn_runs())
                 if path == "/api/build/projects":
@@ -173,7 +182,7 @@ def make_handler(db):
                     return self.respond(200, db.export())
                 if path == "/api/sample":
                     return self.respond(200, (ROOT / "data-samples" / "september-4.json").read_bytes())
-                filename = {"/": "index.html", "/app.js": "app.js", "/voice-selection.js": "voice-selection.js", "/conversation-scroll.js": "conversation-scroll.js", "/learn-refresh.js": "learn-refresh.js", "/build-git.js": "build-git.js", "/build-codex.js": "build-codex.js", "/styles.css": "styles.css", "/icon.svg": "icon.svg"}.get(path)
+                filename = {"/": "index.html", "/app.js": "app.js", "/posts.js": "posts.js", "/voice-selection.js": "voice-selection.js", "/conversation-scroll.js": "conversation-scroll.js", "/learn-refresh.js": "learn-refresh.js", "/build-git.js": "build-git.js", "/build-codex.js": "build-codex.js", "/styles.css": "styles.css", "/icon.svg": "icon.svg"}.get(path)
                 if filename:
                     mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
                     return self.respond(200, (STATIC / filename).read_bytes(), mime + "; charset=utf-8")
@@ -199,10 +208,21 @@ def make_handler(db):
                     raise ValueError("Request must contain JSON and be under 600 KB")
                 if self.headers.get_content_type() != "application/json":
                     raise ValueError("Use application/json")
-                data = json.loads(self.rfile.read(size))
+                path = urlparse(self.path).path
+                raw = self.rfile.read(size)
+                writing_request = path.startswith("/api/writing/") or re.fullmatch(r"/api/sessions/[^/]+/writing", path) or path.startswith("/api/posts/")
+                data = strict_json(raw) if writing_request else json.loads(raw)
                 if not isinstance(data, dict):
                     raise ValueError("Expected a JSON object")
-                path = urlparse(self.path).path
+                match = re.fullmatch(r"/api/sessions/([A-Za-z0-9_-]{1,80})/writing", path)
+                if self.command == "POST" and match:
+                    return self.respond(201, writing.create(match[1], data))
+                match = re.fullmatch(r"/api/writing/([A-Za-z0-9_-]{1,80})(/duplicate)?", path)
+                if match:
+                    if self.command == "PATCH" and not match[2]:
+                        return self.respond(200, writing.save(match[1], data))
+                    if self.command == "POST" and match[2]:
+                        return self.respond(201, writing.duplicate(match[1], data))
                 if self.command == "POST" and path == "/api/sessions":
                     return self.respond(201, db.create_session(validate_session(data)))
                 if self.command == "POST" and path == "/api/conversations":
@@ -286,6 +306,11 @@ def make_handler(db):
                     return self.respond_codex(match[1], project)
                 match = re.fullmatch(r"/api/(posts|actions)/([A-Za-z0-9_-]+)", path)
                 if self.command == "PATCH" and match:
+                    # Candidates remain original outputs; editable writing has its own endpoint.
+                    if match[1] == "posts":
+                        exact_fields(data, {"status"})
+                        if not isinstance(data["status"], str):
+                            raise ValueError("status must be a string.")
                     db.update_status(match[1], match[2], data.get("status"))
                     return self.respond(200, {"ok": True})
                 self.respond(404, {"error": "Not found"})

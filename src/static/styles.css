@@ -2202,6 +2202,49 @@ main {
   }
 }
 
+.writing-workspace {
+  padding: 28px;
+  display: grid;
+  gap: 12px;
+}
+.writing-workspace textarea,
+.writing-workspace select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid var(--line, #d9d9d0);
+  border-radius: 6px;
+  background: var(--paper, #fff);
+  color: inherit;
+  font: inherit;
+}
+.writing-workspace textarea {
+  resize: vertical;
+  line-height: 1.65;
+}
+.writing-workspace textarea[readonly] {
+  background: #f6f5ef;
+}
+.writing-list {
+  display: grid;
+  gap: 14px;
+}
+.writing-list-item {
+  display: grid;
+  gap: 8px;
+  padding: 22px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.writing-list-item span,
+.writing-list-item small {
+  white-space: pre-wrap;
+}
+.writing-buttons {
+  flex-wrap: wrap;
+}
+
 @media(prefers-reduced-motion:reduce) {
   * {
     scroll-behavior:auto!important;

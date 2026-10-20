@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .connected_context_security import is_path_field, normalized_metadata_key, validate_connected_text
 from .git_response_guard import git_authorization_fence
+from .posts import WRITING_SCHEMA, WritingStore, migrate_writing_provenance
 
 SCHEMA = """
 PRAGMA journal_mode=WAL;
@@ -360,6 +361,8 @@ class Database:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as con:
             con.executescript(SCHEMA)
+            con.executescript(WRITING_SCHEMA)
+            migrate_writing_provenance(con)
             conversation_columns = {row["name"] for row in con.execute("PRAGMA table_info(conversation_sessions)")}
             if "response_attempt_id" not in conversation_columns:
                 con.execute("ALTER TABLE conversation_sessions ADD COLUMN response_attempt_id TEXT")
@@ -2502,10 +2505,12 @@ class Database:
                 (json.dumps(result["reflection"]), mode, notice, json.dumps(context), json.dumps(api_usage) if api_usage else None, json.dumps(validation_diagnostic) if validation_diagnostic else None, rejected_live_output, now(), session["id"]),
             )
             post_origins = (source_origins or {}).get("posts", [])
+            post_modes = (source_origins or {}).get("post_generation_modes", [])
             for index, post in enumerate(result["posts"]):
-                con.execute("INSERT INTO content_candidates(id,session_id,text,rationale,source_quote,source_kind) VALUES(?,?,?,?,?,?)",
+                con.execute("INSERT INTO content_candidates(id,session_id,text,rationale,source_quote,source_kind,generation_mode) VALUES(?,?,?,?,?,?,?)",
                             (new_id(), session["id"], post["text"], post["rationale"], post["source_quote"],
-                             post_origins[index] if index < len(post_origins) else "raw_session"))
+                             post_origins[index] if index < len(post_origins) else "raw_session",
+                             post_modes[index] if index < len(post_modes) else "unknown"))
             ranked = {r["candidate_id"]: (i + 1, r) for i, r in enumerate(result["network"])}
             for candidate in candidates:
                 rank, assessment = ranked.get(candidate["id"], (None, {"reason": "Outside today's top five based on the supplied information."}))
@@ -2545,4 +2550,7 @@ class Database:
                 raise KeyError("Record not found")
 
     def export(self):
-        return {"exported_at": now(), "sessions": [self.get_session(s["id"]) for s in self.list_sessions()], "memory": self.memory()}
+        sessions = [self.get_session(s["id"]) for s in self.list_sessions()]
+        for session in sessions:
+            session["writing_drafts"] = WritingStore(self).list(session["id"])
+        return {"exported_at": now(), "sessions": sessions, "memory": self.memory()}
