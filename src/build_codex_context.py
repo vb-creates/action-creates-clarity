@@ -1,8 +1,9 @@
-"""Explicit BUILD Codex connection; no ingestion or AI context in Phase 4A."""
+"""Explicit BUILD Codex consent; bounded ingestion stays out of AI context."""
 
 import threading
 
 from .codex_activity_adapter import CodexDiscoveryError, DISCOVERY_FAILURES, LocalCodexMetadataAdapter, validate_connection_paths
+from .codex_activity_ingestion import SCOPES, metadata_permission
 
 
 _LOCKS = {}
@@ -14,7 +15,7 @@ def project_codex_connection(db, project_id):
     if not connection:
         return {"authorized": False, "status": "not_connected", "notice": "No Codex source is authorized for this project."}
     authorized = (connection["source_status"] == "active" and connection["source_kind"] == "codex"
-                  and connection["permissions"] == {"read_only": True, "scopes": ["codex_activity_metadata"]})
+                  and metadata_permission(connection["permissions"]))
     status = connection["discovery_status"] if authorized else "revoked"
     notices = {
         "revoked": "Codex access is revoked. New explicit consent is required to restore it.",
@@ -28,7 +29,23 @@ def project_codex_connection(db, project_id):
         "last_attempt_at": connection["last_attempt_at"], "last_success_at": connection["last_success_at"],
         "summary": connection["discovery_summary"] if authorized else None,
         "error_kind": connection["discovery_error_kind"] if authorized else None, "notice": notices[status],
+        "ingestion_authorized": authorized and connection["permissions"] == {"read_only": True, "scopes": SCOPES},
+        "ingestion": connection["ingestion"] if authorized else None,
     }
+
+
+def authorize_project_codex_activity(db, project_id, authorized):
+    # Existing metadata consent cannot silently expand to transcript access.
+    revision = db.get_project_codex_authorization_revision(project_id)
+    connection = db.get_project_codex_connection(project_id)
+    if authorized is not True or not connection or not project_codex_connection(db, project_id)["authorized"]:
+        raise ValueError("An active Codex connection and explicit activity consent are required.")
+    try:
+        db.grant_project_codex_authorization(project_id, connection["source_root"], connection["repository_path"],
+                                            revision, authorized=True, ingestion=True)
+    except PermissionError:
+        raise BlockingIOError("Codex access changed. Review activity consent again.") from None
+    return {"codex_connection": project_codex_connection(db, project_id)}
 
 
 def authorize_project_codex(db, project_id, source_root, repository_path, authorized):

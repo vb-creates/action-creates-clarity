@@ -236,8 +236,9 @@ class WritingTests(unittest.TestCase):
     def test_real_server_process_restart_reopens_exact_saved_text(self):
         code = """
 import sys
-from tools.test_offline import configure_offline
-configure_offline()
+from tools.rehearsal_runtime import offline_runtime
+rehearsal_runtime = offline_runtime()
+rehearsal_runtime.__enter__()
 from http.server import ThreadingHTTPServer
 from src.db import Database
 from src.server import make_handler
@@ -355,7 +356,8 @@ server.serve_forever()
                 self.assertEqual(after[key], before[key])
         self.assertEqual(WritingStore(Database(self.db.path)).get(original["id"]), migrated.get(original["id"]))
         with self.db.connect() as con:
-            self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 8)
+            # Phase 4B legitimately upgrades the seeded v8 fixture to v9.
+            self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 9)
             self.assertEqual(tuple(con.execute("SELECT git_authorization_revision,codex_authorization_revision FROM build_projects").fetchone()), (3, 4))
             self.assertEqual(con.execute("PRAGMA foreign_key_check").fetchall(), [])
             with self.assertRaises(sqlite3.IntegrityError):

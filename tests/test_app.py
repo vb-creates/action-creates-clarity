@@ -2033,7 +2033,7 @@ class DailyFlowTests(unittest.TestCase):
             "connected_sources", "connected_source_projects", "connected_local_git_repositories", "connected_source_snapshots",
             "connected_context_items", "connected_context_evidence",
         }.issubset(tables))
-        self.assertEqual(version, 6)
+        self.assertEqual(version, 9)
         self.assertEqual(migrated.list_build_projects(), [])
 
     def test_connected_source_registration_preserves_read_only_permissions_and_project_links(self):

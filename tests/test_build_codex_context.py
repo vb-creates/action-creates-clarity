@@ -451,7 +451,7 @@ class BuildCodexContextTests(unittest.TestCase):
         self.assertEqual(again.get_project_git_authorization_revision(self.project["id"]), 1)
         self.assertEqual(again.get_project_codex_authorization_revision(self.project["id"]), 0)
         with again.connect() as con:
-            self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 6)
+            self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 9)
 
     def test_codex_data_never_enters_ai_prompts_user_memories_or_connected_context(self):
         self.authorize()

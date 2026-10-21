@@ -6,7 +6,7 @@ import os
 import re
 import sqlite3
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
@@ -238,6 +238,31 @@ CREATE TABLE IF NOT EXISTS connected_source_snapshots (
     captured_at TEXT NOT NULL,
     UNIQUE(source_id, evidence_hash)
 );
+CREATE TABLE IF NOT EXISTS connected_codex_checkpoints (
+    source_id TEXT NOT NULL REFERENCES connected_sources(id),
+    thread_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    version INTEGER NOT NULL,
+    byte_offset INTEGER NOT NULL,
+    line_number INTEGER NOT NULL,
+    file_identity TEXT NOT NULL,
+    anchor_hash TEXT NOT NULL,
+    header_hash TEXT NOT NULL,
+    checked_at TEXT NOT NULL,
+    isolation_version INTEGER NOT NULL DEFAULT 0,
+    segment_state_version INTEGER NOT NULL DEFAULT 0,
+    segment_id TEXT,
+    segment_header_line INTEGER,
+    segment_header_offset INTEGER,
+    segment_header_hash TEXT,
+    PRIMARY KEY(source_id,thread_id)
+);
+CREATE TABLE IF NOT EXISTS connected_codex_ingestion_status (
+    source_id TEXT PRIMARY KEY REFERENCES connected_sources(id),
+    revision INTEGER NOT NULL,
+    checked_at TEXT NOT NULL,
+    summary TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_connected_snapshots_source ON connected_source_snapshots(source_id, observed_at DESC);
 CREATE TABLE IF NOT EXISTS connected_context_items (
     id TEXT PRIMARY KEY,
@@ -358,6 +383,7 @@ class Database:
     def __init__(self, path):
         self.path = Path(path)
         self._git_write_connection = ContextVar("acc_git_write_connection", default=None)
+        self._codex_write_authorization = ContextVar("acc_codex_write_authorization", default=None)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as con:
             con.executescript(SCHEMA)
@@ -381,8 +407,17 @@ class Database:
             ):
                 if column not in git_connection_columns:
                     con.execute(f"ALTER TABLE connected_local_git_repositories ADD COLUMN {column} {definition}")
-            if con.execute("PRAGMA user_version").fetchone()[0] < 6:
-                con.execute("PRAGMA user_version=6")
+            checkpoint_columns = {row["name"] for row in con.execute("PRAGMA table_info(connected_codex_checkpoints)")}
+            if "isolation_version" not in checkpoint_columns:
+                con.execute("ALTER TABLE connected_codex_checkpoints ADD COLUMN isolation_version INTEGER NOT NULL DEFAULT 0")
+            for column, definition in (
+                ("segment_state_version", "INTEGER NOT NULL DEFAULT 0"), ("segment_id", "TEXT"),
+                ("segment_header_line", "INTEGER"), ("segment_header_offset", "INTEGER"), ("segment_header_hash", "TEXT"),
+            ):
+                if column not in checkpoint_columns:
+                    con.execute(f"ALTER TABLE connected_codex_checkpoints ADD COLUMN {column} {definition}")
+            if con.execute("PRAGMA user_version").fetchone()[0] < 9:
+                con.execute("PRAGMA user_version=9")
             columns = {row["name"] for row in con.execute("PRAGMA table_info(memories)")}
             if "evidence_type" not in columns:
                 con.execute("ALTER TABLE memories ADD COLUMN evidence_type TEXT NOT NULL DEFAULT 'unclassified'")
@@ -835,7 +870,7 @@ class Database:
                 raise KeyError("Confirmed BUILD project not found")
             return row[0]
 
-    def grant_project_codex_authorization(self, project_id, source_root, repository_path, expected_revision, *, authorized):
+    def grant_project_codex_authorization(self, project_id, source_root, repository_path, expected_revision, *, authorized, ingestion=False):
         """Compare-and-grant in one write transaction, after explicit consent.
 
         Roots are immutable. One Codex home may serve several distinct projects,
@@ -843,10 +878,11 @@ class Database:
         No source data is inspected here; only safe directory identities.
         """
         from .codex_activity_adapter import validate_connection_paths
-        if authorized is not True:
+        if authorized is not True or type(ingestion) is not bool:
             raise ValueError("Explicit Codex metadata authorization is required.")
         source_root, repository_path = validate_connection_paths(source_root, repository_path)
-        permissions = self._connected_permissions({"read_only": True, "scopes": ["codex_activity_metadata"]})
+        from .codex_activity_ingestion import SCOPES
+        permissions = self._connected_permissions({"read_only": True, "scopes": SCOPES if ingestion else ["codex_activity_metadata"]})
         stamp = now()
         with git_authorization_fence(self.path), self.connect() as con:
             con.execute("BEGIN IMMEDIATE")
@@ -896,6 +932,7 @@ class Database:
 
     @staticmethod
     def _check_codex_authorization(con, project_id, source_id, revision):
+        from .codex_activity_ingestion import metadata_permission
         row = con.execute(
             "SELECT b.codex_authorization_revision,s.kind,s.status,s.permissions FROM connected_local_codex_sources c "
             "JOIN build_projects b ON b.id=c.project_id JOIN connected_sources s ON s.id=c.source_id "
@@ -903,7 +940,7 @@ class Database:
             "WHERE c.project_id=? AND c.source_id=?", (project_id, source_id),
         ).fetchone()
         if (not row or type(revision) is not int or row[0] != revision or row[1:3] != ("codex", "active")
-                or json.loads(row[3]) != {"read_only": True, "scopes": ["codex_activity_metadata"]}):
+                or not metadata_permission(json.loads(row[3]))):
             raise PermissionError("Codex authorization changed.")
 
     def check_codex_authorization(self, project_id, source_id, revision):
@@ -911,6 +948,7 @@ class Database:
             self._check_codex_authorization(con, project_id, source_id, revision)
 
     def get_project_codex_connection(self, project_id):
+        from .codex_activity_ingestion import metadata_permission
         self.get_project_codex_authorization_revision(project_id)
         with self.connect() as con:
             row = con.execute(
@@ -925,9 +963,13 @@ class Database:
             result["permissions"] = json.loads(result["permissions"])
             # Never return discovery metadata after revoke or a new consent epoch.
             current = (result["source_status"] == "active" and result["source_kind"] == "codex"
-                       and result["permissions"] == {"read_only": True, "scopes": ["codex_activity_metadata"]}
+                       and metadata_permission(result["permissions"])
                        and result["last_discovery_revision"] == result["authorization_revision"])
             result["discovery_summary"] = json.loads(result["discovery_summary"]) if current and result["discovery_summary"] else None
+            ingestion = con.execute("SELECT * FROM connected_codex_ingestion_status WHERE source_id=? AND revision=?",
+                                    (result["source_id"], result["authorization_revision"])).fetchone()
+            result["ingestion"] = ({"checked_at": ingestion["checked_at"], "summary": json.loads(ingestion["summary"])}
+                                   if ingestion and result["source_status"] == "active" else None)
             return result
 
     def begin_project_codex_discovery(self, project_id, source_id, revision):
@@ -965,6 +1007,120 @@ class Database:
                 con.execute("UPDATE connected_sources SET last_verified_at=? WHERE id=?", (stamp, source_id))
             else:
                 con.execute("UPDATE connected_local_codex_sources SET discovery_status='failed',discovery_error_kind=? WHERE source_id=?", (error_kind, source_id))
+
+    @classmethod
+    def _check_codex_ingestion(cls, con, project_id, source_id, revision):
+        from .codex_activity_ingestion import SCOPES
+        cls._check_codex_authorization(con, project_id, source_id, revision)
+        permission = json.loads(con.execute("SELECT permissions FROM connected_sources WHERE id=?", (source_id,)).fetchone()[0])
+        if permission != {"read_only": True, "scopes": SCOPES}:
+            raise PermissionError("Activity ingestion is not authorized.")
+
+    def codex_ingestion_projects(self):
+        from .codex_activity_ingestion import SCOPES
+        with self.connect() as con:
+            rows = con.execute("SELECT c.project_id,s.permissions FROM connected_local_codex_sources c JOIN connected_sources s ON s.id=c.source_id JOIN connected_source_projects p ON p.source_id=c.source_id AND p.project_id=c.project_id WHERE s.status='active' AND s.kind='codex' ORDER BY c.project_id")
+            projects = []
+            for row in rows:
+                if json.loads(row[1]) == {"read_only": True, "scopes": SCOPES}:
+                    projects.append(row[0])
+                    if len(projects) == 20:
+                        break
+            return projects
+
+    def get_codex_checkpoint(self, project_id, source_id, revision, thread_id):
+        with self.connect() as con:
+            self._check_codex_ingestion(con, project_id, source_id, revision)
+            row = con.execute("SELECT * FROM connected_codex_checkpoints WHERE source_id=? AND thread_id=?", (source_id, thread_id)).fetchone()
+            return self._codex_checkpoint_data(row, revision)
+
+    @staticmethod
+    def _codex_checkpoint_data(row, revision):
+        from .codex_activity_ingestion import ISOLATION_VERSION
+        result = dict(row) if row else None
+        # Existing consent/isolation-epoch handling is unchanged. Adding segment
+        # metadata alone never rewinds a trusted isolation-v1 checkpoint.
+        if result and (result["revision"] != revision or result["isolation_version"] != ISOLATION_VERSION):
+            result.update(byte_offset=0, line_number=0, file_identity=None, anchor_hash=None, header_hash=None)
+        return result
+
+    def persist_codex_batch(self, project_id, source_id, revision, thread_id, checkpoint, batch):
+        """Evidence, extracted items and cursor commit together after atomic fencing.
+
+        Reuses existing Connected Context writers in the same transaction.
+        Never call the generic writers for a mapped Codex source directly.
+        """
+        from .codex_activity_ingestion import ISOLATION_VERSION, KINDS, MAX_LINES, MAX_TEXT, validate_activity_text, validate_segment_batch
+        if (not isinstance(thread_id, str) or str(uuid.UUID(thread_id)) != thread_id
+                or not isinstance(batch, dict) or len(batch.get("events", [])) > MAX_LINES):
+            raise ValueError("Invalid activity batch.")
+        for key in ("byte_offset", "line_number"):
+            if type(batch.get(key)) is not int or not 0 <= batch[key] <= 256 * 1024 * 1024:
+                raise ValueError("Invalid activity checkpoint.")
+        for key in ("file_identity", "anchor_hash", "header_hash"):
+            if not isinstance(batch.get(key), str) or not re.fullmatch(r"[0-9a-f]{64}", batch[key]):
+                raise ValueError("Invalid activity identity.")
+        if checkpoint and (batch["byte_offset"] < checkpoint["byte_offset"] or batch["line_number"] < checkpoint["line_number"]):
+            raise ValueError("Activity checkpoint cannot move backwards.")
+        previous_line = checkpoint["line_number"] if checkpoint else 0
+        for event in batch["events"]:
+            if (not isinstance(event, dict) or set(event) != {"kind", "text", "observed_at", "verification", "thread_id", "line_number", "segment_id", "segment_header_line", "segment_header_hash"}
+                    or event["kind"] not in KINDS or event["verification"] != "reported" or event["thread_id"] != thread_id
+                    or type(event["line_number"]) is not int or not previous_line < event["line_number"] <= batch["line_number"]
+                    or not isinstance(event["text"], str) or not 0 < len(event["text"]) <= MAX_TEXT):
+                raise ValueError("Invalid activity evidence.")
+            previous_line = event["line_number"]
+            validate_activity_text(event["text"])
+            self._connected_timestamp(event["observed_at"], "observed_at")
+        with git_authorization_fence(self.path), self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            self._check_codex_ingestion(con, project_id, source_id, revision)
+            repository = con.execute("SELECT repository_path FROM connected_local_codex_sources WHERE source_id=? AND project_id=?", (source_id, project_id)).fetchone()[0]
+            row = con.execute("SELECT * FROM connected_codex_checkpoints WHERE source_id=? AND thread_id=?", (source_id, thread_id)).fetchone()
+            version = row["version"] if row else 0
+            if version != (checkpoint["version"] if checkpoint else 0):
+                raise PermissionError("Activity checkpoint was superseded.")
+            stored_checkpoint = self._codex_checkpoint_data(row, revision)
+            if checkpoint != stored_checkpoint:
+                raise PermissionError("Activity checkpoint metadata changed.")
+            validate_segment_batch(batch, stored_checkpoint, thread_id, repository)
+            token = self._git_write_connection.set(con)
+            consent_token = self._codex_write_authorization.set((project_id, source_id, revision))
+            try:
+                for event in batch["events"]:
+                    evidence = {**event, "consent_revision": revision, "isolation_version": ISOLATION_VERSION, "trusted": False}
+                    snapshot = self.store_connected_snapshot(source_id, evidence, "codex_visible_activity",
+                                                            f"{thread_id}:{event['line_number']}", event["observed_at"])
+                    label = "User request" if event["kind"] == "user_request" else "Unverified Codex report"
+                    self.store_connected_context_item(
+                        source_id, project_id, "Codex activity", "intent" if event["kind"] == "user_request" else "implementation_report",
+                        "unknown", label + ": " + event["text"], 0.5, [snapshot["id"]], event["observed_at"], now(),
+                        {snapshot["id"]: f"line:{event['line_number']}"},
+                    )
+                con.execute("INSERT INTO connected_codex_checkpoints(source_id,thread_id,revision,version,byte_offset,line_number,file_identity,anchor_hash,header_hash,checked_at,isolation_version,segment_state_version,segment_id,segment_header_line,segment_header_offset,segment_header_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(source_id,thread_id) DO UPDATE SET revision=excluded.revision,version=excluded.version,byte_offset=excluded.byte_offset,line_number=excluded.line_number,file_identity=excluded.file_identity,anchor_hash=excluded.anchor_hash,header_hash=excluded.header_hash,checked_at=excluded.checked_at,isolation_version=excluded.isolation_version,segment_state_version=excluded.segment_state_version,segment_id=excluded.segment_id,segment_header_line=excluded.segment_header_line,segment_header_offset=excluded.segment_header_offset,segment_header_hash=excluded.segment_header_hash",
+                            (source_id, thread_id, revision, version + 1, batch["byte_offset"], batch["line_number"], batch["file_identity"], batch["anchor_hash"], batch["header_hash"], now(), ISOLATION_VERSION, 1, batch["segment_id"], batch["segment_header_line"], batch["segment_header_offset"], batch["segment_header_hash"]))
+            finally:
+                self._codex_write_authorization.reset(consent_token)
+                self._git_write_connection.reset(token)
+
+    def record_codex_ingestion_status(self, project_id, source_id, revision, summary):
+        from .codex_activity_ingestion import REASONS, MAX_FILES, MAX_LINES, validate_ingestion_diagnostics
+        if (not isinstance(summary, dict) or set(summary) not in (
+                    {"files", "events", "pending", "skipped"},
+                    {"files", "events", "pending", "skipped", "diagnostics"})
+                or type(summary["pending"]) is not bool or type(summary["files"]) is not int
+                or not 0 <= summary["files"] <= MAX_FILES or type(summary["events"]) is not int
+                or not 0 <= summary["events"] <= MAX_FILES * MAX_LINES
+                or not isinstance(summary["skipped"], dict) or set(summary["skipped"]) != REASONS
+                or any(type(v) is not int or not 0 <= v <= 100000 for v in summary["skipped"].values())):
+            raise ValueError("Invalid activity diagnostics.")
+        if "diagnostics" in summary:
+            validate_ingestion_diagnostics(summary["diagnostics"])
+        with git_authorization_fence(self.path), self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            self._check_codex_ingestion(con, project_id, source_id, revision)
+            con.execute("INSERT INTO connected_codex_ingestion_status VALUES(?,?,?,?) ON CONFLICT(source_id) DO UPDATE SET revision=excluded.revision,checked_at=excluded.checked_at,summary=excluded.summary",
+                        (source_id, revision, now(), json.dumps(summary, sort_keys=True)))
 
     def get_project_git_authorization_revision(self, project_id):
         with self.connect() as con:
@@ -1186,6 +1342,14 @@ class Database:
                 return None
             return self._connected_snapshot_data(snapshot)
 
+    def _require_scoped_codex_write(self, con, source_id):
+        row = con.execute("SELECT project_id FROM connected_local_codex_sources WHERE source_id=?", (source_id,)).fetchone()
+        if row:
+            authorization = self._codex_write_authorization.get()
+            if not authorization or authorization[:2] != (row[0], source_id):
+                raise PermissionError("Mapped Codex records require revision-fenced ingestion.")
+            self._check_codex_ingestion(con, *authorization)
+
     def store_connected_snapshot(self, source_id, evidence, record_type, external_record_id=None, observed_at=None):
         """Persist one source record verbatim as safe structured JSON, deduplicated by canonical evidence."""
         if not isinstance(record_type, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", record_type):
@@ -1200,6 +1364,7 @@ class Database:
         observed_at = self._connected_timestamp(observed_at, "observed_at")
         stamp = now()
         with self.connect() as con:
+            self._require_scoped_codex_write(con, source_id)
             source = con.execute("SELECT * FROM connected_sources WHERE id=?", (source_id,)).fetchone()
             if not source:
                 raise KeyError("Connected source not found")
@@ -1251,6 +1416,7 @@ class Database:
         last_verified_at = self._connected_timestamp(last_verified_at or observed_at, "last_verified_at")
         stamp = now()
         with self.connect() as con:
+            self._require_scoped_codex_write(con, source_id)
             source = con.execute("SELECT * FROM connected_sources WHERE id=?", (source_id,)).fetchone()
             if not source:
                 raise KeyError("Connected source not found")
@@ -1299,7 +1465,11 @@ class Database:
         """Return only context items and original evidence explicitly linked to one BUILD project."""
         if not isinstance(limit, int) or not 1 <= limit <= 100:
             raise ValueError("Connected context limit must be between 1 and 100.")
-        with self.connect() as con:
+        # A borrowed capture transaction already holds SQLite's write lock.
+        # Never acquire the process fence after that lock (Git capture predates
+        # the fence). Codex writes already entered fence -> SQL in that order.
+        fence = nullcontext() if self._git_write_connection.get() is not None else git_authorization_fence(self.path)
+        with fence, self.connect() as con:
             if not con.execute("SELECT 1 FROM build_projects WHERE id=?", (project_id,)).fetchone():
                 raise KeyError("Project not found")
             where, parameters = "i.project_id=?", [project_id]
@@ -1309,12 +1479,21 @@ class Database:
             rows = con.execute(
                 "SELECT i.*,s.source_key,s.kind AS source_kind,s.label AS source_label,s.status AS source_status "
                 "FROM connected_context_items i JOIN connected_sources s ON s.id=i.source_id "
-                f"WHERE {where} ORDER BY i.last_verified_at DESC,i.observed_at DESC,i.created_at DESC LIMIT ?",
-                (*parameters, limit),
-            ).fetchall()
+                f"WHERE {where} ORDER BY i.last_verified_at DESC,i.observed_at DESC,i.created_at DESC",
+                parameters,
+            )  # Stream until the limit of eligible items; rejected rows cost no slot.
             items = []
             for row in rows:
                 item = dict(row)
+                codex_revision = None
+                if item["source_kind"] == "codex":
+                    scoped = con.execute("SELECT b.codex_authorization_revision,s.permissions FROM connected_local_codex_sources c JOIN build_projects b ON b.id=c.project_id JOIN connected_sources s ON s.id=c.source_id WHERE c.project_id=? AND c.source_id=?",
+                                         (project_id, item["source_id"])).fetchone()
+                    if scoped:
+                        from .codex_activity_ingestion import SCOPES
+                        if item["source_status"] != "active" or json.loads(scoped[1]) != {"read_only": True, "scopes": SCOPES}:
+                            continue
+                        codex_revision = scoped[0]
                 item["permissions"] = json.loads(item["permissions"])
                 try:
                     for field in ("topic", "statement", "source_key", "source_label"):
@@ -1339,6 +1518,13 @@ class Database:
                 for evidence in evidence_rows:
                     evidence_data = dict(evidence)
                     evidence_data["evidence"] = json.loads(evidence_data["evidence"])
+                    if codex_revision is not None:
+                        from .codex_activity_ingestion import ISOLATION_VERSION
+                        if (not isinstance(evidence_data["evidence"], dict)
+                                or evidence_data["evidence"].get("consent_revision") != codex_revision
+                                or evidence_data["evidence"].get("isolation_version") != ISOLATION_VERSION):
+                            unsafe_evidence = True
+                            break
                     try:
                         self._safe_connected_evidence(evidence_data["evidence"])
                         for field in ("record_type", "locator"):
@@ -1352,6 +1538,8 @@ class Database:
                 if unsafe_evidence:
                     continue
                 items.append(item)
+                if len(items) == limit:
+                    break
             return items
 
     def get_conversation(self, conversation_id):

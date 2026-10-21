@@ -4,6 +4,7 @@ import argparse
 import json
 import mimetypes
 import re
+import threading
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
@@ -12,8 +13,9 @@ from src.config import DB_PATH, MODEL, PORT, ROOT, ai_enabled
 from src.db import Database
 from src.posts import WritingStore, exact_fields, strict_json
 from src.build_codex_context import (
-    authorize_project_codex, discover_project_codex, project_codex_connection, revoke_project_codex,
+    authorize_project_codex, authorize_project_codex_activity, discover_project_codex, project_codex_connection, revoke_project_codex,
 )
+from src.codex_activity_ingestion import catch_up_codex, ingest_project_codex, refresh_codex_activity
 from src.git_response_guard import git_authorization_fence
 from src.build_git_context import (
     authorize_project_repository, open_build_project, project_git_connection,
@@ -165,6 +167,7 @@ def make_handler(db):
                     return self.respond(200, db.list_build_projects())
                 if re.fullmatch(r"/api/build/projects/[A-Za-z0-9_-]+", path):
                     project_id = path.rsplit("/", 1)[1]
+                    refresh_codex_activity(db, project_id)
                     return self.respond_codex(project_id, open_build_project(db, project_id))
                 if re.fullmatch(r"/api/learn/[A-Za-z0-9_-]+", path):
                     return self.respond(200, db.get_learn_run(path.rsplit("/", 1)[1]))
@@ -234,9 +237,18 @@ def make_handler(db):
                 if self.command == "POST" and path == "/api/build/projects":
                     conversation_id, name, description = validate_build_project_confirmation(data)
                     return self.respond(201, db.create_build_project_from_exploration(conversation_id, name, description))
-                codex = re.fullmatch(r"/api/build/projects/([A-Za-z0-9_-]+)/codex(?:/(revoke|discover))?", path)
+                codex = re.fullmatch(r"/api/build/projects/([A-Za-z0-9_-]+)/codex(?:/(revoke|discover|authorize-ingestion|ingest))?", path)
                 if self.command == "POST" and codex:
-                    if codex[2]:
+                    if codex[2] == "authorize-ingestion":
+                        if set(data) != {"authorized"}:
+                            raise ValueError("Provide explicit activity consent.")
+                        result = authorize_project_codex_activity(db, codex[1], data["authorized"])
+                    elif codex[2] == "ingest":
+                        if data:
+                            raise ValueError("Activity ingestion does not accept request fields.")
+                        ingest_project_codex(db, codex[1])
+                        result = {"codex_connection": project_codex_connection(db, codex[1])}
+                    elif codex[2]:
                         if data:
                             raise ValueError("Codex actions do not accept request fields.")
                         result = revoke_project_codex(db, codex[1]) if codex[2] == "revoke" else discover_project_codex(db, codex[1])
@@ -335,6 +347,7 @@ def main():
     args = parser.parse_args()
     db = Database(args.db)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(db))
+    threading.Thread(target=catch_up_codex, args=(db,), daemon=True, name="codex-startup-catch-up").start()
     print(f"Action Creates Clarity: http://127.0.0.1:{args.port}", flush=True)
     print(f"Mode: {'AI' if ai_enabled() else 'offline preview'} | Database: {db.path.resolve()}", flush=True)
     try:

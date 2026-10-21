@@ -25,8 +25,13 @@ function fixture(connection = {}, request = async () => ({})) {
         this.nodes["[data-codex-consent]"].checked = /data-codex-consent type="checkbox" checked/.test(value);
         this.nodes["[data-codex-submit]"].disabled = /data-codex-submit disabled/.test(value);
       }
-      for (const action of ["discover", "revoke"]) {
+      for (const action of ["discover", "revoke", "ingest", "authorize-ingestion"]) {
         if (value.includes(`data-codex-action="${action}"`)) this.nodes[`[data-codex-action="${action}"]`] = element();
+      }
+      if (value.includes("data-codex-activity-consent")) {
+        this.nodes["[data-codex-activity-consent]"] = element();
+        this.nodes["[data-codex-activity-consent]"].checked = /data-codex-activity-consent type="checkbox" checked/.test(value);
+        this.nodes['[data-codex-action="authorize-ingestion"]'].disabled = /data-codex-action="authorize-ingestion" disabled/.test(value);
       }
       page.scrollY = 0;
     },
@@ -126,4 +131,41 @@ test("untrusted paths and notices are escaped; the panel is confirmed-project-on
   const app = fs.readFileSync(path.join(__dirname, "../src/static/app.js"), "utf8");
   assert.match(app, /if \(!isBuildExploration && isBuildConversation && project\?\.id\)/);
   assert.match(app, /ACCBuildCodex\?\.mount/);
+});
+
+
+test("visible activity needs separate consent; authorization never starts ingestion", async () => {
+  const calls = [];
+  const f = fixture({ authorized: true, status: "never", ingestion_authorized: false }, async (...args) => {
+    calls.push(args);
+    return { codex_connection: { authorized: true, status: "never", ingestion_authorized: true } };
+  });
+  assert.equal(calls.length, 0);
+  assert.equal(f.host.querySelector('[data-codex-action="authorize-ingestion"]').disabled, true);
+  await f.host.querySelector('[data-codex-action="authorize-ingestion"]').dispatch("click");
+  assert.equal(calls.length, 0);
+  const checkbox = f.host.querySelector("[data-codex-activity-consent]");
+  checkbox.checked = true;
+  checkbox.dispatch("change");
+  await f.host.querySelector('[data-codex-action="authorize-ingestion"]').dispatch("click");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], "/api/build/projects/project%2Fone/codex/authorize-ingestion");
+  assert.deepEqual(JSON.parse(calls[0][1].body), { authorized: true });
+  assert.equal(f.controller.getConnection().ingestion_authorized, true);
+  assert.equal(f.page.scrollY, 700);
+  assert.equal(f.transcript.draft, "Synthetic unsent thought");
+});
+
+test("ingestion uses only the scoped endpoint and shows counts without source content", async () => {
+  const calls = [];
+  const state = { authorized: true, status: "never", ingestion_authorized: true };
+  const f = fixture(state, async (...args) => {
+    calls.push(args);
+    return { codex_connection: { ...state, ingestion: { checked_at: "2026-10-14T10:00:00Z", summary: { events: 3, pending: true } } } };
+  });
+  await f.host.querySelector('[data-codex-action="ingest"]').dispatch("click");
+  assert.equal(calls[0][0], "/api/build/projects/project%2Fone/codex/ingest");
+  assert.match(f.host.html, /3 records retained/);
+  assert.match(f.host.html, /More activity may remain/);
+  assert.equal(f.page.scrollY, 700);
 });

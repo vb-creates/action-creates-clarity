@@ -1,8 +1,10 @@
-"""Replaceable, metadata-only discovery. No journal bodies or recorded commands.
+"""Replaceable, metadata-only discovery with an internal authorized visitor.
 
 The undocumented state_5 index is read immutable/read-only (never its WAL).
 Journal access is limited to stat and ONE final framing byte, not JSON parsing.
 This identifies candidate files, not verified tasks or implementation evidence.
+Only the separately consented Phase 4B reader supplies a journal visitor;
+ordinary structural discovery still reads no journal bodies.
 """
 
 import os
@@ -119,19 +121,33 @@ def validate_connection_paths(source_root, repository_path):
 
 
 class LocalCodexMetadataAdapter:
-    def discover(self, source_root, repository_path, check_authorization):
+    def discover(self, source_root, repository_path, check_authorization, *, journal_visitor=None,
+                 stage_callback=None, rejection_callback=None):
         deadline = time.monotonic() + DISCOVERY_SECONDS
+        authorization_error = None
+
+        def stage(name, identifier=None):
+            if stage_callback is not None:
+                stage_callback(name, identifier)
 
         def guard():
-            check_authorization()
+            nonlocal authorization_error
+            try:
+                check_authorization()
+            except Exception as error:
+                authorization_error = error
+                raise
             if time.monotonic() >= deadline:
                 raise CodexDiscoveryError("discovery_timeout")
 
+        stage("source_validation")
         guard()
+        journals = []
         source, repository = safe_directory(source_root), safe_directory(repository_path)
         source_identity = _identity(_safe_stat(source, directory=True))
         index = source / "state_5.sqlite"
         try:
+            stage("index_access")
             before = _safe_stat(index)
             if before.st_size > MAX_INDEX_BYTES:
                 raise CodexDiscoveryError("oversized_index")
@@ -141,6 +157,13 @@ class LocalCodexMetadataAdapter:
             may_lag = wal.exists()
             summary = {"matched_records": 0, "available_files": 0, "skipped": {key: 0 for key in sorted(SKIP_REASONS)},
                        "bounded": False, "index_may_lag": may_lag, "adapter_version": 1}
+
+            def rejected(category, identifier, error):
+                category = category if category in SKIP_REASONS else "invalid_metadata"
+                summary["skipped"][category] += 1
+                if rejection_callback is not None:
+                    rejection_callback(category, identifier, error)
+
             with closing(sqlite3.connect(index.as_uri() + "?mode=ro&immutable=1", uri=True, timeout=1)) as connection:
                 connection.execute("PRAGMA query_only=ON")
                 connection.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 16384)
@@ -170,12 +193,14 @@ class LocalCodexMetadataAdapter:
                         return sqlite3.SQLITE_OK
                     return sqlite3.SQLITE_DENY
                 connection.set_authorizer(allow_metadata)
+                stage("index_query")
                 rows = connection.execute(
                     "SELECT id,rollout_path,created_at,updated_at FROM threads "
                     "WHERE acc_repo_match(cwd)=1 ORDER BY updated_at DESC LIMIT ?", (MAX_RECORDS + 1,),
                 ).fetchall()
                 summary["bounded"] = len(rows) > MAX_RECORDS
                 for record_id, journal_path, created, updated in rows[:MAX_RECORDS]:
+                    stage("journal_metadata", record_id)
                     guard()
                     summary["matched_records"] += 1
                     try:
@@ -217,25 +242,46 @@ class LocalCodexMetadataAdapter:
                         if (_identity(first) != _identity(after) or _identity(last) != _identity(first)
                                 or (first.st_size, first.st_mtime_ns) != (after.st_size, after.st_mtime_ns)
                                 or (last.st_size, last.st_mtime_ns) != (first.st_size, first.st_mtime_ns)
-                                or not complete_frame):
+                                or (not complete_frame and journal_visitor is None)):
                             raise CodexDiscoveryError("partial_write")
                         summary["available_files"] += 1
-                    except FileNotFoundError:
-                        summary["skipped"]["missing_file"] += 1
-                    except (ValueError, TypeError, AttributeError):
-                        summary["skipped"]["invalid_metadata"] += 1
-                    except OSError:
-                        summary["skipped"]["unsafe_path"] += 1
+                        journals.append((journal, record_id))
+                    except FileNotFoundError as error:
+                        rejected("missing_file", record_id, error)
+                    except (ValueError, TypeError, AttributeError) as error:
+                        rejected("invalid_metadata", record_id, error)
+                    except OSError as error:
+                        rejected("unsafe_path", record_id, error)
                     except CodexDiscoveryError as error:
-                        summary["skipped"][error.category] += 1
+                        rejected(error.category, record_id, error)
+            stage("index_access")
             guard()
             after_index = _safe_stat(index)
             if (_identity(before) != _identity(after_index)
                     or (before.st_size, before.st_mtime_ns) != (after_index.st_size, after_index.st_mtime_ns)
                     or source_identity != _identity(_safe_stat(safe_directory(str(source)), directory=True))):
                 raise CodexDiscoveryError("partial_index")
-            return summary
         except CodexDiscoveryError:
             raise
-        except (OSError, sqlite3.Error):
+        except TimeoutError:
+            raise
+        except PermissionError as error:
+            # Preserve an authorization failure rather than hiding it as an
+            # index error; filesystem permission errors remain sanitized.
+            if error is authorization_error:
+                raise
+            check_authorization()
             raise CodexDiscoveryError("index_unavailable") from None
+        except (OSError, sqlite3.Error) as error:
+            if error is authorization_error:
+                raise
+            raise CodexDiscoveryError("index_unavailable") from None
+        # Dispatch and ACC database work are not index operations. Exceptions
+        # must retain their original type/category for the caller's diagnostics.
+        # The index/root identity checks above still precede all journal reads.
+        if journal_visitor is not None:
+            for journal, record_id in reversed(journals):
+                stage("journal_dispatch", record_id)
+                guard()
+                journal_visitor(journal, record_id)
+        return summary
