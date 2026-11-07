@@ -1,0 +1,590 @@
+import fs from "node:fs";
+import path from "node:path";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import {
+  addDays,
+  isPersonStatus,
+  localISODate,
+  normalizeHandle,
+  parseKeywords,
+  profileUrlFor,
+  suggestIdea,
+} from "./text";
+import type { Conversation, Interaction, Person, PersonStatus, PostIdea, Profile, RankedPost } from "./types";
+
+export type DB = DatabaseSync;
+
+type SqlRow = Record<string, SQLInputValue | bigint | undefined>;
+
+const globalForDb = globalThis as unknown as { accDb?: DB; accDbPath?: string };
+
+export function getDb(): DB {
+  const file = process.env.ACC_DB_PATH?.trim() || path.join(process.cwd(), "data", "acc.sqlite");
+  if (globalForDb.accDb && globalForDb.accDbPath === file) return globalForDb.accDb;
+  if (globalForDb.accDb) globalForDb.accDb.close();
+  globalForDb.accDb = openDatabase(file);
+  globalForDb.accDbPath = file;
+  return globalForDb.accDb;
+}
+
+export function openDatabase(file: string): DB {
+  if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true });
+  const db = new DatabaseSync(file);
+  db.exec("PRAGMA foreign_keys = ON");
+  db.exec("PRAGMA busy_timeout = 3000");
+  if (file !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
+  migrate(db);
+  return db;
+}
+
+function migrate(db: DB): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS profile (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      who_help TEXT NOT NULL DEFAULT '',
+      problem TEXT NOT NULL DEFAULT '',
+      keywords TEXT NOT NULL DEFAULT '',
+      voice TEXT NOT NULL DEFAULT '',
+      examples TEXT NOT NULL DEFAULT '',
+      updated_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS conversations (
+      id INTEGER PRIMARY KEY,
+      source TEXT NOT NULL,
+      external_id TEXT NOT NULL UNIQUE,
+      author_name TEXT NOT NULL,
+      author_handle TEXT NOT NULL,
+      text TEXT NOT NULL,
+      url TEXT NOT NULL,
+      why TEXT NOT NULL DEFAULT '',
+      score REAL NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'new',
+      reply_text TEXT,
+      reply_options TEXT,
+      discovered_at TEXT NOT NULL,
+      replied_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS people (
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL,
+      handle TEXT NOT NULL UNIQUE,
+      profile_url TEXT NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      tags TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'new',
+      next_follow_up TEXT,
+      dm_draft TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS interactions (
+      id INTEGER PRIMARY KEY,
+      person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+      conversation_id INTEGER REFERENCES conversations(id),
+      kind TEXT NOT NULL,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS post_ideas (
+      id INTEGER PRIMARY KEY,
+      conversation_id INTEGER UNIQUE REFERENCES conversations(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      draft TEXT,
+      status TEXT NOT NULL DEFAULT 'idea',
+      published_url TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_conversations_status ON conversations(status, score DESC);
+    CREATE INDEX IF NOT EXISTS idx_people_follow ON people(next_follow_up);
+    CREATE INDEX IF NOT EXISTS idx_interactions_person ON interactions(person_id, created_at DESC);
+  `);
+}
+
+export function transaction<T>(db: DB, fn: () => T): T {
+  db.exec("BEGIN");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    try {
+      db.exec("ROLLBACK");
+    } catch {
+      // The original error is the one that matters.
+    }
+    throw error;
+  }
+}
+
+export function getProfile(db: DB): Profile {
+  const row = one(db, "SELECT * FROM profile WHERE id = 1");
+  if (!row) {
+    return { whoHelp: "", problem: "", keywords: [], voice: "", examples: "", updatedAt: null };
+  }
+  return {
+    whoHelp: text(row.who_help),
+    problem: text(row.problem),
+    keywords: text(row.keywords).split("\n").filter(Boolean),
+    voice: text(row.voice),
+    examples: text(row.examples),
+    updatedAt: text(row.updated_at) || null,
+  };
+}
+
+export function saveProfile(
+  db: DB,
+  input: { whoHelp: string; problem: string; keywords: string; voice: string; examples: string },
+  now = new Date(),
+): Profile {
+  const whoHelp = limit(input.whoHelp, 1000, "Who you help");
+  const problem = limit(input.problem, 1000, "The problem");
+  const voice = limit(input.voice, 2000, "Voice");
+  const examples = limit(input.examples, 5000, "Example posts");
+  const keywordsRaw = limit(input.keywords, 500, "Keywords");
+  const keywords = parseKeywords(keywordsRaw).join("\n");
+  const stamp = now.toISOString();
+  run(
+    db,
+    `INSERT INTO profile (id, who_help, problem, keywords, voice, examples, updated_at)
+     VALUES (1, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       who_help = excluded.who_help,
+       problem = excluded.problem,
+       keywords = excluded.keywords,
+       voice = excluded.voice,
+       examples = excluded.examples,
+       updated_at = excluded.updated_at`,
+    [whoHelp, problem, keywords, voice, examples, stamp],
+  );
+  return getProfile(db);
+}
+
+export function listConversations(db: DB, status?: "new" | "replied"): Conversation[] {
+  const sql = status
+    ? "SELECT * FROM conversations WHERE status = ? ORDER BY score DESC, discovered_at DESC"
+    : "SELECT * FROM conversations WHERE status != 'dismissed' ORDER BY discovered_at DESC";
+  return rows(db, sql, status ? [status] : []).map(conversationFrom);
+}
+
+export function getConversation(db: DB, id: number): Conversation | null {
+  const row = one(db, "SELECT * FROM conversations WHERE id = ?", [id]);
+  return row ? conversationFrom(row) : null;
+}
+
+export function saveDiscovered(db: DB, posts: RankedPost[], source: "x" | "manual", now = new Date()): Conversation[] {
+  const saved: Conversation[] = [];
+  transaction(db, () => {
+    for (const post of posts) {
+      const conversation = insertConversation(db, post, source, now);
+      if (conversation) saved.push(conversation);
+    }
+  });
+  return saved;
+}
+
+function insertConversation(db: DB, post: RankedPost, source: "x" | "manual", now: Date): Conversation | null {
+  const stamp = now.toISOString();
+  try {
+    const info = run(
+      db,
+      `INSERT INTO conversations (
+        source, external_id, author_name, author_handle, text, url, why, score, status, discovered_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)`,
+      [
+        source,
+        post.externalId,
+        post.authorName.slice(0, 80),
+        post.authorHandle,
+        post.text,
+        post.url,
+        post.why,
+        post.score,
+        stamp,
+      ],
+    );
+    run(db, "INSERT INTO post_ideas (conversation_id, title, status, created_at) VALUES (?, ?, 'idea', ?)", [
+      info.lastInsertRowid,
+      suggestIdea(post),
+      stamp,
+    ]);
+    return getConversation(db, info.lastInsertRowid);
+  } catch (error) {
+    if (isUnique(error)) return null;
+    throw error;
+  }
+}
+
+export function setReplyOptions(db: DB, conversationId: number, replies: string[]): void {
+  run(db, "UPDATE conversations SET reply_options = ? WHERE id = ?", [JSON.stringify(replies), conversationId]);
+}
+
+export function commitReply(db: DB, conversationId: number, replyText: string, now = new Date()): Person {
+  const text = replyText.trim();
+  if (!text) throw new Error("Write a reply before marking it sent.");
+  if (text.length > 2000) throw new Error("Keep the reply under 2000 characters.");
+  const conversation = getConversation(db, conversationId);
+  if (!conversation) throw new Error("Conversation not found.");
+  if (conversation.status === "replied") throw new Error("This conversation is already marked replied.");
+
+  const today = localISODate(now);
+  const followUp = addDays(today, 3);
+  const stamp = now.toISOString();
+  let personId = 0;
+
+  transaction(db, () => {
+    run(db, "UPDATE conversations SET status = 'replied', reply_text = ?, replied_at = ? WHERE id = ?", [
+      text,
+      stamp,
+      conversationId,
+    ]);
+    const existing = getPersonByHandle(db, conversation.authorHandle);
+    if (!existing) {
+      const info = run(
+        db,
+        `INSERT INTO people (
+          name, handle, profile_url, notes, tags, status, next_follow_up, created_at, updated_at
+        ) VALUES (?, ?, ?, '', '', 'talking', ?, ?, ?)`,
+        [
+          conversation.authorName || conversation.authorHandle,
+          conversation.authorHandle,
+          profileUrlFor(conversation.authorHandle),
+          followUp,
+          stamp,
+          stamp,
+        ],
+      );
+      personId = info.lastInsertRowid;
+    } else {
+      const status: PersonStatus = existing.status === "new" ? "talking" : existing.status;
+      const nextFollowUp = existing.nextFollowUp ?? followUp;
+      run(db, "UPDATE people SET status = ?, next_follow_up = ?, updated_at = ? WHERE id = ?", [
+        status,
+        nextFollowUp,
+        stamp,
+        existing.id,
+      ]);
+      personId = existing.id;
+    }
+    run(
+      db,
+      "INSERT INTO interactions (person_id, conversation_id, kind, body, created_at) VALUES (?, ?, 'reply', ?, ?)",
+      [personId, conversationId, text, stamp],
+    );
+  });
+
+  const person = getPerson(db, personId);
+  if (!person) throw new Error("Person could not be saved.");
+  return person;
+}
+
+export function dismissConversation(db: DB, id: number): void {
+  const conversation = getConversation(db, id);
+  if (!conversation) throw new Error("Conversation not found.");
+  transaction(db, () => {
+    run(db, "UPDATE conversations SET status = 'dismissed' WHERE id = ?", [id]);
+    run(db, "DELETE FROM post_ideas WHERE conversation_id = ? AND status != 'published'", [id]);
+  });
+}
+
+export function listPeople(db: DB, filter?: { status?: PersonStatus; dueBy?: string }): Person[] {
+  const where: string[] = [];
+  const params: SQLInputValue[] = [];
+  if (filter?.status) {
+    where.push("p.status = ?");
+    params.push(filter.status);
+  }
+  if (filter?.dueBy) {
+    where.push("p.next_follow_up IS NOT NULL AND p.next_follow_up <= ?");
+    params.push(filter.dueBy);
+  }
+  const sql = `
+    SELECT p.*, (
+      SELECT body FROM interactions i WHERE i.person_id = p.id ORDER BY i.created_at DESC, i.id DESC LIMIT 1
+    ) AS last_body
+    FROM people p
+    ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+    ORDER BY CASE WHEN p.next_follow_up IS NULL THEN 1 ELSE 0 END, p.next_follow_up ASC, p.updated_at DESC
+  `;
+  return rows(db, sql, params).map(personFrom);
+}
+
+export function getPerson(db: DB, id: number): Person | null {
+  const row = one(
+    db,
+    `SELECT p.*, (
+      SELECT body FROM interactions i WHERE i.person_id = p.id ORDER BY i.created_at DESC, i.id DESC LIMIT 1
+    ) AS last_body
+    FROM people p WHERE p.id = ?`,
+    [id],
+  );
+  return row ? personFrom(row) : null;
+}
+
+export function getPersonByHandle(db: DB, handle: string): Person | null {
+  const row = one(
+    db,
+    `SELECT p.*, (
+      SELECT body FROM interactions i WHERE i.person_id = p.id ORDER BY i.created_at DESC, i.id DESC LIMIT 1
+    ) AS last_body
+    FROM people p WHERE p.handle = ?`,
+    [handle.toLowerCase()],
+  );
+  return row ? personFrom(row) : null;
+}
+
+export function createPerson(db: DB, input: { name: string; handle: string }, now = new Date()): Person {
+  const handle = normalizeHandle(input.handle);
+  const name = limit(input.name || handle, 80, "Name") || handle;
+  const stamp = now.toISOString();
+  try {
+    const info = run(
+      db,
+      `INSERT INTO people (name, handle, profile_url, notes, tags, status, created_at, updated_at)
+       VALUES (?, ?, ?, '', '', 'new', ?, ?)`,
+      [name, handle, profileUrlFor(handle), stamp, stamp],
+    );
+    return getPerson(db, info.lastInsertRowid)!;
+  } catch (error) {
+    if (isUnique(error)) throw new Error(`You already have @${handle} in People.`);
+    throw error;
+  }
+}
+
+export function updatePerson(
+  db: DB,
+  id: number,
+  input: {
+    name: string;
+    handle: string;
+    notes: string;
+    tags: string[];
+    status: PersonStatus;
+    nextFollowUp: string | null;
+  },
+  now = new Date(),
+): Person {
+  const current = getPerson(db, id);
+  if (!current) throw new Error("Person not found.");
+  const handle = normalizeHandle(input.handle);
+  const name = limit(input.name, 80, "Name") || handle;
+  const notes = limit(input.notes, 5000, "Notes");
+  if (!isPersonStatus(input.status)) throw new Error("Pick a status from the list.");
+  try {
+    run(
+      db,
+      `UPDATE people
+       SET name = ?, handle = ?, profile_url = ?, notes = ?, tags = ?, status = ?, next_follow_up = ?, updated_at = ?
+       WHERE id = ?`,
+      [
+        name,
+        handle,
+        profileUrlFor(handle),
+        notes,
+        input.tags.join("\n"),
+        input.status,
+        input.nextFollowUp,
+        now.toISOString(),
+        id,
+      ],
+    );
+  } catch (error) {
+    if (isUnique(error)) throw new Error(`You already have @${handle} in People.`);
+    throw error;
+  }
+  return getPerson(db, id)!;
+}
+
+export function listInteractions(db: DB, personId: number): Interaction[] {
+  return rows(
+    db,
+    "SELECT * FROM interactions WHERE person_id = ? ORDER BY created_at DESC, id DESC",
+    [personId],
+  ).map(interactionFrom);
+}
+
+export function addInteraction(
+  db: DB,
+  input: { personId: number; kind: "dm" | "note"; body: string; followUp?: string | null; dmDraft?: string | null },
+  now = new Date(),
+): void {
+  const body = input.body.trim();
+  if (!body) throw new Error(input.kind === "dm" ? "Write the DM before logging it." : "Write a note first.");
+  if (body.length > 2000) throw new Error("Keep that under 2000 characters.");
+  const person = getPerson(db, input.personId);
+  if (!person) throw new Error("Person not found.");
+  const stamp = now.toISOString();
+  transaction(db, () => {
+    run(db, "INSERT INTO interactions (person_id, conversation_id, kind, body, created_at) VALUES (?, NULL, ?, ?, ?)", [
+      input.personId,
+      input.kind,
+      body,
+      stamp,
+    ]);
+    if (input.kind === "dm") {
+      run(db, "UPDATE people SET dm_draft = ?, next_follow_up = ?, updated_at = ? WHERE id = ?", [
+        input.dmDraft ?? body,
+        input.followUp ?? null,
+        stamp,
+        input.personId,
+      ]);
+    } else {
+      run(db, "UPDATE people SET updated_at = ? WHERE id = ?", [stamp, input.personId]);
+    }
+  });
+}
+
+export function saveDmDraft(db: DB, personId: number, draft: string): void {
+  if (!getPerson(db, personId)) throw new Error("Person not found.");
+  run(db, "UPDATE people SET dm_draft = ?, updated_at = ? WHERE id = ?", [draft, new Date().toISOString(), personId]);
+}
+
+export function listOpenIdeas(db: DB): PostIdea[] {
+  return rows(
+    db,
+    `SELECT i.*, c.author_handle, c.url AS conversation_url
+     FROM post_ideas i
+     LEFT JOIN conversations c ON c.id = i.conversation_id
+     WHERE i.status != 'published'
+     ORDER BY i.created_at DESC`,
+  ).map(ideaFrom);
+}
+
+export function getIdea(db: DB, id: number): PostIdea | null {
+  const row = one(
+    db,
+    `SELECT i.*, c.author_handle, c.url AS conversation_url
+     FROM post_ideas i
+     LEFT JOIN conversations c ON c.id = i.conversation_id
+     WHERE i.id = ?`,
+    [id],
+  );
+  return row ? ideaFrom(row) : null;
+}
+
+export function saveIdeaDraft(db: DB, id: number, draft: string): PostIdea {
+  const idea = getIdea(db, id);
+  if (!idea) throw new Error("Post idea not found.");
+  const text = draft.trim();
+  if (!text) throw new Error("Write something before saving the draft.");
+  if (text.length > 2000) throw new Error("Keep the post under 2000 characters.");
+  run(db, "UPDATE post_ideas SET draft = ?, status = 'drafted' WHERE id = ?", [text, id]);
+  return getIdea(db, id)!;
+}
+
+export function publishIdea(db: DB, id: number, draft: string, url: string): void {
+  const idea = getIdea(db, id);
+  if (!idea) throw new Error("Post idea not found.");
+  const text = draft.trim();
+  if (!text) throw new Error("Write the post before marking it published.");
+  if (text.length > 2000) throw new Error("Keep the post under 2000 characters.");
+  run(db, "UPDATE post_ideas SET draft = ?, status = 'published', published_url = ? WHERE id = ?", [text, url, id]);
+}
+
+function conversationFrom(row: SqlRow): Conversation {
+  const status = text(row.status);
+  return {
+    id: Number(row.id),
+    source: row.source === "x" ? "x" : "manual",
+    externalId: text(row.external_id),
+    authorName: text(row.author_name),
+    authorHandle: text(row.author_handle),
+    text: text(row.text),
+    url: text(row.url),
+    why: text(row.why),
+    score: Number(row.score || 0),
+    status: status === "replied" || status === "dismissed" ? status : "new",
+    replyText: text(row.reply_text) || null,
+    replyOptions: parseOptions(row.reply_options),
+    discoveredAt: text(row.discovered_at),
+    repliedAt: text(row.replied_at) || null,
+  };
+}
+
+function personFrom(row: SqlRow): Person {
+  const status = text(row.status);
+  return {
+    id: Number(row.id),
+    name: text(row.name),
+    handle: text(row.handle),
+    profileUrl: text(row.profile_url),
+    notes: text(row.notes),
+    tags: text(row.tags).split("\n").filter(Boolean),
+    status: isPersonStatus(status) ? status : "new",
+    nextFollowUp: text(row.next_follow_up) || null,
+    dmDraft: text(row.dm_draft) || null,
+    createdAt: text(row.created_at),
+    updatedAt: text(row.updated_at),
+    lastInteraction: text(row.last_body) || null,
+  };
+}
+
+function interactionFrom(row: SqlRow): Interaction {
+  const kind = text(row.kind);
+  return {
+    id: Number(row.id),
+    personId: Number(row.person_id),
+    conversationId: row.conversation_id == null ? null : Number(row.conversation_id),
+    kind: kind === "dm" || kind === "note" ? kind : "reply",
+    body: text(row.body),
+    createdAt: text(row.created_at),
+  };
+}
+
+function ideaFrom(row: SqlRow): PostIdea {
+  const status = text(row.status);
+  return {
+    id: Number(row.id),
+    conversationId: row.conversation_id == null ? null : Number(row.conversation_id),
+    title: text(row.title),
+    draft: text(row.draft) || null,
+    status: status === "drafted" || status === "published" ? status : "idea",
+    publishedUrl: text(row.published_url) || null,
+    createdAt: text(row.created_at),
+    authorHandle: text(row.author_handle) || null,
+    conversationUrl: text(row.conversation_url) || null,
+  };
+}
+
+function parseOptions(value: SQLInputValue | bigint | undefined): string[] {
+  if (typeof value !== "string" || !value) return [];
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((item) => String(item).trim()).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+function rows(db: DB, sql: string, params: SQLInputValue[] = []): SqlRow[] {
+  return db.prepare(sql).all(...params) as SqlRow[];
+}
+
+function one(db: DB, sql: string, params: SQLInputValue[] = []): SqlRow | undefined {
+  return db.prepare(sql).get(...params) as SqlRow | undefined;
+}
+
+function run(db: DB, sql: string, params: SQLInputValue[] = []): { lastInsertRowid: number } {
+  const info = db.prepare(sql).run(...params);
+  return { lastInsertRowid: Number(info.lastInsertRowid) };
+}
+
+function text(value: SQLInputValue | bigint | undefined): string {
+  if (value == null) return "";
+  return String(value);
+}
+
+function limit(value: string, max: number, label: string): string {
+  const trimmed = value.trim();
+  if (trimmed.length > max) throw new Error(`${label} is too long.`);
+  return trimmed;
+}
+
+function isUnique(error: unknown): boolean {
+  return error instanceof Error && /UNIQUE/i.test(error.message);
+}

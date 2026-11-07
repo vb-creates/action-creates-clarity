@@ -1,0 +1,31 @@
+{
+  "name": "acc",
+  "private": true,
+  "scripts": {
+    "predev": "node scripts/check-node.js",
+    "prebuild": "node scripts/check-node.js",
+    "prestart": "node scripts/check-node.js",
+    "pretest": "node scripts/check-node.js",
+    "dev": "node scripts/run.js next dev",
+    "build": "node scripts/run.js next build",
+    "start": "node scripts/run.js next start",
+    "test": "node scripts/run.js tsx --test tests/ai.test.ts tests/discover.test.ts tests/loop.test.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@fontsource/fraunces": "^5.2.9",
+    "@fontsource/source-sans-3": "^5.2.8",
+    "next": "^15.5.4",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "@types/react": "^19.1.13",
+    "@types/react-dom": "^19.1.9",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2"
+  }
+}
