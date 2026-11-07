@@ -1,0 +1,28 @@
+{
+  "source": "src/static",
+  "sha256": {
+    "app.js": "081ca93596cf16a455da961d0c17b47aac766460012ca489fadb1d2edc399e29",
+    "brain-dump.js": "e13dcf819b8e4b7710f978eb3f86661b5e4a555849ced9fb8eb422306014e6b3",
+    "build-codex.js": "c12c15f8fd010100f34afd38b2cc110b8e76e4577cb6c62271ad8ddc176c57d6",
+    "build-git.js": "b855c0a1d636558408e19c969c5f18b4b92ab0c360babb70a9a2bd16ac270139",
+    "contextual-learn.js": "c135875af3121d64667871ab9a614dfb3a089ec5f60ed7ba16c1d4cfe45c2a18",
+    "conversation-posts.js": "2df6ff377c5bd339ee0d27b69e8529038ae90dd5ad229141c6adf7c5a6584059",
+    "conversation-scroll.js": "ec9b20af5f3dac9fb06c889773cba8c053c10f5db0b5155d7475c26a83de043e",
+    "development-handoffs.js": "64590f3966b40e9ad237289f1f63797fc46df194a045710a246eaba501f381fb",
+    "discoveries.js": "c2f5d732c9aac5f945947066a46a809ab7e520b2b4532ed38eac6fffddbb93ad",
+    "icon.svg": "04b8ce071b1c212dbbb361414cd4d864026371e7687d43991fb0efcae4c4972e",
+    "index.html": "35e5fbc138fdec7fe147631b8bc2066203f2dd09cdb0bf5cda24e709dcc3ada8",
+    "learn-reading.js": "755ebd8eae2a3f47ab2d5ab4db16d2de4acc77a21d5538fa22ee2c5134e9a792",
+    "learn-refresh.js": "00c0cced82ad3b289b817cf8437a2f3a0dd5c348b8366b9013c0916f1063b42e",
+    "long-posts.js": "cccd11418b9b52fa99084b816f325d75777fab23a9bc9a14898acaf773a9c92a",
+    "native-brain-dump.js": "5fac81b065cacb44cc6e344b757e43da55691dffe5d713dcbad219d9eadbcd09",
+    "native-writing.js": "d714f6986b9dc68fdc7f1cbdf185dcc173443a58fe64ef48ddb73665eaf2295e",
+    "newsletter.js": "a6e00a7319b51ca72b304de6c43c7cf8fbb9a1a1f0863aeaf7b9ebcb5ca02107",
+    "posts.js": "099a4873cdcbfa24705b0540a1e6fdb384f22f30232b5a658fb73a62520df265",
+    "project-context.js": "f05b9c5d9df23e35d4b25ce1ef51ece3fc65038e0d1266da07b1e6d5906258a7",
+    "short-posts.js": "bc2caab700e22866179d6438d7bfd35bc5109d2763ccc936509d8a982a8449ed",
+    "storage-owners.js": "4c7edc3e80b4b07d7837088bd1c1ff35228b543d805ffc1dd8cfbc098c19778c",
+    "styles.css": "90cfb7b9cd0a807b2f558e85ebecb0a971ea8fc684c45f33d803462eb58f6b9b",
+    "voice-selection.js": "4c1ee723b3a615a832e9f10f21d411d2369745a303ebcdadc9ecd82c6f08acfe"
+  }
+}

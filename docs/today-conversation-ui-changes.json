@@ -1,0 +1,66 @@
+[
+  {
+    "file": "src/static/native-brain-dump.js",
+    "before_sha256": "1a005d8f2afe049962263968cf174707dcee231b017864b5759e04840783a311",
+    "after_sha256": "7db7b5d046ceabbd92f5919b64200bbf257c87ee98c4eaf537edf41553a9aacb",
+    "edits": [
+      {
+        "before": "    let ai = nativeAI, aiPreview = null;\n",
+        "after": "    let ai = nativeAI, aiPreview = null, includeProject = false;\n",
+        "line": 27
+      },
+      {
+        "before": "        const result = await request(base + \"/ai/prepare\", {method:\"POST\",body:JSON.stringify(retry\n          ? {client_request_id:nonce(),retry:true}\n          : {client_request_id:nonce(),text,input_method:\"text\"})});\n        capture(); view = result.conversation; aiPreview = result;\n",
+        "after": "        const action = retry ? {client_request_id:nonce(),retry:true} : {client_request_id:nonce(),text,input_method:\"text\"};\n        if (includeProject && ai?.project_evidence) action.project_evidence_sha256 = ai.project_evidence.sha256;\n        const result = await request(base + \"/ai/prepare\", {method:\"POST\",body:JSON.stringify(action)});\n        capture(); view = result.conversation; aiPreview = result; includeProject = false;\n",
+        "line": 70
+      },
+      {
+        "before": "            if (!retry && draft === submitted) {draft=\"\";keep(storage,view.id,draft,ownerScope);}\n            message = \"Your saved request was recovered. Nothing was sent to OpenAI.\";\n",
+        "after": "            if (!retry && draft === submitted) {draft=\"\";keep(storage,view.id,draft,ownerScope);}\n            includeProject = false;\n            message = \"Your saved request was recovered. Nothing was sent to OpenAI.\";\n",
+        "line": 82
+      },
+      {
+        "before": "",
+        "after": "    function evidenceHtml(evidence) {\n      if (!evidence) return \"\";\n      return '<details><summary>Reviewed project snapshot \u00b7 ' + escape(evidence.as_of) + ' \u00b7 not live activity</summary>' +\n        evidence.entries.map(item=>'<p><strong>'+escape(item.id)+' \u00b7 '+escape(item.kind)+'</strong><br>'+escape(item.summary)+\n          '<br>Source: '+escape(item.source_ref)+' \u00b7 SHA-256 '+escape(item.source_sha256)+'</p>').join(\"\") +\n        '<p>Not connected: '+escape(evidence.missing_connections.join(\"; \"))+'</p><p>Snapshot SHA-256 '+escape(evidence.sha256)+'</p></details>';\n    }\n",
+        "line": 120
+      },
+      {
+        "before": "        \" attempts remaining. Only this conversation is eligible; writing permissions are separate.</p>\" +\n",
+        "after": "        \" attempts remaining. No other owner records are included; writing permissions are separate.</p>\" +\n",
+        "line": 123
+      },
+      {
+        "before": "          '</details><p>OpenAI receives these selected words and ACC\u2019s conversation instructions. store:false does not promise zero provider retention.</p>' +\n",
+        "after": "          '</details>' + evidenceHtml(aiPreview.context.project_evidence) + '<p>OpenAI receives these selected words, any explicitly selected project snapshot, and ACC\u2019s conversation instructions. store:false does not promise zero provider retention.</p>' +\n",
+        "line": 136
+      },
+      {
+        "before": "      host.insertAdjacentHTML(\"beforeend\",status + review +\n",
+        "after": "      host.insertAdjacentHTML(\"beforeend\",status + (!aiPreview && ai.project_evidence ?\n        evidenceHtml(ai.project_evidence) + '<label><input id=\"native-project-context\" type=\"checkbox\"' + (includeProject ? ' checked' : '') + '> Include this dated project snapshot for my next request. This does not grant other-owner access.</label>' : '') + review +\n",
+        "line": 141
+      },
+      {
+        "before": "",
+        "after": "      q(\"native-project-context\")?.addEventListener(\"change\",()=>{includeProject=!!q(\"native-project-context\").checked;});\n",
+        "line": 143
+      },
+      {
+        "before": "",
+        "after": "      const savedEvidence = [...view.turns].reverse().find(t=>t.speaker===\"assistant\" && t.response_diagnostic?.project_evidence)?.response_diagnostic.project_evidence;\n      if (savedEvidence) host.insertAdjacentHTML(\"beforeend\", '<section><h2>Project evidence for a saved reply</h2>'+evidenceHtml(savedEvidence)+'</section>');\n",
+        "line": 205
+      }
+    ]
+  },
+  {
+    "file": "src/static/app.js",
+    "before_sha256": "cdcb56085892dec6e0bc4449d81f7206391674ec3f1372c8727e87a820053a14",
+    "after_sha256": "d4b0d715162b94a65ebc36c504fd2b06244d8b56b745e67cb0ddb5d278927bdf",
+    "edits": [
+      {
+        "before": "    main.innerHTML='<h1>'+e(state.nativeCapabilities.role===\"native\"?\"Brain Dump\":\"Your selected storage owner\")+'</h1><p>Existing records stay with this explicitly selected owner. AI providers and connected ingestion are disabled.</p><section id=\"native-entry\"></section>';\n",
+        "after": "    main.innerHTML='<h1>'+e(state.nativeCapabilities.role===\"native\"?\"Today\":\"Your selected storage owner\")+'</h1><p>Open a saved conversation or start one. Records stay with this selected owner. '+(state.nativeCapabilities.native_ai?.available ? 'AI transmission requires your approval for each reviewed request.' : 'AI replies are currently disabled.')+' Connected ingestion is disabled.</p><section id=\"native-entry\"></section>';\n",
+        "line": 134
+      }
+    ]
+  }
+]

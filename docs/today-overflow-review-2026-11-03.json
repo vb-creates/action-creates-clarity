@@ -1,0 +1,290 @@
+{
+  "before": {
+    "viewport": 625,
+    "document": {
+      "scrollWidth": 627,
+      "clientWidth": 610
+    },
+    "sidebar": {
+      "scrollWidth": 627,
+      "clientWidth": 610
+    },
+    "nav": {
+      "scrollWidth": 611,
+      "clientWidth": 578
+    },
+    "source": "Observed before the targeted CSS edit in this review"
+  },
+  "after": [
+    {
+      "containers": [
+        {
+          "clientWidth": 610,
+          "element": "BODY.",
+          "scrollWidth": 610
+        },
+        {
+          "clientWidth": 610,
+          "element": "ASIDE.sidebar",
+          "scrollWidth": 610
+        },
+        {
+          "clientWidth": 578,
+          "element": "NAV.",
+          "scrollWidth": 578
+        },
+        {
+          "clientWidth": 610,
+          "element": "DIV.shell",
+          "scrollWidth": 610
+        },
+        {
+          "clientWidth": 610,
+          "element": "HEADER.topbar",
+          "scrollWidth": 610
+        },
+        {
+          "clientWidth": 610,
+          "element": "MAIN.",
+          "scrollWidth": 610
+        },
+        {
+          "clientWidth": 570,
+          "element": "DIV.today-conversation",
+          "scrollWidth": 570
+        },
+        {
+          "clientWidth": 570,
+          "element": "HEADER.today-welcome",
+          "scrollWidth": 570
+        },
+        {
+          "clientWidth": 570,
+          "element": "DIV.today-details",
+          "scrollWidth": 570
+        }
+      ],
+      "document": {
+        "clientWidth": 610,
+        "scrollWidth": 610
+      },
+      "links": [
+        {
+          "left": 16,
+          "right": 109.21875,
+          "text": "☀ Today",
+          "top": 59
+        },
+        {
+          "left": 116.21875,
+          "right": 227.671875,
+          "text": "◷ History 0",
+          "top": 59
+        },
+        {
+          "left": 234.671875,
+          "right": 323.234375,
+          "text": "✎ Posts",
+          "top": 59
+        },
+        {
+          "left": 330.234375,
+          "right": 417.796875,
+          "text": "↗ Build",
+          "top": 59
+        },
+        {
+          "left": 424.796875,
+          "right": 514.796875,
+          "text": "↗ Learn",
+          "top": 59
+        },
+        {
+          "left": 16,
+          "right": 121.40625,
+          "text": "◈ Memory",
+          "top": 105.1875
+        }
+      ],
+      "overflowing": [],
+      "phase": "entry",
+      "viewport": 625
+    },
+    {
+      "containers": [
+        {
+          "clientWidth": 625,
+          "element": "BODY.",
+          "scrollWidth": 625
+        },
+        {
+          "clientWidth": 625,
+          "element": "ASIDE.sidebar",
+          "scrollWidth": 625
+        },
+        {
+          "clientWidth": 593,
+          "element": "NAV.",
+          "scrollWidth": 593
+        },
+        {
+          "clientWidth": 625,
+          "element": "DIV.shell",
+          "scrollWidth": 625
+        },
+        {
+          "clientWidth": 625,
+          "element": "HEADER.topbar",
+          "scrollWidth": 625
+        },
+        {
+          "clientWidth": 625,
+          "element": "MAIN.",
+          "scrollWidth": 625
+        },
+        {
+          "clientWidth": 585,
+          "element": "DIV.today-conversation",
+          "scrollWidth": 585
+        },
+        {
+          "clientWidth": 585,
+          "element": "HEADER.today-welcome",
+          "scrollWidth": 585
+        },
+        {
+          "clientWidth": 585,
+          "element": "DIV.today-details",
+          "scrollWidth": 585
+        }
+      ],
+      "document": {
+        "clientWidth": 625,
+        "scrollWidth": 625
+      },
+      "links": [
+        {
+          "left": 16,
+          "right": 109.21875,
+          "text": "☀ Today",
+          "top": 59
+        },
+        {
+          "left": 116.21875,
+          "right": 227.671875,
+          "text": "◷ History 0",
+          "top": 59
+        },
+        {
+          "left": 234.671875,
+          "right": 323.234375,
+          "text": "✎ Posts",
+          "top": 59
+        },
+        {
+          "left": 330.234375,
+          "right": 417.796875,
+          "text": "↗ Build",
+          "top": 59
+        },
+        {
+          "left": 424.796875,
+          "right": 514.796875,
+          "text": "↗ Learn",
+          "top": 59
+        },
+        {
+          "left": 16,
+          "right": 121.40625,
+          "text": "◈ Memory",
+          "top": 105.1875
+        }
+      ],
+      "overflowing": [],
+      "phase": "entry",
+      "viewport": 640
+    },
+    {
+      "composer": "conversation-text",
+      "document": {
+        "clientWidth": 625,
+        "scrollWidth": 625
+      },
+      "highlighted": 1,
+      "microphone": {
+        "description": "brain-dump-microphone-privacy voice-status",
+        "disabled": false
+      },
+      "overflowing": [
+        {
+          "clientWidth": 1,
+          "element": "LABEL#.acc-chat-sr-only",
+          "scrollWidth": 181
+        },
+        {
+          "clientWidth": 1,
+          "element": "P#brain-dump-draft-status.acc-chat-sr-only",
+          "scrollWidth": 413
+        }
+      ],
+      "phase": "briefing-640",
+      "scrollY": 583
+    },
+    {
+      "document": {
+        "clientWidth": 610,
+        "scrollWidth": 610
+      },
+      "phase": "completion-625",
+      "receiptVisible": true,
+      "undoEnabled": true
+    },
+    {
+      "composer": "conversation-text",
+      "conversationTitle": "Synthetic hosting check",
+      "document": {
+        "clientWidth": 610,
+        "scrollWidth": 610
+      },
+      "phase": "reload-625",
+      "savedUserCopies": 1
+    },
+    {
+      "document": {
+        "clientWidth": 1425,
+        "scrollWidth": 1425
+      },
+      "highlighted": 1,
+      "microphoneEnabled": true,
+      "phase": "desktop-briefing",
+      "requestCount": "Synthetic fixture: 1 mutations, 0 failed refreshes",
+      "scrollY": 1139,
+      "viewport": 1440
+    },
+    {
+      "composerEnabled": true,
+      "correctionVisible": true,
+      "document": {
+        "clientWidth": 1425,
+        "scrollWidth": 1425
+      },
+      "phase": "desktop-correction-details",
+      "requestCount": "Synthetic fixture: 3 mutations, 0 failed refreshes",
+      "toolsOpen": true
+    },
+    {
+      "document": {
+        "clientWidth": 610,
+        "scrollWidth": 610
+      },
+      "overflowing": [],
+      "phase": "narrow-tools-expanded",
+      "tools": {
+        "clientWidth": 548,
+        "scrollWidth": 548
+      },
+      "viewport": 625
+    }
+  ],
+  "scope": "Synthetic fixture only; microphone capture and paid providers were not started"
+}

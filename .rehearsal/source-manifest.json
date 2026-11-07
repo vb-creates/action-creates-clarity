@@ -1,0 +1,76 @@
+{
+  "posts_commit": "327fec6759fc624e59e4688cb9dfdfc4fee40c99",
+  "phase4b_base": "e34a1697ced0d0fc0a236e6cc64383922a645131",
+  "phase4b_source": "C:\\Users\\Vaibhav\\Documents\\Codex\\2026-09-04\\action-creates-clarity-v0",
+  "files": {
+    "README.md": {
+      "sha256": "ad9d3accdc2312a5f87ea86d401f1e885bdfa0e88cdad0240aea75cd74711f35",
+      "bytes": 38118
+    },
+    "src/build_codex_context.py": {
+      "sha256": "841d2c578c843b2cfba7c8ca8600e164da16b910135ef57f61a8aa4070081b63",
+      "bytes": 5825
+    },
+    "src/codex_activity_adapter.py": {
+      "sha256": "3a7ff7815551af6bc176228cc92a96152b0c5f22b506b139956838df9ef6c7be",
+      "bytes": 14782
+    },
+    "src/db.py": {
+      "sha256": "316643d77a9ef972b041c13fdfb573ef8535b80022245f3d14769c3e5bd248dd",
+      "bytes": 171665
+    },
+    "src/server.py": {
+      "sha256": "45c3863b94938681a8807abcb2f3ae190e4661cd1966c4b618aa55cf4bcba092",
+      "bytes": 19819
+    },
+    "src/static/build-codex.js": {
+      "sha256": "c12c15f8fd010100f34afd38b2cc110b8e76e4577cb6c62271ad8ddc176c57d6",
+      "bytes": 8715
+    },
+    "tests/test_app.py": {
+      "sha256": "561a68a4a827202687b61a3991b42e4511f1cbd525acd678f851ce0615d6dcc4",
+      "bytes": 192715
+    },
+    "tests/test_build_codex.js": {
+      "sha256": "d96ca01b2cc2fdb3bb07560ae4ae5663d09848142b6a703fcd7fc7d310d1620e",
+      "bytes": 9540
+    },
+    "tests/test_build_codex_context.py": {
+      "sha256": "3e6ea0feb7a12c5aabb4ee684a8a3bf7e0cc3600346be686e6533afe87e12709",
+      "bytes": 29277
+    },
+    "tests/test_build_git_db.py": {
+      "sha256": "24e66cecea1d3a5e1790b36417b28974e0f709f762e57f366d00f22a940c2d9b",
+      "bytes": 17875
+    },
+    "src/codex_activity_ingestion.py": {
+      "sha256": "5bd3b3afd3fc3c272f8c7b3def25073fd44fdf7bc5424635e8aad6d882028326",
+      "bytes": 40400
+    },
+    "tests/codex_large_frame_prototype.py": {
+      "sha256": "f00fb24fb85e37ce2404b0c6485b4220ddda5e0f866683d84fc7100f419b4a5e",
+      "bytes": 17194
+    },
+    "tests/test_codex_activity_ingestion.py": {
+      "sha256": "f4ce58379d207be82c0ae942fd78a91a375fa46cab66eb4dec557c649d9530e1",
+      "bytes": 101995
+    },
+    "tests/test_codex_large_frame_prototype.py": {
+      "sha256": "82de8c032633971f8cd7d133882e1b738a22c3b2e517433e5fba2fe45a806c0f",
+      "bytes": 58790
+    },
+    "tests/test_codex_structural_shadow.py": {
+      "sha256": "5f1b9738e4ff91716135a36e619c165a3ca1c4214bcc389c638f77c11af19227",
+      "bytes": 32231
+    },
+    "tools/codex_structural_shadow.py": {
+      "sha256": "a42d04c049f069cff607f1282c1bfed20a8d53e033496b8520aca7576be102ab",
+      "bytes": 14681
+    }
+  },
+  "preserved_status": {
+    "C:\\Users\\Vaibhav\\Documents\\Codex\\2026-09-04\\action-creates-clarity-v0": " M README.md\n M src/build_codex_context.py\n M src/codex_activity_adapter.py\n M src/db.py\n M src/server.py\n M src/static/build-codex.js\n M tests/test_app.py\n M tests/test_build_codex.js\n M tests/test_build_codex_context.py\n M tests/test_build_git_db.py\n?? src/codex_activity_ingestion.py\n?? tests/codex_large_frame_prototype.py\n?? tests/test_codex_activity_ingestion.py\n?? tests/test_codex_large_frame_prototype.py\n?? tests/test_codex_structural_shadow.py\n?? tools/codex_structural_shadow.py",
+    "C:\\Users\\Vaibhav\\Documents\\Codex\\2026-09-04\\acc-brain-dump-v2": " M .gitignore\n M README.md\n M src/build_codex_context.py\n M src/codex_activity_adapter.py\n M src/db.py\n M src/processing.py\n M src/server.py\n M src/static/app.js\n M src/static/build-codex.js\n M src/static/index.html\n M src/static/styles.css\n M tests/test_app.py\n M tests/test_build_codex.js\n M tests/test_build_codex_context.py\n M tests/test_build_git_db.py\n?? src/brain_dump_conversation.py\n?? src/brain_dump_discoveries.py\n?? src/brain_dump_memory.py\n?? src/codex_activity_ingestion.py\n?? src/static/brain-dump.js\n?? src/static/discoveries.js\n?? tests/ACC_INTEGRATION.md\n?? tests/BRAIN_DUMP_REAL_AI_EVALUATION.md\n?? tests/BRAIN_DUMP_V2_ACCEPTANCE.md\n?? tests/BRAIN_DUMP_V2_INCREMENT2.md\n?? tests/BRAIN_DUMP_V2_INCREMENT3A.md\n?? tests/BRAIN_DUMP_V2_INCREMENT3B.md\n?? tests/BRAIN_DUMP_V2_INCREMENT3C.md\n?? tests/acc_integration_suite.py\n?? tests/brain_dump_increment1_suite.py\n?? tests/brain_dump_increment2_suite.py\n?? tests/brain_dump_increment3a_suite.py\n?? tests/brain_dump_increment3b_suite.py\n?? tests/brain_dump_increment3c_suite.py\n?? tests/brain_dump_test_support.py\n?? tests/codex_large_frame_prototype.py\n?? tests/fixtures/brain-dump-v2-quality.json\n?? tests/test_acc_conversation_contracts.py\n?? tests/test_acc_evaluation.py\n?? tests/test_acc_integration.py\n?? tests/test_brain_dump_conversation.py\n?? tests/test_brain_dump_discoveries.py\n?? tests/test_brain_dump_json.py\n?? tests/test_brain_dump_memory.py\n?? tests/test_brain_dump_memory_regressions.py\n?? tests/test_brain_dump_quality_fixtures.py\n?? tests/test_brain_dump_real_ai_evaluation.py\n?? tests/test_brain_dump_recovery.js\n?? tests/test_brain_dump_test_safety.py\n?? tests/test_brain_dump_threads.py\n?? tests/test_brain_dump_ui.js\n?? tests/test_brain_dump_v2_gaps.py\n?? tests/test_codex_activity_ingestion.py\n?? tests/test_codex_large_frame_prototype.py\n?? tests/test_codex_structural_shadow.py\n?? tests/test_discoveries_ui.js\n?? tests/test_evaluation.js\n?? tests/test_evaluation_diagnostics.py\n?? tests/test_evaluation_dns.py\n?? tests/test_evaluation_key_input.py\n?? tools/check_evaluation_dns.py\n?? tools/codex_structural_shadow.py\n?? tools/evaluate_acc.py\n?? tools/evaluate_brain_dump_ai.py\n?? tools/evaluation.js\n?? tools/evaluation_diagnostics.py\n?? tools/real_ai_evaluation.js",
+    "C:\\Users\\Vaibhav\\.codex\\worktrees\\acc-posts-v1\\action-creates-clarity-v0": ""
+  }
+}

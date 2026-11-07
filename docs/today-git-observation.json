@@ -1,0 +1,10 @@
+{
+  "observed_at": "2026-10-28T12:13:10.441610+00:00",
+  "head": "f066bbc8961a936ebc728a3068374937ad1fe1b8",
+  "branch": "codex/acc-posts-phase4b-integration",
+  "working_tree_clean": false,
+  "limitations": [
+    "Uncommitted implementation exists. No commit, build, launch or test outcome is implied.",
+    "Only this integrated worktree was inspected. No Codex journals or other worktree contents were read."
+  ]
+}

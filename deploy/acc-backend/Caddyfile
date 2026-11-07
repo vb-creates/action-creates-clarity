@@ -1,0 +1,35 @@
+{
+    admin off
+    http_port 8080
+    https_port 8443
+    servers {
+        timeouts {
+            read_header 10s
+            read_body 20s
+            write 30s
+            idle 30s
+        }
+    }
+}
+
+{$ACC_BACKEND_HOST} {
+    request_body {
+        max_size 600KB
+    }
+    header {
+        Cache-Control "no-store"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+    }
+    handle /api/* {
+        reverse_proxy backend:8010 {
+            transport http {
+                dial_timeout 3s
+                response_header_timeout 25s
+            }
+        }
+    }
+    handle {
+        respond 404
+    }
+}

@@ -1,0 +1,69 @@
+{
+  "name": "acc-private-backend",
+  "services": {
+    "backend": {
+      "image": "acc-backend:${ACC_RELEASE_TAG:-prepared}",
+      "build": {"context": ".", "args": {"PYTHON_IMAGE": "${ACC_PYTHON_IMAGE:-python:3.13-slim-bookworm}"}},
+      "user": "10001:10001",
+      "read_only": true,
+      "cap_drop": ["ALL"],
+      "security_opt": ["no-new-privileges:true"],
+      "restart": "unless-stopped",
+      "stop_grace_period": "40s",
+      "pids_limit": 64,
+      "mem_limit": "512m",
+      "cpus": 1,
+      "tmpfs": ["/tmp:size=16m,noexec,nosuid,nodev"],
+      "networks": ["backend"],
+      "environment": {
+        "ACC_BACKEND_TOKEN_FILE": "/run/secrets/acc_backend_token",
+        "ACC_SITE_ORIGIN": "${ACC_SITE_ORIGIN:-UNCONFIGURED}",
+        "ACC_OWNER_ID": "${ACC_OWNER_ID:-UNCONFIGURED}"
+      },
+      "secrets": ["acc_backend_token"],
+      "volumes": [
+        {"type": "bind", "source": "${ACC_STATE_ROOT:-./state}/owners", "target": "/var/lib/acc/owners", "bind": {"create_host_path": false}},
+        {"type": "bind", "source": "${ACC_STATE_ROOT:-./state}/history", "target": "/var/lib/acc/history", "read_only": true, "bind": {"create_host_path": false}},
+        {"type": "bind", "source": "${ACC_STATE_ROOT:-./state}/metadata", "target": "/var/lib/acc/metadata", "read_only": true, "bind": {"create_host_path": false}},
+        {"type": "bind", "source": "${ACC_STATE_ROOT:-./state}/backups", "target": "/var/lib/acc/backups", "read_only": true, "bind": {"create_host_path": false}}
+      ],
+      "command": ["python", "-m", "tools.serve_sites_backend", "--manifest", "/var/lib/acc/metadata/owners.json", "--approve-manifest", "${ACC_MANIFEST_SHA256:-UNAPPROVED}", "--hosted-bundle", "/var/lib/acc/metadata/bundle.json", "--approve-bundle", "${ACC_BUNDLE_SHA256:-UNAPPROVED}", "--listen", "0.0.0.0", "--port", "8010"],
+      "healthcheck": {"test": ["CMD", "python", "-m", "tools.hosted_healthcheck"], "interval": "30s", "timeout": "10s", "start_period": "20s", "retries": 3},
+      "logging": {"driver": "json-file", "options": {"max-size": "2m", "max-file": "3"}}
+    },
+    "proxy": {
+      "image": "${ACC_CADDY_IMAGE:-caddy:2-alpine}",
+      "user": "10001:10001",
+      "read_only": true,
+      "cap_drop": ["ALL"],
+      "security_opt": ["no-new-privileges:true"],
+      "restart": "unless-stopped",
+      "pids_limit": 64,
+      "mem_limit": "96m",
+      "depends_on": {"backend": {"condition": "service_healthy"}},
+      "environment": {"ACC_BACKEND_HOST": "${ACC_BACKEND_HOST:-UNCONFIGURED}", "XDG_DATA_HOME": "/data", "XDG_CONFIG_HOME": "/config"},
+      "networks": ["edge", "backend"],
+      "ports": ["${ACC_LISTEN_ADDRESS:-127.0.0.1}:80:8080", "${ACC_LISTEN_ADDRESS:-127.0.0.1}:443:8443"],
+      "tmpfs": ["/config:uid=10001,gid=10001,size=8m,noexec,nosuid,nodev"],
+      "volumes": [
+        {"type": "bind", "source": "./Caddyfile", "target": "/etc/caddy/Caddyfile", "read_only": true, "bind": {"create_host_path": false}},
+        {"type": "bind", "source": "${ACC_TLS_ROOT:-./tls}", "target": "/data", "bind": {"create_host_path": false}}
+      ],
+      "logging": {"driver": "json-file", "options": {"max-size": "2m", "max-file": "3"}}
+    },
+    "storage": {
+      "profiles": ["maintenance"],
+      "image": "acc-backend:${ACC_RELEASE_TAG:-prepared}",
+      "build": {"context": ".", "args": {"PYTHON_IMAGE": "${ACC_PYTHON_IMAGE:-python:3.13-slim-bookworm}"}},
+      "network_mode": "none",
+      "user": "10001:10001",
+      "read_only": true,
+      "cap_drop": ["ALL"],
+      "security_opt": ["no-new-privileges:true"],
+      "volumes": [{"type": "bind", "source": "${ACC_STATE_ROOT:-./state}", "target": "/var/lib/acc", "bind": {"create_host_path": false}}],
+      "entrypoint": ["python", "-m", "tools.hosted_storage"]
+    }
+  },
+  "networks": {"backend": {"internal": true}, "edge": {}},
+  "secrets": {"acc_backend_token": {"file": "${ACC_TOKEN_FILE:-./secrets/backend-token}"}}
+}

@@ -408,3 +408,25 @@ for (const stage of ["refresh", "draft"]) {
     assert.equal(f.saved().text, "Late text survives failed navigation");
   });
 }
+
+test("Long Post editor accepts 20000 characters independently of X and copies exact saved text", async () => {
+  const draft = {...original, format:"long_post", text:"My original long post."};
+  const f = editor({draft});
+  const exact = "a".repeat(12000) + "\nPersonal ending.";
+  f.type(exact);
+  assert.equal(f.q("save").disabled,false);
+  assert.match(f.q("count").textContent,/20,000/);
+  await f.q("save").fire("click");
+  await f.q("copy").fire("click");
+  assert.equal(f.copied[0],exact);
+  f.type("a".repeat(20001));
+  assert.equal(f.q("save").disabled,true);
+});
+
+test("Newsletter editor keeps its 40000-character limit and copies only the exact saved revision",async()=>{
+  const f=editor({draft:{...original,format:"newsletter",text:"Saved issue."}});
+  const text="x".repeat(30000)+"\nMy original conclusion?";
+  f.type(text);assert.equal(f.q("save").disabled,false);assert.match(f.q("count").textContent,/40,000/);
+  await f.q("save").fire("click");await f.q("copy").fire("click");assert.equal(f.copied[0],text);
+  f.type("x".repeat(40001));assert.equal(f.q("save").disabled,true);
+});

@@ -37,6 +37,8 @@ BEGIN SELECT RAISE(ABORT, 'Writing provenance cannot be overwritten'); END;
 """
 
 JOURNAL_LIMIT = 10000
+LONG_POST_LIMIT = 20000
+NEWSLETTER_LIMIT = 40000
 GENERATION_MODES = {"ai", "offline", "local_recovery", "unknown"}
 LOCAL_FALLBACK_PREFIX = "Local length-safe fallback"
 
@@ -126,7 +128,7 @@ def valid_format(value):
 def validate_body(text, writing_format):
     from .processing import x_length
 
-    valid_text(text, JOURNAL_LIMIT)
+    valid_text(text, NEWSLETTER_LIMIT if writing_format == 'newsletter' else LONG_POST_LIMIT if writing_format == 'long_post' else JOURNAL_LIMIT)
     if writing_format == "x" and x_length(text) > 280:
         raise ValueError("X drafts must be at most 280 weighted X characters.")
     return text
@@ -145,16 +147,47 @@ class WritingStore:
                 "SELECT * FROM writing_drafts WHERE session_id=? ORDER BY created_at,id", (session_id,),
             )]
 
+    def all(self):
+        with self.db.connect() as con:
+            tables = self._draft_tables(con)
+            ids = [row["id"] for row in con.execute(" UNION ALL ".join("SELECT id FROM " + t for t in tables))] if tables else []
+        return sorted((self.get(identifier) for identifier in ids), key=lambda draft: (draft["created_at"], draft["id"]))
+
     def get(self, draft_id):
         valid_id(draft_id)
         with self.db.connect() as con:
-            row = con.execute("SELECT * FROM writing_drafts WHERE id=?", (draft_id,)).fetchone()
-            if row is None:
-                raise KeyError("Writing draft not found")
-            return dict(row)
+            return self._read_draft(con, draft_id)
+
+    @staticmethod
+    def _draft_tables(con):
+        present = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        return [name for name in ("writing_drafts", "conversation_writing_drafts", "long_post_drafts", "newsletter_drafts") if name in present]
+
+    @staticmethod
+    def _read_draft(con, draft_id):
+        from .writing_native import decode
+        found = []
+        for table in WritingStore._draft_tables(con):
+            row = con.execute("SELECT * FROM " + table + " WHERE id=?", (draft_id,)).fetchone()
+            if row is not None:
+                found.append(dict(row) if table == "writing_drafts" else decode(row))
+        if len(found) > 1:
+            raise BlockingIOError("This writing ID is ambiguous within the selected owner.")
+        if not found:
+            raise KeyError("Writing draft not found in the selected owner")
+        return found[0]
 
     @staticmethod
     def _insert(con, record):
+        if record.get("format") == "newsletter":
+            from .newsletter import insert_draft
+            return insert_draft(con, record)
+        if record.get("format") == "long_post":
+            from .writing_long import insert_draft
+            return insert_draft(con, record)
+        if record.get("conversation_id") is not None:
+            from .writing_native import insert_draft
+            return insert_draft(con, record)
         record = {**record, "id": str(uuid.uuid4()), "revision": 1}
         record["created_at"] = record["updated_at"] = datetime.now(timezone.utc).isoformat()
         columns = ",".join(record)
@@ -222,10 +255,12 @@ class WritingStore:
         revision = valid_revision(data["revision"])
         record = self.get(draft_id)
         text = validate_body(data["text"], record["format"])
+        table = ("newsletter_drafts" if record["format"] == "newsletter" else "long_post_drafts" if record["format"] == "long_post" else
+                 "conversation_writing_drafts" if record.get("source_type") == "brain_dump_conversation" else "writing_drafts")
         stamp = datetime.now(timezone.utc).isoformat()
         with self.db.connect() as con:
             if not con.execute(
-                "UPDATE writing_drafts SET text=?,revision=revision+1,updated_at=? WHERE id=? AND revision=?",
+                f"UPDATE {table} SET text=?,revision=revision+1,updated_at=? WHERE id=? AND revision=?",
                 (text, stamp, draft_id, revision),
             ).rowcount:
                 raise BlockingIOError("This draft changed elsewhere. Reopen the saved draft before saving again; keep your unsaved text.")
@@ -238,10 +273,7 @@ class WritingStore:
         revision = valid_revision(data["revision"])
         with self.db.connect() as con:
             con.execute("BEGIN IMMEDIATE")
-            row = con.execute("SELECT * FROM writing_drafts WHERE id=?", (draft_id,)).fetchone()
-            if row is None:
-                raise KeyError("Writing draft not found")
-            record = dict(row)
+            record = self._read_draft(con, draft_id)
             if record["revision"] != revision:
                 raise BlockingIOError("This draft changed elsewhere. Reopen the saved draft before duplicating.")
             record["duplicated_from"], record["duplicated_revision"] = draft_id, revision

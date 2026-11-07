@@ -1,6 +1,7 @@
 """AI boundary, grounded offline previews, and strict output validation."""
 
 import json
+from src import brain_dump_conversation
 import os
 import re
 import threading
@@ -1336,8 +1337,13 @@ def conversation_failure_diagnostic(error):
     return diagnostic
 
 
-def call_conversation_response(conversation, context):
+def call_conversation_response(conversation, context, *, db=None):
     """Request one structured assistant turn; this never creates final daily output."""
+    is_brain_dump = brain_dump_conversation.is_thread(conversation)
+    if is_brain_dump:
+        # Never accept historical text from a generic context dictionary. V2
+        # history comes only from the verified, purpose-filtered database boundary.
+        context = db.brain_dump_context(conversation["id"]) if db is not None else brain_dump_conversation.conversation_context(conversation)
     if ((context.get("build_context") or {}).get("connected_git", {}).get("git") is not None
             and not has_git_response_authorization()):
         raise GitAuthorizationChanged("Repository evidence requires a fenced provider request.")
@@ -1346,13 +1352,14 @@ def call_conversation_response(conversation, context):
     payload = {
         "model": MODEL, "store": False, "max_output_tokens": CONVERSATION_MAX_OUTPUT_TOKENS,
         "input": [
-            {"role": "system", "content": BUILD_CONVERSATION_PROMPT if is_build_conversation else CONVERSATION_PROMPT},
+            {"role": "system", "content": brain_dump_conversation.PROMPT if is_brain_dump else BUILD_CONVERSATION_PROMPT if is_build_conversation else CONVERSATION_PROMPT},
             {"role": "user", "content": json.dumps({
                 "date": conversation["date"], "title": conversation["title"],
                 "user_turn_count": len(user_turns), "conversation_context": context,
             }, ensure_ascii=False)},
         ],
-        "text": {"format": {"type": "json_schema", "name": "conversation_turn", "strict": True, "schema": CONVERSATION_SCHEMA}},
+        "text": {"format": {"type": "json_schema", "name": "brain_dump_turn" if is_brain_dump else "conversation_turn", "strict": True,
+                            "schema": brain_dump_conversation.SCHEMA if is_brain_dump else CONVERSATION_SCHEMA}},
     }
     if MODEL == "gpt-5.6-terra":
         payload["reasoning"] = {"effort": "low"}
@@ -1379,14 +1386,20 @@ def call_conversation_response(conversation, context):
     result = None
     try:
         output_text = _response_output_text(data)
-        result = normalize_conversation_response(json.loads(output_text))
-        result = validate_conversation_response(result)
-    except json.JSONDecodeError as exc:
+        if is_brain_dump:
+            result = brain_dump_conversation.parse_response(output_text)
+            if result.get("insight_proposal") is not None:
+                result["insight_proposal"] = brain_dump_conversation.ground_proposal(result["insight_proposal"], context)
+            result["_discovery_review_epoch"] = context["context_limits"].get("discovery_review_epoch", 0)
+        else:
+            result = normalize_conversation_response(json.loads(output_text))
+            result = validate_conversation_response(result)
+    except (json.JSONDecodeError, brain_dump_conversation.DuplicateObjectKeyError) as exc:
         raise LiveRequestError(
             "Conversation output was invalid.", usage,
             {"stage": "structured_output_parse", "exception_type": type(exc).__name__, "response": conversation_response_diagnostic(data, output_text, "")},
         ) from None
-    except ValidationError as exc:
+    except (ValidationError, brain_dump_conversation.ResponseContractError) as exc:
         reply = result.get("reply", "") if isinstance(result, dict) else ""
         raise LiveRequestError(
             "Conversation output was invalid.", usage,
@@ -1404,6 +1417,12 @@ def offline_conversation_response(conversation):
     user_turns = [turn["text"] for turn in conversation["turns"] if turn["speaker"] == "user"]
     latest = user_turns[-1].strip() if user_turns else ""
     ready = len(user_turns) >= 2
+    if brain_dump_conversation.is_thread(conversation):
+        reply = "Your message is saved. AI replies are unavailable offline. You can keep writing or come back later."
+        return {
+            "reply": reply, "reply_text": reply, "follow_up_question": None,
+            "ready_to_finalize": False, "tentative_summary": None,
+        }
     if conversation.get("purpose") in {"build_explore", "build_project"}:
         return {
             "reply": (
@@ -1429,10 +1448,11 @@ def _respond_to_conversation(db, conversation_id, retry=False):
     if retry:
         db.begin_conversation_retry(conversation_id)
     conversation = db.get_conversation(conversation_id)
-    context = db.conversation_context(conversation_id)
+    is_brain_dump = brain_dump_conversation.is_thread(conversation)
+    context = {} if is_brain_dump else db.conversation_context(conversation_id)
     is_confirmed_project = conversation.get("purpose") == "build_project" and bool(conversation.get("project_id"))
     expected_response = ({"attempt_id": conversation["response_attempt_id"], "user_turn_id": conversation["turns"][-1]["id"]}
-                         if is_confirmed_project else None)
+                         if is_confirmed_project or conversation.get("brain_dump") else None)
     authorization_token = None
     authorization = None
     usage = None
@@ -1459,18 +1479,30 @@ def _respond_to_conversation(db, conversation_id, retry=False):
                 authorization = GitResponseAuthorization(db, **authorization_token)
                 authorization.check()
             with git_response_authorization(authorization):
-                response, usage = call_conversation_response(conversation, context)
+                if is_brain_dump:
+                    response, usage = call_conversation_response(conversation, context, db=db)
+                else:
+                    response, usage = call_conversation_response(conversation, context)
             model = MODEL
         else:
             response, usage, model = offline_conversation_response(conversation), None, None
+        if conversation.get("brain_dump"):
+            # Keep the V2 persistence boundary even if a mocked response includes readiness.
+            response["ready_to_finalize"] = False
         diagnostic = response.pop("_response_diagnostic", None)
+        discovery_options = ({"insight_proposal": response.get("insight_proposal"),
+                              "expected_discovery_epoch": response.pop("_discovery_review_epoch", None)} if is_brain_dump else {})
         try:
             saved = db.save_conversation_assistant_turn(
                 conversation_id, response["reply"], model, usage, diagnostic,
                 git_authorization=authorization, expected_response=expected_response,
+                **discovery_options,
             )
         except PermissionError:
             raise GitAuthorizationChanged("Repository authorization changed before this response could be saved.") from None
+        if is_brain_dump and response.get("insight_proposal") is not None:
+            if not any(item["response_turn_id"] == saved["turns"][-1]["id"] for item in saved.get("discoveries", [])):
+                response["insight_proposal"] = None
         if is_confirmed_project:
             try:
                 saved["git_connection"] = project_git_connection(db, conversation["project_id"])

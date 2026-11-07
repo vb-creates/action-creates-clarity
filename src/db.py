@@ -14,6 +14,12 @@ from pathlib import Path
 from .connected_context_security import is_path_field, normalized_metadata_key, validate_connected_text
 from .git_response_guard import git_authorization_fence
 from .posts import WRITING_SCHEMA, WritingStore, migrate_writing_provenance
+from .writing_generation import SCHEMA_SQL as WRITING_GENERATION_SCHEMA, WritingGeneration
+from .writing_conversations import SCHEMA as WRITING_CONVERSATION_SCHEMA, ConversationWritingSources
+from .writing_native import migrate as migrate_native_writing
+from .writing_long import LongPosts, migrate as migrate_long_writing
+from .newsletter import Newsletter, migrate as migrate_newsletter
+from .reading import ReadingStore, migrate as migrate_reading
 
 SCHEMA = """
 PRAGMA journal_mode=WAL;
@@ -388,7 +394,13 @@ class Database:
         with self.connect() as con:
             con.executescript(SCHEMA)
             con.executescript(WRITING_SCHEMA)
+            con.executescript(WRITING_GENERATION_SCHEMA)
+            con.executescript(WRITING_CONVERSATION_SCHEMA)
             migrate_writing_provenance(con)
+            migrate_native_writing(con)
+            migrate_long_writing(con)
+            migrate_newsletter(con)
+            migrate_reading(con)
             conversation_columns = {row["name"] for row in con.execute("PRAGMA table_info(conversation_sessions)")}
             if "response_attempt_id" not in conversation_columns:
                 con.execute("ALTER TABLE conversation_sessions ADD COLUMN response_attempt_id TEXT")
@@ -473,6 +485,8 @@ class Database:
                 "UPDATE learn_runs SET status='failed',notice='Learn stopped before it completed. Try again when you are ready.',completed_at=? WHERE status='processing'",
                 (now(),),
             )
+
+        self.reading_storage_enabled = True
 
     @staticmethod
     def _handle_key(handle):
@@ -2351,7 +2365,7 @@ class Database:
             result["social_discovery_diagnostic"] = (
                 json.loads(discovery_diagnostic["diagnostic"]) if discovery_diagnostic else None
             )
-            result["posts"] = [dict(r) for r in con.execute("SELECT * FROM content_candidates WHERE session_id=? ORDER BY rowid", (session_id,))]
+            result["posts"] = [dict(r) for r in con.execute("SELECT * FROM content_candidates WHERE session_id=? AND NOT EXISTS (SELECT 1 FROM writing_generation_items g WHERE g.candidate_id=content_candidates.id) ORDER BY rowid", (session_id,))]
             result["network"] = []
             for r in con.execute("SELECT * FROM networking_candidates WHERE session_id=? ORDER BY selected DESC,rank,rowid", (session_id,)):
                 item = dict(r)
@@ -2741,4 +2755,11 @@ class Database:
         sessions = [self.get_session(s["id"]) for s in self.list_sessions()]
         for session in sessions:
             session["writing_drafts"] = WritingStore(self).list(session["id"])
-        return {"exported_at": now(), "sessions": sessions, "memory": self.memory()}
+        return {"exported_at": now(), "sessions": sessions, "memory": self.memory(),
+                "reading_activities": ReadingStore(self).export() if getattr(self, "reading_storage_enabled", False) else [],
+                "writing_generations": WritingGeneration(self).export(),
+                "long_post_generations": LongPosts(self).export(),
+                "newsletter_generations": Newsletter(self).export(),
+                "newsletter_drafts": [draft for draft in WritingStore(self).all() if draft["format"]=="newsletter"],
+                "writing_voice_preferences": ConversationWritingSources(self).preferences(),
+                "conversation_writing_drafts": [draft for draft in WritingStore(self).all() if draft.get("source_type") == "brain_dump_conversation"]}

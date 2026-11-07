@@ -1,5 +1,22 @@
 # Action Creates Clarity
 
+The founder-mediated TODAY → Codex → TODAY development handoff is implemented
+but remains disabled until separate owner-specific storage/permission and guarded
+activation approval. It reuses the existing conversation and Codex return path;
+approving or copying a task never starts execution. See the
+[implementation and activation boundary](docs/acc-development-handoff-2026-11-01.md).
+
+The optional personal-local ChatGPT subscription connection is implemented but
+requires separate activation. It reuses native conversation consent and storage;
+it never falls back to API-key billing. See
+[connection, usage controls and activation boundaries](docs/chatgpt-subscription-connection.md).
+The separate [Gita/Codex history connection](docs/gita-on-demand-context.md) describes
+the implemented on-use/event path, partial-history evidence and remaining source
+and activation limitations. A queued refresh is not completed synchronization.
+Its optional runtime dependency is a separately reviewed official Windows Codex
+app-server executable, pinned by hash in a new private runtime home. The ordinary
+Python app still needs no added package or frontend build step.
+
 A local daily business copilot for VB: save an unfiltered thought dump, connect it to prior context, and turn it into a reflection, three X post candidates, one real People conversation when configured, and one concrete BUILD action.
 
 ## Launch locally
@@ -475,3 +492,118 @@ a stopped-server, sole-process read-only runner. No such runner is enabled here.
 If target selection is ambiguous or the execution/fencing premise cannot be
 established, stop without reading a journal. This preparation does not authorize
 live database/index inspection, server interaction, real journals or a shadow run.
+
+## Your Writing Voice — Phase 1 short posts
+
+Open **Posts** for the main **Your Writing Voice** workspace. Its three formats are **Short Posts — Phase 1**, **Long Post — Coming next** and **Newsletter — Planned**. Choose a saved local source, review/select your own raw-session words or answered clarification, optionally add writing guidance, then separately authorize the selection. The dedicated service uses only those words and guidance; no daily history, memory, BUILD or connected context is included. Each accepted result opens in the existing independent draft editor to edit, save, reopen and copy.
+
+**Drafts & History** keeps saved writing separate from the workspace. All existing draft URLs remain valid. Manual excerpt/candidate creation is in a collapsed secondary area. Source/generation provenance stays accessible without filling the primary screen.
+
+Same-request retries reuse a durable batch rather than generating again. Changing source/guidance clears permission. A separate attempt requires permission again. Loading, refreshing and restarting do not generate posts. Failed/offline requests never substitute excerpts presented as AI writing. There is no learned voice profile or automatic learning.
+
+For safe local review, `python -B tools/preview_short_posts.py` is a **mock-only** launcher with external providers/network and connected ingestion disabled. It retains its marked disposable database; `--session <printed-session-id> --port <printed-port>` resumes that exact preview without reset. Open `/#posts` for the primary workspace. The normal AI action is disabled in this preview; scripted checks/results are confined to a collapsed **Developer checks** area and explicitly are not AI writing. No live-provider option is provided.
+
+The corrected UI and latest targeted checks are documented in [the UI correction report](docs/posts-phase1-ui-correction.md). [Initial Phase 1 verification](docs/posts-phase1-verification.md) remains historical backend/workflow evidence. Real-AI writing-quality evaluation requires separate founder approval. Long posts, newsletter eligibility/generation, a learned voice profile and direct Brain Dump V2 integration are not implemented.
+
+
+## Conversation-native writing sources (bounded integration)
+
+POSTS lists saved Brain Dump conversations already in this application's database, without retyping or scanning another database. Separate writing-content permission reveals exact user messages. Select exact user-message spans, review locally derived language guidance and optionally include explicitly reviewed reusable preferences; then give separate permission for that generation request. Preferences remain opt-in, editable and resettable.
+
+Independent conversation sources now create durable drafts through additive POSTS-owned storage with real conversation/message foreign keys, exact provenance, revision fencing and idempotent batches. Schema version 9, existing daily tables/drafts and accepted editor URLs remain intact. No Brain Dump is finalized or represented by a fake daily session. See [native storage verification and affected-file manifest](docs/posts-native-storage-verification.md); the [earlier boundary report](docs/posts-conversation-native-boundary.md) is historical.
+
+For the product UI with clearly labeled synthetic saved conversations and a deterministic offline writing provider, run `python -B tools/preview_writing_conversations.py`. Reuse the printed `--session` value to preserve that disposable preview. External providers/network and startup/project-open/connected ingestion are disabled. Scripted outputs are explicitly not AI writing. The approved evaluation-only shared-database handoff now makes original saved V2 conversation records available without importing/copying them into this preview. See [the shared Brain Dump handoff report](docs/posts-shared-brain-dump-handoff.md) for its verified-backup launcher and offline-only scope. Native conversation replies/full V2 navigation, real-AI writing quality, Long Post topic selection/generation and Newsletter eligibility/generation remain separate milestones.
+
+## Bounded real-AI Short Posts evaluation (disabled)
+
+The native Brain Dump source can use a real provider through a separately approved one-attempt evaluation. Paid calls remain OFF. Run `python -B tools/evaluate_writing_ai.py --describe` for the static policy without opening source data or credentials. Exact source/guidance/model/token terms bind to consent; an atomic persistent attempt limit, revocation fence and usage ledger bound the provider path. See [implementation, exposure, cost assumptions, tests and remaining formats](docs/posts-real-ai-generation-gate.md). The existing shared preview stays offline/scripted until separately authorized activation.
+
+## Long Post topics and durable drafting (offline verified)
+
+Long Post now uses a saved Brain Dump V2 source in Your Writing Voice: review three topic angles, choose one, then separately review and authorize one substantial draft. Existing editing URLs, revisions and source provenance are reused; Long Post editing allows 20,000 characters while Short Posts retain their weighted-X limit. Storage additions leave schema v9 and existing tables intact.
+
+Real AI remains disabled. The bounded evaluation launcher supports `--format long --describe` without database or credential access; topics and drafting have separate one-attempt ledgers and consent. The offline product preview uses explicitly synthetic records and scripted outputs, never claimed as AI writing. See [the implementation and verification report](docs/posts-long-post-verification.md) for exact limits, tests, preview and the remaining real-AI quality gate. Newsletter is now implemented and offline-verified; see its report. Real-AI writing-quality evaluation is deferred until daily ACC use.
+
+## Newsletter: three-day cycle and distinct saved Brain Dumps
+
+Your Writing Voice now includes Newsletter readiness, explicit selection of 3–10 distinct authorized saved Brain Dumps, three topic choices, separately consented issue drafting, outlines/follow-up questions for insufficient material, and durable multi-source editing/provenance. Newsletter editing allows 40,000 characters; existing Short/Long limits and schema v9 are preserved. No scheduling, sending, publication, ingestion or paid provider activation is enabled.
+
+The provider-capable path is disabled; `python -B tools/evaluate_writing_ai.py --format newsletter --describe` reads no credentials or source database. The Newsletter live flag is explicitly rejected. `python -B tools/preview_newsletter.py` starts an isolated, clearly synthetic offline product preview without changing genuine data or existing previews. See [Newsletter implementation and verification](docs/posts-newsletter-verification.md) for cycle semantics, source controls, exact tests and remaining activation boundaries. Founder writing-quality evaluation is deferred; LEARN is the next significant capability in the launch sequence.
+
+## LEARN: durable reading and exact resumption (local, offline-tested)
+
+Open LEARN → Start or continue reading, or select Start reading on an existing saved recommendation. Identify/authorize a source for local records, optionally supply its exact ordered positions, and explicitly confirm what was read or discussed. Save source-linked notes, questions and reflections. Reopen the same activity to see confirmed progress, original words, unresolved questions and the exact next unread item only when a supplied complete catalog supports it. Corrections retain their original history; opening a passage never marks it read.
+
+This additive feature retains schema v9, runs in the existing application and makes no provider calls or external imports. The protected shared Brain Dump database is deliberately unsupported until a coordinated integration is authorized. Source order/completeness is user-supplied, not independently verified; partial/unstructured sources have an unknown exact successor. See [the implementation and durability report](docs/learn-reading-verification.md) for the workflow, file manifest, tests and boundaries. LEARN knowledge-gap resources and grounded real-world/economic applications remain subsequent connected capabilities.
+
+## Explicit private startup and storage activation (October 27)
+
+The existing ACC server/UI now has separate backup, additive activation and migration-free private startup commands in `tools/private_acc.py`. They require explicit paths and approvals; do not point ordinary `run.py` at genuine shared storage. Code is offline-tested only: genuine-data activation has not occurred. After approved activation the bounded mode supports saved POSTS editing and LEARN reading; native Brain Dump V2 continuation, BUILD changes, AI providers and connected ingestion remain disabled. The original POSTS-only host is unchanged.
+
+See [the private startup/handoff procedure](docs/acc-private-startup-handoff.md) for exact prerequisites, commands, rollback and the remaining native runtime dependency.
+
+## Native Brain Dump V2 runtime reconciliation (October 27)
+
+The existing application and guarded handler can accept an explicitly selected native V2 owner through `NativeBrainDumpStore`. Actual native context, response parsing, discovery reviews, saved-conversation pause/reopen/continuation, browser recovery and existing UI routing are integrated. No owner is selected by ordinary or private startup automatically, and no schema is installed by the adapter. Providers and ingestion stay disabled in private mode; BUILD mutations, four-store startup binding and real-data activation remain separate boundaries.
+
+See [the native runtime integration report](docs/acc-native-v2-runtime-integration.md) for affected files, 24 focused Python / 19 JavaScript checks and the next approval-required owner/startup integration. No genuine database or paused source worktree was changed.
+
+## Explicit four-owner routing and interrupted reply recovery (October 27)
+
+The existing guarded application now supports four explicit retained owners: original ACC history, two native V2 stores and founder writing. No owner is selected automatically; every data request is pinned to its owner and exact manifest. BUILD is readable without project-open refresh or ingestion; BUILD/legacy writes remain denied. Native recovery cancels only the user-confirmed displayed pending attempt and preserves every saved message, with no automatic retry or startup recovery. Older founder draft schemas remain usable without installing new format tables.
+
+`tools/private_acc.py owners-check` validates metadata only. The prepared `serve-owners` path requires separately approved new per-owner access receipts, verified backups, code/schema/identity checks and explicit manifest/startup approval. It has not been activated on genuine data. See [the four-owner integration report](docs/acc-four-owner-routing.md) for capabilities, tests, receipt gates and the next approval-required backup/access-plan step.
+
+
+### Contextual LEARN (code-only, October 28)
+
+The existing LEARN area now has a prepared question/source → knowledge-gap/resources → real-world possibilities → saved decisions workflow. Native user-message selection, separate local consent, exact source provenance, corrections and durable history are implemented. Existing recommendation reading links are reused where their storage contract is active.
+
+Genuine stores were not migrated. Activation requires separate approval for the five contextual LEARN tables and native-owner learn_context_write scope with a verified backup, pinned receipts and guarded restart. Original BUILD history remains read-only; cross-owner BUILD context and destination consumers are not connected. External research is unavailable by default; synthetic research is test-only and never labelled real. No credentials/provider calls are needed for the focused tests. See [the implementation report](docs/learn-contextual-verification.md).
+## Sites hosting integration
+
+The existing ACC application now has an optional Sites Worker web layer in
+`sites/acc-web`; Python, SQLite, owner permissions and founder review remain in
+ACC. It requires Node.js 22+ for the dependency-free Worker build/tests; the
+ordinary Python application still has no frontend install or build requirement.
+
+Run `python -m tools.prepare_sites_assets` to refresh the hosted copy of the
+existing UI. Run `node --test sites/acc-web/scripts/test-gateway.mjs` and
+`python -m unittest discover -s tests -p test_sites_integration.py -v` for the
+new gateway boundary and synthetic end-to-end checks. The latter needs local
+loopback networking and the existing Windows owner-lock implementation.
+
+`python -m tools.preview_sites_acc` runs a disposable full-stack local preview;
+it never accepts a real-data path. See [the hosting implementation report](docs/acc-sites-hosting.md)
+for the exact hosted/local boundary and remaining launch requirements.
+
+The portable backend follow-up adds a hosted-only read-only snapshot adapter,
+explicit empty-volume initialization, verified backups, bounded service startup
+and prepared Docker/Caddy persistent-storage configuration. Existing Windows
+application modules and locks are unchanged. No backend has been deployed.
+See [the backend report](docs/acc-hosted-backend.md) and
+[the deployment procedure](deploy/acc-backend/README.md). The proposed Linux image
+uses Python 3.13+; its build/tests and real TLS must be verified on Linux before
+launch. New checks live in `tests/test_hosted_backend.py`,
+`tests/test_hosted_packaging.py`, and `sites/acc-web/scripts/test-hosted-binding.mjs`.
+
+### Offline research intelligence in the founder preview
+
+The existing 8023 preview can select provisional research methods from a local,
+versioned source catalog. No new dependencies or runtime connector are needed.
+Research maintenance uses `python -B -m tools.founder_onboarding.build_knowledge`;
+`--check` verifies the catalog and generated asset without writing. This is not
+a startup step or approval of method policies. See
+[the source-intelligence report](docs/source-intelligence-2026-11-05.md) for
+provenance, eligibility, focused tests and the founder exercise.
+
+The optional `--research-conversation-fixture` flag on the existing founder preview
+runtime wires its native conversation to a clearly labeled local synthetic provider.
+It requires a guarded preview restart and never enables paid models. See
+[the conversation evaluation report](docs/research-conversation-2026-11-05.md)
+for exact request limits, focused tests and the separate real-model approval gates.
+
+The one-request real advisory adapter is also prepared, disabled by default. It
+requires a separately approved exact review digest, dedicated evaluation key,
+existing one-attempt ledger and guarded preview restart; startup never sends a
+request or creates an allowance. See [the code preparation report](docs/real-advisory-code-preparation-2026-11-05.md).

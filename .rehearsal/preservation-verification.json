@@ -1,0 +1,60 @@
+{
+  "worktrees": {
+    "C:\\Users\\Vaibhav\\Documents\\Codex\\2026-09-04\\action-creates-clarity-v0": {
+      "status_unchanged": true,
+      "head": "e34a1697ced0d0fc0a236e6cc64383922a645131"
+    },
+    "C:\\Users\\Vaibhav\\Documents\\Codex\\2026-09-04\\acc-brain-dump-v2": {
+      "status_unchanged": true,
+      "head": "e34a1697ced0d0fc0a236e6cc64383922a645131"
+    },
+    "C:\\Users\\Vaibhav\\.codex\\worktrees\\acc-posts-v1\\action-creates-clarity-v0": {
+      "status_unchanged": true,
+      "head": "327fec6759fc624e59e4688cb9dfdfc4fee40c99"
+    }
+  },
+  "phase4b_files": {
+    "README.md": "ad9d3accdc2312a5f87ea86d401f1e885bdfa0e88cdad0240aea75cd74711f35",
+    "src/build_codex_context.py": "841d2c578c843b2cfba7c8ca8600e164da16b910135ef57f61a8aa4070081b63",
+    "src/codex_activity_adapter.py": "3a7ff7815551af6bc176228cc92a96152b0c5f22b506b139956838df9ef6c7be",
+    "src/db.py": "316643d77a9ef972b041c13fdfb573ef8535b80022245f3d14769c3e5bd248dd",
+    "src/server.py": "45c3863b94938681a8807abcb2f3ae190e4661cd1966c4b618aa55cf4bcba092",
+    "src/static/build-codex.js": "c12c15f8fd010100f34afd38b2cc110b8e76e4577cb6c62271ad8ddc176c57d6",
+    "tests/test_app.py": "561a68a4a827202687b61a3991b42e4511f1cbd525acd678f851ce0615d6dcc4",
+    "tests/test_build_codex.js": "d96ca01b2cc2fdb3bb07560ae4ae5663d09848142b6a703fcd7fc7d310d1620e",
+    "tests/test_build_codex_context.py": "3e6ea0feb7a12c5aabb4ee684a8a3bf7e0cc3600346be686e6533afe87e12709",
+    "tests/test_build_git_db.py": "24e66cecea1d3a5e1790b36417b28974e0f709f762e57f366d00f22a940c2d9b",
+    "src/codex_activity_ingestion.py": "5bd3b3afd3fc3c272f8c7b3def25073fd44fdf7bc5424635e8aad6d882028326",
+    "tests/codex_large_frame_prototype.py": "f00fb24fb85e37ce2404b0c6485b4220ddda5e0f866683d84fc7100f419b4a5e",
+    "tests/test_codex_activity_ingestion.py": "f4ce58379d207be82c0ae942fd78a91a375fa46cab66eb4dec557c649d9530e1",
+    "tests/test_codex_large_frame_prototype.py": "82de8c032633971f8cd7d133882e1b738a22c3b2e517433e5fba2fe45a806c0f",
+    "tests/test_codex_structural_shadow.py": "5f1b9738e4ff91716135a36e619c165a3ca1c4214bcc389c638f77c11af19227",
+    "tools/codex_structural_shadow.py": "a42d04c049f069cff607f1282c1bfed20a8d53e033496b8520aca7576be102ab"
+  },
+  "syntax": [
+    "src/build_codex_context.py",
+    "src/codex_activity_adapter.py",
+    "src/db.py",
+    "src/server.py",
+    "tests/test_app.py",
+    "tests/test_build_codex_context.py",
+    "tests/test_build_git_db.py",
+    "src/codex_activity_ingestion.py",
+    "tests/codex_large_frame_prototype.py",
+    "tests/test_codex_activity_ingestion.py",
+    "tests/test_codex_large_frame_prototype.py",
+    "tests/test_codex_structural_shadow.py",
+    "tools/codex_structural_shadow.py",
+    "src/posts.py",
+    "src/processing.py",
+    "tests/test_posts.py",
+    "tests/test_rehearsal_integration.py",
+    "tools/rehearsal_runtime.py",
+    "tools/rehearsal_tests.py",
+    "tools/rehearsal_preview.py"
+  ],
+  "preview_processes_stopped": true,
+  "remaining_disposable_databases": 0,
+  "python_tests_passed": 69,
+  "javascript_tests_passed": 37
+}

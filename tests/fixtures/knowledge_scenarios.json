@@ -1,0 +1,8 @@
+[
+  {"id":"beginner","question":"I am a beginner, lost and unsure what direction to take with my interests.","goal":"Explore my interests and build a useful independent business","interests":["Design","Learning","Small business"],"evidence":{},"expected":"M38"},
+  {"id":"writer","question":"Help me write an authentic post from my own experience and notes. I spent yesterday fixing a confusing booking form for a volunteer group and learned to ask what people actually need.","goal":"Develop my own writing voice","evidence":{"user_words":true},"expected":"M101"},
+  {"id":"networking","question":"I want to meet relevant people through a useful public reply and networking. I supplied a public post reference and want to contribute without pitching.","goal":"Build genuine relationships","evidence":{"public_reference":true},"expected":"M64"},
+  {"id":"discovery","question":"I want to test a product offer against a real customer problem before building. A person I spoke with reports difficulty scheduling repeat appointments; that is their statement, not proven market demand.","goal":"Find a useful service to test","evidence":{"customer_problem":true},"expected":"M39"},
+  {"id":"returning","question":"What next? I have an unfinished project task and need focused work and feedback.","goal":"Build a useful independent business","current_task":"Review the interview notes I already committed to reviewing.","unfinished":true,"evidence":{},"expected":"M85"},
+  {"id":"insufficient","question":"qzxw","goal":"","evidence":{},"expected":null}
+]

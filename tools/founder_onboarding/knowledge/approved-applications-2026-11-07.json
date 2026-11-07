@@ -1,0 +1,1127 @@
+{
+  "schema_version": 1,
+  "version": "2026-11-07.r1",
+  "owner_scope": [
+    "founder-test"
+  ],
+  "research_catalog_sha256": "c8aff16f1a924be9cc28dca6bbe620699f4e8a348708d8392a18ea492cd17605",
+  "stage_vocabulary": [
+    "research_pending",
+    "product_decision",
+    "method_application",
+    "unresolved"
+  ],
+  "live_sync_enabled": true,
+  "decisions": [
+    {
+      "id": "editorial-real-material",
+      "revision": 2,
+      "kind": "product_decision",
+      "status": "approved",
+      "owners": [
+        "founder-test"
+      ],
+      "scope": "founder_personal_writing_workflow_only",
+      "expires_at": null,
+      "text": "Start with the person's actual thought, observation or experience. Choose a useful structure afterwards, or none. Preserve supported vocabulary and perspective; do not invent feelings, activity, customers, achievements or results.",
+      "tags": [
+        "write",
+        "draft",
+        "post",
+        "framework",
+        "principle",
+        "voice"
+      ],
+      "authority": {
+        "url": "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
+        "source_revision": "2026-11-07T01:15:21.139Z",
+        "source_sha256": "2b693b137ea596c3dd51c718af7f10538409dad8e3e2283b2ffb6132e129a029",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_basis": "Founder approved November 7 implementation after exact two-page read-only textual comparison. Six application meanings unchanged; calendar/topic/position decisions explicitly revised. No research-card approval.",
+      "rights": "Bounded ACC-authored application summary only; no full transcripts, source imitation or blanket method approval.",
+      "approval_history": [
+        {
+          "revision": 1,
+          "binding_sha256": "862427021c4584c6e8f93c97136ed7f9541819fa52f8bd6db3b551c856862b47",
+          "authority": {
+            "url": "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
+            "source_revision": "2026-11-06T03:51:43+00:00",
+            "source_sha256": null
+          },
+          "approval_authority": null,
+          "approval_basis": "Founder-approved Notion decision, read in preceding review; explicit implementation authorization November 6, 2026. ACC-authored bounded paraphrase, not a verbatim Notion export."
+        }
+      ],
+      "binding_sha256": "07bd3d4917df6d765e5939fc42030e1147e1f0c93226a5acba0983adcf70fda6"
+    },
+    {
+      "id": "fixed-content-cadence",
+      "revision": 2,
+      "kind": "product_decision",
+      "status": "approved",
+      "owners": [
+        "founder-test"
+      ],
+      "scope": "founder_personal_writing_workflow_only",
+      "expires_at": null,
+      "text": "Founder-only personal X plan: five planned posts daily (35 weekly base slots), with sixth and seventh slots only when genuine useful material exists. Three substantial long X posts are included on Tuesday, Thursday and Saturday; 32 base slots are short. Sunday newsletter is separate. These are planned slots, never evidence of publication, a universal user quota or permission to invent filler.",
+      "tags": [
+        "calendar",
+        "plan",
+        "schedule",
+        "cadence",
+        "today",
+        "priority",
+        "newsletter",
+        "post"
+      ],
+      "authority": {
+        "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+        "source_revision": "2026-11-07T01:15:19.548Z",
+        "source_sha256": "732e9cc73a3d134a3bf3afba2f20b72483faf622b7f586b4a885034fa9b75197",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_basis": "Founder approved November 7 implementation after exact two-page read-only textual comparison. Six application meanings unchanged; calendar/topic/position decisions explicitly revised. No research-card approval.",
+      "rights": "Bounded ACC-authored application summary only; no full transcripts, source imitation or blanket method approval.",
+      "approval_history": [
+        {
+          "revision": 1,
+          "binding_sha256": "b542531ccc1dfb660560217315a84f93ccd20d38e136953acd8037bb074beb13",
+          "authority": {
+            "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+            "source_revision": "2026-11-06T09:29:55+00:00",
+            "source_sha256": null
+          },
+          "approval_authority": null,
+          "approval_basis": "Founder-approved Notion decision, read in preceding review; explicit implementation authorization November 6, 2026. ACC-authored bounded paraphrase, not a verbatim Notion export."
+        }
+      ],
+      "binding_sha256": "64a89041be3a964fc91190debe540048fef21863accca0f09d386c29c85ac642"
+    },
+    {
+      "id": "topic-before-draft",
+      "revision": 2,
+      "kind": "product_decision",
+      "status": "approved",
+      "owners": [
+        "founder-test"
+      ],
+      "scope": "founder_personal_writing_workflow_only",
+      "expires_at": null,
+      "text": "For a new calendar slot, offer six meaningfully different topics grounded only in the founder's authorized interests, knowledge, actual work, experiences or source-grounded questions. The founder chooses or changes the topic before one authentic draft follows. If evidence cannot support six topics, ask one specific question instead of inventing material. A selected topic or revision does not require repeating selection. No automatic Codex topic. The calendar chooses format and purpose, not subject; structures are optional.",
+      "tags": [
+        "write",
+        "draft",
+        "post",
+        "topic",
+        "calendar",
+        "today",
+        "priority"
+      ],
+      "authority": {
+        "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+        "source_revision": "2026-11-07T01:15:19.548Z",
+        "source_sha256": "732e9cc73a3d134a3bf3afba2f20b72483faf622b7f586b4a885034fa9b75197",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_basis": "Founder approved November 7 implementation after exact two-page read-only textual comparison. Six application meanings unchanged; calendar/topic/position decisions explicitly revised. No research-card approval.",
+      "rights": "Bounded ACC-authored application summary only; no full transcripts, source imitation or blanket method approval.",
+      "approval_history": [
+        {
+          "revision": 1,
+          "binding_sha256": "8b968b8da125ac80ad4a8bdca85f46fa5e5cf166c5b1952ae8715cdbaef1b126",
+          "authority": {
+            "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+            "source_revision": "2026-11-06T09:29:55+00:00",
+            "source_sha256": null
+          },
+          "approval_authority": null,
+          "approval_basis": "Founder-approved Notion decision, read in preceding review; explicit implementation authorization November 6, 2026. ACC-authored bounded paraphrase, not a verbatim Notion export."
+        }
+      ],
+      "binding_sha256": "7f018c88ba48443ef7d0d764a1c4ad068cfbd8de943be068311e7f7aa48124d1"
+    },
+    {
+      "id": "exact-wording-review",
+      "revision": 2,
+      "kind": "product_decision",
+      "status": "approved",
+      "owners": [
+        "founder-test"
+      ],
+      "scope": "founder_personal_writing_workflow_only",
+      "expires_at": null,
+      "text": "The founder reviews and approves the exact draft wording and saved revision. Suggested, drafted, saved, approved and published are distinct states. No publication, external action or outcome is established by model advice or local draft approval.",
+      "tags": [
+        "write",
+        "draft",
+        "post",
+        "approve",
+        "review",
+        "publish"
+      ],
+      "authority": {
+        "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+        "source_revision": "2026-11-07T01:15:19.548Z",
+        "source_sha256": "732e9cc73a3d134a3bf3afba2f20b72483faf622b7f586b4a885034fa9b75197",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_basis": "Founder approved November 7 implementation after exact two-page read-only textual comparison. Six application meanings unchanged; calendar/topic/position decisions explicitly revised. No research-card approval.",
+      "rights": "Bounded ACC-authored application summary only; no full transcripts, source imitation or blanket method approval.",
+      "approval_history": [
+        {
+          "revision": 1,
+          "binding_sha256": "235058a80c21d81aad83668b9ce6d7f42319c80e1fa5f7ab4126aa67d26823e5",
+          "authority": {
+            "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+            "source_revision": "2026-11-06T09:29:55+00:00",
+            "source_sha256": null
+          },
+          "approval_authority": null,
+          "approval_basis": "Founder-approved Notion decision, read in preceding review; explicit implementation authorization November 6, 2026. ACC-authored bounded paraphrase, not a verbatim Notion export."
+        }
+      ],
+      "binding_sha256": "cce273b65c851f376f72393bd8df52e307140a4048683ba8829cc6eedf612486"
+    },
+    {
+      "id": "framework-use",
+      "revision": 2,
+      "kind": "product_decision",
+      "status": "approved",
+      "owners": [
+        "founder-test"
+      ],
+      "scope": "founder_personal_writing_workflow_only",
+      "expires_at": null,
+      "text": "The approved writing workflow may use PPP, PP, PAS, Pyramid, APAG or BPAS for their specified purposes. Select one helpful primary structure, or none. This approves only these bounded writing applications, not every claim or variant in the associated research cards.",
+      "tags": [
+        "framework",
+        "ppp",
+        "pp",
+        "pas",
+        "pyramid",
+        "apag",
+        "bpas",
+        "structure"
+      ],
+      "authority": {
+        "url": "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
+        "source_revision": "2026-11-07T01:15:21.139Z",
+        "source_sha256": "2b693b137ea596c3dd51c718af7f10538409dad8e3e2283b2ffb6132e129a029",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_basis": "Founder approved November 7 implementation after exact two-page read-only textual comparison. Six application meanings unchanged; calendar/topic/position decisions explicitly revised. No research-card approval.",
+      "rights": "Bounded ACC-authored application summary only; no full transcripts, source imitation or blanket method approval.",
+      "approval_authority": {
+        "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+        "source_revision": "2026-11-07T01:15:19.548Z",
+        "source_sha256": "732e9cc73a3d134a3bf3afba2f20b72483faf622b7f586b4a885034fa9b75197",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_history": [
+        {
+          "revision": 1,
+          "binding_sha256": "1d5524e20488679135473477c09fc0dd9aa903ceed94fc47e2d07a8cc7227d4f",
+          "authority": {
+            "url": "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
+            "source_revision": "2026-11-06T03:51:43+00:00",
+            "source_sha256": null
+          },
+          "approval_authority": {
+            "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+            "source_revision": "2026-11-06T09:29:55+00:00",
+            "source_sha256": null
+          },
+          "approval_basis": "Founder-approved Notion decision, read in preceding review; explicit implementation authorization November 6, 2026. ACC-authored bounded paraphrase, not a verbatim Notion export."
+        }
+      ],
+      "binding_sha256": "805add81eb17ba97fb6bc33998ea55c276df0662ef07e3a2e3f8b2b6cf625da1"
+    },
+    {
+      "id": "fixed-framework-rotation",
+      "revision": 2,
+      "kind": "product_decision",
+      "status": "approved",
+      "owners": [
+        "founder-test"
+      ],
+      "scope": "founder_personal_writing_workflow_only",
+      "expires_at": null,
+      "text": "Use the stable November 7 seven-day founder calendar supplied in writing_workflow. It replaces the old four-slot rotation. Five base slots and two genuinely optional slots vary across eight editorial categories. Long X posts occupy slot five on Tuesday, Thursday and Saturday. Sunday newsletter is separate. Structure is optional; the slot chooses format and editorial purpose, not the subject. Never regenerate the weekly plan automatically.",
+      "tags": [
+        "calendar",
+        "rotation",
+        "slot",
+        "schedule"
+      ],
+      "authority": {
+        "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+        "source_revision": "2026-11-07T01:15:19.548Z",
+        "source_sha256": "732e9cc73a3d134a3bf3afba2f20b72483faf622b7f586b4a885034fa9b75197",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_basis": "Founder approved November 7 implementation after exact two-page read-only textual comparison. Six application meanings unchanged; calendar/topic/position decisions explicitly revised. No research-card approval.",
+      "rights": "Bounded ACC-authored application summary only; no full transcripts, source imitation or blanket method approval.",
+      "approval_history": [
+        {
+          "revision": 1,
+          "binding_sha256": "0751aab3219a8f482f081bbe1de216825f31fd85b84f2a8c258487a9cfbda1e6",
+          "authority": {
+            "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+            "source_revision": "2026-11-06T09:29:55+00:00",
+            "source_sha256": null
+          },
+          "approval_authority": null,
+          "approval_basis": "Founder-approved Notion decision, read in preceding review; explicit implementation authorization November 6, 2026. ACC-authored bounded paraphrase, not a verbatim Notion export."
+        }
+      ],
+      "binding_sha256": "eadeac72068163688049374fc0d75d35ca35274ef0aa58c3550ee5a7ea716fdf"
+    },
+    {
+      "id": "founder-writing-position",
+      "revision": 1,
+      "kind": "product_decision",
+      "status": "approved",
+      "owners": [
+        "founder-test"
+      ],
+      "scope": "founder_personal_writing_workflow_only",
+      "expires_at": null,
+      "text": "Owner founder-test describes himself as approximately 90% clear on his direction: experienced, with formed judgment, accumulated knowledge and genuine building experience. Do not write as a beginner wandering, starting from zero or trying to figure life out. Frame real uncertainty as a strategic question or refinement. Offer specific substance and mature reasoning in his natural conversational voice. Avoid generic basic startup advice, motivational endings, invented uncertainty, credentials, achievements or outcomes. This is his confirmed self-positioning, not proof of market validation or business success. Possible beginner audiences are not his first-person identity. Preserve historical originals; do not generalize this rule to other owners.",
+      "tags": [
+        "write",
+        "post",
+        "draft",
+        "topic",
+        "voice",
+        "position",
+        "founder"
+      ],
+      "authority": {
+        "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+        "source_revision": "2026-11-07T01:15:19.548Z",
+        "source_sha256": "732e9cc73a3d134a3bf3afba2f20b72483faf622b7f586b4a885034fa9b75197",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_basis": "Founder approved November 7 implementation after exact two-page read-only textual comparison. Six application meanings unchanged; calendar/topic/position decisions explicitly revised. No research-card approval.",
+      "rights": "Bounded ACC-authored application summary only; no full transcripts, source imitation or blanket method approval.",
+      "approval_history": [],
+      "binding_sha256": "9fc6c8f43c8fa0b0f372b73be4b35caec526681d8ee1431f22fd96b7cfdcc6fb"
+    }
+  ],
+  "applications": [
+    {
+      "id": "writing-ppp",
+      "revision": 2,
+      "kind": "method_application",
+      "status": "approved",
+      "owners": [
+        "founder-test"
+      ],
+      "scope": "founder_personal_writing_workflow_only",
+      "expires_at": null,
+      "text": "For a real short-post insight, pull the reader into the point, offer the person's actual perspective, and end with a useful punchline or resolution.",
+      "tags": [
+        "short",
+        "insight",
+        "observation",
+        "lesson",
+        "post"
+      ],
+      "authority": {
+        "url": "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
+        "source_revision": "2026-11-07T01:15:21.139Z",
+        "source_sha256": "2b693b137ea596c3dd51c718af7f10538409dad8e3e2283b2ffb6132e129a029",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_basis": "Founder approved November 7 implementation after exact two-page read-only textual comparison. Six application meanings unchanged; calendar/topic/position decisions explicitly revised. No research-card approval.",
+      "rights": "Bounded ACC-authored application summary only; no full transcripts, source imitation or blanket method approval.",
+      "method_id": "M33",
+      "card_sha256": "8adcc004725d9004f2328f3f6df7d323161409322535d3edd6816dac9067780d",
+      "title": "PPP",
+      "aliases": [
+        "ppp"
+      ],
+      "source_ids": [
+        "DK-008"
+      ],
+      "limitations": [
+        "The precise written name of the first P is unresolved in the captions. Do not present that spelling as verified."
+      ],
+      "approval_scope": "Only this application text; the underlying method card remains research_pending.",
+      "approval_authority": {
+        "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+        "source_revision": "2026-11-07T01:15:19.548Z",
+        "source_sha256": "732e9cc73a3d134a3bf3afba2f20b72483faf622b7f586b4a885034fa9b75197",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_history": [
+        {
+          "revision": 1,
+          "binding_sha256": "76f3572664caa204a7018138776468a838009ad92b90b0ff8df05a470d47ea77",
+          "authority": {
+            "url": "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
+            "source_revision": "2026-11-06T03:51:43+00:00",
+            "source_sha256": null
+          },
+          "approval_authority": {
+            "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+            "source_revision": "2026-11-06T09:29:55+00:00",
+            "source_sha256": null
+          },
+          "approval_basis": "Founder-approved Notion decision, read in preceding review; explicit implementation authorization November 6, 2026. ACC-authored bounded paraphrase, not a verbatim Notion export."
+        }
+      ],
+      "binding_sha256": "df472c36c7470d20295071532cf011a92e1bd0f1bdd0d73305dab70dab5e8100"
+    },
+    {
+      "id": "writing-pp",
+      "revision": 2,
+      "kind": "method_application",
+      "status": "approved",
+      "owners": [
+        "founder-test"
+      ],
+      "scope": "founder_personal_writing_workflow_only",
+      "expires_at": null,
+      "text": "Explain a documented pain or problem and a truthful process for addressing it.",
+      "tags": [
+        "process",
+        "problem",
+        "struggle"
+      ],
+      "authority": {
+        "url": "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
+        "source_revision": "2026-11-07T01:15:21.139Z",
+        "source_sha256": "2b693b137ea596c3dd51c718af7f10538409dad8e3e2283b2ffb6132e129a029",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_basis": "Founder approved November 7 implementation after exact two-page read-only textual comparison. Six application meanings unchanged; calendar/topic/position decisions explicitly revised. No research-card approval.",
+      "rights": "Bounded ACC-authored application summary only; no full transcripts, source imitation or blanket method approval.",
+      "method_id": "M90",
+      "card_sha256": "fde8a7c80f73de11788ac58d33010b3257a0034baafc4ca6809a2885acfdcc0e",
+      "title": "PP",
+      "aliases": [
+        "pp"
+      ],
+      "source_ids": [
+        "DK-048"
+      ],
+      "limitations": [
+        "No invented pain, emotional escalation or guaranteed result."
+      ],
+      "approval_scope": "Only this application text; the underlying method card remains research_pending.",
+      "approval_authority": {
+        "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+        "source_revision": "2026-11-07T01:15:19.548Z",
+        "source_sha256": "732e9cc73a3d134a3bf3afba2f20b72483faf622b7f586b4a885034fa9b75197",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_history": [
+        {
+          "revision": 1,
+          "binding_sha256": "9055c2e618f66051925e8626403d510eb2a73f629a64951dd508d505189ceb61",
+          "authority": {
+            "url": "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
+            "source_revision": "2026-11-06T03:51:43+00:00",
+            "source_sha256": null
+          },
+          "approval_authority": {
+            "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+            "source_revision": "2026-11-06T09:29:55+00:00",
+            "source_sha256": null
+          },
+          "approval_basis": "Founder-approved Notion decision, read in preceding review; explicit implementation authorization November 6, 2026. ACC-authored bounded paraphrase, not a verbatim Notion export."
+        }
+      ],
+      "binding_sha256": "2c6e5752cbc653b4dde7a3b2adf55b0e7ef8f33199a3887006736ab1caf6daaf"
+    },
+    {
+      "id": "writing-pas",
+      "revision": 2,
+      "kind": "method_application",
+      "status": "approved",
+      "owners": [
+        "founder-test"
+      ],
+      "scope": "founder_personal_writing_workflow_only",
+      "expires_at": null,
+      "text": "State a real problem, clarify its supported consequences proportionately, then offer a practical solution.",
+      "tags": [
+        "problem",
+        "solution",
+        "mistake"
+      ],
+      "authority": {
+        "url": "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
+        "source_revision": "2026-11-07T01:15:21.139Z",
+        "source_sha256": "2b693b137ea596c3dd51c718af7f10538409dad8e3e2283b2ffb6132e129a029",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_basis": "Founder approved November 7 implementation after exact two-page read-only textual comparison. Six application meanings unchanged; calendar/topic/position decisions explicitly revised. No research-card approval.",
+      "rights": "Bounded ACC-authored application summary only; no full transcripts, source imitation or blanket method approval.",
+      "method_id": "M90",
+      "card_sha256": "fde8a7c80f73de11788ac58d33010b3257a0034baafc4ca6809a2885acfdcc0e",
+      "title": "PAS",
+      "aliases": [
+        "pas",
+        "paso"
+      ],
+      "source_ids": [
+        "DK-048"
+      ],
+      "limitations": [
+        "An offer is optional and requires a legitimate relevant offer. No fabricated customer pain or testimonials."
+      ],
+      "approval_scope": "Only this application text; the underlying method card remains research_pending.",
+      "approval_authority": {
+        "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+        "source_revision": "2026-11-07T01:15:19.548Z",
+        "source_sha256": "732e9cc73a3d134a3bf3afba2f20b72483faf622b7f586b4a885034fa9b75197",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_history": [
+        {
+          "revision": 1,
+          "binding_sha256": "fc122cd572c95646d6e9871dead8d1fa118a15bef790ff58a7bd1edf60489258",
+          "authority": {
+            "url": "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
+            "source_revision": "2026-11-06T03:51:43+00:00",
+            "source_sha256": null
+          },
+          "approval_authority": {
+            "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+            "source_revision": "2026-11-06T09:29:55+00:00",
+            "source_sha256": null
+          },
+          "approval_basis": "Founder-approved Notion decision, read in preceding review; explicit implementation authorization November 6, 2026. ACC-authored bounded paraphrase, not a verbatim Notion export."
+        }
+      ],
+      "binding_sha256": "eb668ce74bfa9de514a54c8409314de25a5c5abe82b85ede9feaf1284a7fe898"
+    },
+    {
+      "id": "writing-pyramid",
+      "revision": 2,
+      "kind": "method_application",
+      "status": "approved",
+      "owners": [
+        "founder-test"
+      ],
+      "scope": "founder_personal_writing_workflow_only",
+      "expires_at": null,
+      "text": "Put the conclusion first, then the reasons and credible supporting evidence.",
+      "tags": [
+        "argument",
+        "explain",
+        "reason",
+        "evidence"
+      ],
+      "authority": {
+        "url": "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
+        "source_revision": "2026-11-07T01:15:21.139Z",
+        "source_sha256": "2b693b137ea596c3dd51c718af7f10538409dad8e3e2283b2ffb6132e129a029",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_basis": "Founder approved November 7 implementation after exact two-page read-only textual comparison. Six application meanings unchanged; calendar/topic/position decisions explicitly revised. No research-card approval.",
+      "rights": "Bounded ACC-authored application summary only; no full transcripts, source imitation or blanket method approval.",
+      "method_id": "M90",
+      "card_sha256": "fde8a7c80f73de11788ac58d33010b3257a0034baafc4ca6809a2885acfdcc0e",
+      "title": "Pyramid",
+      "aliases": [
+        "pyramid"
+      ],
+      "source_ids": [
+        "DK-048"
+      ],
+      "limitations": [
+        "This established structure predates the research author. No unsupported evidence."
+      ],
+      "approval_scope": "Only this application text; the underlying method card remains research_pending.",
+      "approval_authority": {
+        "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+        "source_revision": "2026-11-07T01:15:19.548Z",
+        "source_sha256": "732e9cc73a3d134a3bf3afba2f20b72483faf622b7f586b4a885034fa9b75197",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_history": [
+        {
+          "revision": 1,
+          "binding_sha256": "ff075ac09a126a4724e0362083e8bfd74c60e2bf25ec65d56314a97aa823cfba",
+          "authority": {
+            "url": "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
+            "source_revision": "2026-11-06T03:51:43+00:00",
+            "source_sha256": null
+          },
+          "approval_authority": {
+            "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+            "source_revision": "2026-11-06T09:29:55+00:00",
+            "source_sha256": null
+          },
+          "approval_basis": "Founder-approved Notion decision, read in preceding review; explicit implementation authorization November 6, 2026. ACC-authored bounded paraphrase, not a verbatim Notion export."
+        }
+      ],
+      "binding_sha256": "2190298301dea748c437f8dea0e7ecdba25edfe6382fd707b72af8c0e9e3bdc1"
+    },
+    {
+      "id": "writing-apag",
+      "revision": 2,
+      "kind": "method_application",
+      "status": "approved",
+      "owners": [
+        "founder-test"
+      ],
+      "scope": "founder_personal_writing_workflow_only",
+      "expires_at": null,
+      "text": "Use relevant parts of Attention, Perspective, Advantage and Gamify: why the point matters, the real problem or assumption, a supported alternative, and practical steps. Short writing may use a useful subset.",
+      "tags": [
+        "perspective",
+        "argument",
+        "long",
+        "story"
+      ],
+      "authority": {
+        "url": "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
+        "source_revision": "2026-11-07T01:15:21.139Z",
+        "source_sha256": "2b693b137ea596c3dd51c718af7f10538409dad8e3e2283b2ffb6132e129a029",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_basis": "Founder approved November 7 implementation after exact two-page read-only textual comparison. Six application meanings unchanged; calendar/topic/position decisions explicitly revised. No research-card approval.",
+      "rights": "Bounded ACC-authored application summary only; no full transcripts, source imitation or blanket method approval.",
+      "method_id": "M83",
+      "card_sha256": "b89eeca06874a4f95e276e7b51887b0d274a95e48c43ef90dfc7d57c233a514d",
+      "title": "APAG",
+      "aliases": [
+        "apag"
+      ],
+      "source_ids": [
+        "DK-036"
+      ],
+      "limitations": [
+        "Do not force every component, sensationalism, unrelated calls to action, invented stories or imitation."
+      ],
+      "approval_scope": "Only this application text; the underlying method card remains research_pending.",
+      "approval_authority": {
+        "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+        "source_revision": "2026-11-07T01:15:19.548Z",
+        "source_sha256": "732e9cc73a3d134a3bf3afba2f20b72483faf622b7f586b4a885034fa9b75197",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_history": [
+        {
+          "revision": 1,
+          "binding_sha256": "2e700123bb685f5a0dca9d528d55243c42db1b9a18798021b52e7f3ac4dbd7a5",
+          "authority": {
+            "url": "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
+            "source_revision": "2026-11-06T03:51:43+00:00",
+            "source_sha256": null
+          },
+          "approval_authority": {
+            "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+            "source_revision": "2026-11-06T09:29:55+00:00",
+            "source_sha256": null
+          },
+          "approval_basis": "Founder-approved Notion decision, read in preceding review; explicit implementation authorization November 6, 2026. ACC-authored bounded paraphrase, not a verbatim Notion export."
+        }
+      ],
+      "binding_sha256": "11fb88eabdd047f2d1e970c0cdc10664def5d105f46fcb6ae96dc71bcf936cec"
+    },
+    {
+      "id": "writing-bpas",
+      "revision": 2,
+      "kind": "method_application",
+      "status": "approved",
+      "owners": [
+        "founder-test"
+      ],
+      "scope": "founder_personal_writing_workflow_only",
+      "expires_at": null,
+      "text": "Develop a supported big idea by naming the problem, explaining its implications proportionately and offering a grounded solution.",
+      "tags": [
+        "long",
+        "explain",
+        "depth",
+        "newsletter"
+      ],
+      "authority": {
+        "url": "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
+        "source_revision": "2026-11-07T01:15:21.139Z",
+        "source_sha256": "2b693b137ea596c3dd51c718af7f10538409dad8e3e2283b2ffb6132e129a029",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_basis": "Founder approved November 7 implementation after exact two-page read-only textual comparison. Six application meanings unchanged; calendar/topic/position decisions explicitly revised. No research-card approval.",
+      "rights": "Bounded ACC-authored application summary only; no full transcripts, source imitation or blanket method approval.",
+      "method_id": "M92",
+      "card_sha256": "6fc4be57d8f300cb4a5b962fc357a1bd8f2a997e22fae35b1b4290bf59c85433",
+      "title": "BPAS",
+      "aliases": [
+        "bpas"
+      ],
+      "source_ids": [
+        "DK-051"
+      ],
+      "limitations": [
+        "Do not claim an idea has been validated publicly without recorded feedback. No invented results or forced framework."
+      ],
+      "approval_scope": "Only this application text; the underlying method card remains research_pending.",
+      "approval_authority": {
+        "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+        "source_revision": "2026-11-07T01:15:19.548Z",
+        "source_sha256": "732e9cc73a3d134a3bf3afba2f20b72483faf622b7f586b4a885034fa9b75197",
+        "kind": "notion_live_exact_page"
+      },
+      "approval_history": [
+        {
+          "revision": 1,
+          "binding_sha256": "2daaf38be88a3a5471c9cf80ee6a48b4f5a7cc2fd08ebba708f6d2843b0e557a",
+          "authority": {
+            "url": "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
+            "source_revision": "2026-11-06T03:51:43+00:00",
+            "source_sha256": null
+          },
+          "approval_authority": {
+            "url": "https://app.notion.com/p/40c8dd86df1b81f7a6ccdbff0ee283df",
+            "source_revision": "2026-11-06T09:29:55+00:00",
+            "source_sha256": null
+          },
+          "approval_basis": "Founder-approved Notion decision, read in preceding review; explicit implementation authorization November 6, 2026. ACC-authored bounded paraphrase, not a verbatim Notion export."
+        }
+      ],
+      "binding_sha256": "ac28fbe330f3b754b926abd734767dfecdaff96ef53daadc5ec20809a20c8098"
+    }
+  ],
+  "calendar": {
+    "version": "2026-11-07.r1",
+    "owner": "founder-test",
+    "timezone": "Asia/Kolkata",
+    "categories": [
+      "Authority / practical teaching",
+      "Authentic / personal perspective",
+      "Growth / discovery",
+      "Interest-led exploration",
+      "Building in public",
+      "Audience problem / solution",
+      "Research / synthesis",
+      "Conversation / market learning"
+    ],
+    "stable": true,
+    "days": {
+      "Monday": [
+        {
+          "id": "1",
+          "purpose": "Authentic observation",
+          "category": "Authentic / personal perspective",
+          "structure": "PPP",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "2",
+          "purpose": "Useful process",
+          "category": "Authority / practical teaching",
+          "structure": "PP",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "3",
+          "purpose": "Audience problem",
+          "category": "Audience problem / solution",
+          "structure": "PAS",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "4",
+          "purpose": "Interest: why it matters",
+          "category": "Interest-led exploration",
+          "structure": "APAG pair or plain",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "5",
+          "purpose": "Building evidence",
+          "category": "Building in public",
+          "structure": "APAG",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "6",
+          "purpose": "Genuine reader question",
+          "category": "Conversation / market learning",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": true
+        },
+        {
+          "id": "7",
+          "purpose": "Growth reframe",
+          "category": "Growth / discovery",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": true
+        }
+      ],
+      "Tuesday": [
+        {
+          "id": "1",
+          "purpose": "Interest-led lesson",
+          "category": "Interest-led exploration",
+          "structure": "PPP",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "2",
+          "purpose": "Common mistake",
+          "category": "Authority / practical teaching",
+          "structure": "PAS",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "3",
+          "purpose": "Personal reflection",
+          "category": "Authentic / personal perspective",
+          "structure": "PP",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "4",
+          "purpose": "Authority comparison",
+          "category": "Authority / practical teaching",
+          "structure": "Pyramid",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "5",
+          "purpose": "Substantive argument",
+          "category": "Authority / practical teaching",
+          "structure": "Pyramid",
+          "format": "long_x",
+          "optional": false
+        },
+        {
+          "id": "6",
+          "purpose": "Conversation prompt",
+          "category": "Conversation / market learning",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": true
+        },
+        {
+          "id": "7",
+          "purpose": "Source-based example",
+          "category": "Research / synthesis",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": true
+        }
+      ],
+      "Wednesday": [
+        {
+          "id": "1",
+          "purpose": "Building update",
+          "category": "Building in public",
+          "structure": "PPP",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "2",
+          "purpose": "Authority how-to",
+          "category": "Authority / practical teaching",
+          "structure": "PP",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "3",
+          "purpose": "Growth perspective shift",
+          "category": "Growth / discovery",
+          "structure": "APAG",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "4",
+          "purpose": "Audience pain and next action",
+          "category": "Audience problem / solution",
+          "structure": "PAS",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "5",
+          "purpose": "Interest-led exploration",
+          "category": "Interest-led exploration",
+          "structure": "plain or APAG pair",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "6",
+          "purpose": "Question grounded in real work",
+          "category": "Conversation / market learning",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": true
+        },
+        {
+          "id": "7",
+          "purpose": "Research synthesis",
+          "category": "Research / synthesis",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": true
+        }
+      ],
+      "Thursday": [
+        {
+          "id": "1",
+          "purpose": "Authentic struggle",
+          "category": "Authentic / personal perspective",
+          "structure": "PP",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "2",
+          "purpose": "Research lesson",
+          "category": "Research / synthesis",
+          "structure": "PPP",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "3",
+          "purpose": "Practical process",
+          "category": "Authority / practical teaching",
+          "structure": "PAS",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "4",
+          "purpose": "Interest-led insight",
+          "category": "Interest-led exploration",
+          "structure": "plain or APAG pair",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "5",
+          "purpose": "Detailed explanation",
+          "category": "Authority / practical teaching",
+          "structure": "BPAS",
+          "format": "long_x",
+          "optional": false
+        },
+        {
+          "id": "6",
+          "purpose": "Real example or observation",
+          "category": "Authentic / personal perspective",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": true
+        },
+        {
+          "id": "7",
+          "purpose": "Relevant audience question",
+          "category": "Conversation / market learning",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": true
+        }
+      ],
+      "Friday": [
+        {
+          "id": "1",
+          "purpose": "Personal insight",
+          "category": "Authentic / personal perspective",
+          "structure": "PPP",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "2",
+          "purpose": "Problem to process",
+          "category": "Audience problem / solution",
+          "structure": "PP",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "3",
+          "purpose": "Growth reframe",
+          "category": "Growth / discovery",
+          "structure": "APAG",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "4",
+          "purpose": "Authority argument",
+          "category": "Authority / practical teaching",
+          "structure": "Pyramid",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "5",
+          "purpose": "Interest reflection",
+          "category": "Interest-led exploration",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "6",
+          "purpose": "Real building note",
+          "category": "Building in public",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": true
+        },
+        {
+          "id": "7",
+          "purpose": "Conversation prompt",
+          "category": "Conversation / market learning",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": true
+        }
+      ],
+      "Saturday": [
+        {
+          "id": "1",
+          "purpose": "Informed perspective / strategic question",
+          "category": "Authentic / personal perspective",
+          "structure": "PPP",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "2",
+          "purpose": "Building lesson",
+          "category": "Building in public",
+          "structure": "PP",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "3",
+          "purpose": "Useful solution",
+          "category": "Audience problem / solution",
+          "structure": "PAS",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "4",
+          "purpose": "Interest-based exploration",
+          "category": "Interest-led exploration",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "5",
+          "purpose": "Lived story / thoughtful explanation",
+          "category": "Authentic / personal perspective",
+          "structure": "APAG optional",
+          "format": "long_x",
+          "optional": false
+        },
+        {
+          "id": "6",
+          "purpose": "Research note",
+          "category": "Research / synthesis",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": true
+        },
+        {
+          "id": "7",
+          "purpose": "Sincere question",
+          "category": "Conversation / market learning",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": true
+        }
+      ],
+      "Sunday": [
+        {
+          "id": "1",
+          "purpose": "Weekly reflection",
+          "category": "Authentic / personal perspective",
+          "structure": "PPP",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "2",
+          "purpose": "Useful lesson",
+          "category": "Authority / practical teaching",
+          "structure": "PP",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "3",
+          "purpose": "Reader-relevant principle",
+          "category": "Authority / practical teaching",
+          "structure": "Pyramid",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "4",
+          "purpose": "Interest insight",
+          "category": "Interest-led exploration",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "5",
+          "purpose": "Week takeaway",
+          "category": "Research / synthesis",
+          "structure": "BPAS optional",
+          "format": "short_x",
+          "optional": false
+        },
+        {
+          "id": "6",
+          "purpose": "Conversation question",
+          "category": "Conversation / market learning",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": true
+        },
+        {
+          "id": "7",
+          "purpose": "Distinct insight from deep work",
+          "category": "Research / synthesis",
+          "structure": "plain",
+          "format": "short_x",
+          "optional": true
+        }
+      ]
+    },
+    "newsletter": {
+      "day": "Sunday",
+      "format": "newsletter",
+      "separate_from_x": true,
+      "genuine_material_required": true
+    },
+    "decision_binding_sha256": "eadeac72068163688049374fc0d75d35ca35274ef0aa58c3550ee5a7ea716fdf",
+    "calendar_sha256": "7b2f16536d1f5808cd98ca719e725fba076a7bec4525b89eb92ce239c22ebf7e"
+  },
+  "previous_mapping_sha256": "7e27eefdafd12038af4f5da59dfef2320e79376e6fa0b1e6c429cd97fb669adc",
+  "mapping_sha256": "29a1326c282a257be872529672a9a771a50405a8c45d35b22c455ac93c3c3a15"
+}

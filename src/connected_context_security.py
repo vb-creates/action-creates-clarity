@@ -95,6 +95,20 @@ def validate_connected_text(text, *, path_value=False):
             raise ValueError("Connected source evidence cannot reference protected local files.")
 
 
+def validate_transcript_text(text):
+    """Explicitly authorized transcript words, never a file-read instruction.
+
+    Historical discussion may mention private paths without granting access to
+    those files. Credential literals/assignments are still withheld from AI.
+    Existing metadata-path rules remain unchanged for all other source kinds.
+    """
+    if not isinstance(text, str) or "\x00" in text:
+        raise ValueError("Transcript text is invalid.")
+    matching = _normalized(text)
+    if _SECRET_LITERAL.search(matching) or _SECRET_ASSIGNMENT.search(matching):
+        raise ValueError("Transcript text containing potential credentials must be withheld.")
+
+
 def is_path_field(key):
     """Recognize supported path-bearing metadata keys, including camelCase/plurals."""
     key = unicodedata.normalize("NFKC", key)

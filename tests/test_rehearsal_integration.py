@@ -149,5 +149,31 @@ class RehearsalIntegrationTests(unittest.TestCase):
             sqlite3.connect("forbidden-unused.sqlite3")
 
 
+    def test_short_post_generation_install_preserves_build_authorization_and_old_drafts(self):
+        from src.writing_generation import WritingGeneration
+        import test_writing_generation as short
+        self.authorize()
+        old = self.draft()
+        before = self.retained()
+        self.db.create_session({"id": "phase1-source", "date": "2026-10-21", "title": "Synthetic authorized source", "raw_brain_dump": short.SOURCE, "networking_input": ""})
+        with self.db.connect() as con:
+            con.execute("DROP TABLE writing_generation_items")
+            con.execute("DROP TABLE writing_generation_batches")
+        upgraded = Database(self.db.path)
+        generation = WritingGeneration(upgraded, mock_provider=lambda source, guidance: short.output())
+        request = {"request_id": "phase1-build-boundary", "source": {"type": "daily_session", "session_id": "phase1-source", "kind": "raw_session", "quote": short.SOURCE}, "guidance": "", "allow_external": False}
+        with self.assertRaises(ValueError):
+            generation.generate(request)
+        request["allow_external"] = True
+        with patch.object(upgraded, "connected_context_for_project", side_effect=AssertionError("BUILD is not a writing source")), patch.object(upgraded, "context", side_effect=AssertionError("No broad daily context")):
+            batch = generation.generate(request)
+        self.assertEqual(batch["status"], "complete")
+        self.assertEqual(self.retained(), before)
+        self.assertEqual(WritingStore(upgraded).get(old["id"]), old)
+        with upgraded.connect() as con:
+            self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], 9)
+            self.assertEqual(con.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

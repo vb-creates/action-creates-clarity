@@ -1,0 +1,10 @@
+--- a/src/static/native-brain-dump.js
++++ b/src/static/native-brain-dump.js
+@@ -142,6 +142,7 @@
+           (aiPreview.context.personal_discoveries?.length ? '<p>Reviewed discovery context:</p>' +
+             aiPreview.context.personal_discoveries.map(d=>'<p>'+escape(d.status)+': '+escape(d.wording)+(d.set_aside_assistant_wording ? '<br>Earlier assistant wording set aside: '+escape(d.set_aside_assistant_wording) : '')+'</p>').join("") : '') +
+           '</details>' + evidenceHtml(aiPreview.context.project_evidence) + '<p>OpenAI receives these selected words, any explicitly selected project snapshot, and ACC’s conversation instructions. store:false does not promise zero provider retention.</p>' +
++          (aiPreview.request_json ? '<details><summary>Exact request to OpenAI · '+escape(aiPreview.request_bytes)+' bytes</summary><pre>'+escape(aiPreview.request_json)+'</pre></details>' : '') +
+           '<label><input id="native-ai-consent" type="checkbox"> I permit this exact reviewed request to be sent to OpenAI.</label>' +
+           '<button id="native-ai-send" type="button"' + (ai.available ? '' : ' disabled') + '>Send this request to OpenAI</button>' +
+           '<button id="native-ai-revoke" type="button" class="secondary-button">Keep saved message; cancel AI request</button>';

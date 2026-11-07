@@ -1,0 +1,91 @@
+--- a/src/static/native-brain-dump.js
++++ b/src/static/native-brain-dump.js
+@@ -24,7 +24,7 @@
+     storage=scopedStorage(storage,ownerScope);
+     if (!core.isThread(conversation)) throw new Error("A native V2 conversation is required.");
+     let view = conversation, draft = read(storage, view.id, ownerScope), busy = false, leaving = false, uncertain = false, message = "";
+-    let ai = nativeAI, aiPreview = null;
++    let ai = nativeAI, aiPreview = null, includeProject = false;
+     const escape = value => String(value).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+     const path = "brain-dump/" + encodeURIComponent(view.id), base = core.apiBase(view);
+     const current = () => isCurrent() && host.isConnected !== false;
+@@ -67,10 +67,10 @@
+       const submitted = text, before = view;
+       const receipt = retry ? null : core.trackSubmission(storage, before, text, "text");
+       try {
+-        const result = await request(base + "/ai/prepare", {method:"POST",body:JSON.stringify(retry
+-          ? {client_request_id:nonce(),retry:true}
+-          : {client_request_id:nonce(),text,input_method:"text"})});
+-        capture(); view = result.conversation; aiPreview = result;
++        const action = retry ? {client_request_id:nonce(),retry:true} : {client_request_id:nonce(),text,input_method:"text"};
++        if (includeProject && ai?.project_evidence) action.project_evidence_sha256 = ai.project_evidence.sha256;
++        const result = await request(base + "/ai/prepare", {method:"POST",body:JSON.stringify(action)});
++        capture(); view = result.conversation; aiPreview = result; includeProject = false;
+         if (receipt) core.settleSubmissions(storage, view, receipt.id);
+         if (!retry && draft === submitted) {draft="";keep(storage,view.id,draft,ownerScope);}
+         message = "Your words are saved. Review this conversation context before permitting transmission.";
+@@ -80,6 +80,7 @@
+           await reload(); await aiStatus();
+           if (aiPreview) {
+             if (!retry && draft === submitted) {draft="";keep(storage,view.id,draft,ownerScope);}
++            includeProject = false;
+             message = "Your saved request was recovered. Nothing was sent to OpenAI.";
+             return;
+           }
+@@ -117,10 +118,17 @@
+       } catch (error) {message = error.message;}
+       if (current()) {capture();render();}
+     }
++    function evidenceHtml(evidence) {
++      if (!evidence) return "";
++      return '<details><summary>Reviewed project snapshot · ' + escape(evidence.as_of) + ' · not live activity</summary>' +
++        evidence.entries.map(item=>'<p><strong>'+escape(item.id)+' · '+escape(item.kind)+'</strong><br>'+escape(item.summary)+
++          '<br>Source: '+escape(item.source_ref)+' · SHA-256 '+escape(item.source_sha256)+'</p>').join("") +
++        '<p>Not connected: '+escape(evidence.missing_connections.join("; "))+'</p><p>Snapshot SHA-256 '+escape(evidence.sha256)+'</p></details>';
++    }
+     function aiPanel() {
+       if (!ai) return;
+       const status = "<section><p>Brain Dump AI: " + escape(ai.model) + " · " + escape(ai.remaining) +
+-        " attempts remaining. Only this conversation is eligible; writing permissions are separate.</p>" +
++        " attempts remaining. No other owner records are included; writing permissions are separate.</p>" +
+         '<button id="native-ai-stop" type="button" class="secondary-button">Disable this AI allowance</button>';
+       let review = "";
+       if (aiPreview) {
+@@ -133,13 +141,15 @@
+             escape(t.text) + (t.text_truncated ? ' [excerpt]' : '') + '</p>').join("") +
+           (aiPreview.context.personal_discoveries?.length ? '<p>Reviewed discovery context:</p>' +
+             aiPreview.context.personal_discoveries.map(d=>'<p>'+escape(d.status)+': '+escape(d.wording)+(d.set_aside_assistant_wording ? '<br>Earlier assistant wording set aside: '+escape(d.set_aside_assistant_wording) : '')+'</p>').join("") : '') +
+-          '</details><p>OpenAI receives these selected words and ACC’s conversation instructions. store:false does not promise zero provider retention.</p>' +
++          '</details>' + evidenceHtml(aiPreview.context.project_evidence) + '<p>OpenAI receives these selected words, any explicitly selected project snapshot, and ACC’s conversation instructions. store:false does not promise zero provider retention.</p>' +
+           '<label><input id="native-ai-consent" type="checkbox"> I permit this exact reviewed request to be sent to OpenAI.</label>' +
+           '<button id="native-ai-send" type="button"' + (ai.available ? '' : ' disabled') + '>Send this request to OpenAI</button>' +
+           '<button id="native-ai-revoke" type="button" class="secondary-button">Keep saved message; cancel AI request</button>';
+       }
+-      host.insertAdjacentHTML("beforeend",status + review +
++      host.insertAdjacentHTML("beforeend",status + (!aiPreview && ai.project_evidence ?
++        evidenceHtml(ai.project_evidence) + '<label><input id="native-project-context" type="checkbox"' + (includeProject ? ' checked' : '') + '> Include this dated project snapshot for my next request. This does not grant other-owner access.</label>' : '') + review +
+         '<button id="native-ai-local" type="button" class="secondary-button">Save or retry locally without AI</button></section>');
++      q("native-project-context")?.addEventListener("change",()=>{includeProject=!!q("native-project-context").checked;});
+       q("native-ai-send")?.addEventListener("click",()=>run(sendAI));
+       q("native-ai-revoke")?.addEventListener("click",()=>withdrawAI());
+       q("native-ai-stop")?.addEventListener("click",()=>withdrawAI(true));
+@@ -202,6 +212,8 @@
+           });
+         });
+       }
++      const savedEvidence = [...view.turns].reverse().find(t=>t.speaker==="assistant" && t.response_diagnostic?.project_evidence)?.response_diagnostic.project_evidence;
++      if (savedEvidence) host.insertAdjacentHTML("beforeend", '<section><h2>Project evidence for a saved reply</h2>'+evidenceHtml(savedEvidence)+'</section>');
+       aiPanel();
+       q("conversation-error").textContent = message;
+       q("conversation-text")?.addEventListener("input", () => {
+--- a/src/static/app.js
++++ b/src/static/app.js
+@@ -131,7 +131,7 @@
+ 
+ function renderToday() {
+   if(state.nativeCapabilities?.owner_routing){
+-    main.innerHTML='<h1>'+e(state.nativeCapabilities.role==="native"?"Brain Dump":"Your selected storage owner")+'</h1><p>Existing records stay with this explicitly selected owner. AI providers and connected ingestion are disabled.</p><section id="native-entry"></section>';
++    main.innerHTML='<h1>'+e(state.nativeCapabilities.role==="native"?"Today":"Your selected storage owner")+'</h1><p>Open a saved conversation or start one. Records stay with this selected owner. '+(state.nativeCapabilities.native_ai?.available ? 'AI transmission requires your approval for each reviewed request.' : 'AI replies are currently disabled.')+' Connected ingestion is disabled.</p><section id="native-entry"></section>';
+     if(state.nativeCapabilities.native_brain_dump){
+       if(state.nativeCapabilities.native_write)window.ACCNativeBrainDump.mountEntry({host:$("#native-entry"),request:api,
+         navigate:async hash=>{history.replaceState(null,"","#"+hash);return route();},isCurrent:()=>!!$("#native-entry")});

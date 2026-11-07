@@ -1,0 +1,22 @@
+{
+  "GET": [
+    "/api/(?:config|storage-owners|capabilities|private-status|sessions|memory|learn|writing|newsletter|project-context|hosting-health)",
+    "/api/sessions/[A-Za-z0-9_-]{1,80}(?:/writing|/writing-generations)?",
+    "/api/(?:writing|writing-generation|long-posts|newsletter)/[A-Za-z0-9_-]{1,80}",
+    "/api/brain-dump/(?:threads|discoveries)(?:/[A-Za-z0-9_-]{1,80})?",
+    "/api/posts/(?:brain-dumps(?:/[A-Za-z0-9_-]{1,80}(?:/writing-generations|/long-posts)?)?|voice-preferences)",
+    "/api/learn/reading(?:/[A-Za-z0-9_-]{1,80}|/recommendations/[A-Za-z0-9_-]{1,80})?"
+  ],
+  "POST": [
+    "/api/brain-dump/threads(?:/[A-Za-z0-9_-]{1,80}/(?:turns|retry|pause|reopen|recover))?",
+    "/api/brain-dump/discoveries/[A-Za-z0-9_-]{1,80}/review",
+    "/api/brain-dump/threads/[A-Za-z0-9_-]{1,80}/business-actions/[A-Za-z0-9_-]{1,80}/review",
+    "/api/project-context/proposals/[A-Za-z0-9_-]{1,80}/review",
+    "/api/learn/reading(?:/[A-Za-z0-9_-]{1,80}/events|/sources/[A-Za-z0-9_-]{1,80}/permission)?",
+    "/api/posts/(?:voice-preferences|brain-dumps/[A-Za-z0-9_-]{1,80}/permission)",
+    "/api/writing/[A-Za-z0-9_-]{1,80}/duplicate"
+  ],
+  "PATCH": [
+    "/api/writing/[A-Za-z0-9_-]{1,80}"
+  ]
+}

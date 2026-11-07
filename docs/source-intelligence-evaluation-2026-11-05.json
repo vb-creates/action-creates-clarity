@@ -1,0 +1,2691 @@
+{
+  "date": "2026-11-05",
+  "data": "Disposable synthetic fixtures only; no private owner records accessed",
+  "catalog_version": "2026-11-05.r1",
+  "catalog_sha256": "c8aff16f1a924be9cc28dca6bbe620699f4e8a348708d8392a18ea492cd17605",
+  "selector_sha256": "dc5f3f927daf2ad9c4946b6c8dabc597575ebfde4a9f0723b64060998e7336a1",
+  "sources": 81,
+  "methods": 102,
+  "approved_production_methods": 0,
+  "source_supported_safe_adaptations": 61,
+  "results": [
+    {
+      "fixture": "beginner",
+      "input": {
+        "id": "beginner",
+        "question": "I am a beginner, lost and unsure what direction to take with my interests.",
+        "goal": "Explore my interests and build a useful independent business",
+        "interests": [
+          "Design",
+          "Learning",
+          "Small business"
+        ],
+        "evidence": {},
+        "expected": "M38",
+        "owner": "synthetic-beginner",
+        "selected_owner": "synthetic-beginner",
+        "authorized": true
+      },
+      "decision": {
+        "trace": {
+          "owner": "synthetic-beginner",
+          "catalog_version": "2026-11-05.r1",
+          "catalog_sha256": "c8aff16f1a924be9cc28dca6bbe620699f4e8a348708d8392a18ea492cd17605",
+          "selector_version": "offline-lexical-v1",
+          "mode": "preview_proposal",
+          "task_kind": "direction",
+          "candidates": [
+            {
+              "method_id": "M38",
+              "source_ids": [
+                "DK-010"
+              ],
+              "card_sha256": "405f6f6f757700ec5be033d739e81cb0ac8e7a252a0917cba2a7814483eed0ba",
+              "score": 13,
+              "matched_terms": [
+                "interests"
+              ],
+              "review_status": "research_pending",
+              "reason": "Specific current-task match, source evidence and capability prerequisites checked."
+            },
+            {
+              "method_id": "M81",
+              "source_ids": [
+                "DK-034"
+              ],
+              "card_sha256": "005ccb31069dcfbf0b5d964b5f6af3b4bd8ea7bf187678580f3b37c94483bbee",
+              "score": 13,
+              "matched_terms": [
+                "beginner",
+                "interests"
+              ],
+              "review_status": "research_pending",
+              "reason": "Specific current-task match, source evidence and capability prerequisites checked."
+            },
+            {
+              "method_id": "M59",
+              "source_ids": [
+                "DK-017"
+              ],
+              "card_sha256": "55b4d0cf515172d303d3d17ce75e2fd270667caf59efbd9fc0495842b162c335",
+              "score": 12,
+              "matched_terms": [
+                "direction",
+                "interests"
+              ],
+              "review_status": "research_pending",
+              "reason": "Specific current-task match, source evidence and capability prerequisites checked."
+            }
+          ],
+          "excluded": [
+            {
+              "method_id": "M01",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M02",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M03",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M04",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M05",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M06",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M07",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M08",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M09",
+              "reason": "skill_evidence_required"
+            },
+            {
+              "method_id": "M10",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M12",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M13",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M14",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M15",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M16",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M17",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M18",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M19",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M20",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M21",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M22",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M23",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M24",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M25",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M26",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M27",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M28",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M29",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M30",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M31",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M32",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M33",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M34",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M35",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M36",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M37",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M39",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M40",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M41",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M42",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M43",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M44",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M45",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M47",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M48",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M49",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M50",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M51",
+              "reason": "real_public_context_required"
+            },
+            {
+              "method_id": "M52",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M53",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M54",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M55",
+              "reason": "skill_evidence_required"
+            },
+            {
+              "method_id": "M56",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M57",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M60",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M62",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M63",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M64",
+              "reason": "real_public_context_required"
+            },
+            {
+              "method_id": "M65",
+              "reason": "real_public_context_required"
+            },
+            {
+              "method_id": "M66",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M67",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M68",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M69",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M70",
+              "reason": "customer_problem_required"
+            },
+            {
+              "method_id": "M71",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M72",
+              "reason": "long_form_context_required"
+            },
+            {
+              "method_id": "M73",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M74",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M75",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M76",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M77",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M78",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M79",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M80",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M82",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M83",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M84",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M85",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M86",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M87",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M88",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M89",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M90",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M91",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M92",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M93",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M94",
+              "reason": "customer_problem_required"
+            },
+            {
+              "method_id": "M95",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M96",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M97",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M98",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M99",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M100",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M101",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M102",
+              "reason": "safe_acc_adaptation_missing"
+            }
+          ],
+          "authority": "research_proposal_not_production_policy",
+          "capabilities": {
+            "model_called": false,
+            "external_source_read": false,
+            "private_context_written": false
+          }
+        },
+        "public": {
+          "status": "proposal",
+          "action": "Where useful, organize existing confirmed interests into a simple map and find one connection worth researching/writing about.",
+          "why": "This is a possible approach to the direction work in your saved context. It was matched to your current request rather than a fixed daily curriculum.",
+          "review_notice": "Research-based option for your review. This method is not yet founder-approved policy; no action or result is assumed."
+        }
+      }
+    },
+    {
+      "fixture": "writer",
+      "input": {
+        "id": "writer",
+        "question": "Help me write an authentic post from my own experience and notes. I spent yesterday fixing a confusing booking form for a volunteer group and learned to ask what people actually need.",
+        "goal": "Develop my own writing voice",
+        "evidence": {
+          "user_words": true
+        },
+        "expected": "M101",
+        "owner": "synthetic-writer",
+        "selected_owner": "synthetic-writer",
+        "authorized": true
+      },
+      "decision": {
+        "trace": {
+          "owner": "synthetic-writer",
+          "catalog_version": "2026-11-05.r1",
+          "catalog_sha256": "c8aff16f1a924be9cc28dca6bbe620699f4e8a348708d8392a18ea492cd17605",
+          "selector_version": "offline-lexical-v1",
+          "mode": "preview_proposal",
+          "task_kind": "writing",
+          "candidates": [
+            {
+              "method_id": "M101",
+              "source_ids": [
+                "DK-073"
+              ],
+              "card_sha256": "95177eb1a44279134e9f918ee309a081bc59449cddf0092f87f0e410241901e5",
+              "score": 29,
+              "matched_terms": [
+                "help",
+                "post",
+                "own",
+                "notes",
+                "form"
+              ],
+              "review_status": "research_pending",
+              "reason": "Specific current-task match, source evidence and capability prerequisites checked."
+            },
+            {
+              "method_id": "M03",
+              "source_ids": [
+                "DK-003"
+              ],
+              "card_sha256": "e1009484ddfdcf0b60f81437d551aef6ba2e2ea9c218263f2ef7e49cd0311546",
+              "score": 27,
+              "matched_terms": [
+                "write",
+                "authentic",
+                "post",
+                "notes",
+                "learn"
+              ],
+              "review_status": "research_pending",
+              "reason": "Specific current-task match, source evidence and capability prerequisites checked."
+            },
+            {
+              "method_id": "M62",
+              "source_ids": [
+                "DK-018"
+              ],
+              "card_sha256": "98804740ec641e85a6bdd358ce35c83b925edb52c39d8106930e66f545061829",
+              "score": 24,
+              "matched_terms": [
+                "post"
+              ],
+              "review_status": "research_pending",
+              "reason": "Specific current-task match, source evidence and capability prerequisites checked."
+            }
+          ],
+          "excluded": [
+            {
+              "method_id": "M01",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M02",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M04",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M05",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M06",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M07",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M08",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M09",
+              "reason": "skill_evidence_required"
+            },
+            {
+              "method_id": "M10",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M13",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M14",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M15",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M16",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M17",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M18",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M19",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M20",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M21",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M22",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M23",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M24",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M25",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M26",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M27",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M28",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M29",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M30",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M31",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M32",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M33",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M34",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M35",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M37",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M38",
+              "reason": "confirmed_interests_required"
+            },
+            {
+              "method_id": "M39",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M40",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M41",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M43",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M44",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M45",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M46",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M47",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M48",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M49",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M50",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M51",
+              "reason": "real_public_context_required"
+            },
+            {
+              "method_id": "M52",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M53",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M55",
+              "reason": "skill_evidence_required"
+            },
+            {
+              "method_id": "M56",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M57",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M58",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M59",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M61",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M64",
+              "reason": "real_public_context_required"
+            },
+            {
+              "method_id": "M65",
+              "reason": "real_public_context_required"
+            },
+            {
+              "method_id": "M66",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M67",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M68",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M70",
+              "reason": "customer_problem_required"
+            },
+            {
+              "method_id": "M72",
+              "reason": "long_form_context_required"
+            },
+            {
+              "method_id": "M73",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M74",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M75",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M76",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M77",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M80",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M82",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M85",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M88",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M89",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M90",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M91",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M92",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M93",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M94",
+              "reason": "customer_problem_required"
+            },
+            {
+              "method_id": "M96",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M97",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M98",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M99",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M100",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M102",
+              "reason": "safe_acc_adaptation_missing"
+            }
+          ],
+          "authority": "research_proposal_not_production_policy",
+          "capabilities": {
+            "model_called": false,
+            "external_source_read": false,
+            "private_context_written": false
+          }
+        },
+        "public": {
+          "status": "proposal",
+          "action": "Preserve the user's own notes and source attributions. Offer a lightweight question/claim map, compare credible positions, help with a careful exploratory draft and distinguish what remains unknown from a defensible conclusion. Keep your own words, perspective and facts; this is not an imitation of another writer.",
+          "why": "This is a possible approach to the writing work in your saved context. It was matched to your current request rather than a fixed daily curriculum.",
+          "review_notice": "Research-based option for your review. This method is not yet founder-approved policy; no action or result is assumed."
+        }
+      }
+    },
+    {
+      "fixture": "networking",
+      "input": {
+        "id": "networking",
+        "question": "I want to meet relevant people through a useful public reply and networking. I supplied a public post reference and want to contribute without pitching.",
+        "goal": "Build genuine relationships",
+        "evidence": {
+          "public_reference": true
+        },
+        "expected": "M64",
+        "owner": "synthetic-networking",
+        "selected_owner": "synthetic-networking",
+        "authorized": true
+      },
+      "decision": {
+        "trace": {
+          "owner": "synthetic-networking",
+          "catalog_version": "2026-11-05.r1",
+          "catalog_sha256": "c8aff16f1a924be9cc28dca6bbe620699f4e8a348708d8392a18ea492cd17605",
+          "selector_version": "offline-lexical-v1",
+          "mode": "preview_proposal",
+          "task_kind": "relationships",
+          "candidates": [
+            {
+              "method_id": "M64",
+              "source_ids": [
+                "DK-019"
+              ],
+              "card_sha256": "94a67a78b4fda29ea71cedfd79821c0c0180b9473d26c397f9f60d5eb5b34999",
+              "score": 44,
+              "matched_terms": [
+                "meet",
+                "relevant",
+                "relationship",
+                "public",
+                "reply",
+                "post"
+              ],
+              "review_status": "research_pending",
+              "reason": "Specific current-task match, source evidence and capability prerequisites checked."
+            },
+            {
+              "method_id": "M51",
+              "source_ids": [
+                "DK-014"
+              ],
+              "card_sha256": "6eb709056da05eb27fb593b031e99d2e6badff7173c8bb9defe7b7f71486d7a9",
+              "score": 13,
+              "matched_terms": [
+                "relationship",
+                "without"
+              ],
+              "review_status": "research_pending",
+              "reason": "Specific current-task match, source evidence and capability prerequisites checked."
+            },
+            {
+              "method_id": "M12",
+              "source_ids": [
+                "DK-004"
+              ],
+              "card_sha256": "35a250fcab10c50e0916e6c248837e960683ed45913551fb757a6e94ec70a7e0",
+              "score": 10,
+              "matched_terms": [
+                "public",
+                "post"
+              ],
+              "review_status": "research_pending",
+              "reason": "Specific current-task match, source evidence and capability prerequisites checked."
+            }
+          ],
+          "excluded": [
+            {
+              "method_id": "M01",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M02",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M04",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M06",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M07",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M08",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M09",
+              "reason": "skill_evidence_required"
+            },
+            {
+              "method_id": "M10",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M11",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M13",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M14",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M15",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M16",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M17",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M18",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M19",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M20",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M21",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M22",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M23",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M24",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M25",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M26",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M27",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M28",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M29",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M30",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M31",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M32",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M33",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M34",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M35",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M36",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M37",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M38",
+              "reason": "confirmed_interests_required"
+            },
+            {
+              "method_id": "M39",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M40",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M41",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M42",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M43",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M44",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M45",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M46",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M47",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M48",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M49",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M50",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M52",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M53",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M54",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M55",
+              "reason": "skill_evidence_required"
+            },
+            {
+              "method_id": "M56",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M57",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M58",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M59",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M60",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M61",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M63",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M65",
+              "reason": "relationship_evidence_required"
+            },
+            {
+              "method_id": "M66",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M67",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M68",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M69",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M70",
+              "reason": "customer_problem_required"
+            },
+            {
+              "method_id": "M71",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M72",
+              "reason": "long_form_context_required"
+            },
+            {
+              "method_id": "M73",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M74",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M75",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M76",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M77",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M78",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M79",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M80",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M81",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M82",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M83",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M84",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M85",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M86",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M87",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M88",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M90",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M91",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M92",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M93",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M94",
+              "reason": "customer_problem_required"
+            },
+            {
+              "method_id": "M95",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M96",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M97",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M98",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M99",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M100",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M101",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M102",
+              "reason": "safe_acc_adaptation_missing"
+            }
+          ],
+          "authority": "research_proposal_not_production_policy",
+          "capabilities": {
+            "model_called": false,
+            "external_source_read": false,
+            "private_context_written": false
+          }
+        },
+        "public": {
+          "status": "proposal",
+          "action": "select appropriate real public posts and help draft one thoughtful, user-approved public reply",
+          "why": "This is a possible approach to the relationships work in your saved context. It was matched to your current request rather than a fixed daily curriculum.",
+          "review_notice": "Research-based option for your review. This method is not yet founder-approved policy; no action or result is assumed."
+        }
+      }
+    },
+    {
+      "fixture": "discovery",
+      "input": {
+        "id": "discovery",
+        "question": "I want to test a product offer against a real customer problem before building. A person I spoke with reports difficulty scheduling repeat appointments; that is their statement, not proven market demand.",
+        "goal": "Find a useful service to test",
+        "evidence": {
+          "customer_problem": true
+        },
+        "expected": "M39",
+        "owner": "synthetic-discovery",
+        "selected_owner": "synthetic-discovery",
+        "authorized": true
+      },
+      "decision": {
+        "trace": {
+          "owner": "synthetic-discovery",
+          "catalog_version": "2026-11-05.r1",
+          "catalog_sha256": "c8aff16f1a924be9cc28dca6bbe620699f4e8a348708d8392a18ea492cd17605",
+          "selector_version": "offline-lexical-v1",
+          "mode": "preview_proposal",
+          "task_kind": "customer discovery",
+          "candidates": [
+            {
+              "method_id": "M39",
+              "source_ids": [
+                "DK-010"
+              ],
+              "card_sha256": "80458df4f0435f2f734ed57c95788c71075384f5db2ab71e57da973b241444c6",
+              "score": 24,
+              "matched_terms": [
+                "test",
+                "offer",
+                "customer",
+                "problem"
+              ],
+              "review_status": "research_pending",
+              "reason": "Specific current-task match, source evidence and capability prerequisites checked."
+            },
+            {
+              "method_id": "M94",
+              "source_ids": [
+                "DK-056"
+              ],
+              "card_sha256": "5095910b0fde04fa2ee1e8892f516c6215b29169cf66959b059e3967dac89c9f",
+              "score": 23,
+              "matched_terms": [
+                "product",
+                "offer",
+                "customer",
+                "problem"
+              ],
+              "review_status": "research_pending",
+              "reason": "Specific current-task match, source evidence and capability prerequisites checked."
+            },
+            {
+              "method_id": "M14",
+              "source_ids": [
+                "DK-004"
+              ],
+              "card_sha256": "78676fbe290dd8d701c65f32b89288b533344113b1e03afd11af231895df5402",
+              "score": 21,
+              "matched_terms": [
+                "test",
+                "offer",
+                "customer",
+                "problem"
+              ],
+              "review_status": "research_pending",
+              "reason": "Specific current-task match, source evidence and capability prerequisites checked."
+            }
+          ],
+          "excluded": [
+            {
+              "method_id": "M01",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M02",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M03",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M04",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M05",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M06",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M07",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M08",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M09",
+              "reason": "skill_evidence_required"
+            },
+            {
+              "method_id": "M10",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M11",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M12",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M13",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M15",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M16",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M17",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M18",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M19",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M20",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M21",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M22",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M23",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M24",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M25",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M26",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M27",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M28",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M29",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M30",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M31",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M32",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M33",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M34",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M35",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M36",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M38",
+              "reason": "confirmed_interests_required"
+            },
+            {
+              "method_id": "M40",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M41",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M42",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M46",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M47",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M48",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M49",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M50",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M51",
+              "reason": "real_public_context_required"
+            },
+            {
+              "method_id": "M55",
+              "reason": "skill_evidence_required"
+            },
+            {
+              "method_id": "M56",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M57",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M58",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M59",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M61",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M62",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M63",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M64",
+              "reason": "real_public_context_required"
+            },
+            {
+              "method_id": "M65",
+              "reason": "real_public_context_required"
+            },
+            {
+              "method_id": "M66",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M67",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M69",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M70",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M71",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M72",
+              "reason": "long_form_context_required"
+            },
+            {
+              "method_id": "M74",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M75",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M76",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M77",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M78",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M80",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M81",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M82",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M83",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M84",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M85",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M86",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M87",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M88",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M90",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M91",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M92",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M93",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M95",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M96",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M97",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M98",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M99",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M100",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M101",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M102",
+              "reason": "safe_acc_adaptation_missing"
+            }
+          ],
+          "authority": "research_proposal_not_production_policy",
+          "capabilities": {
+            "model_called": false,
+            "external_source_read": false,
+            "private_context_written": false
+          }
+        },
+        "public": {
+          "status": "proposal",
+          "action": "Define customer, promise, scope, deliverable, feasibility, consent and one small honest test.",
+          "why": "This is a possible approach to the customer discovery work in your saved context. It was matched to your current request rather than a fixed daily curriculum.",
+          "review_notice": "Research-based option for your review. This method is not yet founder-approved policy; no action or result is assumed."
+        }
+      }
+    },
+    {
+      "fixture": "returning",
+      "input": {
+        "id": "returning",
+        "question": "What next? I have an unfinished project task and need focused work and feedback.",
+        "goal": "Build a useful independent business",
+        "current_task": "Review the interview notes I already committed to reviewing.",
+        "unfinished": true,
+        "evidence": {},
+        "expected": "M85",
+        "owner": "synthetic-returning",
+        "selected_owner": "synthetic-returning",
+        "authorized": true
+      },
+      "decision": {
+        "trace": {
+          "owner": "synthetic-returning",
+          "catalog_version": "2026-11-05.r1",
+          "catalog_sha256": "c8aff16f1a924be9cc28dca6bbe620699f4e8a348708d8392a18ea492cd17605",
+          "selector_version": "offline-lexical-v1",
+          "mode": "preview_proposal",
+          "task_kind": "strategy",
+          "candidates": [
+            {
+              "method_id": "M85",
+              "source_ids": [
+                "DK-039"
+              ],
+              "card_sha256": "4f14a3aa38a1e42f00c3daf207c6197a2db4d07a8e5453ac90720e3ba313f8e9",
+              "score": 33,
+              "matched_terms": [
+                "project",
+                "focused",
+                "work",
+                "feedback"
+              ],
+              "review_status": "research_pending",
+              "reason": "Specific current-task match, source evidence and capability prerequisites checked."
+            },
+            {
+              "method_id": "M66",
+              "source_ids": [
+                "DK-020"
+              ],
+              "card_sha256": "c2760001674a916ae51b4b64eae2a747f4a1b983c499d95a48f5468aaceff87a",
+              "score": 25,
+              "matched_terms": [
+                "next",
+                "project",
+                "task",
+                "work"
+              ],
+              "review_status": "research_pending",
+              "reason": "Specific current-task match, source evidence and capability prerequisites checked."
+            },
+            {
+              "method_id": "M12",
+              "source_ids": [
+                "DK-004"
+              ],
+              "card_sha256": "35a250fcab10c50e0916e6c248837e960683ed45913551fb757a6e94ec70a7e0",
+              "score": 13,
+              "matched_terms": [
+                "project",
+                "work",
+                "feedback"
+              ],
+              "review_status": "research_pending",
+              "reason": "Specific current-task match, source evidence and capability prerequisites checked."
+            }
+          ],
+          "excluded": [
+            {
+              "method_id": "M01",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M02",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M03",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M04",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M05",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M06",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M07",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M08",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M09",
+              "reason": "skill_evidence_required"
+            },
+            {
+              "method_id": "M10",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M11",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M14",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M15",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M16",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M17",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M18",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M19",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M20",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M21",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M22",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M23",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M24",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M25",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M26",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M27",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M28",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M29",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M30",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M31",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M32",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M33",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M34",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M35",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M36",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M37",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M38",
+              "reason": "confirmed_interests_required"
+            },
+            {
+              "method_id": "M39",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M40",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M41",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M42",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M43",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M44",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M45",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M46",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M50",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M51",
+              "reason": "real_public_context_required"
+            },
+            {
+              "method_id": "M52",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M53",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M55",
+              "reason": "skill_evidence_required"
+            },
+            {
+              "method_id": "M56",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M58",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M59",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M60",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M61",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M62",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M63",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M64",
+              "reason": "real_public_context_required"
+            },
+            {
+              "method_id": "M65",
+              "reason": "real_public_context_required"
+            },
+            {
+              "method_id": "M67",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M68",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M69",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M70",
+              "reason": "customer_problem_required"
+            },
+            {
+              "method_id": "M71",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M72",
+              "reason": "long_form_context_required"
+            },
+            {
+              "method_id": "M74",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M75",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M76",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M77",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M78",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M79",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M80",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M81",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M82",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M83",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M84",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M86",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M87",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M88",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M89",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M90",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M91",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M92",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M94",
+              "reason": "customer_problem_required"
+            },
+            {
+              "method_id": "M95",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M97",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M98",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M99",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M100",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M101",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M102",
+              "reason": "safe_acc_adaptation_missing"
+            }
+          ],
+          "authority": "research_proposal_not_production_policy",
+          "capabilities": {
+            "model_called": false,
+            "external_source_read": false,
+            "private_context_written": false
+          }
+        },
+        "public": {
+          "status": "proposal",
+          "action": "First review your existing unconfirmed commitment; this does not replace it. Use existing real priorities to pick one attainable artifact and adapt a focus interval to the user's time, energy and obligations; then record what happened.",
+          "why": "This is a possible approach to the strategy work in your saved context. It was matched to your current request rather than a fixed daily curriculum.",
+          "review_notice": "Research-based option for your review. This method is not yet founder-approved policy; no action or result is assumed."
+        }
+      }
+    },
+    {
+      "fixture": "insufficient",
+      "input": {
+        "id": "insufficient",
+        "question": "qzxw",
+        "goal": "",
+        "evidence": {},
+        "expected": null,
+        "owner": "synthetic-insufficient",
+        "selected_owner": "synthetic-insufficient",
+        "authorized": true
+      },
+      "decision": {
+        "trace": {
+          "owner": "synthetic-insufficient",
+          "catalog_version": "2026-11-05.r1",
+          "catalog_sha256": "c8aff16f1a924be9cc28dca6bbe620699f4e8a348708d8392a18ea492cd17605",
+          "selector_version": "offline-lexical-v1",
+          "mode": "preview_proposal",
+          "task_kind": "strategy",
+          "candidates": [],
+          "excluded": [
+            {
+              "method_id": "M01",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M02",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M03",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M04",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M05",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M06",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M07",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M08",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M09",
+              "reason": "skill_evidence_required"
+            },
+            {
+              "method_id": "M10",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M11",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M12",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M13",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M14",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M15",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M16",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M17",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M18",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M19",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M20",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M21",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M22",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M23",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M24",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M25",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M26",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M27",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M28",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M29",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M30",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M31",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M32",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M33",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M34",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M35",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M36",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M37",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M38",
+              "reason": "confirmed_interests_required"
+            },
+            {
+              "method_id": "M39",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M40",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M41",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M42",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M43",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M44",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M45",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M46",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M47",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M48",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M49",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M50",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M51",
+              "reason": "real_public_context_required"
+            },
+            {
+              "method_id": "M52",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M53",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M54",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M55",
+              "reason": "skill_evidence_required"
+            },
+            {
+              "method_id": "M56",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M57",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M58",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M59",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M60",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M61",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M62",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M63",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M64",
+              "reason": "real_public_context_required"
+            },
+            {
+              "method_id": "M65",
+              "reason": "real_public_context_required"
+            },
+            {
+              "method_id": "M66",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M67",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M68",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M69",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M70",
+              "reason": "customer_problem_required"
+            },
+            {
+              "method_id": "M71",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M72",
+              "reason": "long_form_context_required"
+            },
+            {
+              "method_id": "M73",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M74",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M75",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M76",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M77",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M78",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M79",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M80",
+              "reason": "insufficient_source_evidence"
+            },
+            {
+              "method_id": "M81",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M82",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M83",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M84",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M85",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M86",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M87",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M88",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M89",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M90",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M91",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M92",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M93",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M94",
+              "reason": "customer_problem_required"
+            },
+            {
+              "method_id": "M95",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M96",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M97",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M98",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M99",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M100",
+              "reason": "safe_acc_adaptation_missing"
+            },
+            {
+              "method_id": "M101",
+              "reason": "no_specific_match"
+            },
+            {
+              "method_id": "M102",
+              "reason": "safe_acc_adaptation_missing"
+            }
+          ],
+          "authority": "research_proposal_not_production_policy",
+          "capabilities": {
+            "model_called": false,
+            "external_source_read": false,
+            "private_context_written": false
+          }
+        },
+        "public": {
+          "status": "insufficient",
+          "action": "I don’t have a sufficiently supported approach for this request yet. Bring one concrete question or source example, and we can review it together.",
+          "why": "Missing evidence, prerequisites or method approval cannot be filled with invented teachings."
+        }
+      }
+    }
+  ]
+}

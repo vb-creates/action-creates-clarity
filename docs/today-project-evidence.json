@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "owner": "native-later",
+  "manifest_sha256": "ef5723de5826417d2b363fc7a8b288e7283249729a1cdcb5065086913002a223",
+  "as_of": "2026-10-28T12:13:10.441610+00:00",
+  "entries": [
+    {
+      "id": "connected-implementation",
+      "kind": "implementation_report",
+      "source_ref": "docs/connected-product-progress-2026-10-28.md",
+      "source_sha256": "4ef578e97459b85913bea51e50136a859e6d14bdb0e47a6dda57a3958dccef4c",
+      "summary": "October 28 implementation report: native saved-conversation source review, separate writing consent and durable POSTS editing exist; Short Posts real evaluator was connected in code but not activated. Long Post and Newsletter flows were previously offline-verified. Real AI writing quality remains untested. 15 focused Python and 4 JavaScript checks were reported, not independently rerun for this snapshot. BUILD is read-only; approved checkpoint continuation and PEOPLE relationship writes remain blocked."
+    },
+    {
+      "id": "learn-activation",
+      "kind": "implementation_report",
+      "source_ref": "docs/learn-value-first-activation.md",
+      "source_sha256": "c5bb4b772288810b343c6a34a38410e604067a34d1c1c2bd6cfa12712f489087",
+      "summary": "Offline value-first LEARN activation was reported complete. A natural question, saved activity, answer rendering and Valuable / Not valuable controls exist. External AI/research remain disabled. Saving a question alone is not evidence of useful learning. The founder has not accepted real AI answer quality."
+    },
+    {
+      "id": "integrated-git",
+      "kind": "git_observation",
+      "source_ref": "docs/today-git-observation.json",
+      "source_sha256": "3b20f3be950428dfa5fec31f90c6f3fae9766ba1c964910d6456be58e2fd7677",
+      "summary": "Observed integrated branch codex/acc-posts-phase4b-integration at HEAD f066bbc8961a936ebc728a3068374937ad1fe1b8. Uncommitted implementation is present. This is Git metadata only: it does not prove completion, deployment, passing tests, business traction or latest Codex activity."
+    }
+  ],
+  "missing_connections": [
+    "Original BUILD project history and approved checkpoints are not included; they belong to another owner.",
+    "No private Codex journals, current activity, Notion checklist or ChatGPT history was read or ingested.",
+    "No verified revenue, customers, audience metrics, published content or networking outcomes are supplied.",
+    "Other conversations, original ACC memory, POSTS drafts and LEARN activity contents are excluded.",
+    "This dated implementation snapshot is not a live refresh; current user corrections must be distinguished from older reports."
+  ]
+}

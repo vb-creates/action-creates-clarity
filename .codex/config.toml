@@ -1,0 +1,19 @@
+[mcp_servers.acc_reviewed_business]
+command = 'C:\Python314\python.exe'
+args = [
+  '-B',
+  'C:\Users\Vaibhav\.codex\worktrees\posts-phase4b-rehearsal\action-creates-clarity-v0\tools\project_context_mcp.py',
+  '--manifest',
+  'C:\Users\Vaibhav\Documents\ACC-Private\access\today-marketing-20261102-r1\ownership-approved.json',
+  '--approve-manifest',
+  '4e5313cf08f0a9ea8a2d179fe3c2c5cbaee3f64dbb079b17593b52e74ccf405d',
+  '--bridge-policy',
+  'C:\Users\Vaibhav\Documents\ACC-Private\access\today-marketing-20261102-r1\codex-only-policy.json',
+  '--approve-bridge-policy',
+  'aa9d95495bf804e821d5e4fa0eb42b6cdf0e147792a365938309dcbfc4bf9fc0',
+  '--source',
+  'codex',
+]
+startup_timeout_sec = 15
+tool_timeout_sec = 15
+enabled_tools = ["acc_read_business_context", "acc_propose_business_update"]

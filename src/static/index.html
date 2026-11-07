@@ -11,9 +11,19 @@
   <script defer src="/voice-selection.js"></script>
   <script defer src="/conversation-scroll.js"></script>
   <script defer src="/learn-refresh.js"></script>
+  <script defer src="/learn-reading.js"></script>
   <script defer src="/build-git.js"></script>
   <script defer src="/build-codex.js"></script>
   <script defer src="/posts.js"></script>
+  <script defer src="/short-posts.js"></script>
+  <script defer src="/native-writing.js"></script>
+  <script defer src="/long-posts.js"></script>
+  <script defer src="/newsletter.js"></script>
+  <script defer src="/conversation-posts.js"></script>
+  <script defer src="/brain-dump.js"></script>
+  <script defer src="/discoveries.js"></script>
+  <script defer src="/native-brain-dump.js"></script>
+  <script defer src="/storage-owners.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -33,7 +43,7 @@
     <div class="profile"><span class="avatar">VB</span><div><strong>Vaibhav</strong><span>User #1 · building in public</span></div><span class="online-dot" title="Local workspace"></span></div>
   </aside>
   <div class="shell">
-    <header class="topbar"><div><span class="breadcrumb">Your daily practice</span><span class="crumb-slash">/</span><span id="page-label">Today</span></div><div class="topbar-actions"><span class="local-pill"><i></i> Local workspace</span><button class="text-button" id="export-button" title="Download sessions, outputs and memory as JSON">Export <span aria-hidden="true">↗</span></button></div></header>
+    <header class="topbar"><div><span class="breadcrumb">Your daily practice</span><span class="crumb-slash">/</span><span id="page-label">Today</span></div><div class="topbar-actions"><div id="storage-owner-controls" hidden></div><span class="local-pill"><i></i> Local workspace</span><button class="text-button" id="export-button" title="Export records from the selected storage owner">Export <span aria-hidden="true">↗</span></button></div></header>
     <main id="main" tabindex="-1"><div class="loading-state">Opening your workspace…</div></main>
     <footer class="footer"><span>ACTION CREATES CLARITY</span><span>Every day should produce evidence.</span></footer>
   </div>

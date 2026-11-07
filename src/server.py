@@ -7,11 +7,13 @@ import re
 import threading
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 
 from src.config import DB_PATH, MODEL, PORT, ROOT, ai_enabled
 from src.db import Database
 from src.posts import WritingStore, exact_fields, strict_json
+from src.writing_generation import WritingGeneration
+from src.writing_conversations import ConversationWritingSources
 from src.build_codex_context import (
     authorize_project_codex, authorize_project_codex_activity, discover_project_codex, project_codex_connection, revoke_project_codex,
 )
@@ -100,8 +102,37 @@ def validate_build_project_update(data):
     return data
 
 
-def make_handler(db):
+def brain_dump_listing_options(query):
+    values = parse_qs(query, keep_blank_values=True)
+    if set(values) - {"limit", "offset", "q"} or any(len(items) != 1 for items in values.values()):
+        raise ValueError("Use limit, offset, and q once each.")
+    try:
+        limit = int(values.get("limit", ["20"])[0])
+        offset = int(values.get("offset", ["0"])[0])
+    except ValueError:
+        raise ValueError("Use whole numbers for limit and offset.") from None
+    return {"limit": limit, "offset": offset, "query": values.get("q", [""])[0]}
+
+def discovery_listing_options(query):
+    options = brain_dump_listing_options(query)
+    if "q" in parse_qs(query, keep_blank_values=True):
+        raise ValueError("Use only limit and offset for discoveries.")
+    del options["query"]
+    return options
+
+
+def make_handler(db, writing_generation=None, long_posts=None, newsletter=None, *, native_brain_dump=None, contextual_learn=None):
+    from src.reading import ReadingStore
+    reading = ReadingStore(db)
+    from src.contextual_learn import ContextualLearn
+    contextual_learn = contextual_learn or ContextualLearn(db)
+    from src.newsletter import Newsletter
+    newsletter = newsletter or Newsletter(db)
+    from src.writing_long import LongPosts
+    long_posts = long_posts or LongPosts(db)
     writing = WritingStore(db)
+    generation = writing_generation or WritingGeneration(db)
+    conversation_writing = ConversationWritingSources(db)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
@@ -151,16 +182,78 @@ def make_handler(db):
                 return self.respond(403, {"error": "Local access only"})
             path = urlparse(self.path).path
             try:
+                if path.startswith("/api/brain-dump/"):
+                    if native_brain_dump is None:
+                        return self.respond(503, {"error": "Native V2 owner is not enabled. No legacy conversation was substituted."})
+                    if path == "/api/brain-dump/threads":
+                        return self.respond(200, native_brain_dump.list_brain_dump_threads(**brain_dump_listing_options(urlparse(self.path).query)))
+                    if path == "/api/brain-dump/discoveries":
+                        return self.respond(200, native_brain_dump.list_brain_dump_discoveries(**discovery_listing_options(urlparse(self.path).query)))
+                    match = re.fullmatch(r"/api/brain-dump/discoveries/([A-Za-z0-9_-]{1,80})", path)
+                    if match:
+                        return self.respond(200, native_brain_dump.get_brain_dump_discovery(match[1]))
+                    match = re.fullmatch(r"/api/brain-dump/threads/([A-Za-z0-9_-]{1,80})", path)
+                    if match:
+                        return self.respond(200, native_brain_dump.get_brain_dump_thread(match[1]))
+                    return self.respond(404, {"error": "Native route not enabled"})
+                if path.startswith("/api/learn/context"):
+                    from src.learn_context_http import get_route
+                    try:return self.respond(200,get_route(contextual_learn,path))
+                    except PermissionError as exc:return self.respond(403,{"error":str(exc)})
+                    except BlockingIOError as exc:return self.respond(409,{"error":str(exc)})
+                    except RuntimeError as exc:return self.respond(503,{"error":str(exc)})
+                if path == "/api/newsletter":
+                    return self.respond(200, newsletter.list())
+                match = re.fullmatch(r"/api/newsletter/([A-Za-z0-9_-]{1,80})", path)
+                if match:
+                    return self.respond(200, newsletter.get(match[1]))
+                match = re.fullmatch(r"/api/long-posts/([A-Za-z0-9_-]{1,80})", path)
+                if match:
+                    return self.respond(200, long_posts.get(match[1]))
+                match = re.fullmatch(r"/api/posts/brain-dumps/([A-Za-z0-9_-]{1,80})/long-posts", path)
+                if match:
+                    return self.respond(200, long_posts.list(match[1]))
+                if path == "/api/writing":
+                    return self.respond(200, writing.all())
+                match = re.fullmatch(r"/api/posts/brain-dumps/([A-Za-z0-9_-]{1,80})/writing-generations", path)
+                if match:
+                    from src.writing_native import NativeGeneration
+                    return self.respond(200, NativeGeneration(generation).list(match[1]))
+                if path == "/api/posts/brain-dumps":
+                    return self.respond(200, conversation_writing.list())
+                if path == "/api/posts/voice-preferences":
+                    return self.respond(200, conversation_writing.preferences())
+                match = re.fullmatch(r"/api/posts/brain-dumps/([A-Za-z0-9_-]{1,80})", path)
+                if match:
+                    return self.respond(200, conversation_writing.get(match[1]))
+                if path == "/api/capabilities":
+                    return self.respond(200, {"contextual_learn": contextual_learn.installed(), "contextual_learn_write": contextual_learn.installed(), "native_brain_dump": native_brain_dump is not None,
+                        "native_storage_owner": native_brain_dump.owner if native_brain_dump else None,
+                        "native_same_store_writing": native_brain_dump is not None and native_brain_dump.path.resolve() == db.path.resolve()})
                 if path == "/api/config":
                     return self.respond(200, {"mode": "ai" if ai_enabled() else "offline", "model": MODEL, "today": date.today().isoformat()})
                 if path == "/api/sessions":
                     return self.respond(200, db.list_sessions())
+                match = re.fullmatch(r"/api/sessions/([A-Za-z0-9_-]{1,80})/writing-generations", path)
+                if match:
+                    return self.respond(200, generation.list(match[1]))
+                match = re.fullmatch(r"/api/writing-generation/([A-Za-z0-9_-]{1,80})", path)
+                if match:
+                    return self.respond(200, generation.get(match[1]))
                 match = re.fullmatch(r"/api/sessions/([A-Za-z0-9_-]{1,80})/writing", path)
                 if match:
                     return self.respond(200, writing.list(match[1]))
                 match = re.fullmatch(r"/api/writing/([A-Za-z0-9_-]{1,80})", path)
                 if match:
                     return self.respond(200, writing.get(match[1]))
+                if path == "/api/learn/reading":
+                    return self.respond(200, reading.list())
+                match = re.fullmatch(r"/api/learn/reading/recommendations/([A-Za-z0-9_-]{1,80})", path)
+                if match:
+                    return self.respond(200, reading.recommendation(match[1]))
+                match = re.fullmatch(r"/api/learn/reading/([A-Za-z0-9_-]{1,80})", path)
+                if match:
+                    return self.respond(200, reading.get(match[1]))
                 if path == "/api/learn":
                     return self.respond(200, db.list_learn_runs())
                 if path == "/api/build/projects":
@@ -185,14 +278,22 @@ def make_handler(db):
                     return self.respond(200, db.export())
                 if path == "/api/sample":
                     return self.respond(200, (ROOT / "data-samples" / "september-4.json").read_bytes())
-                filename = {"/": "index.html", "/app.js": "app.js", "/posts.js": "posts.js", "/voice-selection.js": "voice-selection.js", "/conversation-scroll.js": "conversation-scroll.js", "/learn-refresh.js": "learn-refresh.js", "/build-git.js": "build-git.js", "/build-codex.js": "build-codex.js", "/styles.css": "styles.css", "/icon.svg": "icon.svg"}.get(path)
+                if path == "/development-handoffs.js":
+                    return self.respond(200, (STATIC / "development-handoffs.js").read_bytes(), "text/javascript; charset=utf-8")
+                filename = {"/project-context.js": "project-context.js", "/": "index.html", "/app.js": "app.js", "/storage-owners.js": "storage-owners.js", "/brain-dump.js": "brain-dump.js", "/native-brain-dump.js": "native-brain-dump.js", "/discoveries.js": "discoveries.js", "/posts.js": "posts.js", "/short-posts.js": "short-posts.js", "/conversation-posts.js": "conversation-posts.js", "/native-writing.js": "native-writing.js", "/long-posts.js": "long-posts.js", "/newsletter.js": "newsletter.js", "/voice-selection.js": "voice-selection.js", "/conversation-scroll.js": "conversation-scroll.js", "/learn-refresh.js": "learn-refresh.js", "/contextual-learn.js": "contextual-learn.js", "/learn-reading.js": "learn-reading.js", "/build-git.js": "build-git.js", "/build-codex.js": "build-codex.js", "/styles.css": "styles.css", "/icon.svg": "icon.svg"}.get(path)
                 if filename:
                     mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
                     return self.respond(200, (STATIC / filename).read_bytes(), mime + "; charset=utf-8")
                 self.respond(404, {"error": "Not found"})
             except KeyError:
                 self.respond(404, {"error": "Session not found"})
+            except ValueError as exc:
+                if path.startswith(("/api/brain-dump/","/api/learn/context")):
+                    return self.respond(400, {"error": str(exc)})
+                return self.respond(500, {"error": "Could not read local data."})
             except Exception as exc:
+                if path.startswith("/api/learn/reading") and isinstance(exc, RuntimeError):
+                    return self.respond(503, {"error": str(exc)})
                 print(f"Read failed: {type(exc).__name__}", flush=True)
                 self.respond(500, {"error": "Could not read local data. Check the server terminal."})
 
@@ -213,10 +314,66 @@ def make_handler(db):
                     raise ValueError("Use application/json")
                 path = urlparse(self.path).path
                 raw = self.rfile.read(size)
-                writing_request = path.startswith("/api/writing/") or re.fullmatch(r"/api/sessions/[^/]+/writing", path) or path.startswith("/api/posts/")
+                writing_request = path.startswith("/api/learn/context") or path.startswith("/api/brain-dump/") or path.startswith("/api/learn/reading") or path.startswith("/api/newsletter") or path.startswith("/api/long-posts") or path.startswith("/api/writing-generation") or path.startswith("/api/writing/") or re.fullmatch(r"/api/sessions/[^/]+/writing", path) or path.startswith("/api/posts/")
                 data = strict_json(raw) if writing_request else json.loads(raw)
                 if not isinstance(data, dict):
                     raise ValueError("Expected a JSON object")
+                if path.startswith("/api/brain-dump/"):
+                    if native_brain_dump is None:
+                        raise RuntimeError("Native V2 owner is not enabled. No legacy conversation was substituted.")
+                    if self.command == "POST" and path == "/api/brain-dump/threads":
+                        return self.respond(201, native_brain_dump.create_brain_dump_thread(validate_conversation(data)))
+                    match = re.fullmatch(r"/api/brain-dump/discoveries/([A-Za-z0-9_-]{1,80})/review", path)
+                    if self.command == "POST" and match:
+                        return self.respond(200, native_brain_dump.review_brain_dump_discovery(match[1], data))
+                    match = re.fullmatch(r"/api/brain-dump/threads/([A-Za-z0-9_-]{1,80})/(pause|reopen|turns|retry|recover)", path)
+                    if self.command == "POST" and match:
+                        identity, action = match.groups()
+                        native_brain_dump.get_brain_dump_thread(identity)
+                        if action == "turns":
+                            text, method = validate_conversation_turn(data)
+                            return self.respond(200, submit_conversation_turn(native_brain_dump, identity, text, method))
+                        if action == "recover":
+                            return self.respond(200, native_brain_dump.recover_interrupted_reply(identity, data))
+                        exact_fields(data, set())
+                        if action == "retry":
+                            return self.respond(200, retry_conversation_turn(native_brain_dump, identity))
+                        return self.respond(200, native_brain_dump.set_brain_dump_paused(identity, action == "pause"))
+                    return self.respond(404, {"error": "Native route not enabled"})
+                if self.command == "POST" and path.startswith("/api/learn/context"):
+                    from src.learn_context_http import post_route
+                    return self.respond(200,post_route(contextual_learn,path,data))
+                if self.command == "POST" and path == "/api/learn/reading":
+                    return self.respond(201, reading.create(data))
+                match = re.fullmatch(r"/api/learn/reading/([A-Za-z0-9_-]{1,80})/events", path)
+                if self.command == "POST" and match:
+                    return self.respond(200, reading.record(match[1], data))
+                match = re.fullmatch(r"/api/learn/reading/sources/([A-Za-z0-9_-]{1,80})/permission", path)
+                if self.command == "POST" and match:
+                    return self.respond(200, reading.authorize(match[1], data))
+                if self.command == "POST" and path == "/api/newsletter/prepare":
+                    return self.respond(200, newsletter.prepare(data))
+                if self.command == "POST" and path == "/api/newsletter":
+                    return self.respond(200, newsletter.generate(data))
+                if self.command == "POST" and path == "/api/long-posts":
+                    return self.respond(200, long_posts.generate(data))
+                match = re.fullmatch(r"/api/posts/brain-dumps/([A-Za-z0-9_-]{1,80})/long-posts/prepare", path)
+                if self.command == "POST" and match:
+                    if not isinstance(data.get("source"), dict) or data["source"].get("conversation_id") != match[1]:
+                        raise ValueError("Preparation source must match this conversation.")
+                    return self.respond(200, long_posts.prepare(data))
+                match = re.fullmatch(r"/api/posts/brain-dumps/([A-Za-z0-9_-]{1,80})/prepare-writing", path)
+                if self.command == "POST" and match:
+                    if not isinstance(data.get("source"), dict) or data["source"].get("conversation_id") != match[1]:
+                        raise ValueError("Preparation source must match this conversation.")
+                    return self.respond(200, generation.prepare_native(data))
+                match = re.fullmatch(r"/api/posts/brain-dumps/([A-Za-z0-9_-]{1,80})/permission", path)
+                if self.command == "POST" and match:
+                    return self.respond(200, conversation_writing.authorize(match[1], data))
+                if self.command == "POST" and path == "/api/posts/voice-preferences":
+                    return self.respond(200, conversation_writing.save_preferences(data))
+                if self.command == "POST" and path == "/api/writing-generation":
+                    return self.respond(200, generation.generate(data))
                 match = re.fullmatch(r"/api/sessions/([A-Za-z0-9_-]{1,80})/writing", path)
                 if self.command == "POST" and match:
                     return self.respond(201, writing.create(match[1], data))

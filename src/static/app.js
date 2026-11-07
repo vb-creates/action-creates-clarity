@@ -14,6 +14,7 @@ let toastTimer;
 let planConfirmation = null;
 let buildProjectConfirmation = null;
 let conversationRetryingId = null;
+let sharedRefreshOwner = null;
 const voiceState = {
   recognition: null, conversationId: null, transcript: "", input: "idle", inputError: "", speech: "",
   selectedVoiceId: "", activeUtterance: null,
@@ -21,9 +22,19 @@ const voiceState = {
 let speechPlayback = null;
 
 async function api(path, options = {}) {
-  const response = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options.headers } });
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error || "Something went wrong. Your saved sessions are safe.");
+  const owners=window.ACCStorageOwners, publicRequest=["/api/config","/api/storage-owners"].includes(path);
+  const owner=owners?.current(), epoch=owners?.token();
+  const headers={"Content-Type":"application/json",...options.headers};
+  if(owners?.active()&&!publicRequest&&owner){
+    headers["X-ACC-Storage-Owner"]=owner;
+    headers["X-ACC-Ownership-Manifest"]=owners.manifest();
+  }
+  const response=await fetch(path,{...options,headers});
+  const body=await response.json();
+  if(!publicRequest&&owners?.active()&&(owners.current()!==owner||owners.token()!==epoch)){
+    throw new Error("Storage owner changed. This response was not applied to the new view.");
+  }
+  if(!response.ok){const error=new Error(body.error||"Your saved records are safe.");error.status=response.status;throw error;}
   return body;
 }
 
@@ -96,7 +107,24 @@ function updateDraft() {
 }
 
 async function refreshData() {
+  if(window.ACCStorageOwners){
+    const ready=await window.ACCStorageOwners.ensure({request:api,host:$("#storage-owner-controls"),main,
+      navigate:async path=>{history.replaceState(null,"","#"+path);return route();}});
+    if(!ready)return false;
+  }
+
   [state.sessions, state.memory, state.learn] = await Promise.all([api("/api/sessions"), api("/api/memory"), api("/api/learn")]);
+  state.nativeCapabilities = await api("/api/capabilities").catch(()=>({native_brain_dump:false}));
+  const sharedAI=state.nativeCapabilities.native_ai;
+  const sharedOwner=state.nativeCapabilities.storage_owner;
+  if((sharedAI?.project_history || sharedAI?.codex_history) && sharedOwner && sharedRefreshOwner!==sharedOwner){
+    sharedRefreshOwner=sharedOwner;
+    try {state.sharedRefreshNotice=(await api('/api/project-context/history/refresh',{method:'POST',body:JSON.stringify({reason:'app_open'})})).notice;}
+    catch {state.sharedRefreshNotice='Shared-context refresh unavailable. Saved context remains dated; freshness is unverified.';}
+  }
+  const learnLink = document.querySelector('[data-nav="learn"]');
+  if (learnLink) learnLink.setAttribute("href", state.nativeCapabilities.contextual_learn &&
+    (!state.nativeCapabilities.owner_routing || state.nativeCapabilities.contextual_learn_write) ? "#learn/context" : "#learn");
   $("#history-count").textContent = state.sessions.length;
 }
 
@@ -110,6 +138,34 @@ function setNavigation(view) {
 }
 
 function renderToday() {
+  // A running legacy Python process does not advertise this version. Editing
+  // static assets alone must not activate the newly prepared TODAY experience.
+  if(state.nativeCapabilities?.today_marketing && state.nativeCapabilities.today_conversation_ux===1){
+    main.innerHTML='<section id="native-entry"></section>';
+    const host=$("#native-entry");
+    import('/today-marketing.js').then(()=>import('/today-conversation.js')).then(()=>{if(host.isConnected)window.ACCTodayConversation.mount({host,request:api,nativeAI:state.nativeCapabilities.native_ai||null,
+      navigate:async hash=>{history.replaceState(null,"","#"+hash);return route();}});}).catch(()=>{if(host.isConnected)host.innerHTML='<p>TODAY could not open. Your saved conversations are still in <a href="#history">History</a>.</p>';});
+    return;
+  }
+  if(state.nativeCapabilities?.owner_routing){
+    const daily=state.nativeCapabilities.native_ai?.experience==="daily";
+    main.innerHTML='<h1>'+e(state.nativeCapabilities.role==="native"?"Today":"Your selected storage owner")+'</h1><p>'+(daily?'Open a conversation and Send. ChatGPT connects when you send; Connections and context shows which source history is available.':'Open a saved conversation or start one. Records stay with this selected owner. '+(state.nativeCapabilities.native_ai?.available?'AI transmission requires your approval for each reviewed request.':'AI replies are currently disabled.')+' Connected ingestion is disabled.')+'</p><section id="native-entry"></section>';
+    if(state.nativeCapabilities.project_context_connected)main.insertAdjacentHTML("beforeend",'<section><h2>Where were we?</h2><p>Review Gita/Codex proposals and your saved business decisions before asking ACC what to focus on today.</p><a href="#project-context">Review business context</a></section>');
+    if(state.nativeCapabilities.native_brain_dump){
+      if(state.nativeCapabilities.today_marketing){
+        window.ACCMarketingNativeAI=state.nativeCapabilities.native_ai||null;
+        const host=$("#native-entry");
+        import('/today-marketing.js').then(()=>{if(host.isConnected)window.ACCTodayMarketing.mount({host,request:api,navigate:async hash=>{history.replaceState(null,"","#"+hash);return route();}});}).catch(()=>{if(host.isConnected)host.textContent='TODAY briefing unavailable. Your saved conversations remain in History.';});
+        return;
+      }
+      if(state.nativeCapabilities.native_write)window.ACCNativeBrainDump.mountEntry({host:$("#native-entry"),request:api,
+        nativeAI:state.nativeCapabilities.native_ai || null,
+        navigate:async hash=>{history.replaceState(null,"","#"+hash);return route();},isCurrent:()=>!!$("#native-entry")});
+      else window.ACCBrainDump.mountList($("#native-entry"),{request:api});
+    }else main.insertAdjacentHTML("beforeend",'<p><a href="#history">Open saved history</a> · <a href="#build">BUILD</a> · <a href="#learn">LEARN</a> · <a href="#posts/history">Saved writing</a></p>');
+    return;
+  }
+
   const draft = getDraft() || { id: crypto.randomUUID(), date: localDate(), title: "Morning thoughts", raw_brain_dump: "", networking_input: "" };
   const memoryCount = state.memory.person.length + state.memory.business.length;
   main.innerHTML = `
@@ -132,6 +188,14 @@ function renderToday() {
   $("#conversation-button").addEventListener("click", startConversation);
   $("#sample-button").addEventListener("click", loadSample);
   if (draft.raw_brain_dump) updateDraft();
+  if (state.nativeCapabilities?.native_brain_dump && window.ACCNativeBrainDump) {
+    main.insertAdjacentHTML("afterbegin", '<section id="native-entry"></section>');
+    window.ACCNativeBrainDump.mountEntry({host:$("#native-entry"),request:api,
+      nativeAI:state.nativeCapabilities.native_ai || null,
+      navigate:async hash=>{history.replaceState(null,"","#"+hash);return route();},
+      owner:state.nativeCapabilities.native_storage_owner,isCurrent:()=>!!$("#native-entry")});
+  }
+
 }
 
 async function loadSample() {
@@ -194,7 +258,7 @@ async function submitSession(event) {
     toast("Your original thoughts are saved. Processing the session now.");
     const result = await api(`/api/sessions/${saved.id}/process`, { method: "POST", body: "{}" });
     state.session = result;
-    await refreshData();
+    if(await refreshData()===false)return false;
     location.hash = `session/${saved.id}`;
   } catch (error) {
     if (saved) {
@@ -515,7 +579,7 @@ function renderConversation(conversation, response = null, transcriptIntent = "p
   const buildWorkspace = isBuildConversation
     ? `${isBuildExploration ? (hasBuildUserTurn ? buildProjectConfirmationPanel(conversation) : `<section class="build-project-create"><span class="side-label">START WITH THE IDEA</span><p>Share one thought first. You can create a dedicated workspace when you are ready.</p></section>`) : `${project ? '<section class="build-git-connection" id="build-git-connection" aria-label="Project repository connection"></section><section class="build-git-connection" id="build-codex-connection" aria-label="Project Codex connection"></section>' : ""}${buildProjectSettingsPanel(project)}`}${buildProjectsPanel(projects, project?.id || "")}`
     : "";
-  main.innerHTML = `<a class="back-link" href="${isBuildConversation ? "#build" : "#today"}">← ${isBuildConversation ? "BUILD" : "Daily session"}</a><div class="intro-row result-intro"><div><div class="eyebrow">${isBuildConversation ? "BUILD WORKSPACE" : "CONVERSATION BEFORE ADVICE"}</div><h1>${e(conversationTitle)}</h1><p>${e(conversationSubtitle)}</p></div><span class="badge">${conversation.status === "finalized" ? "Finished" : isBuildConversation ? (isBuildExploration ? "Exploring" : e(project?.status || "Project")) : "Conversation"}</span></div><section class="conversation-card">${isBuildConversation ? "" : linkedLearn}<div class="conversation-transcript" aria-live="polite">${turns || `<p class="small-copy">${e(conversationEmpty)}</p>`}</div>${retrying ? `<p class="notice" id="conversation-retry-status" role="status">Trying ACC again with your saved turn…</p>` : ""}${!isBuildConversation && ready ? `<p class="notice success">ACC thinks there may be enough context to create today’s plan whenever you want. You can keep talking.</p>` : ""}${failed ? `<div class="notice">ACC could not respond. Your turn is saved.</div><button class="secondary-button" id="conversation-retry">Try again</button>` : ""}${!isBuildConversation && conversation.status === "finalized" && conversation.final_session_id ? `<a class="primary-button" href="#session/${e(conversation.final_session_id)}">Open today’s plan ↗</a>` : conversation.status !== "finalized" ? `<form id="conversation-form"><div class="voice-toolbar"><button class="voice-button" id="voice-listen" type="button" ${controlsDisabled || unavailableRecognition ? "disabled" : ""}>Speak</button><span id="voice-status" role="status" aria-live="polite">${unavailableRecognition ? "Voice input is unavailable in this browser. You can type instead." : voiceStatusText()}</span><button class="text-button" id="speaker-toggle" type="button" aria-pressed="${speakerEnabled()}" aria-label="${speakerEnabled() ? "Mute automatic ACC speech" : "Enable automatic ACC speech"}" title="${speakerEnabled() ? "Mute automatic ACC speech" : "Enable automatic ACC speech"}">${speakerEnabled() ? "🔊" : "🔇"}</button><button class="text-button" id="speaker-stop" type="button" ${speechSupported() ? "" : "disabled"}>Stop speaking</button>${latestAssistant ? `<button class="text-button" id="speaker-replay" type="button" ${speechSupported() ? "" : "disabled"}>Replay response</button>` : ""}</div><div id="voice-preview" class="voice-preview" ${voiceState.transcript && voiceState.conversationId === conversation.id ? "" : "hidden"}><strong>Recognized speech</strong><p>${e(voiceState.transcript)}</p><button class="secondary-button" id="voice-send" type="button" ${voiceState.transcript && !controlsDisabled ? "" : "disabled"}>Send spoken turn</button></div><label class="writing-heading" for="conversation-text">Your next thought</label><textarea id="conversation-text" class="brain-dump conversation-input" maxlength="10000" ${controlsDisabled ? "disabled" : ""} placeholder="Keep going in your own words…">${e(draft)}</textarea><div id="conversation-error" class="error-box" role="alert"></div>${buildControls}<div class="form-footer"><p>${buildFooter}</p><div class="form-actions">${buildActions}<button class="primary-button" type="submit" ${controlsDisabled ? "disabled" : ""}>${conversation.status === "thinking" ? "ACC is thinking…" : "Send"} <span class="arrow">↗</span></button></div></div></form>` : ""}</section>${buildWorkspace}`;  $("#conversation-form")?.addEventListener("submit", (event) => sendConversationTurn(conversation, event));
+  main.innerHTML = `<a class="back-link" href="${isBuildConversation ? "#build" : "#today"}">← ${isBuildConversation ? "BUILD" : "Daily session"}</a><div class="intro-row result-intro"><div><div class="eyebrow">${isBuildConversation ? "BUILD WORKSPACE" : "CONVERSATION BEFORE ADVICE"}</div><h1>${e(conversationTitle)}</h1><p>${e(conversationSubtitle)}</p></div><span class="badge">${conversation.status === "finalized" ? "Finished" : isBuildConversation ? (isBuildExploration ? "Exploring" : e(project?.status || "Project")) : "Conversation"}</span></div>${!isBuildConversation ? `<p><a class="secondary-button" href="#posts/brain-dump/${e(conversation.id)}">Write from this Brain Dump ↗</a></p>` : ""}<section class="conversation-card">${isBuildConversation ? "" : linkedLearn}<div class="conversation-transcript" aria-live="polite">${turns || `<p class="small-copy">${e(conversationEmpty)}</p>`}</div>${retrying ? `<p class="notice" id="conversation-retry-status" role="status">Trying ACC again with your saved turn…</p>` : ""}${!isBuildConversation && ready ? `<p class="notice success">ACC thinks there may be enough context to create today’s plan whenever you want. You can keep talking.</p>` : ""}${failed ? `<div class="notice">ACC could not respond. Your turn is saved.</div><button class="secondary-button" id="conversation-retry">Try again</button>` : ""}${!isBuildConversation && conversation.status === "finalized" && conversation.final_session_id ? `<a class="primary-button" href="#session/${e(conversation.final_session_id)}">Open today’s plan ↗</a>` : conversation.status !== "finalized" ? `<form id="conversation-form"><div class="voice-toolbar"><button class="voice-button" id="voice-listen" type="button" ${controlsDisabled || unavailableRecognition ? "disabled" : ""}>Speak</button><span id="voice-status" role="status" aria-live="polite">${unavailableRecognition ? "Voice input is unavailable in this browser. You can type instead." : voiceStatusText()}</span><button class="text-button" id="speaker-toggle" type="button" aria-pressed="${speakerEnabled()}" aria-label="${speakerEnabled() ? "Mute automatic ACC speech" : "Enable automatic ACC speech"}" title="${speakerEnabled() ? "Mute automatic ACC speech" : "Enable automatic ACC speech"}">${speakerEnabled() ? "🔊" : "🔇"}</button><button class="text-button" id="speaker-stop" type="button" ${speechSupported() ? "" : "disabled"}>Stop speaking</button>${latestAssistant ? `<button class="text-button" id="speaker-replay" type="button" ${speechSupported() ? "" : "disabled"}>Replay response</button>` : ""}</div><div id="voice-preview" class="voice-preview" ${voiceState.transcript && voiceState.conversationId === conversation.id ? "" : "hidden"}><strong>Recognized speech</strong><p>${e(voiceState.transcript)}</p><button class="secondary-button" id="voice-send" type="button" ${voiceState.transcript && !controlsDisabled ? "" : "disabled"}>Send spoken turn</button></div><label class="writing-heading" for="conversation-text">Your next thought</label><textarea id="conversation-text" class="brain-dump conversation-input" maxlength="10000" ${controlsDisabled ? "disabled" : ""} placeholder="Keep going in your own words…">${e(draft)}</textarea><div id="conversation-error" class="error-box" role="alert"></div>${buildControls}<div class="form-footer"><p>${buildFooter}</p><div class="form-actions">${buildActions}<button class="primary-button" type="submit" ${controlsDisabled ? "disabled" : ""}>${conversation.status === "thinking" ? "ACC is thinking…" : "Send"} <span class="arrow">↗</span></button></div></div></form>` : ""}</section>${buildWorkspace}`;  $("#conversation-form")?.addEventListener("submit", (event) => sendConversationTurn(conversation, event));
   $("#conversation-text")?.addEventListener("input", (event) => { saveConversationDraft(conversation.id, event.target.value); planConfirmation = null; });
   $("#voice-listen")?.addEventListener("click", () => startVoiceRecognition(conversation));
   $("#voice-send")?.addEventListener("click", () => sendVoiceTranscript(conversation));
@@ -800,7 +864,7 @@ async function retryLearn(runId, button) {
 }
 
 function learnRecommendationCards(recommendations) {
-  return recommendations.map((item) => `<article class="learn-card"><span class="side-label">${e(item.item_type)} · ${e(item.publisher)}${item.published_date ? ` · ${e(item.published_date)}` : ""}</span><h3>${e(item.title)}</h3><p><strong>Why ACC surfaced this</strong>${e(item.why_this_matters_now)}</p><p><strong>What to take from it</strong>${e(item.takeaway)}</p><p><strong>Connection</strong>${e(item.connection_to_user)}</p><p class="learn-question">${e(item.question_to_consider)}</p><div class="form-actions"><a class="secondary-button" href="${e(item.source_url)}" target="_blank" rel="noopener noreferrer">Open source ↗</a><button class="text-button" data-learn-discuss="${e(item.id)}">Discuss with ACC</button></div><p class="small-copy">Source: <a href="${e(item.source_url)}" target="_blank" rel="noopener noreferrer">${e(item.source_title)}</a></p></article>`).join("");
+  return recommendations.map((item) => `<article class="learn-card"><span class="side-label">${e(item.item_type)} · ${e(item.publisher)}${item.published_date ? ` · ${e(item.published_date)}` : ""}</span><h3>${e(item.title)}</h3><p><strong>Why ACC surfaced this</strong>${e(item.why_this_matters_now)}</p><p><strong>What to take from it</strong>${e(item.takeaway)}</p><p><strong>Connection</strong>${e(item.connection_to_user)}</p><p class="learn-question">${e(item.question_to_consider)}</p><div class="form-actions"><a class="secondary-button" href="${e(item.source_url)}" target="_blank" rel="noopener noreferrer">Open source ↗</a><a class="text-button" href="#learn/reading/new?recommendation=${encodeURIComponent(item.id)}">Start reading</a><button class="text-button" data-learn-discuss="${e(item.id)}">Discuss with ACC</button></div><p class="small-copy">Source: <a href="${e(item.source_url)}" target="_blank" rel="noopener noreferrer">${e(item.source_title)}</a></p></article>`).join("");
 }
 
 function learnRefreshButton(sessionId, label = "Refresh Learn") {
@@ -865,6 +929,7 @@ async function refreshSessionLearn(sessionId, button) {
 }
 
 function bindLearnActions() {
+  if(state.nativeCapabilities?.owner_routing){document.querySelectorAll("[data-learn-discuss],[data-learn-retry],[data-learn-refresh]").forEach(button=>{button.disabled=true;button.title="Provider actions are disabled in private mode.";});return;}
   document.querySelectorAll("[data-learn-discuss]").forEach((button) => button.addEventListener("click", () => discussLearn(button.dataset.learnDiscuss)));
   document.querySelectorAll("[data-learn-retry]").forEach((button) => button.addEventListener("click", () => retryLearn(button.dataset.learnRetry, button)));
   document.querySelectorAll("[data-learn-refresh]").forEach((button) => button.addEventListener("click", () => refreshSessionLearn(button.dataset.learnRefresh, button)));
@@ -877,8 +942,10 @@ function renderLearn() {
     if (run.status === "empty") return `<article class="learn-run notice" data-learn-retry-panel><strong>No source surfaced this time.</strong><p>${e(run.notice)}</p><p class="small-copy" data-learn-retry-status role="status" aria-live="polite"></p><div class="error-box" data-learn-retry-error role="alert"></div><button class="secondary-button" data-learn-retry="${e(run.id)}">Try again</button></article>`;
     return `<section class="learn-run">${sectionHeading("↗", run.topic || "Worth your attention now", `${run.recommendations.length} source${run.recommendations.length === 1 ? "" : "s"}`)}${learnRecommendationCards(run.recommendations)}</section>`;
   }).join("")}</section>`).join("");
-  main.innerHTML = `<div class="intro"><div class="eyebrow">LEARN FROM THE OUTSIDE WORLD</div><h1>What ACC surfaced.</h1><p>After you create a daily plan, ACC can look outward and save a few cited sources connected to that conversation.</p></div><div class="learn-list">${history || `<div class="empty-state"><span class="empty-symbol">↗</span><h2>Nothing surfaced yet.</h2><p>Learning recommendations will appear here after you create a daily plan.</p><a class="secondary-button" href="#today">Start a conversation ↗</a></div>`}</div>`;
+  main.innerHTML = `<div class="intro"><div class="eyebrow">LEARN FROM THE OUTSIDE WORLD</div><h1>Learn, explore possibilities, and pick up where you left off.</h1><p>Keep your sources, confirmed reading positions, notes and questions. Existing cited recommendations remain below.</p></div><section class="reading-panel"><h2>Learn from your current direction</h2><p>Identify missing knowledge, choose attributable resources, and investigate real-world applications without inventing earnings or creating projects automatically.</p><a class="secondary-button" href="#learn/context">Start or continue contextual LEARN ↗</a></section><section class="reading-panel" data-reading-summary><h2>Your reading</h2><a class="secondary-button" href="#learn/reading">Start or continue reading ↗</a></section><div class="learn-list">${history || `<div class="empty-state"><span class="empty-symbol">↗</span><h2>Nothing surfaced yet.</h2><p>Learning recommendations will appear here after you create a daily plan.</p><a class="secondary-button" href="#today">Start a conversation ↗</a></div>`}</div>`;
   bindLearnActions();
+  const readingSummary = main.querySelector("[data-reading-summary]");
+  window.ACCReading?.mountSummary({ host: readingSummary, request: api, isCurrent: () => main.querySelector("[data-reading-summary]") === readingSummary });
 }
 
 function renderHistory() {
@@ -889,6 +956,10 @@ function renderHistory() {
   }
   $("#history-search").addEventListener("input", (event) => show(event.target.value));
   show();
+  if (state.nativeCapabilities?.native_brain_dump && window.ACCNativeBrainDump) {
+    main.insertAdjacentHTML("beforeend", '<section id="native-history"></section>');
+    window.ACCNativeBrainDump.mountHistory($("#native-history"),api);
+  }
 }
 
 function renderMemory() {
@@ -900,6 +971,8 @@ function renderMemory() {
 }
 
 async function renderBuildHome() {
+  if(state.nativeCapabilities?.owner_routing){const projects=await api("/api/build/projects");window.ACCStorageOwners.buildList(main,projects);return;}
+
   main.innerHTML = `<div class="loading-state">Opening your BUILD workspace…</div>`;
   const [projects, conversation] = await Promise.all([
     api("/api/build/projects"),
@@ -915,45 +988,118 @@ async function renderBuildProject(projectId) {
     api(`/api/build/projects/${encodeURIComponent(projectId)}`),
     api("/api/build/projects"),
   ]);
+  if(state.nativeCapabilities?.owner_routing){
+    main.innerHTML=window.ACCStorageOwners.buildContinuityHtml(project);
+    if(project.conversation){
+      const transcript={innerHTML:""};window.ACCStorageOwners.readOnlyConversation(transcript,project.conversation);
+      main.insertAdjacentHTML("beforeend",'<details><summary>Read the saved project conversation</summary>'+transcript.innerHTML+'</details>');
+    }
+    main.insertAdjacentHTML("beforeend",'<p><a href="#learn/context/from/build/'+encodeURIComponent(project.id)+'">Explore this direction in LEARN</a> · Separate local source permission and an approved storage destination are required.</p>');
+    return;
+  }
   if (!project.conversation) throw new Error("This project does not have a saved conversation.");
   state.buildProjects = projects;
   renderConversation(project.conversation, null, "preserve", { project, projects });
 }
 
 async function route(options = {}) {
+  if(window.ACCTodayMarketing?.isPending())return false;
+  if(window.ACCTodayConversation?.isPending())return false;
+  window.ACCTodayConversation?.stop();
+  window.ACCTodayMarketing?.stop();
+  if (window.ACCDevelopmentHandoffs?.canLeave && !window.ACCDevelopmentHandoffs.canLeave()) return false;
+  if (window.ACCProjectContext?.canLeave && !window.ACCProjectContext.canLeave()) return false;
+  if (window.ACCContextLearn?.canLeave && !window.ACCContextLearn.canLeave()) return false;
+  if (window.ACCNativeBrainDump?.canLeave && !window.ACCNativeBrainDump.canLeave()) return false;
+  if (window.ACCReading?.canLeave && !window.ACCReading.canLeave()) return false;
+  if (window.ACCNewsletter?.canLeave && !window.ACCNewsletter.canLeave()) return false;
+  if (window.ACCConversationPosts?.canLeave && !window.ACCConversationPosts.canLeave()) return false;
   const version = ++routeVersion;
   const preserveWriting = options.preserveWriting === true;
   const path = preserveWriting ? options.path : location.hash.slice(1) || "today";
-  const view = path === "posts" || path.startsWith("posts/") ? "posts" : path === "build" || path.startsWith("build/project/") ? "build" : path.startsWith("session/") ? "history" : path.startsWith("conversation/") ? "today" : ["today", "history", "learn", "memory"].includes(path) ? path : "today";
+  const view = path.startsWith("learn/") ? "learn" : path === "posts" || path.startsWith("posts/") ? "posts" : path === "build" || path.startsWith("build/project/") ? "build" : path.startsWith("session/") ? "history" : path.startsWith("conversation/") ? "today" : ["today", "history", "learn", "memory"].includes(path) ? path : "today";
   if (!preserveWriting) window.ACCPosts.release();
   setNavigation(view);
   document.title = "Action Creates Clarity";
   try {
-    await refreshData();
+    if (await refreshData() === false) return false;
     if (version !== routeVersion) return false;
-    if (path === "posts") {
-      main.innerHTML = window.ACCPosts.indexHtml(state.sessions);
+    if (path === "project-context") {
+      if(!state.nativeCapabilities?.project_context_connected)throw new Error("Project connectors are not enabled for this owner. Your saved Brain Dumps and other workspaces remain available.");
+      if(!window.ACCProjectContext)await import("/project-context.js");
+      if(version!==routeVersion)return false;
+      await window.ACCProjectContext.mount({host:main,request:api,isCurrent:()=>version===routeVersion,ownerScope:state.nativeCapabilities.storage_owner});
+    } else if (path === "posts" && state.nativeCapabilities?.owner_routing && state.nativeCapabilities.writing_workspace !== "full") {
+      if(state.nativeCapabilities.writing_workspace === "history")main.innerHTML=window.ACCPosts.historyHtml([{title:"Saved writing",drafts:await api("/api/writing")}]);
+      else main.innerHTML='<h1>Your Writing Voice</h1><p>Writing storage is not installed for this selected owner. Existing records were not copied or migrated.</p>';
+    } else if (path === "posts") {
+      if (window.ACCConversationPosts) await window.ACCConversationPosts.mountHome({ host: main, sessions: state.sessions, request: api, capabilities: state.nativeCapabilities, navigate: (hash) => { location.hash = hash; }, isCurrent: () => version === routeVersion });
+      else window.ACCPosts.mountIndex({ host: main, sessions: state.sessions, navigate: (hash) => { location.hash = hash; } });
+    } else if (/^brain-dump\/[A-Za-z0-9_-]{1,80}\/codex-task$/.test(path)) {
+      if(!state.nativeCapabilities?.development_handoffs)throw new Error("Development handoffs need separate activation for this workspace.");
+      if(!window.ACCDevelopmentHandoffs)await import("/development-handoffs.js");
+      const conversation=await api("/api/brain-dump/threads/"+encodeURIComponent(path.split("/")[1]));
+      if(version===routeVersion)await window.ACCDevelopmentHandoffs.mount({host:main,conversation,request:api,
+        ownerScope:state.nativeCapabilities.storage_owner,isCurrent:()=>version===routeVersion,
+        navigate:async hash=>{location.hash=hash;}});
+    } else if (path.startsWith("brain-dump/") && window.ACCNativeBrainDump) {
+      if (!state.nativeCapabilities?.native_brain_dump) throw new Error("Native V2 storage is not enabled. Existing histories were not changed.");
+      const conversation = await api("/api/brain-dump/threads/" + encodeURIComponent(path.split("/")[1]));
+      if(version===routeVersion && state.nativeCapabilities.owner_routing && !state.nativeCapabilities.native_write){window.ACCStorageOwners.readOnlyConversation(main,conversation);return true;}
+      if (version === routeVersion) window.ACCNativeBrainDump.mount({host:main,conversation,request:api,
+        navigate:async hash=>{ history.replaceState(null,"","#"+hash); return route(); },
+        isCurrent:()=>version===routeVersion,writing:state.nativeCapabilities.native_same_store_writing,
+        nativeAI:state.nativeCapabilities.native_ai || null,developmentHandoffs:state.nativeCapabilities.development_handoffs===true,
+        ownerScope:state.nativeCapabilities.owner_routing?state.nativeCapabilities.storage_owner:""});
+    } else if (path === "posts/newsletter" && window.ACCNewsletter) {
+      await window.ACCNewsletter.mountPage({ host: main, request: api, capabilities: state.nativeCapabilities, isCurrent: () => version === routeVersion });
+    } else if (path.startsWith("posts/long/") && window.ACCConversationPosts) {
+      await window.ACCConversationPosts.mountSource({ host: main, id: path.split("/")[2], request: api, format: "long", capabilities: state.nativeCapabilities, isCurrent: () => version === routeVersion });
+    } else if (path.startsWith("posts/brain-dump/") && window.ACCConversationPosts) {
+      await window.ACCConversationPosts.mountSource({ host: main, id: path.split("/")[2], request: api, capabilities: state.nativeCapabilities, isCurrent: () => version === routeVersion });
+    } else if (path === "posts/history") {
+      const groups = window.ACCConversationPosts ? [{ title: "Saved writing", drafts: await api("/api/writing") }] : await Promise.all(state.sessions.map(async (session) => ({ ...session, drafts: await api(`/api/sessions/${encodeURIComponent(session.id)}/writing`) })));
+      if (version === routeVersion) main.innerHTML = window.ACCPosts.historyHtml(groups);
     } else if (path.startsWith("posts/session/")) {
       const sessionId = encodeURIComponent(path.split("/")[2]);
       const [session, drafts] = await Promise.all([api(`/api/sessions/${sessionId}`), api(`/api/sessions/${sessionId}/writing`)]);
-      if (version === routeVersion) window.ACCPosts.mountSession({ host: main, session, drafts, request: api, navigate: (hash) => { location.hash = hash; } });
+      if (version === routeVersion) window.ACCPosts.mountSession({ host: main, session, sessions: state.sessions, drafts, request: api, navigate: (hash) => { location.hash = hash; } });
     } else if (path.startsWith("posts/draft/")) {
       const draft = await api(`/api/writing/${encodeURIComponent(path.split("/")[2])}`);
       if (version !== routeVersion || (preserveWriting && !options.canLeave())) return false;
+      if(state.nativeCapabilities?.owner_routing&&!state.nativeCapabilities.writing_write){
+        main.innerHTML='<h1>Saved writing · read only</h1><pre>'+e(draft.text)+'</pre><p>Source: '+e(draft.session_id||draft.conversation_id)+'</p>';return true;
+      }
       window.ACCPosts.mountEditor({ host: main, draft, request: api, navigate: (nextPath, canLeave) => route({ path: nextPath, preserveWriting: true, canLeave }), clipboard: navigator.clipboard });
       // Commit the URL only once the destination has mounted. Failed loads leave
       // the original URL/editor available, including its pending/dirty guards.
       if (preserveWriting) window.history.pushState(null, "", `#${path}`);
+    } else if (path.startsWith("learn/context")) {
+      if(!state.nativeCapabilities?.contextual_learn || (state.nativeCapabilities.owner_routing&&!state.nativeCapabilities.contextual_learn_write)) {
+        main.innerHTML='<h1>Contextual LEARN</h1><p>Knowledge-gap learning and real-world opportunity discovery need separately approved storage and local write access for this owner. No sources were imported or permissions changed.</p><a href="#learn">Existing LEARN history and reading</a>';
+      } else {
+        if(!window.ACCContextLearn)await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="/contextual-learn.js";script.onload=resolve;script.onerror=()=>reject(new Error("Contextual LEARN code is not available on this host."));document.head.appendChild(script);});
+        if(version===routeVersion)await window.ACCContextLearn.mountPage({host:main,path,request:api,capabilities:state.nativeCapabilities,navigate:async hash=>{history.replaceState(null,"","#"+hash);return route();},isCurrent:()=>version===routeVersion});
+      }
+    } else if (path.startsWith("learn/reading")) {
+      if (!window.ACCReading) throw new Error("Reading history is unavailable on this host. The local LEARN reading module must be enabled; shared Brain Dump integration is not enabled here.");
+      await window.ACCReading.mountPage({ host: main, path, request: api, navigate: hash => { location.hash = hash; }, isCurrent: () => version === routeVersion });
     } else if (path === "build") {
       await renderBuildHome();
     } else if (path.startsWith("build/project/")) {
       await renderBuildProject(path.split("/")[2]);
     } else if (path.startsWith("conversation/")) {
       const conversation = await api(`/api/conversations/${encodeURIComponent(path.split("/")[1])}`);
-      if (version === routeVersion) renderConversation(conversation);
+      if (version === routeVersion) {
+        if(conversation.private_read_only)window.ACCStorageOwners.readOnlyConversation(main,conversation);
+        else renderConversation(conversation);
+      }
     } else if (path.startsWith("session/")) {
       const session = await api(`/api/sessions/${encodeURIComponent(path.split("/")[1])}`);
-      if (version === routeVersion) renderSession(session);
+      if (version === routeVersion) {
+        renderSession(session);
+        if(state.nativeCapabilities?.owner_routing)main.querySelectorAll("input,textarea,select,button").forEach(node=>{node.disabled=true;node.title="Saved history is read only in this private mode.";});
+      }
     } else if (view === "history") renderHistory();
     else if (view === "learn") renderLearn();
     else if (view === "memory") renderMemory();
@@ -972,15 +1118,15 @@ $("#export-button").addEventListener("click", async () => {
     const data = await api("/api/export");
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
     const link = document.createElement("a"); link.href = url; link.download = `action-creates-clarity-${localDate()}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast("Your sessions and memory have been exported.");
+    toast(data.scope === "selected-storage-owner" ? "Selected owner exported. Other stores were not included." : "Saved records exported.");
   } catch (error) { toast(error.message); }
 });
 
 window.addEventListener("hashchange", route);
-window.addEventListener("beforeunload", (event) => { if (state.busy || window.ACCPosts.hasUnsavedChanges() || window.ACCPosts.isPending()) { event.preventDefault(); event.returnValue = ""; } });
+window.addEventListener("beforeunload", (event) => { if (state.busy || window.ACCContextLearn?.isPending() || window.ACCContextLearn?.isDirty() || window.ACCNativeBrainDump?.isPending() || window.ACCNativeBrainDump?.isDirty() || window.ACCReading?.isPending() || window.ACCReading?.isDirty() || window.ACCNewsletter?.isPending() || window.ACCNewsletter?.isDirty() || window.ACCPosts.hasUnsavedChanges() || window.ACCPosts.isPending() || window.ACCShortPosts?.isPending() || window.ACCConversationPosts?.isDirty() || window.ACCConversationPosts?.isPending()) { event.preventDefault(); event.returnValue = ""; } });
 
 async function init() {
   try { state.config = await api("/api/config"); await route(); }
-  catch (error) { main.innerHTML = `<div class="empty-state"><h2>Your local server isn't responding.</h2><p>${e(error.message)}</p><p>Run <code>python run.py</code>, then refresh this page.</p></div>`; }
+  catch (error) { main.innerHTML = `<div class="empty-state"><h2>Your local server isn't responding.</h2><p>${e(error.message)}</p><p>Use your approved private startup command, then refresh this page.</p></div>`; }
 }
 init();
