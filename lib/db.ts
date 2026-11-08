@@ -102,7 +102,127 @@ function migrate(db: DB): void {
     CREATE INDEX IF NOT EXISTS idx_conversations_status ON conversations(status, score DESC);
     CREATE INDEX IF NOT EXISTS idx_people_follow ON people(next_follow_up);
     CREATE INDEX IF NOT EXISTS idx_interactions_person ON interactions(person_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS visits (
+      day TEXT PRIMARY KEY,
+      opened_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS daily_logs (
+      day TEXT PRIMARY KEY,
+      transcript TEXT NOT NULL DEFAULT '',
+      greeting TEXT NOT NULL DEFAULT '',
+      plans TEXT NOT NULL DEFAULT '',
+      decisions TEXT NOT NULL DEFAULT '',
+      wins TEXT NOT NULL DEFAULT '',
+      misses TEXT NOT NULL DEFAULT '',
+      topics TEXT NOT NULL DEFAULT '',
+      interests TEXT NOT NULL DEFAULT '',
+      learned TEXT NOT NULL DEFAULT '',
+      acknowledgement TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS chat_messages (
+      id INTEGER PRIMARY KEY,
+      role TEXT NOT NULL,
+      body TEXT NOT NULL,
+      sources TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS knowledge_pages (
+      id INTEGER PRIMARY KEY,
+      notion_id TEXT UNIQUE,
+      title TEXT NOT NULL,
+      url TEXT NOT NULL DEFAULT '',
+      kind TEXT NOT NULL DEFAULT 'note',
+      body TEXT NOT NULL DEFAULT '',
+      synced_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS post_slots (
+      id INTEGER PRIMARY KEY,
+      day TEXT NOT NULL,
+      slot TEXT NOT NULL,
+      notion_page_id TEXT,
+      idea TEXT NOT NULL DEFAULT '',
+      draft TEXT NOT NULL DEFAULT '',
+      final_text TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'empty',
+      published_url TEXT,
+      impressions INTEGER,
+      likes INTEGER,
+      replies INTEGER,
+      reposts INTEGER,
+      metrics_at TEXT,
+      opened_at TEXT,
+      UNIQUE(day, slot)
+    );
+
+    CREATE TABLE IF NOT EXISTS voice_edits (
+      id INTEGER PRIMARY KEY,
+      kind TEXT NOT NULL,
+      source_id INTEGER,
+      draft TEXT NOT NULL,
+      final_text TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS inbox (
+      id INTEGER PRIMARY KEY,
+      external_id TEXT NOT NULL UNIQUE,
+      author_name TEXT NOT NULL,
+      author_handle TEXT NOT NULL,
+      text TEXT NOT NULL,
+      url TEXT NOT NULL,
+      in_reply_to TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      reply_draft TEXT,
+      reply_final TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS focus_items (
+      id INTEGER PRIMARY KEY,
+      day TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      label TEXT NOT NULL,
+      href TEXT NOT NULL,
+      ref_key TEXT NOT NULL,
+      done INTEGER NOT NULL DEFAULT 0,
+      UNIQUE(day, ref_key)
+    );
+
+    CREATE TABLE IF NOT EXISTS x_usage (
+      month TEXT PRIMARY KEY,
+      calls INTEGER NOT NULL DEFAULT 0,
+      cents INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS stat_snapshots (
+      day TEXT PRIMARY KEY,
+      followers INTEGER,
+      impressions INTEGER,
+      replies_received INTEGER
+    );
   `);
+  ensureColumn(db, "people", "warm", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "people", "warm_reason", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "conversations", "intent_opened_at", "TEXT");
+}
+
+function ensureColumn(db: DB, table: string, column: string, definition: string): void {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name?: string }>;
+  if (!cols.some((col) => col.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
 }
 
 export function transaction<T>(db: DB, fn: () => T): T {
@@ -517,6 +637,8 @@ function personFrom(row: SqlRow): Person {
     status: isPersonStatus(status) ? status : "new",
     nextFollowUp: text(row.next_follow_up) || null,
     dmDraft: text(row.dm_draft) || null,
+    warm: Number(row.warm || 0) === 1,
+    warmReason: text(row.warm_reason),
     createdAt: text(row.created_at),
     updatedAt: text(row.updated_at),
     lastInteraction: text(row.last_body) || null,
@@ -529,7 +651,7 @@ function interactionFrom(row: SqlRow): Interaction {
     id: Number(row.id),
     personId: Number(row.person_id),
     conversationId: row.conversation_id == null ? null : Number(row.conversation_id),
-    kind: kind === "dm" || kind === "note" ? kind : "reply",
+    kind: kind === "dm" || kind === "note" || kind === "inbound" ? kind : "reply",
     body: text(row.body),
     createdAt: text(row.created_at),
   };

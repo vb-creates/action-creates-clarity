@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { aiFromEnv } from "@/lib/ai";
-import { createPerson, dismissConversation, getDb, saveProfile } from "@/lib/db";
+import { markReplyOpened, rememberEdit } from "@/lib/checkin";
+import { createPerson, dismissConversation, getConversation, getDb, saveProfile } from "@/lib/db";
+import { replyIntent } from "@/lib/xguard";
 import { addManualPost, pullFromX } from "@/lib/discover";
 import {
   addNote,
@@ -83,9 +85,31 @@ export async function draftRepliesAction(formData: FormData) {
 
 export async function markRepliedAction(formData: FormData) {
   const id = Number(formData.get("id"));
+  const intent = String(formData.get("intent") || "sent");
+  const reply = String(formData.get("reply") || "");
+  const draft = String(formData.get("draft") || "");
+  if (intent === "open") {
+    let url = "";
+    try {
+      const db = getDb();
+      const conversation = getConversation(db, id);
+      if (!conversation) throw new Error("Conversation not found.");
+      if (!reply.trim()) throw new Error("Write a reply before opening X.");
+      rememberEdit(db, "reply", id, draft || reply, reply);
+      markReplyOpened(db, id);
+      url = replyIntent(reply, conversation.externalId);
+    } catch (error) {
+      bail(`/discover/${id}`, error);
+    }
+    revalidatePath("/");
+    revalidatePath(`/discover/${id}`);
+    redirect(url);
+  }
   let personId = 0;
   try {
-    personId = markReplied(getDb(), id, String(formData.get("reply") || "")).person.id;
+    const db = getDb();
+    rememberEdit(db, "reply", id, draft || reply, reply);
+    personId = markReplied(db, id, reply).person.id;
   } catch (error) {
     bail(`/discover/${id}`, error);
   }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addNoteAction, draftDmAction, logDmAction, updatePersonAction } from "@/app/actions";
+import { warmAction } from "@/app/work-actions";
 import { CopyButton } from "@/components/copy-button";
 import { Flash } from "@/components/flash";
 import { getDb, getPerson, listInteractions } from "@/lib/db";
@@ -15,6 +16,7 @@ const savedCopy: Record<string, string> = {
   note: "Note added.",
   dm: "DM logged. Next follow-up moved out a week. ACC did not send it.",
   dmdraft: "DM draft is ready to copy. Send it yourself.",
+  warm: "Marked warm. Today's focus will nudge a follow-up.",
 };
 
 const kindLabel: Record<string, string> = { reply: "Reply", dm: "DM", note: "Note" };
@@ -51,6 +53,13 @@ export default async function PersonPage({
         </div>
         <div className="stack">
           <span className={`pill ${person.status}`}>{statusLabel(person.status)}</span>
+          {person.warm ? <span className="pill warm">Warm · {person.warmReason || "more than one reply"}</span> : (
+            <form action={warmAction}>
+              <input type="hidden" name="id" value={person.id} />
+              <input type="hidden" name="handle" value={person.handle} />
+              <button className="btn quiet" type="submit">They DM'd me</button>
+            </form>
+          )}
           <span className="meta">
             {person.nextFollowUp ? `Follow up ${formatShortDate(person.nextFollowUp)}` : "No follow-up date"}
           </span>

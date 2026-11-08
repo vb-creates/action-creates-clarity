@@ -1,122 +1,98 @@
 import Link from "next/link";
-import { draftPostAction, saveIdeaAction } from "@/app/actions";
-import { CopyButton } from "@/components/copy-button";
+import { chatAction } from "@/app/work-actions";
+import { CheckIn } from "@/components/check-in";
 import { Flash } from "@/components/flash";
-import { getDb, getProfile } from "@/lib/db";
-import { aiConfigured } from "@/lib/env";
-import { getToday } from "@/lib/engage";
-import { clip, formatLongDate, formatShortDate, profileReady, statusLabel } from "@/lib/text";
+import { listChat } from "@/lib/brain";
+import { attention, buildGreeting, getLog, journey, rebuildFocus, recordVisit, yesterdayReport } from "@/lib/checkin";
+import { getDb } from "@/lib/db";
 
 export const metadata = { title: "Today" };
-
-const savedCopy: Record<string, string> = {
-  draft: "Draft saved on this computer. Copy it, post it yourself, then mark it published.",
-  published: "Marked published. ACC did not post it.",
-};
 
 export default async function TodayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; saved?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; speak?: string }>;
 }) {
   const params = await searchParams;
   const db = getDb();
-  const today = getToday(db);
-  const ready = profileReady(getProfile(db));
-  const ai = aiConfigured();
+  const visit = recordVisit(db);
+  const log = getLog(db, visit.day);
+  const greeting = log?.greeting || buildGreeting(db);
+  const focus = rebuildFocus(db);
+  const change = journey(db);
+  const yesterday = yesterdayReport(db);
+  const needs = attention(db);
+  const chat = listChat(db);
 
   return (
     <>
-      <header className="page-head">
-        <p className="kicker">{formatLongDate()}</p>
+      <header className="page-head checkin-head">
+        <p className="kicker">Day {visit.journeyDay}</p>
         <h1>Today</h1>
-        <p className="lede">Reply, follow up, and turn what you heard into something worth posting.</p>
+        <p className="usage-days">Opened {visit.daysOpened} day{visit.daysOpened === 1 ? "" : "s"}</p>
       </header>
-      <Flash error={params.error} ok={params.saved ? savedCopy[params.saved] : undefined} />
-      {ready ? null : (
-        <section className="card callout">
-          <h2>Start with who you help</h2>
-          <p>Niche keywords and your voice are what Discover and the drafts use.</p>
-          <Link className="btn primary" href="/setup">Open setup</Link>
-        </section>
-      )}
-      <div className="columns">
-        <section className="column">
-          <h2>Reply · {today.toReply.length}</h2>
-          {today.toReply.length === 0 ? <p className="empty">Nothing waiting. Pull or paste a conversation in Discover.</p> : null}
-          {today.toReply.map((conversation) => (
-            <article key={conversation.id} className="card">
-              <div className="who">
-                <strong>{conversation.authorName}</strong>
-                <a className="handle" href={`https://x.com/${conversation.authorHandle}`} target="_blank" rel="noreferrer">
-                  @{conversation.authorHandle}
-                </a>
-              </div>
-              <p className="snippet">{clip(conversation.text, 220)}</p>
-              <p className="why"><span>Why it matters.</span> {conversation.why}</p>
-              <div className="actions">
-                <Link className="btn primary" href={`/discover/${conversation.id}`}>Write a reply</Link>
-                <a className="btn quiet" href={conversation.url} target="_blank" rel="noreferrer">Open on X</a>
-              </div>
-            </article>
-          ))}
-        </section>
-        <section className="column">
-          <h2>Follow up · {today.followUps.length}</h2>
-          {today.followUps.length === 0 ? <p className="empty">No follow-ups due this week.</p> : null}
-          {today.followUps.map((person) => (
-            <article key={person.id} className={person.due ? "card due" : "card"}>
-              <div className="who">
-                <strong>{person.name}</strong>
-                <span className={person.due ? "badge due" : "badge"}>{person.label}</span>
-              </div>
-              <p className="meta">
-                @{person.handle} · {statusLabel(person.status)}
-                {person.nextFollowUp ? ` · ${formatShortDate(person.nextFollowUp)}` : ""}
-              </p>
-              {person.lastInteraction ? <p className="snippet">{clip(person.lastInteraction, 160)}</p> : null}
-              <Link className="btn" href={`/people/${person.id}#dm`}>Draft a DM</Link>
-            </article>
-          ))}
-        </section>
-        <section className="column">
-          <h2>Post ideas · {today.ideas.length}</h2>
-          {today.ideas.length === 0 ? <p className="empty">Ideas show up from conversations you save.</p> : null}
-          {today.ideas.map((idea) => {
-            const fieldId = `idea-${idea.id}`;
-            return (
-              <article key={idea.id} className="card stack">
-                <p className="snippet">{idea.title}</p>
-                {idea.conversationUrl ? (
-                  <a href={idea.conversationUrl} target="_blank" rel="noreferrer">
-                    {idea.authorHandle ? `From @${idea.authorHandle}` : "Source post"}
-                  </a>
-                ) : null}
-                {ai ? (
-                  <form action={draftPostAction}>
-                    <input type="hidden" name="id" value={idea.id} />
-                    <button className="btn" type="submit">Draft with AI</button>
-                  </form>
-                ) : (
-                  <p className="hint">Write this one yourself. Manual mode is on.</p>
-                )}
-                <form action={saveIdeaAction} className="stack">
-                  <input type="hidden" name="id" value={idea.id} />
-                  <textarea id={fieldId} name="draft" rows={5} defaultValue={idea.draft || ""} aria-label="Post draft" placeholder="Write the post in your voice" />
-                  <div className="actions">
-                    <CopyButton targetId={fieldId} />
-                    <button className="btn" type="submit" name="intent" value="save">Save draft</button>
-                  </div>
-                  <div className="actions">
-                    <input className="grow" name="url" type="url" placeholder="https://x.com/you/status/…" aria-label="Published post URL" />
-                    <button className="btn primary" type="submit" name="intent" value="publish">Mark published</button>
-                  </div>
-                </form>
-              </article>
-            );
-          })}
-        </section>
+      <Flash
+        error={params.error}
+        ok={params.saved === "checkin" ? "Check-in saved. The five posts and today's focus use it." : undefined}
+      />
+      <CheckIn greeting={greeting} acknowledgement={log?.acknowledgement || ""} speakNow={params.speak === "1"} />
+      <div className="cards">
+        <details className="card" open>
+          <summary>Your journey</summary>
+          <ul className="plain">
+            <li>{change.followers}</li>
+            <li>{change.impressions}</li>
+            <li>{change.repliesReceived}</li>
+            <li>{change.relationships}</li>
+          </ul>
+        </details>
+        <details className="card" open>
+          <summary>Yesterday</summary>
+          <p className="meta">Planned</p>
+          {yesterday.planned.length ? <ul className="plain">{yesterday.planned.map((item) => <li key={item}>{item}</li>)}</ul> : <p className="empty">No plan written down.</p>}
+          <p className="meta">Done</p>
+          {yesterday.done.length ? <ul className="plain">{yesterday.done.map((item) => <li key={item}>{item}</li>)}</ul> : <p className="empty">Nothing marked done.</p>}
+        </details>
+        <details className="card" open>
+          <summary>What needs attention</summary>
+          {needs.length ? (
+            <ul className="plain">{needs.map((item) => <li key={item.label}><Link href={item.href}>{item.label}</Link></li>)}</ul>
+          ) : <p className="empty">Nothing overdue.</p>}
+        </details>
+        <details className="card" open>
+          <summary>Today's focus</summary>
+          {focus.length ? (
+            <ul className="plain">
+              {focus.map((item) => (
+                <li key={item.id} className={item.done ? "done" : undefined}>
+                  <Link href={item.href}>{item.done ? "Done · " : ""}{item.label}</Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="empty">Save a check-in and the posts, replies, and follow-ups land here.</p>}
+        </details>
       </div>
+      <section className="chat" id="chat">
+        <h2>Talk to ACC</h2>
+        <p className="hint">Answers use your check-ins, saved pages, and X activity in this app. Nothing from the open web.</p>
+        <div className="stack">
+          {chat.map((turn) => (
+            <article key={turn.id} className={turn.role === "user" ? "bubble mine" : "bubble"}>
+              <p className="snippet">{turn.body}</p>
+              {turn.sources.length ? (
+                <p className="why">From {turn.sources.map((source) => source.title).join(", ")}</p>
+              ) : null}
+            </article>
+          ))}
+        </div>
+        <form action={chatAction} className="stack">
+          <label className="field">
+            <span>Ask from memory</span>
+            <textarea name="question" rows={3} required placeholder="What did we decide about funnels?" />
+          </label>
+          <button className="btn" type="submit">Ask</button>
+        </form>
+      </section>
     </>
   );
 }

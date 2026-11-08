@@ -59,6 +59,7 @@ a { color: var(--pine); }
   display: flex;
   flex-direction: column;
   gap: 22px;
+  overflow: auto;
 }
 
 .brand { display: flex; gap: 10px; align-items: center; padding: 0 6px; }
@@ -298,6 +299,43 @@ a.back { color: var(--ink-soft); text-decoration: none; font-weight: 600; font-s
 .person-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+.checkin-head, .checkin { text-align: center; }
+.checkin { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 0 0 28px; }
+.greeting { white-space: pre-wrap; max-width: 62ch; margin: 0; font-size: 18px; }
+.speak {
+  appearance: none;
+  border: none;
+  background: var(--accent);
+  color: white;
+  font-family: var(--serif);
+  font-size: 34px;
+  line-height: 1;
+  padding: 22px 40px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.speak:hover { background: var(--accent-dark); }
+.type-link {
+  background: none;
+  border: none;
+  color: var(--pine);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.checkin-form { width: min(680px, 100%); text-align: left; }
+.ack { margin: 0; max-width: 62ch; }
+.cards { display: flex; flex-direction: column; gap: 12px; }
+details.card > summary { cursor: pointer; font-family: var(--serif); font-size: 26px; }
+.plain { margin: 8px 0 0; padding-left: 18px; }
+.plain li.done { color: var(--ink-soft); }
+.usage-days { margin: 0; color: var(--ink-soft); }
+.chat { margin-top: 28px; }
+.bubble { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.bubble.mine { background: var(--pine-soft); }
+.pair input { width: 100%; }
 
 @media (max-width: 1100px) {
   .columns, .detail, .split { grid-template-columns: 1fr; }

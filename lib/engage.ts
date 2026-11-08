@@ -26,6 +26,7 @@ import {
   parseTags,
   parseXPostUrl,
 } from "./text";
+import { voiceBlock } from "./checkin";
 import type { Ai, Conversation, Person, PersonStatus, PostIdea } from "./types";
 
 export async function draftReplies(
@@ -49,6 +50,8 @@ Rules:
 - Add a specific observation, question, or useful detail
 - Do not pitch, sell, name a product, or add a call to action
 - No hashtags, no emojis, no quotation marks around the whole reply
+- Use only the post plus the voice block. Do not invent his experience.
+${voiceBlock(db)}
 Return JSON only: {"replies":["...","..."]}`,
     },
     {

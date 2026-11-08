@@ -1,0 +1,79 @@
+import { importKnowledgeAction, saveSettingsAction, syncNotionAction } from "@/app/work-actions";
+import { Flash } from "@/components/flash";
+import { ensureSeed } from "@/lib/checkin";
+import { getDb } from "@/lib/db";
+import { allowlist, listKnowledge } from "@/lib/knowledge";
+import { dollars, notionToken, spendCapCents, usageLabel, xConnected, xUsername } from "@/lib/xguard";
+
+export const metadata = { title: "Settings" };
+
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; saved?: string }>;
+}) {
+  const params = await searchParams;
+  const db = getDb();
+  ensureSeed(db);
+  const saved = params.saved === "1"
+    ? "Settings saved."
+    : params.saved === "sync"
+      ? "Notion pages synced into local memory."
+      : params.saved === "import"
+        ? "Page saved. The chat can use it with no token."
+        : params.saved === "x"
+          ? "X is connected for reading only."
+          : undefined;
+
+  return (
+    <>
+      <header className="page-head">
+        <h1>Settings</h1>
+        <p className="lede">Notion pages ACC may read, and the monthly ceiling on X calls. Writing to X is not a setting.</p>
+      </header>
+      <Flash error={params.error} ok={saved} />
+      <form action={saveSettingsAction} className="card stack">
+        <label className="field">
+          <span>Notion allowlist</span>
+          <textarea name="allowlist" rows={6} defaultValue={allowlist(db)} />
+          <small>One page or database URL or id per line. The publishing calendar id is included. Add transcript pages here later.</small>
+        </label>
+        <label className="field">
+          <span>Monthly X spend cap (USD)</span>
+          <input name="cap" inputMode="decimal" defaultValue={(spendCapCents(db) / 100).toFixed(2)} />
+          <small>{usageLabel(db)}. Estimates are local: search $0.10, a read $0.05. At the cap, X calls stop.</small>
+        </label>
+        <button className="btn primary" type="submit">Save settings</button>
+      </form>
+      <section className="card stack">
+        <h2>Notion</h2>
+        <p className="hint">{notionToken() ? "Token is set in the environment." : "No ACC_NOTION_TOKEN. Paste pages below."}</p>
+        {notionToken() ? (
+          <form action={syncNotionAction}>
+            <button className="btn" type="submit">Sync allowlist</button>
+          </form>
+        ) : null}
+        <ul className="plain">
+          {listKnowledge(db).map((page) => (
+            <li key={page.id}>{page.title}{page.syncedAt ? " · synced" : " · seeded"}</li>
+          ))}
+        </ul>
+      </section>
+      <form action={importKnowledgeAction} className="card stack">
+        <h2>Paste a page</h2>
+        <input name="title" required placeholder="Title" aria-label="Title" />
+        <input name="url" placeholder="https://… optional" aria-label="URL" />
+        <textarea name="body" rows={8} required placeholder="Paste the page text." />
+        <button className="btn" type="submit">Save into memory</button>
+      </form>
+      <section className="card stack">
+        <h2>X, read only</h2>
+        <p className="hint">
+          {xConnected(db) ? `Connected as @${xUsername(db) || "you"}. Scopes are tweet.read, users.read, offline.access.` : "Not connected. Discover can still use a bearer token, and you can paste everything."}
+        </p>
+        <p>{dollars(spendCapCents(db))} cap · {usageLabel(db)}</p>
+        <a className="btn primary" href="/api/x/start">Connect X</a>
+      </section>
+    </>
+  );
+}

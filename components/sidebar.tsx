@@ -5,9 +5,12 @@ import { usePathname } from "next/navigation";
 
 const links = [
   { href: "/", label: "Today" },
+  { href: "/posts", label: "Posts" },
   { href: "/discover", label: "Discover" },
+  { href: "/replies", label: "Replies" },
   { href: "/people", label: "People" },
   { href: "/setup", label: "Setup" },
+  { href: "/settings", label: "Settings" },
 ];
 
 export function Sidebar({ ai, x }: { ai: boolean; x: boolean }) {

@@ -49,6 +49,7 @@ export default async function PeoplePage({
               <div className="who">
                 <strong>{person.name}</strong>
                 <span className={`pill ${person.status}`}>{statusLabel(person.status)}</span>
+                {person.warm ? <span className="pill warm">Warm</span> : null}
               </div>
               <a className="handle" href={person.profileUrl} target="_blank" rel="noreferrer">@{person.handle}</a>
               <p className="meta">

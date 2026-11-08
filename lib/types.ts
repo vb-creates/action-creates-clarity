@@ -52,6 +52,8 @@ export type Person = {
   status: PersonStatus;
   nextFollowUp: string | null;
   dmDraft: string | null;
+  warm: boolean;
+  warmReason: string;
   createdAt: string;
   updatedAt: string;
   lastInteraction: string | null;
@@ -61,7 +63,7 @@ export type Interaction = {
   id: number;
   personId: number;
   conversationId: number | null;
-  kind: "reply" | "dm" | "note";
+  kind: "reply" | "dm" | "note" | "inbound";
   body: string;
   createdAt: string;
 };

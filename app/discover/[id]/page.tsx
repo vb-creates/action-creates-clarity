@@ -75,11 +75,13 @@ export default async function ReplyPage({
                       <span>{options.length ? `Option ${index + 1}` : "Your reply"}</span>
                       <textarea id={fieldId} name="reply" rows={4} defaultValue={reply} required maxLength={2000} />
                     </label>
+                    <input type="hidden" name="draft" value={reply} />
                     <div className="actions">
                       <CopyButton targetId={fieldId} />
-                      <a className="btn" href={conversation.url} target="_blank" rel="noreferrer">Open on X</a>
-                      <button className="btn primary" type="submit">Mark replied</button>
+                      <button className="btn primary" type="submit" name="intent" value="open">Reply on X</button>
+                      <button className="btn" type="submit" name="intent" value="sent">I sent it</button>
                     </div>
+                    <p className="hint">Reply on X opens the post with this text filled in. You click Post there.</p>
                   </form>
                 );
               })}

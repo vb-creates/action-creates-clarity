@@ -1,6 +1,8 @@
 import { aiFromEnv } from "./ai";
+import { searchTerms } from "./checkin";
 import { getProfile, saveDiscovered, type DB } from "./db";
 import { buildSearchQuery, keywordScore, normalizeHandle, parseModelJson, parseXPostUrl } from "./text";
+import { assertCanCall, recordCall } from "./xguard";
 import type { Ai, Conversation, RankedPost, XPost } from "./types";
 
 type FetchLike = typeof fetch;
@@ -30,8 +32,14 @@ export async function pullFromX(
 ): Promise<{ added: number; conversations: Conversation[] }> {
   const token = env.ACC_X_BEARER_TOKEN?.trim() || "";
   if (!token) throw new Error("Add ACC_X_BEARER_TOKEN to search X. You can still paste a post.");
+  assertCanCall(db, "search");
   const profile = getProfile(db);
-  const query = buildSearchQuery(profile.keywords);
+  const keywords = [...profile.keywords];
+  for (const term of searchTerms(db)) {
+    if (!keywords.some((keyword) => keyword.toLowerCase() === term.toLowerCase())) keywords.push(term);
+  }
+  const query = buildSearchQuery(keywords);
+  recordCall(db, "search");
   const posts = await searchRecentPosts({ token, query, fetchImpl });
   const ranked = await rankPosts(posts, profile.keywords, profile, ai);
   const conversations = saveDiscovered(db, ranked, "x");
