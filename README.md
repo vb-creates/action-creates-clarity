@@ -29,7 +29,7 @@ Four layers, and nothing from the open web:
 1. Your words: check-ins, decisions, learnings, and the difference between a draft and what you actually posted.
 2. Connected knowledge: the Notion allowlist, pasted pages, and past posts.
 3. Your X activity, read only: posts and the results you logged, replies, mentions, and people.
-4. A shared method library. The default text is ACC's own: find a real conversation, say one useful thing, remember the person. For VB, this layer can also include his Dan Koe Notion pages. For anyone else it stays ACC's method. Set `method_library` to `acc` or `founder` in Settings' database if you need to swap it. The code lives in `lib/method.ts`.
+4. A shared method library built from the influences picked in onboarding. It uses public posts only: formats, topics, and principles. Dan Koe is included when he is picked, from that public pattern, never from a paid or private page. With no picked influence, the layer is ACC's own method. The code lives in `lib/method.ts`.
 
 ### Notion
 

@@ -23,7 +23,21 @@ export async function discoverAction(formData: FormData) {
   let next = "/discover";
   try {
     const db = getDb();
-    if (intent === "skip") skipDiscover(db, id, "skip");
+    if (intent === "draft") {
+      const conversation = getConversation(db, id);
+      if (!conversation) throw new Error("That conversation is gone.");
+      const { draftStartingPoint } = await import("@/lib/prompts");
+      const { aiFromEnv } = await import("@/lib/ai");
+      const { voiceBlock } = await import("@/lib/checkin");
+      const { methodText } = await import("@/lib/method");
+      const text = await draftStartingPoint(aiFromEnv(), {
+        text: conversation.text,
+        handle: conversation.authorHandle,
+        voice: voiceBlock(db),
+        method: methodText(db),
+      });
+      run(db, "UPDATE conversations SET suggested_reply = ? WHERE id = ?", [text, id]);
+    } else if (intent === "skip") skipDiscover(db, id, "skip");
     else if (intent === "reject") skipDiscover(db, id, "not_my_kind");
     else if (intent === "save") {
       saveDiscoverPerson(db, id);
@@ -83,7 +97,19 @@ export async function replyInboxAction(formData: FormData) {
     const db = getDb();
     const row = get(db, "SELECT * FROM inbox WHERE id = ?", [id]);
     if (!row) throw new Error("That reply is gone.");
-    if (intent === "skip") run(db, "UPDATE inbox SET status = 'skipped' WHERE id = ?", [id]);
+    if (intent === "draft") {
+      const { draftStartingPoint } = await import("@/lib/prompts");
+      const { aiFromEnv } = await import("@/lib/ai");
+      const { voiceBlock } = await import("@/lib/checkin");
+      const { methodText } = await import("@/lib/method");
+      const text = await draftStartingPoint(aiFromEnv(), {
+        text: str(row.text),
+        handle: str(row.author_handle),
+        voice: voiceBlock(db),
+        method: methodText(db),
+      });
+      run(db, "UPDATE inbox SET suggested_reply = ? WHERE id = ?", [text, id]);
+    } else if (intent === "skip") run(db, "UPDATE inbox SET status = 'skipped' WHERE id = ?", [id]);
     else if (intent === "handled") {
       markInboxAnswered(db, id, reply || str(row.suggested_reply) || "Handled.");
       next = "/replies?saved=handled";

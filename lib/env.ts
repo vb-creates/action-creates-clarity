@@ -1,5 +1,5 @@
 export function aiConfigured(): boolean {
-  return Boolean(process.env.ACC_AI_API_KEY?.trim());
+  return Boolean(process.env.ACC_AI_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim());
 }
 
 export function xConfigured(): boolean {

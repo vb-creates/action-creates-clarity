@@ -268,6 +268,17 @@ function migrate(db: DB): void {
       reads INTEGER NOT NULL DEFAULT 0
     );
 
+    CREATE TABLE IF NOT EXISTS trends (
+      id INTEGER PRIMARY KEY,
+      stage TEXT NOT NULL,
+      title TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      sources TEXT NOT NULL,
+      draft TEXT NOT NULL,
+      slot TEXT NOT NULL,
+      seeded INTEGER NOT NULL DEFAULT 1
+    );
+
     CREATE TABLE IF NOT EXISTS handoffs (
       id INTEGER PRIMARY KEY,
       kind TEXT NOT NULL,

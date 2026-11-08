@@ -9,23 +9,19 @@ const links = [
   { href: "/discover", label: "Discover" },
   { href: "/replies", label: "Replies" },
   { href: "/people", label: "People" },
-  { href: "/setup", label: "Setup" },
   { href: "/settings", label: "Settings" },
 ];
 
-export function Sidebar({ ai, x }: { ai: boolean; x: boolean }) {
+export function Sidebar({ ai, name, handle }: { ai: boolean; name: string; handle: string }) {
   const pathname = usePathname();
+  const isVb = !name.trim() || /^vb$/i.test(name.trim());
+  const shown = isVb ? "Vaibhav" : name.trim();
+  const at = handle || (isVb ? "VaibhavCreates" : "");
   return (
     <aside className="sidebar">
       <div className="brand">
-        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-          <rect width="32" height="32" rx="8" fill="#f6f1e7" />
-          <path d="M8 17l5 5 11-12" fill="none" stroke="#14211f" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <div>
-          <strong>ACC</strong>
-          <span>Action Creates Clarity</span>
-        </div>
+        <span className="mark" aria-hidden="true">A</span>
+        <strong>ACC</strong>
       </div>
       <nav className="nav" aria-label="Primary">
         {links.map((link) => {
@@ -38,9 +34,12 @@ export function Sidebar({ ai, x }: { ai: boolean; x: boolean }) {
         })}
       </nav>
       <div className="side-foot">
-        <p className={ai ? "status" : "status off"}>{ai ? "AI drafts on" : "Manual mode"}</p>
-        <p className={x ? "status" : "status off"}>{x ? "X search on" : "Paste posts by hand"}</p>
-        <p className="side-note">You copy and post everything yourself.</p>
+        <span className="avatar sm" aria-hidden="true">{shown.slice(0, 1)}</span>
+        <div>
+          <strong>{shown}</strong>
+          {at ? <span>@{at}</span> : null}
+          <span className={ai ? "status" : "status off"}>{ai ? "AI drafts on" : "Manual mode"}</span>
+        </div>
       </div>
     </aside>
   );

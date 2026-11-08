@@ -65,11 +65,12 @@ export async function onboardingAction(formData: FormData) {
     } else if (step === 3) {
       saveDirection(db, { interests: formData.getAll("interests").map(String).slice(0, 3), step: 4 });
     } else if (step === 4) {
-      const influences = String(formData.get("influences") || "")
+      const picked = formData.getAll("influence").map(String);
+      const typed = String(formData.get("influences") || "")
         .split("\n")
         .map((line) => line.trim())
         .filter(Boolean);
-      saveDirection(db, { influences, step: 5 });
+      saveDirection(db, { influences: [...picked, ...typed], step: 5 });
     } else if (step === 5) {
       const current = getDirection(db);
       const extra = String(formData.get("notion") || "").trim();

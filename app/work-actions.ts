@@ -11,6 +11,7 @@ import { importKnowledge, saveAllowlist, syncAllowlist } from "@/lib/knowledge";
 import { createHandoff } from "@/lib/handoff";
 import { confirmPosted, dismissSlot, draftSlots, keepDraft, markSlotOpened, publishSlot, pullCalendar, saveSlotText, syncSlotsToNotion } from "@/lib/posts";
 import { errMsg } from "@/lib/text";
+import { getTrend, saveTrendDraft } from "@/lib/trends";
 import { postIntent, setSpendCapCents } from "@/lib/xguard";
 
 function bail(path: string, error: unknown): never {
@@ -282,4 +283,35 @@ export async function importKnowledgeAction(formData: FormData) {
   }
   revalidatePath("/settings");
   redirect("/settings?saved=import");
+}
+
+export async function trendAction(formData: FormData) {
+  const id = Number(formData.get("id"));
+  const intent = String(formData.get("intent") || "open");
+  let url = "/posts";
+  try {
+    const db = getDb();
+    const trend = getTrend(db, id);
+    if (!trend) throw new Error("That trend is gone.");
+    const text = String(formData.get("final") || trend.draft).trim();
+    if (!text) throw new Error("Write the post before opening X.");
+    saveTrendDraft(db, id, text);
+    if (intent === "open") {
+      const handoff = createHandoff(db, {
+        kind: "post",
+        instruction: "Post it on X, then come back.",
+        buttonLabel: "Open X",
+        openUrl: postIntent(text),
+        resumePath: "/posts",
+        checkKind: "x_post",
+        context: { text },
+      });
+      url = `/handoff/${handoff.id}`;
+    }
+  } catch (error) {
+    bail("/posts", error);
+  }
+  revalidatePath("/posts");
+  if (intent === "open") redirect(url);
+  redirect("/posts?saved=edit");
 }

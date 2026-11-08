@@ -2,12 +2,13 @@ import type { Ai, ChatMessage } from "./types";
 
 export type AiEnv = {
   ACC_AI_API_KEY?: string;
+  OPENAI_API_KEY?: string;
   ACC_AI_BASE_URL?: string;
   ACC_AI_MODEL?: string;
 };
 
 export function aiFromEnv(env: AiEnv | NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch): Ai {
-  const apiKey = env.ACC_AI_API_KEY?.trim() || "";
+  const apiKey = env.ACC_AI_API_KEY?.trim() || env.OPENAI_API_KEY?.trim() || "";
   const baseUrl = (env.ACC_AI_BASE_URL?.trim() || "https://api.openai.com/v1").replace(/\/$/, "");
   const model = env.ACC_AI_MODEL?.trim() || "gpt-4o-mini";
   return {

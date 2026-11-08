@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { replyInboxAction } from "@/app/feed-actions";
-import { EngageKeys } from "@/components/engage-keys";
+import { ReplyBox } from "@/components/reply-box";
 import { Flash } from "@/components/flash";
 import { getDb } from "@/lib/db";
-import { inboxOpen, readsToday, sampleBanner } from "@/lib/feed";
+import { inboxOpen, sampleBanner } from "@/lib/feed";
+import { talkingPoints } from "@/lib/prompts";
 import { xConnected } from "@/lib/xguard";
 
 export const metadata = { title: "Replies" };
@@ -20,13 +21,12 @@ export default async function RepliesPage({
 
   return (
     <>
-      <EngageKeys />
-      <header className="engage-head">
+      {sampleBanner(db) ? <p className="sample-flag">Sample content</p> : null}
+      <header className="page-head">
         <h1>Replies</h1>
-        <p className="hint">{readsToday(db)} reads today</p>
+        <p className="lede">Someone wrote back. The reply box is a starting point. You edit it, then post it on X yourself.</p>
       </header>
-      <Flash error={params.error} ok={params.saved === "handled" ? "Marked handled." : undefined} />
-      {sampleBanner(db) ? <p className="sample-banner">Sample. Not from your X account.</p> : null}
+      <Flash error={params.error} ok={params.saved === "handled" ? "Marked handled." : params.saved === "saved" ? "Saved to People." : undefined} />
       {!card && !connected ? (
         <section className="empty-connect">
           <p>Connect X to fill this automatically.</p>
@@ -35,48 +35,43 @@ export default async function RepliesPage({
       ) : null}
       {!card && connected ? <p className="empty">Nothing waiting.</p> : null}
       {card ? (
-        <div className="engage">
-          <article className="x-post">
-            {card.original ? (
-              <blockquote className="thread">
-                <p className="meta">Your post</p>
-                <p>{card.original}</p>
-              </blockquote>
-            ) : null}
-            <div className="post-author">
-              <span className="avatar">{card.name.slice(0, 1)}</span>
-              <div>
-                <strong>{card.name}</strong>
-                <div className="handle">@{card.handle}</div>
+        <div className="feed">
+          <div>
+            <article className="x-post">
+              {card.original ? (
+                <blockquote className="thread">
+                  <p className="meta">Your post</p>
+                  <p>{card.original}</p>
+                </blockquote>
+              ) : null}
+              <div className="post-author">
+                <span className="avatar">{card.name.slice(0, 1)}</span>
+                <div>
+                  <strong>{card.name}</strong>
+                  <span className="handle">@{card.handle}</span>
+                </div>
               </div>
-            </div>
-            <p className="post-body">{card.text}</p>
-            <a href={card.url} target="_blank" rel="noreferrer">Open on X</a>
-          </article>
+              <p className="post-body">{card.text}</p>
+              <a href={card.url} target="_blank" rel="noreferrer">Open on X</a>
+            </article>
+            <ReplyBox action={replyInboxAction} id={card.id} suggested={card.suggested} />
+          </div>
           <aside className="about-col">
             <h2>About them</h2>
-            <p>{card.about}</p>
-            {card.relationship ? <p className="note">{card.relationship}</p> : null}
-            <h2>Why reply</h2>
-            <p>{card.why}</p>
-            <form action={replyInboxAction} className="stack">
-              <input type="hidden" name="id" value={card.id} />
-              <label className="field">
-                <span>Reply</span>
-                <textarea name="reply" rows={5} defaultValue={card.suggested} />
-              </label>
-              <div className="actions">
-                <button className="btn primary" id="act-reply" type="submit" name="intent" value="reply">Reply on X</button>
-                <a className="btn" id="act-like" href={card.url} target="_blank" rel="noreferrer">Like on X</a>
-                <button className="btn" id="act-save" type="submit" name="intent" value="save">Save to People</button>
-                <button className="btn" id="act-handled" type="submit" name="intent" value="handled">Mark handled</button>
-                <button className="btn quiet" id="act-skip" type="submit" name="intent" value="skip">Skip</button>
-              </div>
-            </form>
+            <p>{card.about || "No note stored yet."}</p>
+            {card.relationship ? <p>{card.relationship}</p> : null}
+            <h2>Why connect</h2>
+            <ul><li>{card.why || "They replied to you."}</li></ul>
+            <h2>Talking points from their post</h2>
+            <ul>{(talkingPoints(card.text).length ? talkingPoints(card.text) : [card.text.slice(0, 120)]).map((point) => <li key={point}>{point}</li>)}</ul>
+            <div className="side-actions">
+              <a className="btn" href={card.url} target="_blank" rel="noreferrer">Open on X</a>
+              <form action={replyInboxAction}><input type="hidden" name="id" value={card.id} /><button className="btn" type="submit" name="intent" value="save">Save to People</button></form>
+              <form action={replyInboxAction}><input type="hidden" name="id" value={card.id} /><button className="text-btn" type="submit" name="intent" value="handled">Mark handled</button></form>
+            </div>
           </aside>
         </div>
       ) : null}
-      <p className="hint keys">R reply · L like · S save · H handled · N skip</p>
     </>
   );
 }

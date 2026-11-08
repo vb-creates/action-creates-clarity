@@ -10,7 +10,7 @@ type SpeechRec = {
   onerror: (() => void) | null;
 };
 
-export function CheckIn({ greeting, acknowledgement }: { greeting: string; acknowledgement: string }) {
+export function CheckIn({ recap }: { recap: string }) {
   const [mode, setMode] = useState<"idle" | "type">("idle");
   const [text, setText] = useState("");
   const [listening, setListening] = useState(false);
@@ -42,21 +42,29 @@ export function CheckIn({ greeting, acknowledgement }: { greeting: string; ackno
   }
 
   return (
-    <div className="checkin">
-      {greeting ? <p className="greeting">{greeting}</p> : null}
+    <div className="checkin" id="checkin">
+      <p className="recap">{recap}</p>
       <button className="speak" type="button" onClick={startListening}>
+        <Mic />
         {listening ? "Listening…" : "Speak to me"}
       </button>
       <button className="type-link" type="button" onClick={() => setMode("type")}>Type to me</button>
       {note ? <p className="hint">{note}</p> : null}
-      {acknowledgement ? <p className="ack">{acknowledgement}</p> : null}
       {mode === "type" || text ? (
         <form action={checkInAction} className="checkin-form stack">
           <input type="hidden" name="mode" value="type" />
-          <textarea name="transcript" rows={5} value={text} onChange={(event) => setText(event.target.value)} required aria-label="What's on your mind" placeholder="What's on your mind, and what did you learn?" />
+          <textarea name="transcript" rows={4} value={text} onChange={(event) => setText(event.target.value)} required aria-label="What's on your mind" placeholder="What's on your mind, and what did you learn?" />
           <button className="btn primary" type="submit">Save</button>
         </form>
       ) : null}
     </div>
+  );
+}
+
+function Mic() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z" />
+    </svg>
   );
 }

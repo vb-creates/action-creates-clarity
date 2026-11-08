@@ -1,13 +1,32 @@
 import type { DB } from "./db";
-import { listKnowledge, type SourceHit } from "./knowledge";
 import { getDirection } from "./onboarding";
-import { ACC_METHOD, WRITING_PAGE_ID, WRITING_SEED } from "./seed";
+import { ACC_METHOD } from "./seed";
 import { getSetting } from "./sql";
+import type { SourceHit } from "./knowledge";
 
 export type MethodLibrary = {
-  id: "acc" | "founder";
+  id: "acc" | "influences";
   sources: (db: DB) => SourceHit[];
 };
+
+type PublicInfluence = {
+  match: RegExp;
+  title: string;
+  excerpt: string;
+};
+
+// Formats, topics, and principles from posts these people have published.
+// No paid courses, no private notes, no copied sentences.
+const PUBLIC_INFLUENCES: PublicInfluence[] = [
+  {
+    match: /dan koe/i,
+    title: "Dan Koe, public posts",
+    excerpt: `Public patterns from posts Dan Koe has published. Not from a course, a transcript library, or a private page.
+Formats: one idea, a concrete scene from a real week, then the lesson. Sometimes a question pointed at the reader's own week.
+Topics he returns to in public: focus, writing in public, a one-person business, and attention.
+Principles: name a specific action and keep the sentences plain. Do not copy his wording. Use the shape only when the check-in already has the detail.`,
+  },
+];
 
 export const accLibrary: MethodLibrary = {
   id: "acc",
@@ -23,40 +42,39 @@ export const accLibrary: MethodLibrary = {
   },
 };
 
-export const founderLibrary: MethodLibrary = {
-  id: "founder",
-  sources(db) {
-    const writing = listKnowledge(db).filter((page) => page.kind === "writing");
-    const extra: SourceHit[] = writing.length
-      ? writing.map((page) => ({
-          title: page.title,
-          notionId: page.notionId,
-          kind: "method",
-          excerpt: page.body.slice(0, 700),
-        }))
-      : [
-          {
-            title: "Dan Koe Writing Intelligence",
-            notionId: WRITING_PAGE_ID,
-            kind: "method",
-            excerpt: WRITING_SEED,
-          },
-        ];
-    return [...accLibrary.sources(db), ...extra];
-  },
-};
-
-const libraries: Record<MethodLibrary["id"], MethodLibrary> = {
-  acc: accLibrary,
-  founder: founderLibrary,
-};
+export function influenceSources(db: DB): SourceHit[] {
+  const names = getDirection(db).influences;
+  const hits: SourceHit[] = [];
+  for (const name of names) {
+    const found = PUBLIC_INFLUENCES.find((item) => item.match.test(name));
+    if (!found) continue;
+    hits.push({
+      title: found.title,
+      notionId: `method:${name.toLowerCase()}`,
+      kind: "method",
+      excerpt: found.excerpt,
+    });
+  }
+  return hits;
+}
 
 export function activeLibrary(db: DB): MethodLibrary {
-  const chosen = getSetting(db, "method_library");
-  if (chosen === "acc" || chosen === "founder") return libraries[chosen];
-  const name = getDirection(db).name.trim();
-  if (name && !/^vb$/i.test(name)) return accLibrary;
-  return founderLibrary;
+  if (getSetting(db, "method_library") === "acc") return accLibrary;
+  const extra = influenceSources(db);
+  if (!extra.length) return accLibrary;
+  return {
+    id: "influences",
+    sources() {
+      return extra;
+    },
+  };
+}
+
+export function methodText(db: DB): string {
+  return activeLibrary(db)
+    .sources(db)
+    .map((source) => source.excerpt)
+    .join("\n\n");
 }
 
 export function methodSources(db: DB, terms: string[]): SourceHit[] {

@@ -42,7 +42,7 @@ export default async function PeoplePage({
       <header className="engage-head">
         <div>
           <h1>People</h1>
-          <p className="hint">{counts.all} {counts.all === 1 ? "person" : "people"}</p>
+          <p className="lede">Filled from the people you reply to, follow, or save. Add someone by hand when you already know them.</p>
         </div>
         <Link className="btn" href={params.add === "1" ? "/people" : "/people?add=1"}>+ Add</Link>
       </header>
@@ -61,7 +61,7 @@ export default async function PeoplePage({
           <button className="btn primary" type="submit">Add</button>
         </form>
       ) : null}
-      {people.length === 0 ? <p className="empty">People show up when you save someone from Discover or Replies.</p> : null}
+      {people.length === 0 ? <p className="empty">People show up when you reply, follow, or save someone.</p> : null}
       <div className="people-list">
         {people.map((person) => (
           <PersonCard key={person.id} person={person} history={listInteractions(db, person.id).slice(0, 3)} today={today} />
@@ -135,8 +135,4 @@ function countPeople(people: Person[], today: string): Record<string, number> {
     if (person.nextFollowUp && person.nextFollowUp <= today) counts.due += 1;
   }
   return counts;
-}
-
-export function dueFirst(people: Person[], today: string): Person[] {
-  return sortDue(people, today);
 }

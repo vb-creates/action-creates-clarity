@@ -119,13 +119,22 @@ function GoalsStep({ goals, customGoal }: { goals: string[]; customGoal: string 
 }
 
 function InfluencesStep({ influences }: { influences: string[] }) {
+  const pickedDan = influences.some((name) => /dan koe/i.test(name));
+  const extra = influences.filter((name) => !/dan koe/i.test(name));
   return (
     <form action={onboardingAction} className="stack">
       <input type="hidden" name="step" value={4} />
       <p className="kicker">Your influences</p>
       <h1>Whose work do you respect?</h1>
-      <p className="lede">Taste only. ACC will not copy their voice.</p>
-      <textarea name="influences" rows={5} defaultValue={influences.join("\n")} placeholder="One name or handle per line" aria-label="Influences" />
+      <p className="lede">ACC uses public posts only: formats, topics, and principles. It does not copy their voice, and it does not use paid or private material.</p>
+      <label className="pick">
+        <input type="checkbox" name="influence" value="Dan Koe" defaultChecked={pickedDan} />
+        <span>Dan Koe</span>
+      </label>
+      <label className="field">
+        <span>Anyone else</span>
+        <textarea name="influences" rows={4} defaultValue={extra.join("\n")} placeholder="One name per line" aria-label="Other influences" />
+      </label>
       <button className="btn primary" type="submit" name="intent" value="next">Continue</button>
     </form>
   );

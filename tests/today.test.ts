@@ -157,16 +157,19 @@ test("calendar pull links today's S1 row and does not post", async () => {
   }
 });
 
-test("onboarding is a direction, and Dan Koe stays off the shared method", () => {
+test("onboarding is a direction, and Dan Koe stays off until he is picked", () => {
   const db = tempDb();
   try {
-    assert.equal(activeLibrary(db).id, "founder");
+    assert.equal(activeLibrary(db).id, "acc");
     saveDirection(db, { name: "Mina", interests: ["Build in Public", "AI", "Design & UX"], goals: ["brand"], pace: "Light", duration: 60 });
     assert.equal(activeLibrary(db).id, "acc");
     assert.equal(activeLibrary(db).sources(db).some((source) => /Dan Koe/i.test(source.title)), false);
-    saveDirection(db, { name: "VB" });
-    assert.equal(activeLibrary(db).id, "founder");
-    assert.equal(activeLibrary(db).sources(db).some((source) => /Dan Koe/i.test(source.title)), true);
+    saveDirection(db, { name: "VB", influences: ["Dan Koe"] });
+    assert.equal(activeLibrary(db).id, "influences");
+    const source = activeLibrary(db).sources(db).find((item) => /Dan Koe/i.test(item.title));
+    assert.ok(source);
+    assert.match(source?.excerpt || "", /public/i);
+    assert.doesNotMatch(source?.excerpt || "", /Writing Intelligence/);
     const slots = ensureSlots(db, now);
     assert.equal(slots[0].purpose, "Build log");
     dismissSlot(db, slots[0].id);

@@ -6,6 +6,9 @@ import { CALENDAR_DATABASE_ID, SLOT_PURPOSE, SLOTS } from "./seed";
 import { all, get, run, str } from "./sql";
 import { clip, parseModelJson, parseXPostUrl } from "./text";
 import { retrieve } from "./knowledge";
+import { methodText } from "./method";
+import { buildPostMessages } from "./prompts";
+import { trendNotes } from "./trends";
 import { notionToken } from "./xguard";
 import type { Ai } from "./types";
 
@@ -116,25 +119,17 @@ async function draftsFromAi(
 ): Promise<Array<{ slot: string; idea: string; text: string }>> {
   const sources = retrieve(db, `${log?.transcript || ""} ${(log?.topics || []).join(" ")}`, 3);
   try {
-    const content = await ai.complete([
-      {
-        role: "system",
-        content: `TASK: posts
-Write one X post per slot. Use only the check-in, the voice block, the knowledge excerpts, and the performance notes. If a detail is not in those sources, leave it out.
-${voiceBlock(db)}
-No offers and no funnels. Do not pitch.
-Return JSON only: {"posts":[{"slot":"07:30","idea":"","text":""}]}`,
-      },
-      {
-        role: "user",
-        content: JSON.stringify({
-          slots: slots.map((slot) => slot.slot),
-          checkIn: log,
-          performance: performanceHints(db),
-          sources: sources.map((source) => ({ title: source.title, excerpt: source.excerpt })),
-        }),
-      },
-    ]);
+    const content = await ai.complete(
+      buildPostMessages({
+        voice: voiceBlock(db),
+        method: methodText(db),
+        checkIn: log?.transcript || log?.learned || "",
+        slots: slots.map((slot) => slot.slot),
+        performance: performanceHints(db),
+        trends: trendNotes(db),
+        sources: sources.map((source) => ({ title: source.title, excerpt: source.excerpt })),
+      }),
+    );
     const parsed = parseModelJson(content) as { posts?: Array<{ slot?: string; idea?: string; text?: string }> };
     const posts = Array.isArray(parsed.posts) ? parsed.posts : [];
     return slots.map((slot, index) => {
