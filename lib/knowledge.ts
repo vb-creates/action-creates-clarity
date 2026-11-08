@@ -92,6 +92,7 @@ export function retrieve(db: DB, question: string, limit = 4): SourceHit[] {
   const terms = question.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 3);
   const hits: SourceHit[] = [];
   for (const page of listKnowledge(db)) {
+    if (page.kind === "writing") continue;
     const hay = `${page.title}\n${page.body}`.toLowerCase();
     const score = terms.reduce((sum, term) => sum + (hay.includes(term) ? 1 : 0), 0);
     if (!terms.length || score > 0) {

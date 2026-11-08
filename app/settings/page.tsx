@@ -1,3 +1,4 @@
+import { reopenOnboardingAction } from "@/app/onboarding/actions";
 import { importKnowledgeAction, saveSettingsAction, syncNotionAction } from "@/app/work-actions";
 import { Flash } from "@/components/flash";
 import { ensureSeed } from "@/lib/checkin";
@@ -65,6 +66,9 @@ export default async function SettingsPage({
         <input name="url" placeholder="https://… optional" aria-label="URL" />
         <textarea name="body" rows={8} required placeholder="Paste the page text." />
         <button className="btn" type="submit">Save into memory</button>
+      </form>
+      <form action={reopenOnboardingAction}>
+        <button className="btn" type="submit">Replay onboarding</button>
       </form>
       <section className="card stack">
         <h2>X, read only</h2>

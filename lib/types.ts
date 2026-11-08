@@ -54,6 +54,9 @@ export type Person = {
   dmDraft: string | null;
   warm: boolean;
   warmReason: string;
+  about: string;
+  latestPostId: string;
+  lastInteractionAt: string | null;
   createdAt: string;
   updatedAt: string;
   lastInteraction: string | null;

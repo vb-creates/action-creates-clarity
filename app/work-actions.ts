@@ -8,7 +8,7 @@ import { saveCheckIn } from "@/lib/checkin";
 import { getDb } from "@/lib/db";
 import { addInboxItem, markInboxAnswered, markWarm, pullMentions } from "@/lib/inbox";
 import { importKnowledge, saveAllowlist, syncAllowlist } from "@/lib/knowledge";
-import { draftSlots, markSlotOpened, publishSlot, pullCalendar, saveSlotText, syncSlotsToNotion } from "@/lib/posts";
+import { confirmPosted, dismissSlot, draftSlots, keepDraft, markSlotOpened, publishSlot, pullCalendar, saveSlotText, syncSlotsToNotion } from "@/lib/posts";
 import { errMsg } from "@/lib/text";
 import { postIntent, setSpendCapCents } from "@/lib/xguard";
 
@@ -41,7 +41,7 @@ export async function chatAction(formData: FormData) {
 
 export async function draftSlotsAction() {
   try {
-    await draftSlots(getDb(), aiFromEnv());
+    await draftSlots(getDb(), aiFromEnv(), new Date(), true);
     try {
       await syncSlotsToNotion(getDb());
     } catch {
@@ -73,6 +73,31 @@ export async function postSlotAction(formData: FormData) {
   revalidatePath("/");
   if (intent === "open") redirect(url);
   redirect("/posts?saved=edit");
+}
+
+export async function dismissSlotAction(formData: FormData) {
+  try {
+    dismissSlot(getDb(), Number(formData.get("id")));
+  } catch (error) {
+    bail("/posts", error);
+  }
+  revalidatePath("/posts");
+  revalidatePath("/");
+  redirect("/posts");
+}
+
+export async function confirmPostedAction(formData: FormData) {
+  const id = Number(formData.get("id"));
+  const answer = String(formData.get("answer") || "");
+  try {
+    if (answer === "yes") confirmPosted(getDb(), id);
+    else keepDraft(getDb(), id);
+  } catch (error) {
+    bail("/posts", error);
+  }
+  revalidatePath("/posts");
+  revalidatePath("/");
+  redirect("/posts");
 }
 
 export async function publishSlotAction(formData: FormData) {

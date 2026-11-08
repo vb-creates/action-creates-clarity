@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { addInboxAction, pullInboxAction } from "@/app/work-actions";
+import { replyInboxAction } from "@/app/feed-actions";
+import { EngageKeys } from "@/components/engage-keys";
 import { Flash } from "@/components/flash";
 import { getDb } from "@/lib/db";
-import { listInbox } from "@/lib/inbox";
+import { inboxOpen, readsToday, sampleBanner } from "@/lib/feed";
 import { xConnected } from "@/lib/xguard";
 
 export const metadata = { title: "Replies" };
@@ -14,61 +15,68 @@ export default async function RepliesPage({
 }) {
   const params = await searchParams;
   const db = getDb();
-  const open = listInbox(db, "open");
+  const card = inboxOpen(db);
   const connected = xConnected(db);
 
   return (
     <>
-      <header className="page-head">
+      <EngageKeys />
+      <header className="engage-head">
         <h1>Replies</h1>
-        <p className="lede">Replies and mentions on your posts that you have not answered. Nothing sits only in X notifications.</p>
+        <p className="hint">{readsToday(db)} reads today</p>
       </header>
-      <Flash error={params.error} ok={params.saved === "pulled" ? "Mentions pulled. Read only." : undefined} />
-      <div className="split">
-        <section className="card stack">
-          <h2>From X</h2>
-          {connected ? (
-            <form action={pullInboxAction}>
-              <button className="btn primary" type="submit">Pull mentions</button>
-            </form>
-          ) : <p className="hint">Connect X in Settings for a read-only mentions pull, or paste a reply here.</p>}
+      <Flash error={params.error} ok={params.saved === "handled" ? "Marked handled." : undefined} />
+      {sampleBanner(db) ? <p className="sample-banner">Sample. Not from your X account.</p> : null}
+      {!card && !connected ? (
+        <section className="empty-connect">
+          <p>Connect X to fill this automatically.</p>
+          <Link className="btn primary" href="/settings">Connect X</Link>
         </section>
-        <form action={addInboxAction} className="card stack">
-          <h2>Paste a reply</h2>
-          <label className="field">
-            <span>Reply URL</span>
-            <input name="url" type="url" required placeholder="https://x.com/name/status/123" />
-          </label>
-          <div className="pair">
-            <label className="field">
-              <span>Name</span>
-              <input name="name" placeholder="Mina Ops" />
-            </label>
-            <label className="field">
-              <span>Handle</span>
-              <input name="handle" placeholder="minaops" />
-            </label>
-          </div>
-          <label className="field">
-            <span>What they wrote</span>
-            <textarea name="text" rows={4} required placeholder="The reply or mention." />
-          </label>
-          <button className="btn primary" type="submit">Add to inbox</button>
-        </form>
-      </div>
-      <div className="feed">
-        {open.length === 0 ? <p className="empty">Inbox is clear.</p> : null}
-        {open.map((item) => (
-          <article key={item.id} className="card">
-            <div className="who">
-              <strong>{item.authorName}</strong>
-              <a className="handle" href={`https://x.com/${item.authorHandle}`}>@{item.authorHandle}</a>
+      ) : null}
+      {!card && connected ? <p className="empty">Nothing waiting.</p> : null}
+      {card ? (
+        <div className="engage">
+          <article className="x-post">
+            {card.original ? (
+              <blockquote className="thread">
+                <p className="meta">Your post</p>
+                <p>{card.original}</p>
+              </blockquote>
+            ) : null}
+            <div className="post-author">
+              <span className="avatar">{card.name.slice(0, 1)}</span>
+              <div>
+                <strong>{card.name}</strong>
+                <div className="handle">@{card.handle}</div>
+              </div>
             </div>
-            <p className="snippet">{item.text}</p>
-            <Link className="btn primary" href={`/replies/${item.id}`}>Answer</Link>
+            <p className="post-body">{card.text}</p>
+            <a href={card.url} target="_blank" rel="noreferrer">Open on X</a>
           </article>
-        ))}
-      </div>
+          <aside className="about-col">
+            <h2>About them</h2>
+            <p>{card.about}</p>
+            {card.relationship ? <p className="note">{card.relationship}</p> : null}
+            <h2>Why reply</h2>
+            <p>{card.why}</p>
+            <form action={replyInboxAction} className="stack">
+              <input type="hidden" name="id" value={card.id} />
+              <label className="field">
+                <span>Reply</span>
+                <textarea name="reply" rows={5} defaultValue={card.suggested} />
+              </label>
+              <div className="actions">
+                <button className="btn primary" id="act-reply" type="submit" name="intent" value="reply">Reply on X</button>
+                <a className="btn" id="act-like" href={card.url} target="_blank" rel="noreferrer">Like on X</a>
+                <button className="btn" id="act-save" type="submit" name="intent" value="save">Save to People</button>
+                <button className="btn" id="act-handled" type="submit" name="intent" value="handled">Mark handled</button>
+                <button className="btn quiet" id="act-skip" type="submit" name="intent" value="skip">Skip</button>
+              </div>
+            </form>
+          </aside>
+        </div>
+      ) : null}
+      <p className="hint keys">R reply · L like · S save · H handled · N skip</p>
     </>
   );
 }

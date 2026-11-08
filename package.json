@@ -9,7 +9,7 @@
     "dev": "node scripts/run.js next dev",
     "build": "node scripts/run.js next build",
     "start": "node scripts/run.js next start",
-    "test": "node scripts/run.js tsx --test tests/ai.test.ts tests/discover.test.ts tests/loop.test.ts tests/today.test.ts"
+    "test": "node scripts/run.js tsx --test tests/ai.test.ts tests/discover.test.ts tests/loop.test.ts tests/today.test.ts tests/feed.test.ts"
   },
   "engines": {
     "node": ">=22"

@@ -71,30 +71,32 @@ export function buildGreeting(db: DB, now = new Date()): string {
   const days = all(db, "SELECT day FROM visits ORDER BY day ASC").map((row) => str(row.day));
   const first = days[0] || today;
   const journeyDay = dayOffset(first, today) + 1;
-  const opened = days.length || 1;
+  const direction = directionBits(db);
+  const head = direction.duration
+    ? `Day ${journeyDay} of ${direction.duration}${direction.pace ? `, ${direction.pace}` : ""}.`
+    : `Day ${journeyDay}.`;
+  const lines = [direction.name ? `${direction.name}. ${head}` : head];
   const yesterday = getLog(db, shiftDay(today, -1));
-  const lines = [
-    `Day ${journeyDay}. You've opened ACC on ${opened} day${opened === 1 ? "" : "s"}.`,
-  ];
-  if (!yesterday) {
-    lines.push("No check-in saved for yesterday.");
-  } else {
-    lines.push(yesterday.plans ? `Yesterday you planned: ${yesterday.plans}` : "Yesterday had no plan written down.");
-    const done = doneYesterday(db, shiftDay(today, -1));
-    lines.push(done.length ? `You got through: ${done.join("; ")}.` : "Nothing from yesterday is marked done.");
-    if (yesterday.misses) lines.push(`You already named this miss: ${yesterday.misses}`);
-  }
-  const decisions = listLogs(db).filter((log) => log.decisions && log.day < today);
-  const recent = decisions.slice(-3);
-  if (!recent.length) {
-    lines.push("No decision is stored from earlier days yet.");
-  } else {
-    for (const log of recent) {
-      lines.push(`${offsetPhrase(dayOffset(log.day, today))} we decided ${log.decisions}`);
-    }
+  if (yesterday?.plans) lines.push(`Yesterday you planned: ${yesterday.plans}`);
+  const done = doneYesterday(db, shiftDay(today, -1));
+  if (done.length) lines.push(`You got through: ${done.join("; ")}.`);
+  if (yesterday?.misses) lines.push(yesterday.misses);
+  for (const log of listLogs(db).filter((item) => item.decisions && item.day < today).slice(-2)) {
+    lines.push(`${offsetPhrase(dayOffset(log.day, today))} we decided ${log.decisions}`);
   }
   lines.push("What's on your mind today, and what did you learn?");
   return lines.join("\n\n");
+}
+
+function directionBits(db: DB): { name: string; duration: number | null; pace: string; interests: string[] } {
+  const row = get(db, "SELECT name, duration, pace, interests FROM direction WHERE id = 1");
+  if (!row) return { name: "", duration: null, pace: "", interests: [] };
+  return {
+    name: str(row.name),
+    duration: row.duration == null || row.duration === "" ? null : Number(row.duration),
+    pace: str(row.pace),
+    interests: str(row.interests).split("\n").filter(Boolean),
+  };
 }
 
 function doneYesterday(db: DB, day: string): string[] {
@@ -166,14 +168,21 @@ export async function saveCheckIn(
 
 export function searchTerms(db: DB, now = new Date()): string[] {
   const log = getLog(db, istDate(now));
-  if (!log) return [];
-  return [...log.topics, ...log.interests].slice(0, 4);
+  const interests = directionBits(db).interests;
+  return [...(log?.topics || []), ...(log?.interests || []), ...interests].slice(0, 6);
 }
 
 export function voiceBlock(db: DB): string {
   const edits = all(db, "SELECT draft, final_text FROM voice_edits ORDER BY id DESC LIMIT 8");
   const notes = refineNotes(edits.map((row) => ({ draft: str(row.draft), final: str(row.final_text) })));
-  return [VOICE_RULES, VOICE_SAMPLES, notes].filter(Boolean).join("\n\n");
+  const past = str(get(db, "SELECT past_posts FROM direction WHERE id = 1")?.past_posts);
+  const influences = str(get(db, "SELECT influences FROM direction WHERE id = 1")?.influences);
+  const taste = influences
+    ? `People whose work he respects, for taste only, not to copy: ${influences.split("\n").filter(Boolean).join(", ")}.`
+    : "";
+  return [VOICE_RULES, VOICE_SAMPLES, past ? `Past posts he wrote:\n${past.slice(0, 1500)}` : "", taste, notes]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 export function refineNotes(edits: Array<{ draft: string; final: string }>): string {
@@ -340,7 +349,7 @@ export function rebuildFocus(db: DB, now = new Date()): FocusItem[] {
     wanted.push({
       kind: "follow",
       label: warm ? `Follow up with ${str(person.name)}. They've been warm.` : `Follow up with ${str(person.name)}`,
-      href: `/people/${str(person.id)}#dm`,
+      href: `/people?due=1#p-${str(person.id)}`,
       ref: `person:${str(person.id)}`,
       done: followedUpToday(db, Number(person.id), day),
     });
@@ -383,6 +392,25 @@ export type Journey = {
   repliesReceived: string;
   relationships: string;
 };
+
+export function journeyLines(db: DB, now = new Date()): string[] {
+  const today = istDate(now);
+  const weekAgo = shiftDay(today, -7);
+  const twoWeeks = shiftDay(today, -14);
+  const lines: string[] = [];
+  const followers = realChange(snapshot(db, today, "followers"), snapshot(db, weekAgo, "followers"), "followers");
+  const impressions = realChange(sumImpressions(db, weekAgo, today), sumImpressions(db, twoWeeks, weekAgo), "impressions");
+  const replies = realChange(countInbox(db, weekAgo, today), countInbox(db, twoWeeks, weekAgo), "replies and mentions saved");
+  if (followers) lines.push(followers);
+  if (impressions) lines.push(impressions);
+  if (replies) lines.push(replies);
+  const warmNow = Number(get(db, "SELECT COUNT(*) AS n FROM people WHERE warm = 1")?.n || 0);
+  const warmWeek = Number(
+    get(db, "SELECT COUNT(*) AS n FROM people WHERE warm = 1 AND substr(updated_at, 1, 10) >= ?", [weekAgo])?.n || 0,
+  );
+  if (warmNow) lines.push(`${warmNow} warm, ${warmWeek} touched this week.`);
+  return lines;
+}
 
 export function journey(db: DB, now = new Date()): Journey {
   const today = istDate(now);
@@ -438,6 +466,15 @@ function countInbox(db: DB, start: string, end: string): number {
       end,
     ])?.n || 0,
   );
+}
+
+function realChange(current: number | null, previous: number | null, noun: string): string | null {
+  if (current == null && previous == null) return null;
+  if ((current ?? 0) === 0 && (previous ?? 0) === 0) return null;
+  if (current == null || previous == null) return `${current ?? previous} ${noun} on the latest reading.`;
+  const diff = current - previous;
+  const sign = diff > 0 ? "+" : "";
+  return `${sign}${diff} ${noun} versus the week before (${previous} → ${current}).`;
 }
 
 function deltaLabel(current: number | null, previous: number | null, noun: string): string {

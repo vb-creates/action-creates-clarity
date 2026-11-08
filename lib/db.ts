@@ -206,6 +206,22 @@ function migrate(db: DB): void {
       cents INTEGER NOT NULL DEFAULT 0
     );
 
+    CREATE TABLE IF NOT EXISTS direction (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      name TEXT NOT NULL DEFAULT '',
+      goals TEXT NOT NULL DEFAULT '',
+      custom_goal TEXT NOT NULL DEFAULT '',
+      interests TEXT NOT NULL DEFAULT '',
+      influences TEXT NOT NULL DEFAULT '',
+      duration INTEGER,
+      pace TEXT NOT NULL DEFAULT '',
+      past_posts TEXT NOT NULL DEFAULT '',
+      step INTEGER NOT NULL DEFAULT 0,
+      completed INTEGER NOT NULL DEFAULT 0,
+      skipped INTEGER NOT NULL DEFAULT 0,
+      reopened INTEGER NOT NULL DEFAULT 0
+    );
+
     CREATE TABLE IF NOT EXISTS stat_snapshots (
       day TEXT PRIMARY KEY,
       followers INTEGER,
@@ -215,7 +231,43 @@ function migrate(db: DB): void {
   `);
   ensureColumn(db, "people", "warm", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "people", "warm_reason", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "people", "about", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "people", "latest_post_id", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "conversations", "intent_opened_at", "TEXT");
+  ensureColumn(db, "conversations", "avatar_url", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "conversations", "posted_at", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "conversations", "bio", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "conversations", "reply_count", "INTEGER");
+  ensureColumn(db, "conversations", "repost_count", "INTEGER");
+  ensureColumn(db, "conversations", "like_count", "INTEGER");
+  ensureColumn(db, "conversations", "view_count", "INTEGER");
+  ensureColumn(db, "conversations", "about", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "conversations", "suggested_reply", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "conversations", "verdict", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "conversations", "sample", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "inbox", "about", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "inbox", "why", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "inbox", "original_text", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "inbox", "avatar_url", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "inbox", "relationship_note", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "inbox", "suggested_reply", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "inbox", "sample", "INTEGER NOT NULL DEFAULT 0");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS profile_cache (
+      handle TEXT PRIMARY KEY,
+      name TEXT NOT NULL DEFAULT '',
+      bio TEXT NOT NULL DEFAULT '',
+      avatar_url TEXT NOT NULL DEFAULT '',
+      recent_posts TEXT NOT NULL DEFAULT '',
+      link_notes TEXT NOT NULL DEFAULT '',
+      about TEXT NOT NULL DEFAULT '',
+      fetched_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS read_days (
+      day TEXT PRIMARY KEY,
+      reads INTEGER NOT NULL DEFAULT 0
+    );
+  `);
 }
 
 function ensureColumn(db: DB, table: string, column: string, definition: string): void {
@@ -425,7 +477,10 @@ export function listPeople(db: DB, filter?: { status?: PersonStatus; dueBy?: str
   const sql = `
     SELECT p.*, (
       SELECT body FROM interactions i WHERE i.person_id = p.id ORDER BY i.created_at DESC, i.id DESC LIMIT 1
-    ) AS last_body
+    ) AS last_body,
+    (
+      SELECT created_at FROM interactions i WHERE i.person_id = p.id ORDER BY i.created_at DESC, i.id DESC LIMIT 1
+    ) AS last_at
     FROM people p
     ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
     ORDER BY CASE WHEN p.next_follow_up IS NULL THEN 1 ELSE 0 END, p.next_follow_up ASC, p.updated_at DESC
@@ -438,7 +493,10 @@ export function getPerson(db: DB, id: number): Person | null {
     db,
     `SELECT p.*, (
       SELECT body FROM interactions i WHERE i.person_id = p.id ORDER BY i.created_at DESC, i.id DESC LIMIT 1
-    ) AS last_body
+    ) AS last_body,
+    (
+      SELECT created_at FROM interactions i WHERE i.person_id = p.id ORDER BY i.created_at DESC, i.id DESC LIMIT 1
+    ) AS last_at
     FROM people p WHERE p.id = ?`,
     [id],
   );
@@ -450,7 +508,10 @@ export function getPersonByHandle(db: DB, handle: string): Person | null {
     db,
     `SELECT p.*, (
       SELECT body FROM interactions i WHERE i.person_id = p.id ORDER BY i.created_at DESC, i.id DESC LIMIT 1
-    ) AS last_body
+    ) AS last_body,
+    (
+      SELECT created_at FROM interactions i WHERE i.person_id = p.id ORDER BY i.created_at DESC, i.id DESC LIMIT 1
+    ) AS last_at
     FROM people p WHERE p.handle = ?`,
     [handle.toLowerCase()],
   );
@@ -639,6 +700,9 @@ function personFrom(row: SqlRow): Person {
     dmDraft: text(row.dm_draft) || null,
     warm: Number(row.warm || 0) === 1,
     warmReason: text(row.warm_reason),
+    about: text(row.about),
+    latestPostId: text(row.latest_post_id),
+    lastInteractionAt: text(row.last_at) || null,
     createdAt: text(row.created_at),
     updatedAt: text(row.updated_at),
     lastInteraction: text(row.last_body) || null,

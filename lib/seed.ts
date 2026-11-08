@@ -75,13 +75,6 @@ export const SEED_PAGES: SeedPage[] = [
     kind: "strategy",
     body: STRATEGY_SEED,
   },
-  {
-    notionId: WRITING_PAGE_ID,
-    title: "Dan Koe Writing Intelligence",
-    url: "https://app.notion.com/p/4108dd86df1b81a9afaad3a0046f36c4",
-    kind: "writing",
-    body: WRITING_SEED,
-  },
 ];
 
 export const DEFAULT_ALLOWLIST = [
@@ -100,3 +93,18 @@ export const SLOTS = [
 ] as const;
 
 export type SlotId = (typeof SLOTS)[number]["id"];
+
+export const SLOT_PURPOSE: Record<string, string> = {
+  "07:30": "Build log",
+  "10:30": "Starts conversations",
+  "13:00": "Sparks debate",
+  "17:00": "Tried and tested",
+  "19:00": "Build log",
+};
+
+export const ACC_METHOD = `ACC method:
+Find a conversation that is already happening. Reply with one useful observation from work you actually did. Remember the person.
+A post starts from something you did, decided, or learned. One point. No offer and no funnel.
+Do not invent a result, a follower count, or a customer.
+Pace is a preference, not a quota. A direction, not a diagnosis.
+ACC never posts, replies, or sends a DM. The person clicks Post.`;

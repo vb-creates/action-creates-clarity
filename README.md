@@ -22,7 +22,14 @@ Copy `.env.example` to `.env`. Restart after you change it. Every feature still 
 
 `ACC_AI_BASE_URL`, `ACC_AI_API_KEY`, and `ACC_AI_MODEL` are an OpenAI-compatible chat endpoint. Drafts, the check-in extract, and the memory chat use it. With no key, ACC stays in manual mode and only uses what is already saved.
 
-The chat and the drafts are limited to the daily log, saved knowledge pages, and X activity stored in this app.
+## How ACC thinks
+
+Four layers, and nothing from the open web:
+
+1. Your words: check-ins, decisions, learnings, and the difference between a draft and what you actually posted.
+2. Connected knowledge: the Notion allowlist, pasted pages, and past posts.
+3. Your X activity, read only: posts and the results you logged, replies, mentions, and people.
+4. A shared method library. The default text is ACC's own: find a real conversation, say one useful thing, remember the person. For VB, this layer can also include his Dan Koe Notion pages. For anyone else it stays ACC's method. Set `method_library` to `acc` or `founder` in Settings' database if you need to swap it. The code lives in `lib/method.ts`.
 
 ### Notion
 
@@ -47,11 +54,12 @@ Settings has a monthly spend cap. The default is $5. ACC counts a search as $0.1
 
 ## Daily loop
 
-1. **Today** — Speak to me (browser English speech-to-text) or Type to me. ACC greets from its own log, then saves plans, decisions, wins, misses, topics, and what you learned. Hear this reads the greeting aloud. Four cards: journey, yesterday, what needs attention, today's focus. Opening the app is counted. A memory chat sits at the bottom.
-2. **Posts** — five drafts for today's slots. Post opens X with the text filled in. Mark published and enter the results you saw. The next drafts lean on posts that got replies.
-3. **Discover** — niche posts to join. Reply on X opens a prefilled reply (`in_reply_to`). I sent it saves the person.
-4. **Replies** — mentions you have not answered, pulled read-only or pasted.
-5. **People** — history, follow-ups, and a warm flag when someone replies more than once, DMs, or asks about the build.
+1. **Today** — Speak to me, or Type to me. ACC greets from its own log. Empty sections stay hidden. Opening the app is counted.
+2. **First run** — eight skippable steps, replayed from Settings. A direction, not a diagnosis. Pace is a preference, not a quota.
+3. **Ready posts** — Get 5 new posts. Each card can be edited, posted through an X intent, or dismissed. ACC does not schedule.
+4. **Discover** — niche posts to join. Reply on X opens a prefilled reply (`in_reply_to`). I sent it saves the person.
+5. **Replies** — mentions you have not answered, pulled read-only or pasted.
+6. **People** — history, follow-ups, and a warm flag when someone replies more than once, DMs, or asks about the build.
 
 Voice rules are seeded from the founder voice page: no "isn't X, it's Y" flips, plain openers, concrete building detail, fuller paragraphs, and "Anyone else?" only sometimes. Each Post or Reply stores the draft and the text you actually sent.
 

@@ -1,6 +1,7 @@
 import type { DB } from "./db";
 import { all, run, str } from "./sql";
 import { retrieve, type SourceHit } from "./knowledge";
+import { methodSources } from "./method";
 import { parseModelJson } from "./text";
 import type { Ai } from "./types";
 
@@ -20,7 +21,7 @@ export async function askBrain(db: DB, ai: Ai, question: string, now = new Date(
   if (!text) throw new Error("Ask something first.");
   if (text.length > 2000) throw new Error("Keep the question shorter.");
   run(db, "INSERT INTO chat_messages (role, body, sources, created_at) VALUES ('user', ?, '', ?)", [text, now.toISOString()]);
-  const sources = retrieve(db, text, 4);
+  const sources = groundedSources(db, text, 4);
   const answer = ai.configured ? await answerWithAi(ai, text, sources) : answerFromSources(text, sources);
   const id = run(db, "INSERT INTO chat_messages (role, body, sources, created_at) VALUES ('assistant', ?, ?, ?)", [
     answer,
@@ -28,6 +29,21 @@ export async function askBrain(db: DB, ai: Ai, question: string, now = new Date(
     now.toISOString(),
   ]);
   return { id, role: "assistant", body: answer, sources };
+}
+
+function groundedSources(db: DB, question: string, limit: number): SourceHit[] {
+  const terms = question.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 3);
+  const pages = retrieve(db, question, limit);
+  const method = methodSources(db, terms);
+  const seen = new Set<string>();
+  const combined: SourceHit[] = [];
+  for (const source of [...pages, ...method]) {
+    if (seen.has(source.notionId)) continue;
+    seen.add(source.notionId);
+    combined.push(source);
+    if (combined.length === limit) break;
+  }
+  return combined;
 }
 
 function answerFromSources(question: string, sources: SourceHit[]): string {

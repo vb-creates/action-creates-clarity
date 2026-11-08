@@ -1,86 +1,139 @@
 import Link from "next/link";
 import { addPersonAction } from "@/app/actions";
+import { personAction } from "@/app/feed-actions";
 import { Flash } from "@/components/flash";
-import { getDb, listPeople } from "@/lib/db";
-import { clip, formatShortDate, isPersonStatus, localISODate, PERSON_STATUSES, statusLabel } from "@/lib/text";
+import { getDb, listInteractions, listPeople } from "@/lib/db";
+import { absorbPeople, sortDue } from "@/lib/feed";
+import { formatShortDate, formatWhen, isPersonStatus, localISODate, PERSON_STATUSES, statusLabel } from "@/lib/text";
+import type { Person } from "@/lib/types";
 
 export const metadata = { title: "People" };
 
 export default async function PeoplePage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; status?: string; due?: string }>;
+  searchParams: Promise<{ error?: string; status?: string; due?: string; add?: string; saved?: string }>;
 }) {
   const params = await searchParams;
+  const db = getDb();
+  absorbPeople(db);
+  const today = localISODate();
   const due = params.due === "1";
   const status = !due && params.status && isPersonStatus(params.status) ? params.status : undefined;
-  const people = listPeople(getDb(), due ? { dueBy: localISODate() } : status ? { status } : undefined);
-  const filters = [
-    { href: "/people", label: "All", current: !due && !status },
-    { href: "/people?due=1", label: "Due", current: due },
+  const everyone = listPeople(db);
+  const counts = countPeople(everyone, today);
+  let people = everyone;
+  if (due) people = sortDue(everyone.filter((person) => person.nextFollowUp && person.nextFollowUp <= today), today);
+  else if (status) people = everyone.filter((person) => person.status === status);
+
+  const tabs = [
+    { href: "/people", label: "All", count: counts.all, current: !due && !status },
+    { href: "/people?due=1", label: "Due", count: counts.due, current: due },
     ...PERSON_STATUSES.map((item) => ({
       href: `/people?status=${item.value}`,
       label: item.label,
+      count: counts[item.value],
       current: status === item.value,
     })),
-  ];
+  ].filter((tab) => tab.label === "All" || tab.count > 0);
 
   return (
     <>
-      <header className="page-head">
-        <h1>People</h1>
-        <p className="lede">Everyone you have talked with, and when to show up again.</p>
+      <header className="engage-head">
+        <div>
+          <h1>People</h1>
+          <p className="hint">{counts.all} {counts.all === 1 ? "person" : "people"}</p>
+        </div>
+        <Link className="btn" href={params.add === "1" ? "/people" : "/people?add=1"}>+ Add</Link>
       </header>
-      <Flash error={params.error} />
-      <nav className="filters" aria-label="People filters">
-        {filters.map((filter) => (
-          <Link key={filter.href} href={filter.href} aria-current={filter.current ? "page" : undefined}>
-            {filter.label}
+      <Flash error={params.error} ok={params.saved === "added" ? "Added." : undefined} />
+      <nav className="filters" aria-label="People">
+        {tabs.map((tab) => (
+          <Link key={tab.href} href={tab.href} aria-current={tab.current ? "page" : undefined}>
+            {tab.label} {tab.count}
           </Link>
         ))}
       </nav>
-      <div className="split">
-        <div className="feed">
-          {people.length === 0 ? (
-            <p className="empty">When you mark a reply as sent, the person shows up here with a follow-up date.</p>
-          ) : null}
-          {people.map((person) => (
-            <article key={person.id} className="card">
-              <div className="who">
-                <strong>{person.name}</strong>
-                <span className={`pill ${person.status}`}>{statusLabel(person.status)}</span>
-                {person.warm ? <span className="pill warm">Warm</span> : null}
-              </div>
-              <a className="handle" href={person.profileUrl} target="_blank" rel="noreferrer">@{person.handle}</a>
-              <p className="meta">
-                {person.nextFollowUp ? `Follow up ${formatShortDate(person.nextFollowUp)}` : "No follow-up date"}
-              </p>
-              {person.lastInteraction ? <p className="snippet">{clip(person.lastInteraction, 180)}</p> : null}
-              {person.tags.length ? (
-                <div className="tags">
-                  {person.tags.map((tag) => <span key={tag} className="badge">{tag}</span>)}
-                </div>
-              ) : null}
-              <div className="actions">
-                <Link className="btn primary" href={`/people/${person.id}`}>Open</Link>
-              </div>
-            </article>
-          ))}
-        </div>
-        <form action={addPersonAction} className="card stack">
-          <h2>Add someone</h2>
-          <p className="hint">For a person you met outside a tracked reply.</p>
-          <label className="field">
-            <span>Name</span>
-            <input name="name" placeholder="Ada Founder" />
-          </label>
-          <label className="field">
-            <span>Handle</span>
-            <input name="handle" required placeholder="adafounder" />
-          </label>
-          <button className="btn" type="submit">Add to People</button>
+      {params.add === "1" ? (
+        <form action={addPersonAction} className="card stack add-person">
+          <label className="field"><span>Name</span><input name="name" /></label>
+          <label className="field"><span>Handle</span><input name="handle" required /></label>
+          <button className="btn primary" type="submit">Add</button>
         </form>
+      ) : null}
+      {people.length === 0 ? <p className="empty">People show up when you save someone from Discover or Replies.</p> : null}
+      <div className="people-list">
+        {people.map((person) => (
+          <PersonCard key={person.id} person={person} history={listInteractions(db, person.id).slice(0, 3)} today={today} />
+        ))}
       </div>
     </>
   );
+}
+
+function PersonCard({ person, history, today }: { person: Person; history: ReturnType<typeof listInteractions>; today: string }) {
+  const due = person.nextFollowUp ? `Due ${formatShortDate(person.nextFollowUp)}` : "";
+  const next = person.latestPostId ? "Reply to their latest post" : "Open their profile";
+  return (
+    <article className="person-card" id={`p-${person.id}`}>
+      <div className="post-author">
+        <span className="avatar">{person.name.slice(0, 1)}</span>
+        <div>
+          <strong>{person.name}</strong>
+          <a className="handle" href={person.profileUrl} target="_blank" rel="noreferrer">@{person.handle}</a>
+        </div>
+        <span className={`pill ${person.status}`}>{statusLabel(person.status)}</span>
+      </div>
+      {person.about ? <p>{person.about}</p> : null}
+      {person.lastInteraction ? (
+        <p className="hint">Last exchange{person.lastInteractionAt ? ` · ${formatWhen(person.lastInteractionAt)}` : ""}: {person.lastInteraction}</p>
+      ) : null}
+      {history.length ? (
+        <ol className="timeline">
+          {history.map((item) => (
+            <li key={item.id}>
+              <span className="when">{formatWhen(item.createdAt)}</span>
+              <p>{item.body}</p>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      <p className="next-step"><strong>Next step.</strong> {next}{due ? ` · ${due}` : ""}{person.nextFollowUp === today ? " · today" : ""}</p>
+      <div className="actions">
+        {person.latestPostId ? (
+          <form action={personAction}>
+            <input type="hidden" name="id" value={person.id} />
+            <input type="hidden" name="reply" value={person.lastInteraction || ""} />
+            <button className="btn primary" type="submit" name="intent" value="reply">Reply on X</button>
+          </form>
+        ) : null}
+        <a className="btn" href={person.profileUrl} target="_blank" rel="noreferrer">Open profile</a>
+        <form action={personAction}>
+          <input type="hidden" name="id" value={person.id} />
+          <button className="btn" type="submit" name="intent" value="snooze">Snooze</button>
+        </form>
+        <form action={personAction} className="stage-form">
+          <input type="hidden" name="id" value={person.id} />
+          <select name="status" defaultValue={person.status} aria-label="Stage">
+            {PERSON_STATUSES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+          <button className="btn" type="submit" name="intent" value="stage">Mark stage</button>
+        </form>
+      </div>
+    </article>
+  );
+}
+
+function countPeople(people: Person[], today: string): Record<string, number> {
+  const counts: Record<string, number> = { all: people.length, due: 0 };
+  for (const status of PERSON_STATUSES) counts[status.value] = 0;
+  for (const person of people) {
+    counts[person.status] = (counts[person.status] || 0) + 1;
+    if (person.nextFollowUp && person.nextFollowUp <= today) counts.due += 1;
+  }
+  return counts;
+}
+
+export function dueFirst(people: Person[], today: string): Person[] {
+  return sortDue(people, today);
 }

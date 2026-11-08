@@ -300,9 +300,57 @@ a.back { color: var(--ink-soft); text-decoration: none; font-weight: 600; font-s
 
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 
-.checkin-head, .checkin { text-align: center; }
-.checkin { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 0 0 28px; }
-.greeting { white-space: pre-wrap; max-width: 62ch; margin: 0; font-size: 18px; }
+.checkin { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; margin: 28px 0 18px; }
+.greeting { white-space: pre-wrap; max-width: 46ch; margin: 0; font-size: 17px; color: var(--ink-soft); }
+.cards details.card { background: transparent; border: none; box-shadow: none; border-radius: 0; padding: 4px 0 10px; }
+details.card > summary { font-size: 18px; }
+.usage-days { text-align: center; margin: 8px 0 18px; }
+.empty.center { text-align: center; }
+.composer { display: flex; gap: 8px; align-items: flex-end; margin-top: 22px; }
+.composer textarea { min-height: 0; }
+.posts-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
+.posts-head h1 { margin: 0; }
+.post-list { display: flex; flex-direction: column; gap: 14px; max-width: 680px; }
+.post-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 16px 14px; }
+.post-top, .post-author, .post-actions, .post-meta, .confirm { display: flex; align-items: center; gap: 10px; }
+.post-top { justify-content: space-between; }
+.post-author { align-items: center; }
+.post-author .handle { display: block; color: var(--ink-soft); font-size: 14px; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; background: #f3d7c8; color: var(--accent-dark); display: grid; place-items: center; font-weight: 700; }
+.post-body { white-space: pre-wrap; margin: 12px 0; }
+.post-meta { margin-bottom: 12px; }
+.chip { display: inline-flex; border-radius: 999px; background: #f8efe6; color: #8a4b2a; padding: 3px 10px; font-size: 13px; font-weight: 600; }
+.chip.quiet { background: transparent; color: var(--ink-soft); border: 1px solid var(--line); }
+.dismiss { border: none; background: transparent; font-size: 22px; line-height: 1; cursor: pointer; color: var(--ink-soft); }
+.text-btn { border: none; background: none; color: var(--pine); font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
+.confirm { flex-wrap: wrap; }
+.onboard { max-width: 760px; margin: 12px auto 40px; }
+.onboard-top, .onboard-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.progress { height: 6px; background: #efe6da; border-radius: 99px; margin: 8px 0 22px; }
+.progress span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pick { display: flex; gap: 8px; align-items: flex-start; text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 12px; }
+button.pick { font: inherit; color: inherit; cursor: pointer; flex-direction: column; }
+button.pick.on, .pick:has(input:checked) { border-color: #e7b199; background: #fff6f1; }
+.quiet-card { box-shadow: none; }
+.engage { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr); gap: 16px; align-items: start; }
+.engage-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 12px; }
+.engage-head h1 { margin: 0; }
+.x-post, .about-col, .person-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+.about-col h2 { font-family: var(--serif); font-size: 20px; margin: 12px 0 4px; }
+.x-counts { display: flex; flex-wrap: wrap; gap: 12px; color: var(--ink-soft); font-size: 14px; margin: 8px 0; }
+.sample-banner { background: #fff6e8; color: #8a4b08; border-radius: 10px; padding: 8px 12px; font-weight: 600; }
+.empty-connect { padding: 28px 0; }
+.import-link, .keys { margin-top: 16px; }
+.thread { margin: 0 0 12px; padding-left: 12px; border-left: 3px solid var(--line-strong); }
+.people-list { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+.person-card .post-author { align-items: flex-start; }
+.person-card .pill { margin-left: auto; }
+.next-step { margin: 8px 0; }
+.stage-form { display: flex; gap: 8px; align-items: center; }
+.stage-form select { width: auto; }
+.add-person { max-width: 420px; margin-bottom: 12px; }
+@media (max-width: 900px) { .engage, .pick-grid { grid-template-columns: 1fr; } }
 .speak {
   appearance: none;
   border: none;

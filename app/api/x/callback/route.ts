@@ -67,5 +67,6 @@ export async function GET(request: Request) {
   } catch {
     // The token is stored. Stats can wait if the cap is already spent.
   }
-  redirect("/settings?saved=x");
+  const back = getSetting(db, "oauth_return") || "/settings";
+  redirect(`${back}?saved=x`);
 }

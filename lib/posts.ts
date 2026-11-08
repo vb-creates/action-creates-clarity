@@ -1,7 +1,8 @@
 import type { DB } from "./db";
 import { getLog, rememberEdit, searchTerms, voiceBlock } from "./checkin";
 import { istDate } from "./ist";
-import { CALENDAR_DATABASE_ID, SLOTS } from "./seed";
+import { getDirection } from "./onboarding";
+import { CALENDAR_DATABASE_ID, SLOT_PURPOSE, SLOTS } from "./seed";
 import { all, get, run, str } from "./sql";
 import { clip, parseModelJson, parseXPostUrl } from "./text";
 import { retrieve } from "./knowledge";
@@ -23,6 +24,7 @@ export type PostSlot = {
   likes: number | null;
   replies: number | null;
   reposts: number | null;
+  purpose: string;
 };
 
 export function ensureSlots(db: DB, now = new Date()): PostSlot[] {
@@ -43,6 +45,10 @@ export function listSlots(db: DB, day = istDate()): PostSlot[] {
   return all(db, "SELECT * FROM post_slots WHERE day = ? ORDER BY slot", [day]).map(slotFrom);
 }
 
+export function readySlots(db: DB, day = istDate()): PostSlot[] {
+  return listSlots(db, day).filter((slot) => slot.status !== "dismissed" && (slot.draft || slot.finalText));
+}
+
 export function performanceHints(db: DB): string {
   const rows = all(
     db,
@@ -59,14 +65,18 @@ export function performanceHints(db: DB): string {
     .join("\n");
 }
 
-export async function draftSlots(db: DB, ai: Ai, now = new Date()): Promise<PostSlot[]> {
+export async function draftSlots(db: DB, ai: Ai, now = new Date(), force = false): Promise<PostSlot[]> {
   const day = istDate(now);
   ensureSlots(db, now);
   const log = getLog(db, day);
-  const slots = listSlots(db, day).filter((slot) => slot.status !== "opened" && slot.status !== "published");
-  const open = slots.filter((slot) => !slot.finalText || slot.finalText === slot.draft);
+  const open = listSlots(db, day).filter((slot) => {
+    if (slot.status === "published" || slot.status === "opened") return false;
+    if (force) return true;
+    if (slot.status === "dismissed") return false;
+    return !slot.finalText || slot.finalText === slot.draft;
+  });
   if (!open.length) return listSlots(db, day);
-  const drafts = ai.configured ? await draftsFromAi(db, ai, log, open) : open.map((slot, index) => localDraft(log, slot, index));
+  const drafts = ai.configured ? await draftsFromAi(db, ai, log, open) : open.map((slot, index) => localDraft(db, log, slot, index));
   for (const slot of open) {
     const next = drafts.find((item) => item.slot === slot.slot);
     if (!next) continue;
@@ -81,16 +91,20 @@ export async function draftSlots(db: DB, ai: Ai, now = new Date()): Promise<Post
 }
 
 function localDraft(
+  db: DB,
   log: ReturnType<typeof getLog>,
   slot: PostSlot,
   index: number,
 ): { slot: string; idea: string; text: string } {
-  const source = log?.learned || log?.transcript || log?.plans || "";
-  const topic = log?.topics[index] || log?.interests[0] || "";
-  const idea = topic ? `From today's check-in: ${topic}` : "From today's check-in";
+  const direction = getDirection(db);
+  const source = log?.learned || log?.transcript || log?.plans || direction.pastPosts || "";
+  const topic = log?.topics[index] || direction.interests[index] || direction.interests[0] || "";
+  const idea = SLOT_PURPOSE[slot.slot] || "From today";
   const text = source
-    ? source
-    : "Nothing logged in today's check-in yet. Write this one from what you actually did.";
+    ? topic
+      ? `${source}\n\nStill working on ${topic}.`
+      : source
+    : "Write this from something you actually did today.";
   return { slot: slot.slot, idea, text };
 }
 
@@ -129,11 +143,11 @@ Return JSON only: {"posts":[{"slot":"07:30","idea":"","text":""}]}`,
       return {
         slot: slot.slot,
         idea: String(match?.idea || "").trim() || "From today's check-in",
-        text: text || localDraft(log, slot, index).text,
+        text: text || localDraft(db, log, slot, index).text,
       };
     });
   } catch {
-    return slots.map((slot, index) => localDraft(log, slot, index));
+    return slots.map((slot, index) => localDraft(db, log, slot, index));
   }
 }
 
@@ -149,6 +163,23 @@ export function saveSlotText(db: DB, id: number, draft: string, finalText: strin
   ]);
   rememberEdit(db, "post", id, draft || slot.draft, final, now);
   return mustSlot(db, id);
+}
+
+export function dismissSlot(db: DB, id: number): void {
+  run(db, "UPDATE post_slots SET status = 'dismissed' WHERE id = ?", [id]);
+}
+
+export function confirmPosted(db: DB, id: number, now = new Date()): PostSlot {
+  const slot = mustSlot(db, id);
+  const final = (slot.finalText || slot.draft).trim();
+  if (!final) throw new Error("Nothing to mark as posted.");
+  rememberEdit(db, "post", id, slot.draft || final, final, now);
+  run(db, "UPDATE post_slots SET status = 'published', final_text = ? WHERE id = ?", [final, id]);
+  return mustSlot(db, id);
+}
+
+export function keepDraft(db: DB, id: number): void {
+  run(db, "UPDATE post_slots SET status = 'drafted' WHERE id = ? AND status = 'opened'", [id]);
 }
 
 export function markSlotOpened(db: DB, id: number, now = new Date()): PostSlot {
@@ -313,6 +344,7 @@ function slotFrom(row: Record<string, unknown>): PostSlot {
     finalText: str(row.final_text),
     status: str(row.status),
     publishedUrl: str(row.published_url),
+    purpose: SLOT_PURPOSE[slot] || "Build log",
     impressions: row.impressions == null || row.impressions === "" ? null : Number(row.impressions),
     likes: row.likes == null || row.likes === "" ? null : Number(row.likes),
     replies: row.replies == null || row.replies === "" ? null : Number(row.replies),

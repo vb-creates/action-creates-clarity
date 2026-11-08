@@ -4,14 +4,15 @@ import { askBrain } from "../lib/brain";
 import { buildGreeting, recordVisit, rebuildFocus, rememberEdit, saveCheckIn, voiceBlock } from "../lib/checkin";
 import { addInboxItem } from "../lib/inbox";
 import { importKnowledge, retrieve } from "../lib/knowledge";
-import { draftSlots, ensureSlots, markSlotOpened, pullCalendar, saveSlotText } from "../lib/posts";
-import { all } from "../lib/sql";
+import { dismissSlot, draftSlots, ensureSlots, markSlotOpened, pullCalendar, readySlots, saveSlotText } from "../lib/posts";
+import { all, run } from "../lib/sql";
 import { istDate, shiftDay } from "../lib/ist";
+import { activeLibrary } from "../lib/method";
+import { saveDirection } from "../lib/onboarding";
 import { postIntent, replyIntent, setSpendCapCents } from "../lib/xguard";
 import { pullFromX } from "../lib/discover";
 import { saveProfile } from "../lib/db";
 import { manualAi, profileInput, tempDb } from "./helpers";
-import { run } from "../lib/sql";
 
 const now = new Date("2026-11-08T08:00:00+05:30");
 
@@ -32,6 +33,8 @@ test("greeting recaps a decision from six days ago and counts open days", async 
     assert.match(greeting, /Day /);
     assert.match(greeting, /6 days ago we decided no funnels/);
     assert.match(greeting, /What's on your mind today/);
+    assert.doesNotMatch(greeting, /No check-in/);
+    assert.doesNotMatch(greeting, /No decision/);
     assert.equal(recordVisit(db, now).daysOpened, 2);
   } finally {
     db.close();
@@ -149,6 +152,25 @@ test("calendar pull links today's S1 row and does not post", async () => {
     assert.equal(linked, 1);
     const slot = ensureSlots(db, now).find((item) => item.slot === "07:30");
     assert.equal(slot?.notionPageId, "page-1");
+  } finally {
+    db.close();
+  }
+});
+
+test("onboarding is a direction, and Dan Koe stays off the shared method", () => {
+  const db = tempDb();
+  try {
+    assert.equal(activeLibrary(db).id, "founder");
+    saveDirection(db, { name: "Mina", interests: ["Build in Public", "AI", "Design & UX"], goals: ["brand"], pace: "Light", duration: 60 });
+    assert.equal(activeLibrary(db).id, "acc");
+    assert.equal(activeLibrary(db).sources(db).some((source) => /Dan Koe/i.test(source.title)), false);
+    saveDirection(db, { name: "VB" });
+    assert.equal(activeLibrary(db).id, "founder");
+    assert.equal(activeLibrary(db).sources(db).some((source) => /Dan Koe/i.test(source.title)), true);
+    const slots = ensureSlots(db, now);
+    assert.equal(slots[0].purpose, "Build log");
+    dismissSlot(db, slots[0].id);
+    assert.equal(readySlots(db, istDate(now)).some((slot) => slot.id === slots[0].id), false);
   } finally {
     db.close();
   }

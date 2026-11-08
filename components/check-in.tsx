@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { checkInAction } from "@/app/work-actions";
 
 type SpeechRec = {
@@ -10,54 +10,30 @@ type SpeechRec = {
   onerror: (() => void) | null;
 };
 
-export function CheckIn({
-  greeting,
-  acknowledgement,
-  speakNow,
-}: {
-  greeting: string;
-  acknowledgement: string;
-  speakNow: boolean;
-}) {
+export function CheckIn({ greeting, acknowledgement }: { greeting: string; acknowledgement: string }) {
   const [mode, setMode] = useState<"idle" | "type">("idle");
   const [text, setText] = useState("");
   const [listening, setListening] = useState(false);
-  const [fromSpeech, setFromSpeech] = useState(false);
   const [note, setNote] = useState("");
-
-  useEffect(() => {
-    if (!speakNow || !acknowledgement) return;
-    speak(acknowledgement);
-  }, [speakNow, acknowledgement]);
-
-  function speak(value: string) {
-    if (typeof window === "undefined" || !window.speechSynthesis) return;
-    const utterance = new SpeechSynthesisUtterance(value);
-    utterance.lang = "en-US";
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
-  }
 
   function startListening() {
     const w = window as Window & { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec };
     const Rec = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!Rec) {
-      setNote("This browser has no English speech recognition. Type instead.");
+      setNote("This browser has no speech recognition. Type instead.");
       setMode("type");
       return;
     }
     const rec = new Rec();
     rec.lang = "en-US";
     rec.onresult = (event) => {
-      const said = event.results[0]?.[0]?.transcript || "";
-      setText(said);
-      setFromSpeech(true);
+      setText(event.results[0]?.[0]?.transcript || "");
       setListening(false);
       setMode("type");
     };
     rec.onerror = () => {
       setListening(false);
-      setNote("Didn't catch that. Try again, or type.");
+      setNote("Didn't catch that.");
       setMode("type");
     };
     setListening(true);
@@ -67,8 +43,7 @@ export function CheckIn({
 
   return (
     <div className="checkin">
-      <p className="greeting">{greeting}</p>
-      <button className="btn quiet" type="button" onClick={() => speak(greeting)}>Hear this</button>
+      {greeting ? <p className="greeting">{greeting}</p> : null}
       <button className="speak" type="button" onClick={startListening}>
         {listening ? "Listening…" : "Speak to me"}
       </button>
@@ -77,12 +52,9 @@ export function CheckIn({
       {acknowledgement ? <p className="ack">{acknowledgement}</p> : null}
       {mode === "type" || text ? (
         <form action={checkInAction} className="checkin-form stack">
-          <input type="hidden" name="mode" value={fromSpeech ? "speak" : "type"} />
-          <label className="field">
-            <span>What's on your mind, and what did you learn?</span>
-            <textarea name="transcript" rows={6} value={text} onChange={(event) => setText(event.target.value)} required />
-          </label>
-          <button className="btn primary" type="submit">Save today's check-in</button>
+          <input type="hidden" name="mode" value="type" />
+          <textarea name="transcript" rows={5} value={text} onChange={(event) => setText(event.target.value)} required aria-label="What's on your mind" placeholder="What's on your mind, and what did you learn?" />
+          <button className="btn primary" type="submit">Save</button>
         </form>
       ) : null}
     </div>

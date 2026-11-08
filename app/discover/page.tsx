@@ -1,109 +1,103 @@
 import Link from "next/link";
-import { addManualAction, dismissAction, pullFromXAction } from "@/app/actions";
+import { discoverAction } from "@/app/feed-actions";
+import { EngageKeys } from "@/components/engage-keys";
 import { Flash } from "@/components/flash";
-import { getDb, listConversations } from "@/lib/db";
-import { xConfigured } from "@/lib/env";
-import { clip, formatWhen } from "@/lib/text";
+import { getDb } from "@/lib/db";
+import { discoverProgress, hasXAccess, nextDiscover, readsToday, sampleBanner } from "@/lib/feed";
 
 export const metadata = { title: "Discover" };
 
 export default async function DiscoverPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; saved?: string; added?: string; tab?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
   const params = await searchParams;
-  const tab = params.tab === "replied" ? "replied" : "new";
-  const conversations = listConversations(getDb(), tab);
-  const xOn = xConfigured();
-  let ok = "";
-  if (params.saved === "dismissed") ok = "Conversation dismissed.";
-  if (params.added !== undefined && /^\d+$/.test(params.added)) {
-    const added = Number(params.added);
-    ok = added === 0
-      ? "No new conversations. Anything already saved is still here."
-      : `Added ${added} conversation${added === 1 ? "" : "s"}.`;
-  }
+  const db = getDb();
+  const card = nextDiscover(db);
+  const progress = discoverProgress(db);
+  const connected = hasXAccess(process.env, db);
 
   return (
     <>
-      <header className="page-head">
-        <h1>Discover</h1>
-        <p className="lede">Conversations worth joining. Search X when a token is set, or paste a post you found yourself.</p>
+      <EngageKeys />
+      <header className="engage-head">
+        <div>
+          <h1>Discover</h1>
+          <p className="hint">{progress.replied} replies · {progress.looked} looked at</p>
+        </div>
+        <p className="hint">{readsToday(db)} reads today</p>
       </header>
-      <Flash error={params.error} ok={ok || undefined} />
-      <div className="split">
-        <section className="card stack">
-          <h2>Search X</h2>
-          {xOn ? (
-            <form action={pullFromXAction} className="stack">
-              <p className="hint">Pulls recent posts from your niche keywords. Nothing is posted.</p>
-              <button className="btn primary" type="submit">Pull today’s conversations</button>
-            </form>
-          ) : (
-            <p className="hint">No X token yet. Add ACC_X_BEARER_TOKEN to search, or paste a post on the right. The rest of ACC works either way.</p>
-          )}
+      <Flash error={params.error} ok={params.saved === "saved" ? "Saved to People." : undefined} />
+      {sampleBanner(db) ? <p className="sample-banner">Sample. Not from your X account.</p> : null}
+      {!card && !connected ? (
+        <section className="empty-connect">
+          <p>Connect X to fill this automatically.</p>
+          <Link className="btn primary" href="/settings">Connect X</Link>
         </section>
-        <section className="card stack">
-          <h2>Paste a post</h2>
-          <form action={addManualAction} className="stack">
-            <label className="field">
-              <span>Post URL</span>
-              <input name="url" type="url" required placeholder="https://x.com/name/status/123" />
-            </label>
-            <div className="pair">
-              <label className="field">
-                <span>Author name</span>
-                <input name="name" placeholder="Ada Founder" />
-              </label>
-              <label className="field">
-                <span>Handle</span>
-                <input name="handle" placeholder="adafounder" />
-                <small>Optional if the URL includes it.</small>
-              </label>
-            </div>
-            <label className="field">
-              <span>Post text</span>
-              <textarea name="text" rows={5} required placeholder="Paste the post, in their words." />
-            </label>
-            <button className="btn primary" type="submit">Add to Discover</button>
-          </form>
-        </section>
-      </div>
-      <nav className="filters" aria-label="Conversation status">
-        <Link href="/discover" aria-current={tab === "new" ? "page" : undefined}>Open</Link>
-        <Link href="/discover?tab=replied" aria-current={tab === "replied" ? "page" : undefined}>Replied</Link>
-      </nav>
-      <div className="feed">
-        {conversations.length === 0 ? (
-          <p className="empty">{tab === "new" ? "No open conversations yet." : "No replies logged yet."}</p>
-        ) : null}
-        {conversations.map((conversation) => (
-          <article key={conversation.id} className="card">
-            <div className="who">
-              <strong>{conversation.authorName}</strong>
-              <span className="meta">{formatWhen(conversation.discoveredAt)}</span>
-            </div>
-            <a className="handle" href={`https://x.com/${conversation.authorHandle}`} target="_blank" rel="noreferrer">
-              @{conversation.authorHandle}
-            </a>
-            <p className="snippet">{conversation.text}</p>
-            <p className="why"><span>Why it matters.</span> {conversation.why}</p>
-            <div className="actions">
-              <Link className="btn primary" href={`/discover/${conversation.id}`}>
-                {conversation.status === "replied" ? "View reply" : "Write a reply"}
-              </Link>
-              <a className="btn" href={conversation.url} target="_blank" rel="noreferrer">Open on X</a>
-              {conversation.status === "new" ? (
-                <form action={dismissAction}>
-                  <input type="hidden" name="id" value={conversation.id} />
-                  <button className="btn quiet" type="submit">Dismiss</button>
-                </form>
-              ) : null}
-            </div>
-          </article>
-        ))}
-      </div>
+      ) : null}
+      {!card && connected ? <p className="empty">Nothing new in front of you.</p> : null}
+      {card ? <DiscoverCard card={card} /> : null}
+      <p className="import-link"><Link href="/discover/import">Import a post</Link></p>
+      <p className="hint keys">R reply · F follow · S save · N skip · X not my kind</p>
     </>
   );
+}
+
+function DiscoverCard({ card }: { card: NonNullable<ReturnType<typeof nextDiscover>> }) {
+  return (
+    <div className="engage">
+      <article className="x-post">
+        <div className="post-author">
+          <span className="avatar">{card.name.slice(0, 1)}</span>
+          <div>
+            <strong>{card.name}</strong>
+            <div className="handle">@{card.handle} {card.postedAt ? `· ${card.postedAt}` : ""}</div>
+          </div>
+        </div>
+        <p className="post-body">{card.text}</p>
+        <div className="x-counts">
+          <Count n={card.replyCount} label="replies" />
+          <Count n={card.repostCount} label="reposts" />
+          <Count n={card.likeCount} label="likes" />
+          <Count n={card.viewCount} label="views" />
+        </div>
+        <a href={card.url} target="_blank" rel="noreferrer">Open on X</a>
+      </article>
+      <aside className="about-col">
+        <h2>About them</h2>
+        <p>{card.about}</p>
+        <h2>Why connect</h2>
+        <p>{card.why}</p>
+        {card.awaiting ? (
+          <form action={discoverAction} className="confirm">
+            <input type="hidden" name="id" value={card.id} />
+            <span>Did you post it?</span>
+            <button className="btn primary" type="submit" name="intent" value="sent">Yes</button>
+            <button className="btn" type="submit" name="intent" value="notyet">Not yet</button>
+          </form>
+        ) : (
+          <form action={discoverAction} className="stack">
+            <input type="hidden" name="id" value={card.id} />
+            <label className="field">
+              <span>Reply</span>
+              <textarea name="reply" rows={5} defaultValue={card.suggested} />
+            </label>
+            <div className="actions">
+              <button className="btn primary" id="act-reply" type="submit" name="intent" value="reply">Reply on X</button>
+              <a className="btn" id="act-follow" href={`https://x.com/${card.handle}`} target="_blank" rel="noreferrer">Follow on X</a>
+              <button className="btn" id="act-save" type="submit" name="intent" value="save">Save to People</button>
+              <button className="btn quiet" id="act-skip" type="submit" name="intent" value="skip">Skip</button>
+              <button className="btn quiet" id="act-reject" type="submit" name="intent" value="reject">Not my kind of person</button>
+            </div>
+          </form>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+function Count({ n, label }: { n: number | null; label: string }) {
+  if (n == null) return null;
+  return <span>{n.toLocaleString("en-US")} {label}</span>;
 }

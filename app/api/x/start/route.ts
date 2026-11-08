@@ -3,10 +3,11 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { setSetting } from "@/lib/sql";
 
-export async function GET() {
+export async function GET(request: Request) {
   const clientId = process.env.ACC_X_CLIENT_ID?.trim();
+  const back = new URL(request.url).searchParams.get("from") === "onboarding" ? "/onboarding" : "/settings";
   if (!clientId) {
-    redirect("/settings?error=" + encodeURIComponent("Add ACC_X_CLIENT_ID before connecting X."));
+    redirect(`${back}?error=` + encodeURIComponent("X isn't configured. Add ACC_X_CLIENT_ID, or skip this."));
   }
   const verifier = randomBytes(32).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
@@ -14,6 +15,7 @@ export async function GET() {
   const db = getDb();
   setSetting(db, "oauth_state", state);
   setSetting(db, "oauth_verifier", verifier);
+  setSetting(db, "oauth_return", back);
   const redirectUri = process.env.ACC_X_REDIRECT_URI?.trim() || "http://127.0.0.1:3000/api/x/callback";
   const url = new URL("https://twitter.com/i/oauth2/authorize");
   url.searchParams.set("response_type", "code");
