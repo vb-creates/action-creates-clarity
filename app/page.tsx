@@ -5,6 +5,7 @@ import { CheckIn } from "@/components/check-in";
 import { Flash } from "@/components/flash";
 import { listChat } from "@/lib/brain";
 import { attention, buildGreeting, getLog, journeyLines, rebuildFocus, recordVisit, yesterdayReport } from "@/lib/checkin";
+import { listPending } from "@/lib/handoff";
 import { getDb } from "@/lib/db";
 import { needsOnboarding } from "@/lib/onboarding";
 
@@ -21,7 +22,15 @@ export default async function TodayPage({
   const visit = recordVisit(db);
   const log = getLog(db, visit.day);
   const greeting = log?.greeting || buildGreeting(db);
-  const focus = rebuildFocus(db).filter((item) => !item.done);
+  const waiting = listPending(db).map((item) => ({
+    id: `h-${item.id}`,
+    label: item.instruction,
+    href: `/handoff/${item.id}`,
+  }));
+  const focus = [
+    ...waiting,
+    ...rebuildFocus(db).filter((item) => !item.done).map((item) => ({ id: String(item.id), label: item.label, href: item.href })),
+  ];
   const lines = journeyLines(db);
   const yesterday = yesterdayReport(db);
   const needs = attention(db);

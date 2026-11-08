@@ -8,6 +8,7 @@ import { saveDiscoverPerson, skipDiscover, snoozePerson } from "@/lib/feed";
 import { markInboxAnswered } from "@/lib/inbox";
 import { markReplied } from "@/lib/engage";
 import { errMsg } from "@/lib/text";
+import { createHandoff } from "@/lib/handoff";
 import { replyIntent } from "@/lib/xguard";
 import { get, run, str } from "@/lib/sql";
 
@@ -41,7 +42,29 @@ export async function discoverAction(formData: FormData) {
       rememberEdit(db, "reply", id, str(get(db, "SELECT suggested_reply FROM conversations WHERE id = ?", [id])?.suggested_reply), reply);
       markReplyOpened(db, id);
       run(db, "UPDATE conversations SET suggested_reply = ? WHERE id = ?", [reply, id]);
-      next = replyIntent(reply, conversation.externalId);
+      const handoff = createHandoff(db, {
+        kind: "reply",
+        instruction: "Reply on X, then come back.",
+        buttonLabel: "Open X",
+        openUrl: replyIntent(reply, conversation.externalId),
+        resumePath: "/discover",
+        checkKind: "x_post",
+        context: { conversationId: String(id), text: reply },
+      });
+      next = `/handoff/${handoff.id}`;
+    } else if (intent === "follow") {
+      const conversation = getConversation(db, id);
+      if (!conversation) throw new Error("That conversation is gone.");
+      const handoff = createHandoff(db, {
+        kind: "follow",
+        instruction: `Open @${conversation.authorHandle} on X, then come back.`,
+        buttonLabel: "Open profile",
+        openUrl: `https://x.com/${conversation.authorHandle}`,
+        resumePath: "/discover",
+        checkKind: "none",
+        context: { handle: conversation.authorHandle },
+      });
+      next = `/handoff/${handoff.id}`;
     }
   } catch (error) {
     bail("/discover", error);
@@ -72,7 +95,16 @@ export async function replyInboxAction(formData: FormData) {
     } else if (intent === "reply") {
       if (!reply.trim()) throw new Error("Write a reply first.");
       rememberEdit(db, "inbox", id, str(row.suggested_reply), reply);
-      next = replyIntent(reply, str(row.external_id));
+      const handoff = createHandoff(db, {
+        kind: "reply",
+        instruction: "Reply on X, then come back.",
+        buttonLabel: "Open X",
+        openUrl: replyIntent(reply, str(row.external_id)),
+        resumePath: "/replies",
+        checkKind: "x_post",
+        context: { inboxId: String(id), text: reply },
+      });
+      next = `/handoff/${handoff.id}`;
     }
   } catch (error) {
     bail("/replies", error);
@@ -103,11 +135,35 @@ export async function personAction(formData: FormData) {
         nextFollowUp: person.nextFollowUp || "",
       });
     } else if (intent === "reply") {
-      const row = get(db, "SELECT latest_post_id, name FROM people WHERE id = ?", [id]);
+      const row = get(db, "SELECT latest_post_id, handle FROM people WHERE id = ?", [id]);
       const postId = str(row?.latest_post_id);
-      const text = String(formData.get("reply") || `Still thinking about what you wrote.`);
+      const text = String(formData.get("reply") || "").trim();
       if (!postId) throw new Error("No post to reply to yet.");
-      next = replyIntent(text, postId);
+      if (!text) throw new Error("Write a reply first.");
+      const handoff = createHandoff(db, {
+        kind: "reply",
+        instruction: "Reply on X, then come back.",
+        buttonLabel: "Open X",
+        openUrl: replyIntent(text, postId),
+        resumePath: "/people?due=1",
+        checkKind: "x_post",
+        context: { text },
+      });
+      next = `/handoff/${handoff.id}`;
+    } else if (intent === "follow") {
+      const row = get(db, "SELECT handle FROM people WHERE id = ?", [id]);
+      const handle = str(row?.handle);
+      if (!handle) throw new Error("No handle to open.");
+      const handoff = createHandoff(db, {
+        kind: "follow",
+        instruction: `Open @${handle} on X, then come back.`,
+        buttonLabel: "Open profile",
+        openUrl: `https://x.com/${handle}`,
+        resumePath: "/people?due=1",
+        checkKind: "none",
+        context: { handle },
+      });
+      next = `/handoff/${handoff.id}`;
     }
   } catch (error) {
     bail(`/people?due=1`, error);

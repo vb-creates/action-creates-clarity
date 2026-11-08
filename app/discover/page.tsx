@@ -85,7 +85,7 @@ function DiscoverCard({ card }: { card: NonNullable<ReturnType<typeof nextDiscov
             </label>
             <div className="actions">
               <button className="btn primary" id="act-reply" type="submit" name="intent" value="reply">Reply on X</button>
-              <a className="btn" id="act-follow" href={`https://x.com/${card.handle}`} target="_blank" rel="noreferrer">Follow on X</a>
+              <button className="btn" id="act-follow" type="submit" name="intent" value="follow">Follow on X</button>
               <button className="btn" id="act-save" type="submit" name="intent" value="save">Save to People</button>
               <button className="btn quiet" id="act-skip" type="submit" name="intent" value="skip">Skip</button>
               <button className="btn quiet" id="act-reject" type="submit" name="intent" value="reject">Not my kind of person</button>

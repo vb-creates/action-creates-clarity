@@ -406,3 +406,7 @@ details.card > summary { cursor: pointer; font-family: var(--serif); font-size: 
   h1 { font-size: 36px; }
   .pair { grid-template-columns: 1fr; }
 }
+
+.handoff { max-width: 520px; margin: 64px auto; text-align: center; }
+.handoff h1 { font-size: 34px; }
+.handoff-actions { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 22px; }

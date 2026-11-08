@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { saveAllowlist, syncAllowlist } from "@/lib/knowledge";
 import { allowlist } from "@/lib/knowledge";
+import { createHandoff } from "@/lib/handoff";
 import { getDirection, saveDirection } from "@/lib/onboarding";
 import { errMsg } from "@/lib/text";
 
@@ -18,7 +19,31 @@ export async function onboardingAction(formData: FormData) {
   const db = getDb();
   let next = "/onboarding";
   try {
-    if (intent === "skip") {
+    if (intent === "x") {
+      const from = String(formData.get("from") || "");
+      const onboarding = from === "onboarding";
+      const handoff = createHandoff(db, {
+        kind: "x_sign_in",
+        instruction: "Sign in to X, then come back.",
+        buttonLabel: "Sign in to X",
+        openUrl: `/api/x/start?from=${onboarding ? "onboarding" : "settings"}`,
+        resumePath: onboarding ? "/onboarding" : "/settings",
+        checkKind: "x_oauth",
+        context: onboarding ? { onboarding: "1", step: "0" } : {},
+      });
+      next = `/handoff/${handoff.id}`;
+    } else if (intent === "notion") {
+      const handoff = createHandoff(db, {
+        kind: "notion",
+        instruction: "Connect Notion, then come back.",
+        buttonLabel: "Open Notion",
+        openUrl: "https://www.notion.so/profile/integrations",
+        resumePath: "/onboarding",
+        checkKind: "notion",
+        context: { onboarding: "1", step: "5" },
+      });
+      next = `/handoff/${handoff.id}`;
+    } else if (intent === "skip") {
       saveDirection(db, { skipped: true, completed: false, reopened: false });
       next = "/";
     } else if (intent === "back") {

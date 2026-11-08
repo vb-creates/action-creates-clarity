@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
+import { finishHandoff, listPending } from "@/lib/handoff";
 import { getSetting, setSetting } from "@/lib/sql";
 import { assertCanCall, recordCall } from "@/lib/xguard";
 
@@ -66,6 +67,12 @@ export async function GET(request: Request) {
     }
   } catch {
     // The token is stored. Stats can wait if the cap is already spent.
+  }
+  const pending = listPending(db).find((item) => item.kind === "x_sign_in");
+  if (pending) {
+    const result = await finishHandoff(db, pending.id);
+    if (result.done) redirect(result.resumePath);
+    redirect(`/handoff/${pending.id}`);
   }
   const back = getSetting(db, "oauth_return") || "/settings";
   redirect(`${back}?saved=x`);

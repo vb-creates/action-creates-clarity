@@ -107,7 +107,10 @@ function PersonCard({ person, history, today }: { person: Person; history: Retur
             <button className="btn primary" type="submit" name="intent" value="reply">Reply on X</button>
           </form>
         ) : null}
-        <a className="btn" href={person.profileUrl} target="_blank" rel="noreferrer">Open profile</a>
+        <form action={personAction}>
+          <input type="hidden" name="id" value={person.id} />
+          <button className="btn" type="submit" name="intent" value="follow">Follow on X</button>
+        </form>
         <form action={personAction}>
           <input type="hidden" name="id" value={person.id} />
           <button className="btn" type="submit" name="intent" value="snooze">Snooze</button>

@@ -1,4 +1,4 @@
-import { reopenOnboardingAction } from "@/app/onboarding/actions";
+import { onboardingAction, reopenOnboardingAction } from "@/app/onboarding/actions";
 import { importKnowledgeAction, saveSettingsAction, syncNotionAction } from "@/app/work-actions";
 import { Flash } from "@/components/flash";
 import { ensureSeed } from "@/lib/checkin";
@@ -76,7 +76,10 @@ export default async function SettingsPage({
           {xConnected(db) ? `Connected as @${xUsername(db) || "you"}. Scopes are tweet.read, users.read, offline.access.` : "Not connected. Discover can still use a bearer token, and you can paste everything."}
         </p>
         <p>{dollars(spendCapCents(db))} cap · {usageLabel(db)}</p>
-        <a className="btn primary" href="/api/x/start">Connect X</a>
+        <form action={onboardingAction}>
+          <input type="hidden" name="intent" value="x" />
+          <button className="btn primary" type="submit">Sign in to X</button>
+        </form>
       </section>
     </>
   );

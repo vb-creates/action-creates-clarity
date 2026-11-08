@@ -267,6 +267,20 @@ function migrate(db: DB): void {
       day TEXT PRIMARY KEY,
       reads INTEGER NOT NULL DEFAULT 0
     );
+
+    CREATE TABLE IF NOT EXISTS handoffs (
+      id INTEGER PRIMARY KEY,
+      kind TEXT NOT NULL,
+      instruction TEXT NOT NULL,
+      button_label TEXT NOT NULL,
+      open_url TEXT NOT NULL,
+      resume_path TEXT NOT NULL,
+      check_kind TEXT NOT NULL,
+      context TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
   `);
 }
 

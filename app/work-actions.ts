@@ -8,6 +8,7 @@ import { saveCheckIn } from "@/lib/checkin";
 import { getDb } from "@/lib/db";
 import { addInboxItem, markInboxAnswered, markWarm, pullMentions } from "@/lib/inbox";
 import { importKnowledge, saveAllowlist, syncAllowlist } from "@/lib/knowledge";
+import { createHandoff } from "@/lib/handoff";
 import { confirmPosted, dismissSlot, draftSlots, keepDraft, markSlotOpened, publishSlot, pullCalendar, saveSlotText, syncSlotsToNotion } from "@/lib/posts";
 import { errMsg } from "@/lib/text";
 import { postIntent, setSpendCapCents } from "@/lib/xguard";
@@ -64,7 +65,16 @@ export async function postSlotAction(formData: FormData) {
     const slot = saveSlotText(db, id, String(formData.get("draft") || ""), String(formData.get("final") || ""));
     if (intent === "open") {
       markSlotOpened(db, id);
-      url = postIntent(slot.finalText);
+      const handoff = createHandoff(db, {
+        kind: "post",
+        instruction: "Post it on X, then come back.",
+        buttonLabel: "Open X",
+        openUrl: postIntent(slot.finalText),
+        resumePath: "/posts",
+        checkKind: "x_post",
+        context: { slotId: String(id), text: slot.finalText },
+      });
+      url = `/handoff/${handoff.id}`;
     }
   } catch (error) {
     bail("/posts", error);

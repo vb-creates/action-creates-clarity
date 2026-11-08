@@ -2,7 +2,7 @@
 
 ACC is VB's local daily check-in for posting and reaching people on X. It remembers what he said, drafts in his voice, and keeps the people and replies that would otherwise get lost.
 
-ACC never posts, replies, or sends DMs. Every Post or Reply button opens an X web intent with the text filled in. VB clicks Post himself.
+ACC never posts, replies, or sends DMs. When a step needs VB (sign in to X, connect Notion, paste a key, Post, Reply, or Follow), ACC prepares it first and shows one Your turn card: a one-line instruction, one button that opens the right place, and I'm done. On return it checks what it can (the OAuth token, or the post via a read-only X lookup) and continues from the same step. Pending handoffs sit at the top of Today's focus.
 
 ## Run
 

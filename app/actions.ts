@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { aiFromEnv } from "@/lib/ai";
 import { markReplyOpened, rememberEdit } from "@/lib/checkin";
 import { createPerson, dismissConversation, getConversation, getDb, saveProfile } from "@/lib/db";
+import { createHandoff } from "@/lib/handoff";
 import { replyIntent } from "@/lib/xguard";
 import { addManualPost, pullFromX } from "@/lib/discover";
 import {
@@ -97,7 +98,16 @@ export async function markRepliedAction(formData: FormData) {
       if (!reply.trim()) throw new Error("Write a reply before opening X.");
       rememberEdit(db, "reply", id, draft || reply, reply);
       markReplyOpened(db, id);
-      url = replyIntent(reply, conversation.externalId);
+      const handoff = createHandoff(db, {
+        kind: "reply",
+        instruction: "Reply on X, then come back.",
+        buttonLabel: "Open X",
+        openUrl: replyIntent(reply, conversation.externalId),
+        resumePath: `/discover/${id}`,
+        checkKind: "x_post",
+        context: { conversationId: String(id), text: reply },
+      });
+      url = `/handoff/${handoff.id}`;
     } catch (error) {
       bail(`/discover/${id}`, error);
     }

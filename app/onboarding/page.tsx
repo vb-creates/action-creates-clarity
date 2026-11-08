@@ -69,7 +69,12 @@ function ConnectStep({ connected, configured }: { connected: boolean; configured
         <strong>Connect X</strong>
         <p className="hint">Read-only. ACC can then see permitted posts, mentions, and stats. It still cannot post.</p>
         {connected ? <p>Connected.</p> : null}
-        {!connected && configured ? <a className="btn primary" href="/api/x/start?from=onboarding">Connect X</a> : null}
+        {!connected && configured ? (
+          <>
+            <input type="hidden" name="from" value="onboarding" />
+            <button className="btn primary" type="submit" name="intent" value="x">Sign in to X</button>
+          </>
+        ) : null}
         {!configured ? <p>X isn't configured. Add ACC_X_CLIENT_ID when you want this. You can skip it.</p> : null}
       </div>
       <button className="btn primary" type="submit" name="intent" value="next">Continue</button>
@@ -132,6 +137,10 @@ function ContextStep({ pastPosts, notion }: { pastPosts: string; notion: boolean
       <p className="kicker">Your context</p>
       <h1>You shouldn't have to begin again.</h1>
       <p className="lede">Connect the Notion pages you want ACC to read, or paste posts you have already published.</p>
+      <form action={onboardingAction}>
+        <input type="hidden" name="step" value={5} />
+        <button className="btn" type="submit" name="intent" value="notion">Connect Notion</button>
+      </form>
       {notion ? (
         <form action={onboardingAction} className="stack">
           <input type="hidden" name="step" value={5} />
