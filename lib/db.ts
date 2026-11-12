@@ -279,6 +279,20 @@ function migrate(db: DB): void {
       seeded INTEGER NOT NULL DEFAULT 1
     );
 
+    CREATE TABLE IF NOT EXISTS reply_log (
+      id INTEGER PRIMARY KEY,
+      post_url TEXT NOT NULL,
+      author_handle TEXT NOT NULL,
+      post_text TEXT NOT NULL,
+      why_it_fits TEXT NOT NULL DEFAULT '',
+      reply_text TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'drafted',
+      entry_date TEXT NOT NULL,
+      follow_up_date TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS handoffs (
       id INTEGER PRIMARY KEY,
       kind TEXT NOT NULL,
