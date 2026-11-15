@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-15T12:59:20+05:30",
+ "generated_at": "2026-11-15T13:33:41+05:30",
  "source": "reply_guy",
  "people": [
   {
@@ -623,6 +623,72 @@
     }
    ],
    "pending_vb_reply": true
+  },
+  {
+   "handle": "@aibekintech",
+   "display_name": "Aibek Jumabek",
+   "profile_url": "https://x.com/aibekintech",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T13:00:00+05:30",
+     "post_url": "https://x.com/aibekintech/status/2121794057277989025",
+     "found_under": "Dan Koe",
+     "list_file": "2026-11-15-1300.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "13 What you're building",
+       "style": "Attention + Gamify",
+       "text": "building ACC solo, a tool for the marketing side of solopreneurship. happy to connect.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121794057277989025&text=building%20ACC%20solo%2C%20a%20tool%20for%20the%20marketing%20side%20of%20solopreneurship.%20happy%20to%20connect"
+      },
+      {
+       "n": 2,
+       "situation": "13 What you're building",
+       "style": "Capture → Hold → Reward",
+       "text": "solo here too. building and posting on X every day. what are you working on right now?",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121794057277989025&text=solo%20here%20too.%20building%20and%20posting%20on%20X%20every%20day.%20what%20are%20you%20working%20on%20right%20now%3F"
+      },
+      {
+       "n": 3,
+       "situation": "13 What you're building",
+       "style": "Why the topic matters",
+       "text": "solo founder here. the building part is fine, the marketing part is where i spend most of my time. that's what i'm working on solving.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121794057277989025&text=solo%20founder%20here.%20the%20building%20part%20is%20fine%2C%20the%20marketing%20part%20is%20where%20i%20spend%20most%20of%20my%20time.%20that%27s%20what%20i%27m%20working%20on%20solving"
+      },
+      {
+       "n": 4,
+       "situation": "13 What you're building",
+       "style": "PP",
+       "text": "count me in. building ACC solo, mostly for my own marketing problems first. what are you building?",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121794057277989025&text=count%20me%20in.%20building%20ACC%20solo%2C%20mostly%20for%20my%20own%20marketing%20problems%20first.%20what%20are%20you%20building%3F"
+      },
+      {
+       "n": 5,
+       "situation": "13 What you're building",
+       "style": "Problem → context/why → actionable process",
+       "text": "solo founder building in public here. always good to find people at the same stage to trade notes with.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121794057277989025&text=solo%20founder%20building%20in%20public%20here.%20always%20good%20to%20find%20people%20at%20the%20same%20stage%20to%20trade%20notes%20with"
+      }
+     ]
+    }
+   ]
   },
   {
    "handle": "@AIDiscoveries01",
@@ -2680,9 +2746,106 @@
    "updated_at": "2026-11-11",
    "one_way": false,
    "source": [
-    "people_json"
+    "people_json",
+    "relationship_pick",
+    "followup"
    ],
-   "suggestions": []
+   "suggestions": [
+    {
+     "source": "followup",
+     "kind": "followup",
+     "surfaced_at": "2026-11-15T13:25:00+05:30",
+     "post_url": "https://x.com/BrandonCoatesAI/status/2121793596831760722",
+     "found_under": null,
+     "list_file": "rel-pick-1315-nov15.json",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "02 agree + distinction",
+       "style": "14 Actionable principles",
+       "text": "one rule that helps: every bot works in its own named folder and only deletes what it made. then cleanup stops being a job nobody owns.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121793596831760722&text=one%20rule%20that%20helps%3A%20every%20bot%20works%20in%20its%20own%20named%20folder%20and%20only%20deletes%20what%20it%20made.%20then%20cleanup%20stops%20being%20a%20job%20nobody%20owns."
+      },
+      {
+       "n": 2,
+       "situation": "02 agree + distinction",
+       "style": "2 Attention + Perspective",
+       "text": "the half-written file is the scary one. a failed save tells you something broke. a half file looks fine until another bot reads it.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121793596831760722&text=the%20half-written%20file%20is%20the%20scary%20one.%20a%20failed%20save%20tells%20you%20something%20broke.%20a%20half%20file%20looks%20fine%20until%20another%20bot%20reads%20it."
+      },
+      {
+       "n": 3,
+       "situation": "02 agree + distinction",
+       "style": "16 Common mistakes",
+       "text": "the 80% warning only helps if someone is watching it. I'd give one bot the single job of checking disk once a day and posting the number.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121793596831760722&text=the%2080%25%20warning%20only%20helps%20if%20someone%20is%20watching%20it.%20I%27d%20give%20one%20bot%20the%20single%20job%20of%20checking%20disk%20once%20a%20day%20and%20posting%20the%20number."
+      },
+      {
+       "n": 4,
+       "situation": "02 agree + distinction",
+       "style": "11 Capture-Hold-Reward",
+       "text": "with a team of bots on one machine, this is the boring stuff that bites. drafts and test renders pile up quietly. a simple rule like clearing temp folders older than 7 days saves a lot of pain.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121793596831760722&text=with%20a%20team%20of%20bots%20on%20one%20machine%2C%20this%20is%20the%20boring%20stuff%20that%20bites.%20drafts%20and%20test%20renders%20pile%20up%20quietly.%20a%20simple%20rule%20like%20clearing%20temp%20folders%20older%20than%207%20days%20saves%20a%20lot%20of%20pain."
+      },
+      {
+       "n": 5,
+       "situation": "02 agree + distinction",
+       "style": "4 Attention + Gamify",
+       "text": "quick check for anyone with a few bots on one computer: open disk usage right now and look at the temp and drafts folders first.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121793596831760722&text=quick%20check%20for%20anyone%20with%20a%20few%20bots%20on%20one%20computer%3A%20open%20disk%20usage%20right%20now%20and%20look%20at%20the%20temp%20and%20drafts%20folders%20first."
+      }
+     ]
+    },
+    {
+     "source": "relationship_pick",
+     "kind": "followup",
+     "surfaced_at": null,
+     "post_url": "https://x.com/BrandonCoatesAI/status/2121793596831760722",
+     "found_under": null,
+     "list_file": "rel-pick-1315-nov15.json",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "02 agree + distinction",
+       "style": "14 Actionable principles",
+       "text": "one rule that helps: every bot works in its own named folder and only deletes what it made. then cleanup stops being a job nobody owns.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121793596831760722&text=one%20rule%20that%20helps%3A%20every%20bot%20works%20in%20its%20own%20named%20folder%20and%20only%20deletes%20what%20it%20made.%20then%20cleanup%20stops%20being%20a%20job%20nobody%20owns."
+      },
+      {
+       "n": 2,
+       "situation": "02 agree + distinction",
+       "style": "2 Attention + Perspective",
+       "text": "the half-written file is the scary one. a failed save tells you something broke. a half file looks fine until another bot reads it.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121793596831760722&text=the%20half-written%20file%20is%20the%20scary%20one.%20a%20failed%20save%20tells%20you%20something%20broke.%20a%20half%20file%20looks%20fine%20until%20another%20bot%20reads%20it."
+      },
+      {
+       "n": 3,
+       "situation": "02 agree + distinction",
+       "style": "16 Common mistakes",
+       "text": "the 80% warning only helps if someone is watching it. I'd give one bot the single job of checking disk once a day and posting the number.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121793596831760722&text=the%2080%25%20warning%20only%20helps%20if%20someone%20is%20watching%20it.%20I%27d%20give%20one%20bot%20the%20single%20job%20of%20checking%20disk%20once%20a%20day%20and%20posting%20the%20number."
+      },
+      {
+       "n": 4,
+       "situation": "02 agree + distinction",
+       "style": "11 Capture-Hold-Reward",
+       "text": "with a team of bots on one machine, this is the boring stuff that bites. drafts and test renders pile up quietly. a simple rule like clearing temp folders older than 7 days saves a lot of pain.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121793596831760722&text=with%20a%20team%20of%20bots%20on%20one%20machine%2C%20this%20is%20the%20boring%20stuff%20that%20bites.%20drafts%20and%20test%20renders%20pile%20up%20quietly.%20a%20simple%20rule%20like%20clearing%20temp%20folders%20older%20than%207%20days%20saves%20a%20lot%20of%20pain."
+      },
+      {
+       "n": 5,
+       "situation": "02 agree + distinction",
+       "style": "4 Attention + Gamify",
+       "text": "quick check for anyone with a few bots on one computer: open disk usage right now and look at the temp and drafts folders first.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121793596831760722&text=quick%20check%20for%20anyone%20with%20a%20few%20bots%20on%20one%20computer%3A%20open%20disk%20usage%20right%20now%20and%20look%20at%20the%20temp%20and%20drafts%20folders%20first."
+      }
+     ]
+    }
+   ],
+   "pending_followup": {
+    "post_url": "https://x.com/BrandonCoatesAI/status/2121793596831760722",
+    "surfaced_at": "2026-11-15T13:25:00+05:30"
+   }
   },
   {
    "handle": "@briankluckman",
@@ -3396,6 +3559,7 @@
    "first_contact_date": "2026-11-11T12:41:35+05:30",
    "links": [
     "https://x.com/VaibhavCreates/status/2120420200193667464",
+    "https://x.com/VaibhavCreates/status/2121862086892663216",
     "https://x.com/chitguppi/status/2120414118188630025",
     "https://x.com/chitguppi/status/2121823209129660713"
    ],
@@ -3422,80 +3586,23 @@
      "note": null
     },
     {
-     "date": "2026-11-15T10:00:49+05:30",
-     "side": "them",
-     "type": "they_replied_to_vb",
-     "link": "https://x.com/chitguppi/status/2121823209129660713",
-     "note": "VB's networking-on-X system post"
+     "date": "2026-11-15T12:35:18+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121862086892663216",
+     "note": null
     }
    ],
-   "last_reply_by": "them",
-   "last_reply_at": "2026-11-15T10:00:49+05:30",
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-15T12:35:18+05:30",
    "dm_happened": false,
    "notes": null,
    "updated_at": "2026-11-11",
    "one_way": false,
    "source": [
-    "people_json",
-    "awaiting"
+    "people_json"
    ],
-   "suggestions": [
-    {
-     "source": "comments_watch",
-     "kind": "awaiting_reply",
-     "surfaced_at": "2026-11-15T10:00:49+05:30",
-     "post_url": "https://x.com/chitguppi/status/2121823209129660713",
-     "found_under": null,
-     "list_file": null,
-     "drafts": [
-      {
-       "n": 1,
-       "situation": "15",
-       "style": "2 Attention + Perspective",
-       "text": "thanks Rajeev. still on the just-put-it-out rhythm you told me about.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121823209129660713&text=thanks%20Rajeev.%20still%20on%20the%20just-put-it-out%20rhythm%20you%20told%20me%20about"
-      },
-      {
-       "n": 2,
-       "situation": "01",
-       "style": "13 Hook, body, conclusion",
-       "text": "thanks man. kept the system simple on purpose. if it's hard to keep up, i won't keep it up.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121823209129660713&text=thanks%20man.%20kept%20the%20system%20simple%20on%20purpose.%20if%20it%27s%20hard%20to%20keep%20up%2C%20i%20won%27t%20keep%20it%20up"
-      },
-      {
-       "n": 3,
-       "situation": "15",
-       "style": "5 PPP",
-       "text": "appreciate it. the design is just a map of how i track who replies back. [VB: what you made it in]",
-       "intent_url": null,
-       "placeholder": true
-      },
-      {
-       "n": 4,
-       "situation": "01",
-       "style": "3 Attention + Advantage",
-       "text": "thanks Rajeev. one image, one system. that format is the one i'll keep reusing.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121823209129660713&text=thanks%20Rajeev.%20one%20image%2C%20one%20system.%20that%20format%20is%20the%20one%20i%27ll%20keep%20reusing"
-      },
-      {
-       "n": 5,
-       "situation": "01",
-       "style": "14 Actionable principles",
-       "text": "thank you. step 3 matters most to me. if they don't respond, move on and keep the energy for the ones who do.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121823209129660713&text=thank%20you.%20step%203%20matters%20most%20to%20me.%20if%20they%20don%27t%20respond%2C%20move%20on%20and%20keep%20the%20energy%20for%20the%20ones%20who%20do"
-      }
-     ]
-    }
-   ],
-   "pending_vb_reply": true,
-   "next_draft": {
-    "kind": "public_reply",
-    "text": "thanks Rajeev. still tweaking it as i run it on my own account.",
-    "reply_to_url": "https://x.com/chitguppi/status/2121823209129660713",
-    "reply_to_tweet_id": "2121823209129660713",
-    "drafted_at": "2026-11-15T11:06:40+05:30",
-    "drafted_by": "reply_guy"
-   }
+   "suggestions": []
   },
   {
    "handle": "@chriscompiles",
@@ -6249,6 +6356,72 @@
    ]
   },
   {
+   "handle": "@GoecolJohn",
+   "display_name": "JohnBosco Goecol",
+   "profile_url": "https://x.com/GoecolJohn",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T13:00:00+05:30",
+     "post_url": "https://x.com/GoecolJohn/status/2121575285342519577",
+     "found_under": "Alex Hormozi",
+     "list_file": "2026-11-15-1300.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "05 Overthinking",
+       "style": "can't start / PAS(O)",
+       "text": "curiosity alone turns into more reading. the first small action is what tells you if the idea is any good.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121575285342519577&text=curiosity%20alone%20turns%20into%20more%20reading.%20the%20first%20small%20action%20is%20what%20tells%20you%20if%20the%20idea%20is%20any%20good"
+      },
+      {
+       "n": 2,
+       "situation": "01 Strongly agree",
+       "style": "Common mistakes/problems",
+       "text": "clarity comes after the action, rarely before it. that's the whole idea behind what i'm building.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121575285342519577&text=clarity%20comes%20after%20the%20action%2C%20rarely%20before%20it.%20that%27s%20the%20whole%20idea%20behind%20what%20i%27m%20building"
+      },
+      {
+       "n": 3,
+       "situation": "02 Agree + add what's missing",
+       "style": "BPAS",
+       "text": "the trick is making the first action small enough to do today. one post, one email, one rough version.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121575285342519577&text=the%20trick%20is%20making%20the%20first%20action%20small%20enough%20to%20do%20today.%20one%20post%2C%20one%20email%2C%20one%20rough%20version"
+      },
+      {
+       "n": 4,
+       "situation": "01 Strongly agree",
+       "style": "Problem → context/why → actionable process",
+       "text": "action is also how you find out which curiosity is worth keeping. some ideas die after one try and that's useful too.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121575285342519577&text=action%20is%20also%20how%20you%20find%20out%20which%20curiosity%20is%20worth%20keeping.%20some%20ideas%20die%20after%20one%20try%20and%20that%27s%20useful%20too"
+      },
+      {
+       "n": 5,
+       "situation": "01 Strongly agree",
+       "style": "PP",
+       "text": "a rough first try teaches more than another week of research. do the small thing and look at what happened.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121575285342519577&text=a%20rough%20first%20try%20teaches%20more%20than%20another%20week%20of%20research.%20do%20the%20small%20thing%20and%20look%20at%20what%20happened"
+      }
+     ]
+    }
+   ]
+  },
+  {
    "handle": "@GrantBuilds",
    "display_name": "Grant",
    "profile_url": "https://x.com/GrantBuilds",
@@ -8530,6 +8703,72 @@
     "drafted_at": "2026-11-15T11:06:40+05:30",
     "drafted_by": "reply_guy"
    }
+  },
+  {
+   "handle": "@KaushikSne28169",
+   "display_name": "Sneha Kaushik",
+   "profile_url": "https://x.com/KaushikSne28169",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T13:00:00+05:30",
+     "post_url": "https://x.com/KaushikSne28169/status/2121858166476734660",
+     "found_under": "Alex Hormozi",
+     "list_file": "2026-11-15-1300.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "02 Agree + add what's missing",
+       "style": "PAS(O)",
+       "text": "copying an online playbook for a local centre burns money fast. good call splitting the KPIs by model. demo attendance tells you way more than views.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121858166476734660&text=copying%20an%20online%20playbook%20for%20a%20local%20centre%20burns%20money%20fast.%20good%20call%20splitting%20the%20KPIs%20by%20model.%20demo%20attendance%20tells%20you%20way%20more%20than%20views"
+      },
+      {
+       "n": 2,
+       "situation": "01 Strongly agree",
+       "style": "BPAS",
+       "text": "same subject, different business. the delivery model decides the channel, and the channel decides what you measure. nice breakdown.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121858166476734660&text=same%20subject%2C%20different%20business.%20the%20delivery%20model%20decides%20the%20channel%2C%20and%20the%20channel%20decides%20what%20you%20measure.%20nice%20breakdown"
+      },
+      {
+       "n": 3,
+       "situation": "01 Strongly agree",
+       "style": "Full APAG",
+       "text": "the KPI split is the useful part. seat utilisation for offline, checkout completion for online. which one was harder to get real numbers for?",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121858166476734660&text=the%20KPI%20split%20is%20the%20useful%20part.%20seat%20utilisation%20for%20offline%2C%20checkout%20completion%20for%20online.%20which%20one%20was%20harder%20to%20get%20real%20numbers%20for%3F"
+      },
+      {
+       "n": 4,
+       "situation": "02 Agree + add what's missing",
+       "style": "Common mistakes/problems",
+       "text": "views and likes are easy to report, so they end up in a lot of client reports. the line about judging campaigns on outcomes should be pinned.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121858166476734660&text=views%20and%20likes%20are%20easy%20to%20report%2C%20so%20they%20end%20up%20in%20a%20lot%20of%20client%20reports.%20the%20line%20about%20judging%20campaigns%20on%20outcomes%20should%20be%20pinned"
+      },
+      {
+       "n": 5,
+       "situation": "06 Practical advice",
+       "style": "Problem → context/why → actionable process",
+       "text": "a case study is a smart way to show the thinking. anyone hiring a marketer can see how you'd approach their business before the first call.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121858166476734660&text=a%20case%20study%20is%20a%20smart%20way%20to%20show%20the%20thinking.%20anyone%20hiring%20a%20marketer%20can%20see%20how%20you%27d%20approach%20their%20business%20before%20the%20first%20call"
+      }
+     ]
+    }
+   ]
   },
   {
    "handle": "@kerimg1337",
@@ -12348,6 +12587,55 @@
    }
   },
   {
+   "handle": "@santoshstack",
+   "display_name": "Santosh",
+   "profile_url": "https://x.com/santoshstack",
+   "x_user_id": null,
+   "stage": "awaiting_vb_reply",
+   "first_contact_date": "2026-11-15T13:31:59+05:30",
+   "links": [
+    "https://x.com/santoshstack/status/2121876350076375475"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-15T13:31:59+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/santoshstack/status/2121876350076375475",
+     "note": "VB's vision/research thought tweet"
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-15T13:31:59+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "awaiting"
+   ],
+   "suggestions": [
+    {
+     "source": "comments_watch",
+     "kind": "awaiting_reply",
+     "surfaced_at": "2026-11-15T13:31:59+05:30",
+     "post_url": "https://x.com/santoshstack/status/2121876350076375475",
+     "found_under": null,
+     "list_file": null,
+     "drafts": []
+    }
+   ],
+   "pending_vb_reply": true,
+   "next_draft": {
+    "kind": "public_reply",
+    "text": "the research is the action. most of it is just looking at what already works and asking people about the problem. building comes after.",
+    "reply_to_url": "https://x.com/santoshstack/status/2121876350076375475",
+    "reply_to_tweet_id": "2121876350076375475",
+    "drafted_at": "2026-11-15T13:40:00+05:30",
+    "drafted_by": "reply_guy"
+   }
+  },
+  {
    "handle": "@ScaleWithMike",
    "display_name": "Mike Stoop",
    "profile_url": "https://x.com/ScaleWithMike",
@@ -12974,9 +13262,55 @@
    "updated_at": null,
    "one_way": true,
    "source": [
-    "relationship_pick"
+    "relationship_pick",
+    "growth_list"
    ],
    "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T13:00:00+05:30",
+     "post_url": "https://x.com/stuartunderdog/status/2121044696893989029",
+     "found_under": "Alex Hormozi",
+     "list_file": "2026-11-15-1300.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "01 Strongly agree",
+       "style": "Attention + Gamify",
+       "text": "relationship first is the one that compounds. the people you keep showing up for end up being the ones you do business with.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121044696893989029&text=relationship%20first%20is%20the%20one%20that%20compounds.%20the%20people%20you%20keep%20showing%20up%20for%20end%20up%20being%20the%20ones%20you%20do%20business%20with"
+      },
+      {
+       "n": 2,
+       "situation": "02 Agree + add what's missing",
+       "style": "Why the topic matters",
+       "text": "relationship first gets more true as things get cheaper to make. anyone can build the thing now. people still pick who they know.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121044696893989029&text=relationship%20first%20gets%20more%20true%20as%20things%20get%20cheaper%20to%20make.%20anyone%20can%20build%20the%20thing%20now.%20people%20still%20pick%20who%20they%20know"
+      },
+      {
+       "n": 3,
+       "situation": "01 Strongly agree",
+       "style": "Full APAG",
+       "text": "two rules, 18 years later, still the same two. rules that last that long are worth writing down somewhere you see every day.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121044696893989029&text=two%20rules%2C%2018%20years%20later%2C%20still%20the%20same%20two.%20rules%20that%20last%20that%20long%20are%20worth%20writing%20down%20somewhere%20you%20see%20every%20day"
+      },
+      {
+       "n": 4,
+       "situation": "11 Business strategy",
+       "style": "BPAS",
+       "text": "live like there's enough is underrated for founders. when it feels like there isn't enough you start pricing scared and chasing every deal, and the relationships get less of your attention.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121044696893989029&text=live%20like%20there%27s%20enough%20is%20underrated%20for%20founders.%20when%20it%20feels%20like%20there%20isn%27t%20enough%20you%20start%20pricing%20scared%20and%20chasing%20every%20deal%2C%20and%20the%20relationships%20get%20less%20of%20your%20attention"
+      },
+      {
+       "n": 5,
+       "situation": "01 Strongly agree",
+       "style": "Capture → Hold → Reward",
+       "text": "price doesn't matter when people know you care. that line holds online too. the people who keep replying to each other end up working together.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121044696893989029&text=price%20doesn%27t%20matter%20when%20people%20know%20you%20care.%20that%20line%20holds%20online%20too.%20the%20people%20who%20keep%20replying%20to%20each%20other%20end%20up%20working%20together"
+      }
+     ]
+    },
     {
      "source": "relationship_pick",
      "kind": "new_person",
@@ -14328,6 +14662,72 @@
        "style": "BPAS",
        "text": "customers before followers. followers feel like proof but they aren't. a checkout link that actually gets used is.",
        "intent_url": "https://x.com/intent/post?in_reply_to=2120571444161638718&text=customers%20before%20followers.%20followers%20feel%20like%20proof%20but%20they%20aren%27t.%20a%20checkout%20link%20that%20actually%20gets%20used%20is"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "handle": "@tpbh108_dev",
+   "display_name": "Trilochanprasad B H",
+   "profile_url": "https://x.com/tpbh108_dev",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T13:00:00+05:30",
+     "post_url": "https://x.com/tpbh108_dev/status/2121860777313497448",
+     "found_under": "Tim Denning",
+     "list_file": "2026-11-15-1300.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "02 Agree + add what's missing",
+       "style": "Problem → context/why → actionable process",
+       "text": "trust gets built in small public moments. reply to the same people for a few weeks and they start to know what you're about. there's no shortcut there.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121860777313497448&text=trust%20gets%20built%20in%20small%20public%20moments.%20reply%20to%20the%20same%20people%20for%20a%20few%20weeks%20and%20they%20start%20to%20know%20what%20you%27re%20about.%20there%27s%20no%20shortcut%20there"
+      },
+      {
+       "n": 2,
+       "situation": "01 Strongly agree",
+       "style": "PP",
+       "text": "when anyone can ship an app in a weekend, the thing people check is who made it. trust is the filter now.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121860777313497448&text=when%20anyone%20can%20ship%20an%20app%20in%20a%20weekend%2C%20the%20thing%20people%20check%20is%20who%20made%20it.%20trust%20is%20the%20filter%20now"
+      },
+      {
+       "n": 3,
+       "situation": "01 Strongly agree",
+       "style": "Attention + Gamify",
+       "text": "trust is the one thing AI can't speed up. it still takes showing up for the same people over and over.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121860777313497448&text=trust%20is%20the%20one%20thing%20AI%20can%27t%20speed%20up.%20it%20still%20takes%20showing%20up%20for%20the%20same%20people%20over%20and%20over"
+      },
+      {
+       "n": 4,
+       "situation": "02 Agree + add what's missing",
+       "style": "Why the topic matters",
+       "text": "this is why building in public works for solo founders. people watch you do the work for months, and by the time you launch they already trust you.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121860777313497448&text=this%20is%20why%20building%20in%20public%20works%20for%20solo%20founders.%20people%20watch%20you%20do%20the%20work%20for%20months%2C%20and%20by%20the%20time%20you%20launch%20they%20already%20trust%20you"
+      },
+      {
+       "n": 5,
+       "situation": "01 Strongly agree",
+       "style": "Capture → Hold → Reward",
+       "text": "andrew's line is the one i keep coming back to. trust takes months of showing up, and nobody can generate that for you.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121860777313497448&text=andrew%27s%20line%20is%20the%20one%20i%20keep%20coming%20back%20to.%20trust%20takes%20months%20of%20showing%20up%2C%20and%20nobody%20can%20generate%20that%20for%20you"
       }
      ]
     }
