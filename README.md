@@ -8,6 +8,26 @@ The laptop is the only writer of `sync/events/`. The box is the only writer of `
 
 A full snapshot. ACC imports it with the same path as `npm run sync:people`.
 
+Schema v2 adds `schema_version: 2` and `queues.counts` (`new_today`, `waiting`, `my_comments`, `followup_due`). Each person has `queue` (`new_today`, `waiting`, `my_comments`, `followup_due`, or null) and `queue_reason`. Null stays off the tabs and remains on `/people/all`. Precedence when a feed has no `queue` is my_comments, then followup_due, then waiting, then new_today. New today uses `surfaced_at` on a `new_person` suggestion.
+
+`next_draft` is an object. Each `suggestions[].drafts[]` item is an object too. Any field may be null. A draft has `label`, `variation`, `situation`, `style`, `text`, optional `intent_url`, optional `angle`, optional `placeholder`, and `reply_target`:
+
+```json
+{
+  "tweet_id": "1",
+  "url": "https://x.com/someone/status/1",
+  "author_handle": "someone",
+  "author_name": "Someone",
+  "text": "The post text.",
+  "created_at": "2026-11-15T09:00:00+05:30",
+  "parent_post": {"url": "https://x.com/other/status/2", "author_handle": "other", "text": "The parent."}
+}
+```
+
+`parent_post` may be null. ACC uses `label` as the link text when it is present. Otherwise it builds `V{variation} · {situation} · {style}` and drops a leading number on `style`. The link is `intent_url` when that is https, otherwise `https://x.com/intent/post?in_reply_to={tweet_id}&text=...`. A null `reply_target` shows "Post text not in feed yet" and the post link. Older feeds may still use `post_text`, `post_author_handle`, `post_author_name`, `posted_at`, and `reply_to_url`.
+
+A v1 snapshot still imports. Example:
+
 ```json
 {
   "generated_at": "2026-11-15T11:11:41+05:30",
