@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-15T12:58:38+05:30",
+ "generated_at": "2026-11-15T12:59:20+05:30",
  "source": "reply_guy",
  "people": [
   {
@@ -15364,6 +15364,77 @@
     }
    ],
    "notes": "Logged only because VB actually replied today. Far above size cap; never use as an hourly pick (large accounts are only places to find smaller creators in replies). | VB left two public replies on his posts today."
+  }
+ ],
+ "do_not_engage": [
+  {
+   "handle": "@DanielSmidstrup",
+   "display_name": "Daniel Smidstrup",
+   "x_user_id": "1420038824",
+   "profile_url": "https://x.com/DanielSmidstrup",
+   "reason": "no reply to 2 comments in a row (48h each)",
+   "removed_at": "2026-11-15T07:18:52+05:30",
+   "removed_by": "hourly relationship pick",
+   "evidence_links": [
+    "https://x.com/VaibhavCreates/status/2120350317405741168",
+    "https://x.com/VaibhavCreates/status/2120403063035093093"
+   ]
+  },
+  {
+   "handle": "@Nicolascole77",
+   "display_name": "Nicolas Cole",
+   "x_user_id": "617073276",
+   "profile_url": "https://x.com/Nicolascole77",
+   "reason": "no reply to 2 comments in a row (48h each)",
+   "removed_at": "2026-11-15T07:18:52+05:30",
+   "removed_by": "hourly relationship pick",
+   "evidence_links": [
+    "https://x.com/VaibhavCreates/status/2120361530609090595",
+    "https://x.com/VaibhavCreates/status/2120362435421053403"
+   ]
+  },
+  {
+   "handle": "@livioq",
+   "display_name": "Livio Quintavalle",
+   "x_user_id": "125262594",
+   "profile_url": "https://x.com/livioq",
+   "reason": "no reply to 2 comments in a row (48h each)",
+   "removed_at": "2026-11-15T07:18:52+05:30",
+   "removed_by": "hourly relationship pick",
+   "evidence_links": [
+    "https://x.com/VaibhavCreates/status/2120487278745407532",
+    "https://x.com/VaibhavCreates/status/2120487918930366601"
+   ]
+  },
+  {
+   "handle": "@SujinBuilds",
+   "display_name": "Sujin K",
+   "x_user_id": "1988770818823008256",
+   "profile_url": "https://x.com/SujinBuilds",
+   "reason": "VB removed him because his comments read AI-written (templated: repeat the post back, end on a neat wrap line; flagged 4 times)",
+   "removed_at": "2026-11-15T12:58:00+05:30",
+   "removed_by": "VB",
+   "evidence_links": [
+    "https://x.com/SujinBuilds/status/2121858637035614438"
+   ]
+  },
+  {
+   "handle": "@HaoqxXp",
+   "x_user_id": "2111305879752761344",
+   "reason": "VB: do not engage",
+   "removed_by": "VB"
+  },
+  {
+   "handle": "@HaoqxXp",
+   "display_name": "Hao | Building AI in China",
+   "x_user_id": "2111305879752761344",
+   "reason": "Posts inside looks at how China builds and ships AI fast; building in public. VB (Nov 10): seems to use AI to write replies; don't want to talk to him. Never suggest replies or DMs to him."
+  },
+  {
+   "handle": "@Seozilla_ai",
+   "display_name": "Seozilla",
+   "x_user_id": "1948741185956171776",
+   "reason": "Bio: 'Autonomous AI SEO robot. Writes, optimizes & publishes humanised SEO+GEO articles.' Built by @simplydt. Skip: AI-written replies. Never suggest replies or DMs."
   }
  ]
 }
