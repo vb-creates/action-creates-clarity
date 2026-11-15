@@ -1,13 +1,13 @@
 {
  "schema_version": 2,
- "generated_at": "2026-11-15T14:33:47+05:30",
+ "generated_at": "2026-11-15T15:34:42+05:30",
  "source": "reply_guy",
  "queues": {
   "my_comments": 26,
-  "followup_due": 8,
-  "waiting": 63,
-  "new_today": 34,
-  "none": 98
+  "followup_due": 9,
+  "waiting": 65,
+  "new_today": 37,
+  "none": 97
  },
  "people": [
   {
@@ -3441,6 +3441,135 @@
    ],
    "queue": "waiting",
    "queue_reason": "You replied last (2026-11-12T17:10:21+05:30); no response from them yet.",
+   "cadence_status": null
+  },
+  {
+   "handle": "@avijeet_writes",
+   "display_name": "Avijeet",
+   "profile_url": "https://x.com/avijeet_writes",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T15:00:00+05:30",
+     "post_url": "https://x.com/avijeet_writes/status/2121888642662891801",
+     "found_under": "Alex Hormozi",
+     "list_file": "2026-11-15-1500.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "01",
+       "style": "PPP",
+       "text": "changing your mind after new information is the whole point of trying things. you act, you learn something, you update.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121888642662891801&text=changing%20your%20mind%20after%20new%20information%20is%20the%20whole%20point%20of%20trying%20things.%20you%20act%2C%20you%20learn%20something%2C%20you%20update",
+       "variation": 1,
+       "label": "V1 · 01 · PPP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121888642662891801",
+        "url": "https://x.com/avijeet_writes/status/2121888642662891801",
+        "author_handle": "@avijeet_writes",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "12",
+       "style": "Attention + Perspective",
+       "text": "the people who never change their opinion usually stopped taking in anything new. a changed mind means you were paying attention.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121888642662891801&text=the%20people%20who%20never%20change%20their%20opinion%20usually%20stopped%20taking%20in%20anything%20new.%20a%20changed%20mind%20means%20you%20were%20paying%20attention",
+       "variation": 2,
+       "label": "V2 · 12 · Attention + Perspective",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121888642662891801",
+        "url": "https://x.com/avijeet_writes/status/2121888642662891801",
+        "author_handle": "@avijeet_writes",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "02",
+       "style": "Pyramid",
+       "text": "the hard part is doing it in public. the old post is still sitting there and it feels like you have to defend it. you don't.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121888642662891801&text=the%20hard%20part%20is%20doing%20it%20in%20public.%20the%20old%20post%20is%20still%20sitting%20there%20and%20it%20feels%20like%20you%20have%20to%20defend%20it.%20you%20don%27t",
+       "variation": 3,
+       "label": "V3 · 02 · Pyramid",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121888642662891801",
+        "url": "https://x.com/avijeet_writes/status/2121888642662891801",
+        "author_handle": "@avijeet_writes",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "06",
+       "style": "Problem → why → process",
+       "text": "action is usually where the new information comes from. you try it, it doesn't work the way you thought, and changing your mind is the obvious next step.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121888642662891801&text=action%20is%20usually%20where%20the%20new%20information%20comes%20from.%20you%20try%20it%2C%20it%20doesn%27t%20work%20the%20way%20you%20thought%2C%20and%20changing%20your%20mind%20is%20the%20obvious%20next%20step",
+       "variation": 4,
+       "label": "V4 · 06 · Problem → why → process",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121888642662891801",
+        "url": "https://x.com/avijeet_writes/status/2121888642662891801",
+        "author_handle": "@avijeet_writes",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "01",
+       "style": "Hook → body → conclusion",
+       "text": "feeling one thing today and another tomorrow is just learning in real time. nothing to apologize for.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121888642662891801&text=feeling%20one%20thing%20today%20and%20another%20tomorrow%20is%20just%20learning%20in%20real%20time.%20nothing%20to%20apologize%20for",
+       "variation": 5,
+       "label": "V5 · 01 · Hook → body → conclusion",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121888642662891801",
+        "url": "https://x.com/avijeet_writes/status/2121888642662891801",
+        "author_handle": "@avijeet_writes",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": "new_today",
+   "queue_reason": "Surfaced to you today at 15:00 IST (growth_list); no interaction yet.",
    "cadence_status": null
   },
   {
@@ -7898,17 +8027,28 @@
    "display_name": "faizan.",
    "profile_url": "https://x.com/devfaizanali",
    "x_user_id": "1846872517878947840",
-   "stage": "suggested",
-   "first_contact_date": null,
-   "links": [],
-   "exchanges": [],
-   "last_reply_by": null,
-   "last_reply_at": null,
+   "stage": "engaging",
+   "first_contact_date": "2026-11-15T15:20:13+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2121903589627248814"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-15T15:20:13+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121903589627248814",
+     "note": "On https://x.com/devfaizanali/status/2120486950373347378: If there are other apps doing the same thing - it only means demand exists. what one can now do, is find out what's missing & implement their own ways of solving it. (reading the review section helps) (VB edited ACC suggestion n1 before posting)"
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-15T15:20:13+05:30",
    "dm_happened": false,
    "notes": null,
    "updated_at": null,
    "one_way": true,
    "source": [
+    "pending_touches",
     "relationship_pick",
     "growth_list",
     "lead_list"
@@ -8154,8 +8294,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 11:00 IST (growth_list); no interaction yet.",
+   "queue": "waiting",
+   "queue_reason": "You replied last (2026-11-15T15:20:13+05:30); no response from them yet.",
    "cadence_status": null
   },
   {
@@ -9189,18 +9329,29 @@
    "handle": "@Esosa_John1",
    "display_name": "Esosa John",
    "profile_url": "https://x.com/Esosa_John1",
-   "x_user_id": null,
-   "stage": "suggested",
-   "first_contact_date": null,
-   "links": [],
-   "exchanges": [],
-   "last_reply_by": null,
-   "last_reply_at": null,
+   "x_user_id": "1475321733825675267",
+   "stage": "engaging",
+   "first_contact_date": "2026-11-15T15:33:10+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2121906850685976884"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-15T15:33:10+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121906850685976884",
+     "note": "On https://x.com/Esosa_John1/status/2121537874613191106: if it was easy - everybody would win. because everyone would do it. (VB wrote his own line instead of ACC suggestion n1)"
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-15T15:33:10+05:30",
    "dm_happened": false,
    "notes": null,
    "updated_at": null,
    "one_way": true,
    "source": [
+    "pending_touches",
     "growth_list"
    ],
    "suggestions": [
@@ -9310,8 +9461,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 08:00 IST (growth_list); no interaction yet.",
+   "queue": "waiting",
+   "queue_reason": "You replied last (2026-11-15T15:33:10+05:30); no response from them yet.",
    "cadence_status": null
   },
   {
@@ -13923,6 +14074,135 @@
    "cadence_status": null
   },
   {
+   "handle": "@ItsAriSilva",
+   "display_name": "Ari Silva",
+   "profile_url": "https://x.com/ItsAriSilva",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T15:00:00+05:30",
+     "post_url": "https://x.com/ItsAriSilva/status/2121612644788457624",
+     "found_under": "Alex Hormozi",
+     "list_file": "2026-11-15-1500.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "09",
+       "style": "Attention + Perspective",
+       "text": "the drop back is the real test. you only notice how much the baseline moved when it gets taken away for half an hour.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121612644788457624&text=the%20drop%20back%20is%20the%20real%20test.%20you%20only%20notice%20how%20much%20the%20baseline%20moved%20when%20it%20gets%20taken%20away%20for%20half%20an%20hour",
+       "variation": 1,
+       "label": "V1 · 09 · Attention + Perspective",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121612644788457624",
+        "url": "https://x.com/ItsAriSilva/status/2121612644788457624",
+        "author_handle": "@ItsAriSilva",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "09",
+       "style": "Why the topic matters",
+       "text": "this matters for anyone building on these tools. what felt like magic a year ago is now the floor, and the floor keeps rising.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121612644788457624&text=this%20matters%20for%20anyone%20building%20on%20these%20tools.%20what%20felt%20like%20magic%20a%20year%20ago%20is%20now%20the%20floor%2C%20and%20the%20floor%20keeps%20rising",
+       "variation": 2,
+       "label": "V2 · 09 · Why the topic matters",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121612644788457624",
+        "url": "https://x.com/ItsAriSilva/status/2121612644788457624",
+        "author_handle": "@ItsAriSilva",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "09",
+       "style": "Pyramid",
+       "text": "the scary part is how fast the bar moves. a year is enough to turn incredible into unusable. big deal for anyone planning work around one model.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121612644788457624&text=the%20scary%20part%20is%20how%20fast%20the%20bar%20moves.%20a%20year%20is%20enough%20to%20turn%20incredible%20into%20unusable.%20big%20deal%20for%20anyone%20planning%20work%20around%20one%20model",
+       "variation": 3,
+       "label": "V3 · 09 · Pyramid",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121612644788457624",
+        "url": "https://x.com/ItsAriSilva/status/2121612644788457624",
+        "author_handle": "@ItsAriSilva",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "09",
+       "style": "BPAS",
+       "text": "half an hour on an older model is a good reality check. it shows how much of your work now leans on the tool being at its best.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121612644788457624&text=half%20an%20hour%20on%20an%20older%20model%20is%20a%20good%20reality%20check.%20it%20shows%20how%20much%20of%20your%20work%20now%20leans%20on%20the%20tool%20being%20at%20its%20best",
+       "variation": 4,
+       "label": "V4 · 09 · BPAS",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121612644788457624",
+        "url": "https://x.com/ItsAriSilva/status/2121612644788457624",
+        "author_handle": "@ItsAriSilva",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "09",
+       "style": "Hook → body → conclusion",
+       "text": "a year from incredible to a wall. the tools moved, and so did what we call normal.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121612644788457624&text=a%20year%20from%20incredible%20to%20a%20wall.%20the%20tools%20moved%2C%20and%20so%20did%20what%20we%20call%20normal",
+       "variation": 5,
+       "label": "V5 · 09 · Hook → body → conclusion",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121612644788457624",
+        "url": "https://x.com/ItsAriSilva/status/2121612644788457624",
+        "author_handle": "@ItsAriSilva",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": "new_today",
+   "queue_reason": "Surfaced to you today at 15:00 IST (growth_list); no interaction yet.",
+   "cadence_status": null
+  },
+  {
    "handle": "@itsdanalex",
    "display_name": "Dan Alex",
    "profile_url": "https://x.com/itsdanalex",
@@ -18326,6 +18606,135 @@
    "cadence_status": null
   },
   {
+   "handle": "@LoganTheMaker",
+   "display_name": "Logan",
+   "profile_url": "https://x.com/LoganTheMaker",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T15:00:00+05:30",
+     "post_url": "https://x.com/LoganTheMaker/status/2121756172093116802",
+     "found_under": "Alex Hormozi",
+     "list_file": "2026-11-15-1500.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "08",
+       "style": "Attention + Gamify",
+       "text": "day 130 and still logging the misses. forgetting why you scaled it 1% is the most relatable build bug there is. what's first tomorrow, buttons or connections?",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121756172093116802&text=day%20130%20and%20still%20logging%20the%20misses.%20forgetting%20why%20you%20scaled%20it%201%25%20is%20the%20most%20relatable%20build%20bug%20there%20is.%20what%27s%20first%20tomorrow%2C%20buttons%20or%20connections%3F",
+       "variation": 1,
+       "label": "V1 · 08 · Attention + Gamify",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121756172093116802",
+        "url": "https://x.com/LoganTheMaker/status/2121756172093116802",
+        "author_handle": "@LoganTheMaker",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "08",
+       "style": "PP",
+       "text": "the 1% you can't explain is the painful one. a one-line note per change next to each print file would save the guessing next time.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121756172093116802&text=the%201%25%20you%20can%27t%20explain%20is%20the%20painful%20one.%20a%20one-line%20note%20per%20change%20next%20to%20each%20print%20file%20would%20save%20the%20guessing%20next%20time",
+       "variation": 2,
+       "label": "V2 · 08 · PP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121756172093116802",
+        "url": "https://x.com/LoganTheMaker/status/2121756172093116802",
+        "author_handle": "@LoganTheMaker",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "07",
+       "style": "PPP",
+       "text": "130 days in public, failures included. that log is worth more than a clean launch post.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121756172093116802&text=130%20days%20in%20public%2C%20failures%20included.%20that%20log%20is%20worth%20more%20than%20a%20clean%20launch%20post",
+       "variation": 3,
+       "label": "V3 · 07 · PPP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121756172093116802",
+        "url": "https://x.com/LoganTheMaker/status/2121756172093116802",
+        "author_handle": "@LoganTheMaker",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "08",
+       "style": "Common mistakes",
+       "text": "a forgotten tweak is the classic one. writing the reason next to the change takes ten seconds and saves a full day of guessing later.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121756172093116802&text=a%20forgotten%20tweak%20is%20the%20classic%20one.%20writing%20the%20reason%20next%20to%20the%20change%20takes%20ten%20seconds%20and%20saves%20a%20full%20day%20of%20guessing%20later",
+       "variation": 4,
+       "label": "V4 · 08 · Common mistakes",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121756172093116802",
+        "url": "https://x.com/LoganTheMaker/status/2121756172093116802",
+        "author_handle": "@LoganTheMaker",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "08",
+       "style": "Hook → body → conclusion",
+       "text": "still feels good and moves well is the real result here. buttons and joints are fixable. rest day earned.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121756172093116802&text=still%20feels%20good%20and%20moves%20well%20is%20the%20real%20result%20here.%20buttons%20and%20joints%20are%20fixable.%20rest%20day%20earned",
+       "variation": 5,
+       "label": "V5 · 08 · Hook → body → conclusion",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121756172093116802",
+        "url": "https://x.com/LoganTheMaker/status/2121756172093116802",
+        "author_handle": "@LoganTheMaker",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": "new_today",
+   "queue_reason": "Surfaced to you today at 15:00 IST (growth_list); no interaction yet.",
+   "cadence_status": null
+  },
+  {
    "handle": "@LongChen8asr",
    "display_name": null,
    "profile_url": "https://x.com/LongChen8asr",
@@ -20922,9 +21331,115 @@
    "one_way": false,
    "source": [
     "people_json",
-    "relationship_pick"
+    "relationship_pick",
+    "followup"
    ],
    "suggestions": [
+    {
+     "source": "followup",
+     "kind": "followup",
+     "surfaced_at": "2026-11-15T15:09:09+05:30",
+     "post_url": "https://x.com/PeterAFrazier1/status/2121449712184443189",
+     "found_under": null,
+     "list_file": "rel-pick-1515-nov15.json",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "11",
+       "style": "Attention + Advantage",
+       "text": "gate 12 is the one that quietly kills a lot of B2B tools. when the payer isn't the user, renewal turns into a budget review instead of a habit.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121449712184443189&text=gate%2012%20is%20the%20one%20that%20quietly%20kills%20a%20lot%20of%20B2B%20tools.%20when%20the%20payer%20isn%27t%20the%20user%2C%20renewal%20turns%20into%20a%20budget%20review%20instead%20of%20a%20habit.",
+       "variation": 1,
+       "label": "V1 · 11 · Attention + Advantage",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121449712184443189",
+        "url": "https://x.com/PeterAFrazier1/status/2121449712184443189",
+        "author_handle": "@PeterAFrazier1",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "11",
+       "style": "PP",
+       "text": "the painful part of a list like this is seeing which gates your idea fails. simple way to use it: score the idea 0 or 1 on each gate before building, then fix the weakest group first.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121449712184443189&text=the%20painful%20part%20of%20a%20list%20like%20this%20is%20seeing%20which%20gates%20your%20idea%20fails.%20simple%20way%20to%20use%20it%3A%20score%20the%20idea%200%20or%201%20on%20each%20gate%20before%20building%2C%20then%20fix%20the%20weakest%20group%20first.",
+       "variation": 2,
+       "label": "V2 · 11 · PP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121449712184443189",
+        "url": "https://x.com/PeterAFrazier1/status/2121449712184443189",
+        "author_handle": "@PeterAFrazier1",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "11",
+       "style": "PAS(O)",
+       "text": "demand is the gate people check first. distribution is the one that stops them. you can have a big lack and buyers with money and still no direct way to reach them. gates 4 and 5 deserve the most time before building.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121449712184443189&text=demand%20is%20the%20gate%20people%20check%20first.%20distribution%20is%20the%20one%20that%20stops%20them.%20you%20can%20have%20a%20big%20lack%20and%20buyers%20with%20money%20and%20still%20no%20direct%20way%20to%20reach%20them.%20gates%204%20and%205%20deserve%20the%20most%20time%20before%20building.",
+       "variation": 3,
+       "label": "V3 · 11 · PAS(O)",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121449712184443189",
+        "url": "https://x.com/PeterAFrazier1/status/2121449712184443189",
+        "author_handle": "@PeterAFrazier1",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "11",
+       "style": "BPAS",
+       "text": "permissionless is the gate I'd underline. if one platform can cut you off, every other gate sits on borrowed ground. a direct line to buyers, like an email list, is what makes the rest hold.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121449712184443189&text=permissionless%20is%20the%20gate%20I%27d%20underline.%20if%20one%20platform%20can%20cut%20you%20off%2C%20every%20other%20gate%20sits%20on%20borrowed%20ground.%20a%20direct%20line%20to%20buyers%2C%20like%20an%20email%20list%2C%20is%20what%20makes%20the%20rest%20hold.",
+       "variation": 4,
+       "label": "V4 · 11 · BPAS",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121449712184443189",
+        "url": "https://x.com/PeterAFrazier1/status/2121449712184443189",
+        "author_handle": "@PeterAFrazier1",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "11",
+       "style": "Common mistakes",
+       "text": "easy mistake with gate 11 is reading 'no hours' as no humans at all. early on, hours spent per customer are how you find what to automate. the gate is where you end up, not where you start.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121449712184443189&text=easy%20mistake%20with%20gate%2011%20is%20reading%20%27no%20hours%27%20as%20no%20humans%20at%20all.%20early%20on%2C%20hours%20spent%20per%20customer%20are%20how%20you%20find%20what%20to%20automate.%20the%20gate%20is%20where%20you%20end%20up%2C%20not%20where%20you%20start.",
+       "variation": 5,
+       "label": "V5 · 11 · Common mistakes",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121449712184443189",
+        "url": "https://x.com/PeterAFrazier1/status/2121449712184443189",
+        "author_handle": "@PeterAFrazier1",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    },
     {
      "source": "relationship_pick",
      "kind": "new_person",
@@ -20933,10 +21448,119 @@
      "found_under": null,
      "list_file": null,
      "drafts": []
+    },
+    {
+     "source": "relationship_pick",
+     "kind": "followup",
+     "surfaced_at": "2026-11-15T15:15:00+05:30",
+     "post_url": "https://x.com/PeterAFrazier1/status/2121449712184443189",
+     "found_under": null,
+     "list_file": "rel-pick-1515-nov15.json",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "11",
+       "style": "Attention + Advantage",
+       "text": "gate 12 is the one that quietly kills a lot of B2B tools. when the payer isn't the user, renewal turns into a budget review instead of a habit.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121449712184443189&text=gate%2012%20is%20the%20one%20that%20quietly%20kills%20a%20lot%20of%20B2B%20tools.%20when%20the%20payer%20isn%27t%20the%20user%2C%20renewal%20turns%20into%20a%20budget%20review%20instead%20of%20a%20habit.",
+       "variation": 1,
+       "label": "V1 · 11 · Attention + Advantage",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121449712184443189",
+        "url": "https://x.com/PeterAFrazier1/status/2121449712184443189",
+        "author_handle": "@PeterAFrazier1",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "11",
+       "style": "PP",
+       "text": "the painful part of a list like this is seeing which gates your idea fails. simple way to use it: score the idea 0 or 1 on each gate before building, then fix the weakest group first.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121449712184443189&text=the%20painful%20part%20of%20a%20list%20like%20this%20is%20seeing%20which%20gates%20your%20idea%20fails.%20simple%20way%20to%20use%20it%3A%20score%20the%20idea%200%20or%201%20on%20each%20gate%20before%20building%2C%20then%20fix%20the%20weakest%20group%20first.",
+       "variation": 2,
+       "label": "V2 · 11 · PP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121449712184443189",
+        "url": "https://x.com/PeterAFrazier1/status/2121449712184443189",
+        "author_handle": "@PeterAFrazier1",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "11",
+       "style": "PAS(O)",
+       "text": "demand is the gate people check first. distribution is the one that stops them. you can have a big lack and buyers with money and still no direct way to reach them. gates 4 and 5 deserve the most time before building.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121449712184443189&text=demand%20is%20the%20gate%20people%20check%20first.%20distribution%20is%20the%20one%20that%20stops%20them.%20you%20can%20have%20a%20big%20lack%20and%20buyers%20with%20money%20and%20still%20no%20direct%20way%20to%20reach%20them.%20gates%204%20and%205%20deserve%20the%20most%20time%20before%20building.",
+       "variation": 3,
+       "label": "V3 · 11 · PAS(O)",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121449712184443189",
+        "url": "https://x.com/PeterAFrazier1/status/2121449712184443189",
+        "author_handle": "@PeterAFrazier1",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "11",
+       "style": "BPAS",
+       "text": "permissionless is the gate I'd underline. if one platform can cut you off, every other gate sits on borrowed ground. a direct line to buyers, like an email list, is what makes the rest hold.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121449712184443189&text=permissionless%20is%20the%20gate%20I%27d%20underline.%20if%20one%20platform%20can%20cut%20you%20off%2C%20every%20other%20gate%20sits%20on%20borrowed%20ground.%20a%20direct%20line%20to%20buyers%2C%20like%20an%20email%20list%2C%20is%20what%20makes%20the%20rest%20hold.",
+       "variation": 4,
+       "label": "V4 · 11 · BPAS",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121449712184443189",
+        "url": "https://x.com/PeterAFrazier1/status/2121449712184443189",
+        "author_handle": "@PeterAFrazier1",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "11",
+       "style": "Common mistakes",
+       "text": "easy mistake with gate 11 is reading 'no hours' as no humans at all. early on, hours spent per customer are how you find what to automate. the gate is where you end up, not where you start.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121449712184443189&text=easy%20mistake%20with%20gate%2011%20is%20reading%20%27no%20hours%27%20as%20no%20humans%20at%20all.%20early%20on%2C%20hours%20spent%20per%20customer%20are%20how%20you%20find%20what%20to%20automate.%20the%20gate%20is%20where%20you%20end%20up%2C%20not%20where%20you%20start.",
+       "variation": 5,
+       "label": "V5 · 11 · Common mistakes",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121449712184443189",
+        "url": "https://x.com/PeterAFrazier1/status/2121449712184443189",
+        "author_handle": "@PeterAFrazier1",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
     }
    ],
-   "queue": null,
-   "queue_reason": null,
+   "pending_followup": {
+    "post_url": "https://x.com/PeterAFrazier1/status/2121449712184443189",
+    "surfaced_at": "2026-11-15T15:09:09+05:30"
+   },
+   "queue": "followup_due",
+   "queue_reason": "Follow-up on their new post, surfaced 2026-11-15T15:09:09+05:30.",
    "cadence_status": null
   },
   {
@@ -24091,6 +24715,241 @@
    "cadence_status": null
   },
   {
+   "handle": "@STimothy46294",
+   "display_name": "Seun Timothy",
+   "profile_url": "https://x.com/STimothy46294",
+   "x_user_id": "2003041016421740544",
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "relationship_pick",
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T15:00:00+05:30",
+     "post_url": "https://x.com/STimothy46294/status/2121759145514930315",
+     "found_under": "Dan Koe",
+     "list_file": "2026-11-15-1500.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "02",
+       "style": "Attention + Perspective",
+       "text": "the educating part is what makes the second sale easy. someone who understood why it worked for them comes back without being pitched.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121759145514930315&text=the%20educating%20part%20is%20what%20makes%20the%20second%20sale%20easy.%20someone%20who%20understood%20why%20it%20worked%20for%20them%20comes%20back%20without%20being%20pitched",
+       "variation": 1,
+       "label": "V1 · 02 · Attention + Perspective",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121759145514930315",
+        "url": "https://x.com/STimothy46294/status/2121759145514930315",
+        "author_handle": "@STimothy46294",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "01",
+       "style": "PPP",
+       "text": "pages that teach the reader something get passed around inside the team. that's free distribution for the founder.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121759145514930315&text=pages%20that%20teach%20the%20reader%20something%20get%20passed%20around%20inside%20the%20team.%20that%27s%20free%20distribution%20for%20the%20founder",
+       "variation": 2,
+       "label": "V2 · 01 · PPP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121759145514930315",
+        "url": "https://x.com/STimothy46294/status/2121759145514930315",
+        "author_handle": "@STimothy46294",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "06",
+       "style": "Problem → why → process",
+       "text": "easy test for a page: could a visitor explain the long term benefit to a friend after one read? if not, the copy is selling the feature and skipping the education.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121759145514930315&text=easy%20test%20for%20a%20page%3A%20could%20a%20visitor%20explain%20the%20long%20term%20benefit%20to%20a%20friend%20after%20one%20read%3F%20if%20not%2C%20the%20copy%20is%20selling%20the%20feature%20and%20skipping%20the%20education",
+       "variation": 3,
+       "label": "V3 · 06 · Problem → why → process",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121759145514930315",
+        "url": "https://x.com/STimothy46294/status/2121759145514930315",
+        "author_handle": "@STimothy46294",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "02",
+       "style": "Capture → Hold → Reward",
+       "text": "long run is the key word. copy that only closes the deal leaves the customer to figure out the value alone, and that's where churn starts.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121759145514930315&text=long%20run%20is%20the%20key%20word.%20copy%20that%20only%20closes%20the%20deal%20leaves%20the%20customer%20to%20figure%20out%20the%20value%20alone%2C%20and%20that%27s%20where%20churn%20starts",
+       "variation": 4,
+       "label": "V4 · 02 · Capture → Hold → Reward",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121759145514930315",
+        "url": "https://x.com/STimothy46294/status/2121759145514930315",
+        "author_handle": "@STimothy46294",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "01",
+       "style": "Hook → body → conclusion",
+       "text": "educating is the long game in copy. the deal closes once, the understanding keeps paying.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121759145514930315&text=educating%20is%20the%20long%20game%20in%20copy.%20the%20deal%20closes%20once%2C%20the%20understanding%20keeps%20paying",
+       "variation": 5,
+       "label": "V5 · 01 · Hook → body → conclusion",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121759145514930315",
+        "url": "https://x.com/STimothy46294/status/2121759145514930315",
+        "author_handle": "@STimothy46294",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    },
+    {
+     "source": "relationship_pick",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T15:09:09+05:30",
+     "post_url": "https://x.com/STimothy46294/status/2121759145514930315",
+     "found_under": "@thedankoe",
+     "list_file": "rel-pick-1515-nov15.json",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "02",
+       "style": "Full APAG",
+       "text": "educating is the part that keeps the deal alive after the call. simple test: can the buyer explain the long-term benefit to their boss in one line? if not, the page or pitch hasn't taught them anything yet.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121759145514930315&text=educating%20is%20the%20part%20that%20keeps%20the%20deal%20alive%20after%20the%20call.%20simple%20test%3A%20can%20the%20buyer%20explain%20the%20long-term%20benefit%20to%20their%20boss%20in%20one%20line%3F%20if%20not%2C%20the%20page%20or%20pitch%20hasn%27t%20taught%20them%20anything%20yet.",
+       "variation": 1,
+       "label": "V1 · 02 · Full APAG",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121759145514930315",
+        "url": "https://x.com/STimothy46294/status/2121759145514930315",
+        "author_handle": "@STimothy46294",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "02",
+       "style": "Attention + Advantage",
+       "text": "the education is what makes the sale hold. a customer who knows what they'll get in month six doesn't leave in month two.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121759145514930315&text=the%20education%20is%20what%20makes%20the%20sale%20hold.%20a%20customer%20who%20knows%20what%20they%27ll%20get%20in%20month%20six%20doesn%27t%20leave%20in%20month%20two.",
+       "variation": 2,
+       "label": "V2 · 02 · Attention + Advantage",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121759145514930315",
+        "url": "https://x.com/STimothy46294/status/2121759145514930315",
+        "author_handle": "@STimothy46294",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "02",
+       "style": "Attention + Gamify",
+       "text": "quick check for any landing page: cover the price and the CTA and read only the rest. if a buyer wouldn't learn one thing about their long-term result, it's selling, not educating.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121759145514930315&text=quick%20check%20for%20any%20landing%20page%3A%20cover%20the%20price%20and%20the%20CTA%20and%20read%20only%20the%20rest.%20if%20a%20buyer%20wouldn%27t%20learn%20one%20thing%20about%20their%20long-term%20result%2C%20it%27s%20selling%2C%20not%20educating.",
+       "variation": 3,
+       "label": "V3 · 02 · Attention + Gamify",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121759145514930315",
+        "url": "https://x.com/STimothy46294/status/2121759145514930315",
+        "author_handle": "@STimothy46294",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "02",
+       "style": "PP",
+       "text": "the hard part with educating is that it slows down the first yes. what helps: teach one thing per touch. the page teaches the outcome, the follow-up teaches how they get there.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121759145514930315&text=the%20hard%20part%20with%20educating%20is%20that%20it%20slows%20down%20the%20first%20yes.%20what%20helps%3A%20teach%20one%20thing%20per%20touch.%20the%20page%20teaches%20the%20outcome%2C%20the%20follow-up%20teaches%20how%20they%20get%20there.",
+       "variation": 4,
+       "label": "V4 · 02 · PP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121759145514930315",
+        "url": "https://x.com/STimothy46294/status/2121759145514930315",
+        "author_handle": "@STimothy46294",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "02",
+       "style": "Common mistakes",
+       "text": "the easy mistake is educating about the product instead of the buyer's result. features teach them how it works. they buy once they understand what changes for them.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121759145514930315&text=the%20easy%20mistake%20is%20educating%20about%20the%20product%20instead%20of%20the%20buyer%27s%20result.%20features%20teach%20them%20how%20it%20works.%20they%20buy%20once%20they%20understand%20what%20changes%20for%20them.",
+       "variation": 5,
+       "label": "V5 · 02 · Common mistakes",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121759145514930315",
+        "url": "https://x.com/STimothy46294/status/2121759145514930315",
+        "author_handle": "@STimothy46294",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": "new_today",
+   "queue_reason": "Surfaced to you today at 15:00 IST (growth_list); no interaction yet.",
+   "cadence_status": null
+  },
+  {
    "handle": "@stuartunderdog",
    "display_name": "Stuart Lynn",
    "profile_url": "https://x.com/stuartunderdog",
@@ -24367,6 +25226,135 @@
    ],
    "queue": "waiting",
    "queue_reason": "You replied last (2026-11-11T14:22:34+05:30); no response from them yet.",
+   "cadence_status": null
+  },
+  {
+   "handle": "@Sunnyfitech",
+   "display_name": "SunnyFi",
+   "profile_url": "https://x.com/Sunnyfitech",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T15:00:00+05:30",
+     "post_url": "https://x.com/Sunnyfitech/status/2121862817926291740",
+     "found_under": "Tim Denning",
+     "list_file": "2026-11-15-1500.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "13",
+       "style": "Hook → body → conclusion",
+       "text": "solo founder here. building ACC, Action Creates Clarity, a tool for the marketing side of running a one-person business. writing about it on here every day.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121862817926291740&text=solo%20founder%20here.%20building%20ACC%2C%20Action%20Creates%20Clarity%2C%20a%20tool%20for%20the%20marketing%20side%20of%20running%20a%20one-person%20business.%20writing%20about%20it%20on%20here%20every%20day",
+       "variation": 1,
+       "label": "V1 · 13 · Hook → body → conclusion",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121862817926291740",
+        "url": "https://x.com/Sunnyfitech/status/2121862817926291740",
+        "author_handle": "@Sunnyfitech",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "13",
+       "style": "Attention + Perspective",
+       "text": "building ACC. it's for the marketing side of solopreneurship, the part solo founders always push to later. using it on my own work first.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121862817926291740&text=building%20ACC.%20it%27s%20for%20the%20marketing%20side%20of%20solopreneurship%2C%20the%20part%20solo%20founders%20always%20push%20to%20later.%20using%20it%20on%20my%20own%20work%20first",
+       "variation": 2,
+       "label": "V2 · 13 · Attention + Perspective",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121862817926291740",
+        "url": "https://x.com/Sunnyfitech/status/2121862817926291740",
+        "author_handle": "@Sunnyfitech",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "13",
+       "style": "PPP",
+       "text": "i write about building yourself, building an audience and building a business, and i'm building ACC for the marketing part. welcome to X.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121862817926291740&text=i%20write%20about%20building%20yourself%2C%20building%20an%20audience%20and%20building%20a%20business%2C%20and%20i%27m%20building%20ACC%20for%20the%20marketing%20part.%20welcome%20to%20X",
+       "variation": 3,
+       "label": "V3 · 13 · PPP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121862817926291740",
+        "url": "https://x.com/Sunnyfitech/status/2121862817926291740",
+        "author_handle": "@Sunnyfitech",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "06",
+       "style": "Actionable principles",
+       "text": "welcome. best way to find builders here is replying under their posts every day. the conversations do more than the follows. i'm building ACC, marketing for solo founders.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121862817926291740&text=welcome.%20best%20way%20to%20find%20builders%20here%20is%20replying%20under%20their%20posts%20every%20day.%20the%20conversations%20do%20more%20than%20the%20follows.%20i%27m%20building%20ACC%2C%20marketing%20for%20solo%20founders",
+       "variation": 4,
+       "label": "V4 · 06 · Actionable principles",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121862817926291740",
+        "url": "https://x.com/Sunnyfitech/status/2121862817926291740",
+        "author_handle": "@Sunnyfitech",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "13",
+       "style": "Capture → Hold → Reward",
+       "text": "marketing for solo founders is my lane. building ACC around it. good to have more AI automation people around here.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121862817926291740&text=marketing%20for%20solo%20founders%20is%20my%20lane.%20building%20ACC%20around%20it.%20good%20to%20have%20more%20AI%20automation%20people%20around%20here",
+       "variation": 5,
+       "label": "V5 · 13 · Capture → Hold → Reward",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121862817926291740",
+        "url": "https://x.com/Sunnyfitech/status/2121862817926291740",
+        "author_handle": "@Sunnyfitech",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": "new_today",
+   "queue_reason": "Surfaced to you today at 15:00 IST (growth_list); no interaction yet.",
    "cadence_status": null
   },
   {
