@@ -167,17 +167,27 @@ export function statusUrl(handle: string, tweetId: string, host: LinkHost = "twi
   return httpsLink(`https://x.com/${name}/status/${tweetId}`, host);
 }
 
-export function prefilledUrl(input: { intentUrl?: string; tweetId?: string; text?: string }, host: LinkHost = "twitter.com"): string {
-  const tweetId = input.tweetId || "";
+export const INTENT_URL_LIMIT = 4000;
+
+export function replyComposerUrl(text: string, tweetId: string, host: LinkHost = "twitter.com"): string {
   if (!/^\d+$/.test(tweetId)) return "";
-  const given = input.intentUrl ? httpsLink(input.intentUrl, host) : "";
-  if (hasReplyTo(given, tweetId)) return given;
-  try {
-    const built = httpsLink(replyIntent(input.text || "", tweetId), host);
-    return hasReplyTo(built, tweetId) ? built : "";
-  } catch {
-    return "";
+  const base = host === "x.com" ? "https://x.com/intent/post" : "https://twitter.com/intent/tweet";
+  const url = `${base}?in_reply_to=${tweetId}&text=${encodeURIComponent(text).replace(/\+/g, "%2B")}`;
+  return composerMatches(url, tweetId, text) ? url : "";
+}
+
+export function prefilledUrl(input: { intentUrl?: string; tweetId?: string; text?: string }, host: LinkHost = "twitter.com"): string {
+  return replyComposerUrl(input.text || "", input.tweetId || "", host);
+}
+
+export function labelTarget(draft: { prefilled: string; href: string; kind: string }): { url: string; mode: "reply" | "post" | "copy" } {
+  if (draft.kind !== "dm" && draft.prefilled && draft.prefilled.length <= INTENT_URL_LIMIT && safeGoUrl(draft.prefilled)) {
+    return { url: draft.prefilled, mode: "reply" };
   }
+  if (draft.kind !== "dm" && draft.href && safeGoUrl(draft.href) && !composePath(draft.href)) {
+    return { url: draft.href, mode: "post" };
+  }
+  return { url: "", mode: "copy" };
 }
 
 export function safeGoUrl(raw: string): string {
@@ -189,8 +199,14 @@ export function safeGoUrl(raw: string): string {
   } catch {
     return "";
   }
-  if (url.protocol !== "https:" || url.username || url.password) return "";
-  return url.toString();
+  const name = url.hostname.replace(/^www\./, "");
+  const xHost = name === "x.com" || name === "twitter.com" || name === "mobile.twitter.com";
+  if (url.protocol !== "https:" || url.username || url.password || !xHost) return "";
+  if (composePath(value)) {
+    const id = url.searchParams.get("in_reply_to") || "";
+    if (!/^\d+$/.test(id)) return "";
+  }
+  return value;
 }
 
 export function goHref(url: string): string {
@@ -198,10 +214,20 @@ export function goHref(url: string): string {
   return safe ? `/go?u=${encodeURIComponent(safe)}` : "";
 }
 
-function hasReplyTo(href: string, tweetId: string): boolean {
-  if (!href) return false;
+function composerMatches(url: string, tweetId: string, text: string): boolean {
   try {
-    return new URL(href).searchParams.get("in_reply_to") === tweetId;
+    const parsed = new URL(url);
+    const id = parsed.searchParams.get("in_reply_to") || "";
+    return /^\d+$/.test(id) && id === tweetId && parsed.searchParams.get("text") === text;
+  } catch {
+    return false;
+  }
+}
+
+function composePath(raw: string): boolean {
+  try {
+    const path = new URL(raw).pathname;
+    return path === "/intent/tweet" || path === "/intent/post" || path.includes("/compose");
   } catch {
     return false;
   }

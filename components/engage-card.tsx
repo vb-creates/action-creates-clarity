@@ -3,7 +3,7 @@ import { personCadenceAction } from "@/app/cadence/actions";
 import { DraftLabel } from "@/components/draft-link";
 import { EngageKeys } from "@/components/engage-keys";
 import { leadFor, type EngageCard } from "@/lib/networking";
-import { bareHandle, goHref, httpsLink, istClock, type LinkHost } from "@/lib/queues";
+import { bareHandle, goHref, httpsLink, istClock, labelTarget, type LinkHost } from "@/lib/queues";
 
 export function EngageDeck({
   card,
@@ -83,11 +83,14 @@ export function EngageDeck({
       ) : null}
       {group?.drafts.length ? (
         <ul className="draft-list">
-          {group.drafts.map((draft) => (
-            <li key={draft.id}>
-              <DraftLabel href={goHref(draft.href)} prefilled={goHref(draft.prefilled)} text={draft.text} label={draft.label} />
-            </li>
-          ))}
+          {group.drafts.map((draft) => {
+            const target = labelTarget(draft);
+            return (
+              <li key={draft.id}>
+                <DraftLabel href={goHref(target.url)} text={draft.text} label={draft.label} mode={target.mode} />
+              </li>
+            );
+          })}
         </ul>
       ) : null}
       <p className="hint">J or N next · S skip · D done</p>

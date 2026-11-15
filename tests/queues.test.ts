@@ -7,7 +7,7 @@ import { confirmReplied } from "../lib/cadence-store";
 import { enqueueCadenceTap, stageMark } from "../lib/acc-sync";
 import { syncPeopleJson } from "../lib/import-people";
 import { leadFor, queueDeck } from "../lib/networking";
-import { assignQueue, cardLead, draftLabel, goHref, httpsLink, intentHref, linkHost, prefilledUrl, queueCounts, safeGoUrl, statusUrl, todayFromGenerated } from "../lib/queues";
+import { assignQueue, cardLead, draftLabel, goHref, httpsLink, intentHref, labelTarget, linkHost, prefilledUrl, queueCounts, replyComposerUrl, safeGoUrl, statusUrl, todayFromGenerated } from "../lib/queues";
 import { get } from "../lib/sql";
 import { tempDb } from "./helpers";
 
@@ -64,8 +64,42 @@ test("every generated link is https and has no app scheme", () => {
   assert.equal(goHref("x://intent/post"), "");
   assert.equal(safeGoUrl("javascript:alert(1)"), "");
   assert.match(goHref("https://twitter.com/ada/status/99"), /^\/go\?u=/);
+  assert.equal(safeGoUrl("https://example.com/intent/tweet?in_reply_to=99&text=hi"), "");
+  assert.equal(safeGoUrl("https://twitter.com/intent/tweet?text=hi"), "");
+  assert.equal(safeGoUrl("https://x.com/messages/compose?text=hi"), "");
+  assert.equal(goHref("https://twitter.com/intent/post?text=standalone"), "");
   assert.match(intentHref({ intentUrl: "https://x.com/intent/post?in_reply_to=99&text=Hi" }, "twitter.com"), /^https:\/\/twitter\.com\/intent\/tweet/);
   assert.match(intentHref({ kind: "dm", handle: "ada", xUserId: "42", text: "Hello" }), /^https:\/\/x\.com\/messages\/compose/);
+});
+
+test("a reply composer keeps the exact draft and refuses a bare compose", () => {
+  const samples = [
+    "hi",
+    "line\nbreak",
+    "say \"this\" & that",
+    "tag #build @ada",
+    "plus + one",
+    "emoji 😀",
+    "mix\n\"q\" & #t @a 😀 +",
+  ];
+  for (const text of samples) {
+    const url = replyComposerUrl(text, "2121468251582685218", "twitter.com");
+    const parsed = new URL(url);
+    assert.equal(parsed.hostname, "twitter.com");
+    assert.equal(parsed.pathname, "/intent/tweet");
+    assert.match(parsed.searchParams.get("in_reply_to") || "", /^\d+$/);
+    assert.equal(parsed.searchParams.get("text"), text);
+  }
+  assert.equal(replyComposerUrl("hi", "", "twitter.com"), "");
+  assert.equal(replyComposerUrl("hi", "12abc", "twitter.com"), "");
+  assert.equal(replyComposerUrl("hi", "12.5", "twitter.com"), "");
+  assert.equal(prefilledUrl({ tweetId: "nope", text: "hi" }), "");
+  const long = replyComposerUrl("a".repeat(5000), "99", "twitter.com");
+  assert.ok(long.length > 4000);
+  assert.equal(labelTarget({ prefilled: long, href: "https://twitter.com/ada/status/99", kind: "public_reply" }).mode, "post");
+  assert.equal(labelTarget({ prefilled: long, href: "https://twitter.com/ada/status/99", kind: "public_reply" }).url, "https://twitter.com/ada/status/99");
+  assert.equal(labelTarget({ prefilled: "", href: "https://twitter.com/ada/status/99", kind: "dm" }).mode, "copy");
+  assert.equal(labelTarget({ prefilled: "", href: "", kind: "public_reply" }).mode, "copy");
 });
 
 test("schema v2 queues come from the queue field, and a null reply target does not break the card", () => {
@@ -187,6 +221,10 @@ test("the live schema v2 feed matches the published queue counts", () => {
             assert.match(draft.href, /\/status\/\d+$/);
             assert.match(draft.prefilled, /[?&]in_reply_to=\d+/);
             assert.doesNotMatch(draft.href, /intent\/(?:post|tweet)/);
+            const parsed = new URL(draft.prefilled);
+            assert.match(parsed.searchParams.get("in_reply_to") || "", /^\d+$/);
+            assert.equal(parsed.searchParams.get("text"), draft.text);
+            assert.equal(parsed.searchParams.get("in_reply_to"), draft.tweetId);
           }
           if (draft.href) {
             assert.equal(new URL(draft.href).protocol, "https:");

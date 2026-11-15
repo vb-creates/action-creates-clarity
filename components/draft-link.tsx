@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 
-const TOAST = "Draft copied, paste it under the post";
+const toastFor = {
+  reply: "Draft copied and opened as a reply",
+  post: "Draft copied, paste it under the post",
+  copy: "Draft copied",
+};
 
-export function DraftLabel({ href, prefilled, text, label }: { href: string; prefilled: string; text: string; label: string }) {
+export function DraftLabel({ href, text, label, mode }: { href: string; text: string; label: string; mode: "reply" | "post" | "copy" }) {
   const [toast, setToast] = useState("");
-  const post = href;
-  const filled = prefilled;
 
   async function copy() {
     let copied = false;
@@ -17,18 +19,17 @@ export function DraftLabel({ href, prefilled, text, label }: { href: string; pre
     } catch {
       copied = copyWithCommand(text);
     }
-    setToast(copied ? TOAST : "Could not copy the draft");
+    setToast(copied ? toastFor[mode] : "Could not copy the draft");
     window.setTimeout(() => setToast(""), 2500);
   }
 
   return (
     <>
-      {post ? (
-        <a className="draft-label" href={post} title={text} target="_blank" rel="noopener noreferrer" onClick={() => void copy()}>{label}</a>
+      {href ? (
+        <a className="draft-label" href={href} title={text} target="_blank" rel="noopener noreferrer" onClick={() => void copy()}>{label}</a>
       ) : (
         <button type="button" className="draft-label" onClick={() => void copy()}>{label}</button>
       )}
-      {filled ? <a className="prefilled" href={filled} target="_blank" rel="noopener noreferrer" aria-label="Prefilled reply">prefilled</a> : null}
       {toast ? <span className="toast" role="status">{toast}</span> : null}
     </>
   );
