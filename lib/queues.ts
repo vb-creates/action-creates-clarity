@@ -202,6 +202,11 @@ export function safeGoUrl(raw: string): string {
   const name = url.hostname.replace(/^www\./, "");
   const xHost = name === "x.com" || name === "twitter.com" || name === "mobile.twitter.com";
   if (url.protocol !== "https:" || url.username || url.password || !xHost) return "";
+  if (url.pathname === "/messages/compose") {
+    if ((url.searchParams.get("text") || "").trim()) return "";
+    if (!/^\d+$/.test(url.searchParams.get("recipient_id") || "")) return "";
+    return value;
+  }
   if (composePath(value)) {
     const id = url.searchParams.get("in_reply_to") || "";
     if (!/^\d+$/.test(id)) return "";

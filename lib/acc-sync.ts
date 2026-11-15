@@ -12,7 +12,7 @@ export const OUTBOX_FILE = path.join("data", "sync-outbox.jsonl");
 export const SYNC_REPO = path.join("data", "sync-repo");
 export const LOCAL_FEED = path.join("data", "import", "feed", "reply_guy_contacts.json");
 
-export type SyncAction = "vb_replied" | "they_replied" | "opt_out";
+export type SyncAction = "vb_replied" | "they_replied" | "opt_out" | "vb_dm" | "they_replied_dm";
 
 export type DraftUsed = {
   source: "next_draft" | "suggestion";
@@ -58,14 +58,14 @@ export function buildSyncEvent(input: {
   eventId?: string;
 }): SyncEvent {
   const action = input.action;
-  const side = action === "vb_replied" ? "vb" : action === "they_replied" ? "them" : "";
+  const side = action === "vb_replied" || action === "vb_dm" ? "vb" : action === "they_replied" || action === "they_replied_dm" ? "them" : "";
   const draft = input.draft?.text
     ? {
         source: input.draft.source === "suggestion" ? "suggestion" as const : "next_draft" as const,
         text: input.draft.text,
         n: input.draft.n ?? null,
         reply_to_tweet_id: input.draft.replyToTweetId || "",
-        intent_url: input.draft.intentUrl || "",
+        intent_url: action === "vb_dm" || action === "they_replied_dm" ? "" : input.draft.intentUrl || "",
       }
     : null;
   return {
@@ -282,10 +282,27 @@ export function startAccSync(db: DB, options: { runner?: GitRunner; repoDir?: st
   return job;
 }
 
+export function listLocalEvents(outboxFile = OUTBOX_FILE, repoDir = SYNC_REPO): SyncEvent[] {
+  const events = readJsonl(outboxFile);
+  const dir = path.join(repoDir, "sync", "events");
+  if (!fs.existsSync(dir)) return events;
+  const seen = new Set(events.map((event) => event.event_id));
+  for (const name of fs.readdirSync(dir)) {
+    if (!name.endsWith(".jsonl")) continue;
+    for (const event of readJsonl(path.join(dir, name))) {
+      if (event.event_id && seen.has(event.event_id)) continue;
+      seen.add(event.event_id);
+      events.push(event);
+    }
+  }
+  return events;
+}
+
 export function enqueueCadenceTap(db: DB, input: {
   personId: number;
   action: SyncAction;
   draftId?: number;
+  draftText?: string;
   stageBefore: string;
   stageAfter: string;
   nextDue: string;
@@ -305,9 +322,11 @@ export function enqueueCadenceTap(db: DB, input: {
           text: str(draft.body),
           n: Number(draft.slot || 0) || null,
           replyToTweetId: str(draft.reply_to_tweet_id),
-          intentUrl: str(draft.intent_url),
+          intentUrl: input.action === "vb_dm" || input.action === "they_replied_dm" ? "" : str(draft.intent_url),
         }
-      : null,
+      : input.draftText
+        ? { source: "next_draft", text: input.draftText, n: null, replyToTweetId: "", intentUrl: "" }
+        : null,
     stageBefore: input.stageBefore,
     stageAfter: input.stageAfter,
     nextDue: input.nextDue,

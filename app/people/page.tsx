@@ -1,7 +1,11 @@
 import Link from "next/link";
+import { CadenceDeck } from "@/components/cadence-card";
 import { EngageDeck } from "@/components/engage-card";
 import { Flash } from "@/components/flash";
+import { DM_QUEUES, type DmQueue } from "@/lib/cadence";
+import { cadenceDeck } from "@/lib/dm-cadence";
 import { getDb } from "@/lib/db";
+import { istDate } from "@/lib/ist";
 import { queueDeck } from "@/lib/networking";
 import { linkHost, QUEUE_KEYS, type QueueKey } from "@/lib/queues";
 import { getSetting } from "@/lib/sql";
@@ -15,6 +19,13 @@ const labels: Record<QueueKey, string> = {
   followup_due: "Follow-ups due",
 };
 
+const cadenceLabels: Record<DmQueue, string> = {
+  dm_day1_due: "DM Day 1 due",
+  day4_due: "Day 4 follow-up due",
+  in_conversation: "In conversation",
+  dormant: "Dormant",
+};
+
 export default async function PeoplePage({
   searchParams,
 }: {
@@ -22,15 +33,17 @@ export default async function PeoplePage({
 }) {
   const params = await searchParams;
   const db = getDb();
-  const requested = (QUEUE_KEYS as readonly string[]).includes(params.queue || "") ? params.queue as QueueKey : "";
   const host = linkHost(getSetting(db, "link_host"));
+  const cadenceKey = (DM_QUEUES as readonly string[]).includes(params.queue || "") ? params.queue as DmQueue : "";
+  const requested = (QUEUE_KEYS as readonly string[]).includes(params.queue || "") ? params.queue as QueueKey : "";
   const first = queueDeck(db, requested || "new_today", host);
-  const queue = requested || QUEUE_KEYS.find((item) => first.counts[item] > 0) || "new_today";
-  const deck = queue === (requested || "new_today") ? first : queueDeck(db, queue, host);
-  const total = deck.cards.length;
+  const queue = requested || (cadenceKey ? "" : QUEUE_KEYS.find((item) => first.counts[item] > 0) || "new_today");
+  const deck = queue && queue === (requested || "new_today") ? first : queue ? queueDeck(db, queue, host) : first;
+  const cadence = cadenceDeck(db, cadenceKey || "dm_day1_due", host, istDate());
+  const total = cadenceKey ? cadence.cards.length : deck.cards.length;
   const rawIndex = Number(params.at);
   const index = total ? Math.min(Math.max(Number.isFinite(rawIndex) ? rawIndex : 0, 0), total - 1) : 0;
-  const groups = deck.cards[index]?.groups.length || 0;
+  const groups = cadenceKey ? 0 : deck.cards[index]?.groups.length || 0;
   const rawPost = Number(params.post);
   const postIndex = groups ? Math.min(Math.max(Number.isFinite(rawPost) ? rawPost : 0, 0), groups - 1) : 0;
   return (
@@ -50,7 +63,18 @@ export default async function PeoplePage({
           </Link>
         ))}
       </nav>
-      <EngageDeck card={deck.cards[index] || null} index={index} total={total} postIndex={postIndex} queue={queue} host={host} />
+      <nav className="filters" aria-label="Cadence">
+        {DM_QUEUES.map((item) => (
+          <Link key={item} href={`/people?queue=${item}`} aria-current={item === cadenceKey ? "page" : undefined}>
+            {cadenceLabels[item]} {cadence.counts[item]}
+          </Link>
+        ))}
+      </nav>
+      {cadenceKey ? (
+        <CadenceDeck card={cadence.cards[index] || null} index={index} total={total} queue={cadenceKey} host={host} />
+      ) : (
+        <EngageDeck card={deck.cards[index] || null} index={index} total={total} postIndex={postIndex} queue={queue} host={host} />
+      )}
     </>
   );
 }

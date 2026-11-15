@@ -33,6 +33,7 @@ import { recognizeTweet } from "@/lib/ocr";
 import { DEFAULT_PEOPLE_IMPORT, importPeopleFile, importPeopleJson } from "@/lib/import-people";
 import { istDate } from "@/lib/ist";
 import { enqueueCadenceTap, nextDueOf, pullFeed, pushAccOutbox, stageMark } from "@/lib/acc-sync";
+import { dmTapPlan, type DmQueue } from "@/lib/cadence";
 import { DEFAULT_FEED, syncPeopleFile } from "@/lib/sync-feed";
 import { run } from "@/lib/sql";
 import { errMsg, parseXPostUrl } from "@/lib/text";
@@ -170,6 +171,30 @@ export async function personCadenceAction(formData: FormData) {
           note: "",
         });
       } else replyInCadence(db, personId);
+    }
+    else if (intent === "sent_dm" || intent === "replied_dm") {
+      const queue = String(formData.get("queue") || "dm_day1_due") as DmQueue;
+      const today = istDate();
+      const plan = dmTapPlan(queue, today, intent === "sent_dm" ? "sent" : "replied");
+      if (intent === "sent_dm" && queue === "day4_due") {
+        run(db, "UPDATE cadence SET followup_sent_on = ? WHERE person_id = ?", [today, personId]);
+      } else if (intent === "sent_dm") {
+        run(db, "UPDATE cadence SET dm_sent_on = ? WHERE person_id = ?", [today, personId]);
+      } else {
+        run(db, "UPDATE cadence SET dm_replied_on = ?, status = 'in_conversation', stage = 'conversation', replied = 1 WHERE person_id = ?", [today, personId]);
+      }
+      try {
+        enqueueCadenceTap(db, {
+          personId,
+          action: plan.action,
+          draftText: String(formData.get("draftText") || ""),
+          stageBefore: plan.stageBefore,
+          stageAfter: plan.stageAfter,
+          nextDue: plan.nextDue,
+        });
+      } catch {
+        // The cadence row is already saved. The outbox retry picks up a later tap.
+      }
     }
     else if (intent === "opt_out") optOutPerson(db, personId);
     else if (intent === "newsletter") toggleNewsletter(db, personId, formData.get("on") === "1");

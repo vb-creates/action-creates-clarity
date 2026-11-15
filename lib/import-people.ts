@@ -154,12 +154,40 @@ function restageFromStored(db: DB, personId: number): void {
 
 function placePerson(db: DB, personId: number, row: RawPerson, schemaVersion: number, today: string): void {
   const cadence = get(db, "SELECT day1_due, day1_sent_on, day4_due, day4_sent_on, next_public_on FROM cadence WHERE person_id = ?", [personId]);
+  run(db, "UPDATE cadence SET feed_dm = ? WHERE person_id = ?", [feedDmJson(row as Record<string, unknown>), personId]);
   saveFeedPlacement(db, personId, row as Record<string, unknown>, schemaVersion, today, {
     day1Due: str(cadence?.day1_due),
     day1Sent: str(cadence?.day1_sent_on),
     day4Due: str(cadence?.day4_due),
     day4Sent: str(cadence?.day4_sent_on),
     nextPublicOn: str(cadence?.next_public_on),
+  });
+}
+
+function feedDmJson(person: Record<string, unknown>): string {
+  const cadence = person.cadence && typeof person.cadence === "object" && !Array.isArray(person.cadence) ? person.cadence as Record<string, unknown> : null;
+  const drafts = person.dm_drafts && typeof person.dm_drafts === "object" && !Array.isArray(person.dm_drafts) ? person.dm_drafts as Record<string, unknown> : null;
+  const one = (value: unknown) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const row = value as Record<string, unknown>;
+    const body = text(row.text);
+    return body ? { text: body, label: text(row.label) || "DM" } : null;
+  };
+  return JSON.stringify({
+    stage: text(person.stage),
+    cadence_status: person.cadence_status == null ? null : text(person.cadence_status),
+    do_not_engage: person.do_not_engage === true,
+    dm_happened: person.dm_happened === true,
+    cadence: cadence
+      ? {
+          stage: cadence.stage == null ? null : text(cadence.stage),
+          engaged_back_at: cadence.engaged_back_at == null ? null : text(cadence.engaged_back_at),
+          dm_sent_at: cadence.dm_sent_at == null ? null : text(cadence.dm_sent_at),
+          followup_sent_at: cadence.followup_sent_at == null ? null : text(cadence.followup_sent_at),
+          next_due: cadence.next_due == null ? null : text(cadence.next_due),
+        }
+      : null,
+    dm_drafts: drafts ? { day1: one(drafts.day1), day4: one(drafts.day4) } : null,
   });
 }
 

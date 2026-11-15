@@ -1,4 +1,4 @@
-import { shiftDay } from "./ist";
+import { dayOffset, istDate, shiftDay } from "./ist";
 
 export const CADENCE_STATUSES = ["active", "in_conversation", "invited", "subscribed", "dormant", "opt_out"] as const;
 export type CadenceStatus = (typeof CADENCE_STATUSES)[number];
@@ -273,6 +273,181 @@ export function assetTemplate(label: string, context: PersonContext): string {
 
 export function assetCopy(body: string, writerDraft: string): string {
   return writerDraft.trim() || body;
+}
+
+export const DM_QUEUES = ["dm_day1_due", "day4_due", "in_conversation", "dormant"] as const;
+export type DmQueue = (typeof DM_QUEUES)[number];
+
+const PUBLIC_THEM = new Set(["they_replied", "they_commented_on_vb", "they_replied_to_vb"]);
+
+export type DmExchange = { date: string; side: string; type: string; link: string; note: string };
+export type DmTap = { action: string; at: string; stageBefore?: string };
+export type FeedCadenceFields = {
+  stage?: string | null;
+  engaged_back_at?: string | null;
+  dm_sent_at?: string | null;
+  followup_sent_at?: string | null;
+  next_due?: string | null;
+};
+export type NamedDmDrafts = {
+  day1?: { text?: string | null; label?: string | null } | null;
+  day4?: { text?: string | null; label?: string | null } | null;
+} | null;
+
+export type DmPersonInput = {
+  doNotEngage?: boolean;
+  cadenceStatus?: string | null;
+  feedStage?: string | null;
+  dmHappened?: boolean;
+  exchanges?: DmExchange[];
+  cadence?: FeedCadenceFields | null;
+  taps?: DmTap[];
+};
+
+export type DmPlacement = {
+  queue: DmQueue | null;
+  due: string;
+  dueLabel: string;
+  reason: string;
+  reasonUrl: string;
+  engageBackAt: string;
+  dmSentAt: string;
+  followupSentAt: string;
+};
+
+export type ShownDmDraft = { text: string; label: string; href: "" };
+
+export function exchangeDay(value: string): string {
+  const raw = value.trim();
+  if (!raw) return "";
+  if (/[zZ]$|[+-]\d{2}:\d{2}$/.test(raw)) {
+    const date = new Date(raw);
+    if (!Number.isNaN(date.getTime())) return istDate(date);
+  }
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(raw);
+  return match ? match[1] : "";
+}
+
+export function placeDmCadence(person: DmPersonInput, today: string): DmPlacement {
+  const exchanges = (person.exchanges || [])
+    .map((item) => ({ ...item, day: exchangeDay(item.date) }))
+    .filter((item) => item.day)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.type.localeCompare(b.type));
+  const firstVb = exchanges.find((item) => item.type === "reply_by_vb");
+  const engage = firstVb ? exchanges.find((item) => PUBLIC_THEM.has(item.type) && item.date >= firstVb.date) : undefined;
+  let engageBackAt = engage?.day || "";
+  let dmSentAt = exchanges.find((item) => item.type === "dm_by_vb")?.day || "";
+  let followupSentAt = "";
+  let dmReplied = false;
+  let optedOut = false;
+  const cadence = person.cadence || null;
+  if (cadence) {
+    const back = exchangeDay(cadence.engaged_back_at || "");
+    const sent = exchangeDay(cadence.dm_sent_at || "");
+    const follow = exchangeDay(cadence.followup_sent_at || "");
+    if (cadence.engaged_back_at) engageBackAt = back;
+    if (cadence.dm_sent_at) dmSentAt = sent;
+    if (cadence.followup_sent_at) followupSentAt = follow;
+  }
+  const taps = [...(person.taps || [])].sort((a, b) => a.at.localeCompare(b.at));
+  const localTap = taps.some((tap) => tap.action === "vb_dm" || tap.action === "they_replied_dm" || tap.action === "opt_out");
+  for (const tap of taps) {
+    const day = exchangeDay(tap.at);
+    if (tap.action === "opt_out") optedOut = true;
+    if (tap.action === "they_replied_dm") dmReplied = true;
+    if (tap.action === "vb_dm" && day) {
+      if (tap.stageBefore === "day4_due") followupSentAt = day;
+      else dmSentAt = day;
+    }
+  }
+  const explicit = cadence?.stage && (DM_QUEUES as readonly string[]).includes(cadence.stage) ? cadence.stage as DmQueue : null;
+  const nextDue = cadence?.next_due ? exchangeDay(cadence.next_due) : "";
+  const reasonExchange = [...exchanges].reverse().find((item) => item.side === "them" || item.type === "dm_by_vb" || item.type === "they_replied_dm");
+  let queue: DmQueue | null = null;
+  let due = "";
+  if (person.doNotEngage || optedOut) queue = "dormant";
+  else if (dmReplied) queue = "in_conversation";
+  else if (!localTap && explicit) queue = explicit;
+  else if (person.feedStage === "conversation") queue = "in_conversation";
+  else if (person.cadenceStatus === "dormant" || person.cadenceStatus === "opt_out") queue = "dormant";
+  else if (followupSentAt) {
+    due = nextDue || shiftDay(followupSentAt, 3);
+    if (today >= due) queue = "dormant";
+  } else if (dmSentAt || person.dmHappened) {
+    if (dmSentAt) {
+      due = nextDue || shiftDay(dmSentAt, 3);
+      if (today >= due) queue = "day4_due";
+    }
+  } else if (engageBackAt) {
+    due = nextDue || shiftDay(engageBackAt, 1);
+    if (explicit || today >= due) queue = "dm_day1_due";
+  }
+  if (queue === "dm_day1_due") due = nextDue || (engageBackAt ? shiftDay(engageBackAt, 1) : due);
+  if (queue === "day4_due") due = nextDue || (dmSentAt ? shiftDay(dmSentAt, 3) : due);
+  if (queue === "dormant" && followupSentAt) due = nextDue || shiftDay(followupSentAt, 3);
+  if (queue === "in_conversation") due = "";
+  const reason = reasonExchange ? engagementLine(reasonExchange.type, reasonExchange.note) : stoppedLine(person, optedOut);
+  return {
+    queue,
+    due: queue ? due : "",
+    dueLabel: queue && due ? dueLabel(due, today) : "",
+    reason,
+    reasonUrl: reasonExchange?.link || "",
+    engageBackAt,
+    dmSentAt,
+    followupSentAt,
+  };
+}
+
+export function pickDmDraft(input: {
+  queue: DmQueue | null;
+  named?: NamedDmDrafts;
+  found?: Array<{ text: string; label: string }>;
+}): ShownDmDraft | null {
+  const named = input.named || null;
+  const preferred = input.queue === "day4_due" ? named?.day4 : named?.day1;
+  const chosen = draftText(preferred) || (input.found || []).map(draftText).find(Boolean);
+  if (!chosen) return null;
+  return { text: chosen.text, label: chosen.label || "DM", href: "" };
+}
+
+export function dmTapPlan(queue: DmQueue, today: string, which: "sent" | "replied"): { action: "vb_dm" | "they_replied_dm"; stageBefore: string; stageAfter: string; nextDue: string } {
+  if (which === "replied") return { action: "they_replied_dm", stageBefore: queue, stageAfter: "in_conversation", nextDue: "" };
+  if (queue === "day4_due") return { action: "vb_dm", stageBefore: queue, stageAfter: "dormant", nextDue: shiftDay(today, 3) };
+  return { action: "vb_dm", stageBefore: "dm_day1_due", stageAfter: "day4_due", nextDue: shiftDay(today, 3) };
+}
+
+export function dmOpenUrl(handle: string, xUserId: string): string {
+  const id = xUserId.trim();
+  if (/^\d+$/.test(id)) return `https://x.com/messages/compose?recipient_id=${id}`;
+  const name = handle.trim().replace(/^@+/, "");
+  return name ? `https://x.com/${name}` : "";
+}
+
+function draftText(value: { text?: string | null; label?: string | null } | null | undefined): { text: string; label: string } | null {
+  const text = value?.text?.trim() || "";
+  if (!text) return null;
+  return { text, label: value?.label?.trim() || "DM" };
+}
+
+function engagementLine(type: string, note: string): string {
+  const phrase = type === "they_commented_on_vb" ? "They commented" : type === "dm_by_vb" ? "You sent a DM" : type === "they_replied_dm" ? "They replied to your DM" : type === "reply_by_vb" ? "You replied" : "They replied";
+  return note.trim() ? `${phrase}. ${note.trim()}` : phrase;
+}
+
+function stoppedLine(person: DmPersonInput, optedOut: boolean): string {
+  if (person.doNotEngage) return "do_not_engage";
+  if (optedOut || person.cadenceStatus === "opt_out") return "opt_out";
+  if (person.cadenceStatus === "dormant") return "dormant";
+  return "";
+}
+
+function dueLabel(due: string, today: string): string {
+  const diff = dayOffset(due, today);
+  if (diff === 0) return "due today";
+  if (diff === 1) return "overdue 1 day";
+  if (diff > 1) return `overdue ${diff} days`;
+  return "";
 }
 
 function inEngaging(state: CadenceState): boolean {
