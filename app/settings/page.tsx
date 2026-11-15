@@ -117,9 +117,9 @@ export default async function SettingsPage({
       </form>
       <form action={saveLinkHostAction} className="card stack">
         <h2>Where reply links open</h2>
-        <p className="hint">Both stay in the browser. Use twitter.com if Windows opens the X app for x.com links.</p>
-        <label className="pick"><input type="radio" name="host" value="x.com" defaultChecked={linkHost(getSetting(db, "link_host")) === "x.com"} /> x.com</label>
+        <p className="hint">Every X link opens in a new tab on a local page, then continues to the post. twitter.com is the default. The Windows X app usually claims x.com, and twitter.com status links stay in the browser.</p>
         <label className="pick"><input type="radio" name="host" value="twitter.com" defaultChecked={linkHost(getSetting(db, "link_host")) === "twitter.com"} /> twitter.com</label>
+        <label className="pick"><input type="radio" name="host" value="x.com" defaultChecked={linkHost(getSetting(db, "link_host")) === "x.com"} /> x.com</label>
         <button className="btn" type="submit">Save link host</button>
       </form>
       <form action={reopenOnboardingAction}>

@@ -281,7 +281,7 @@ export async function importPeopleAction(formData: FormData) {
 }
 
 export async function saveLinkHostAction(formData: FormData) {
-  const host = String(formData.get("host") || "") === "twitter.com" ? "twitter.com" : "x.com";
+  const host = String(formData.get("host") || "") === "x.com" ? "x.com" : "twitter.com";
   const { setSetting } = await import("@/lib/sql");
   setSetting(getDb(), "link_host", host);
   revalidatePath("/settings");

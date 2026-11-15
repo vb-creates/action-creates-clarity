@@ -6,20 +6,36 @@ import test from "node:test";
 import { confirmReplied } from "../lib/cadence-store";
 import { enqueueCadenceTap, stageMark } from "../lib/acc-sync";
 import { syncPeopleJson } from "../lib/import-people";
-import { queueDeck } from "../lib/networking";
-import { assignQueue, draftLabel, httpsLink, intentHref, queueCounts, todayFromGenerated } from "../lib/queues";
+import { leadFor, queueDeck } from "../lib/networking";
+import { assignQueue, cardLead, draftLabel, goHref, httpsLink, intentHref, linkHost, prefilledUrl, queueCounts, safeGoUrl, statusUrl, todayFromGenerated } from "../lib/queues";
 import { get } from "../lib/sql";
 import { tempDb } from "./helpers";
 
 const now = new Date("2026-11-15T13:40:00+05:30");
 
-test("draft labels use the feed label, or variation, situation, and style without the leading number", () => {
+test("draft labels use the feed label, then the style name, then Draft N", () => {
   assert.equal(draftLabel({ label: "V1 · 01 · Attention + Perspective" }), "V1 · 01 · Attention + Perspective");
-  assert.equal(draftLabel({ n: 1, situation: "01", style: "2 Attention + Perspective" }), "V1 · 01 · Attention + Perspective");
-  assert.equal(draftLabel({ variation: 5, situation: "01", style: "12 Problem → why → process" }), "V5 · 01 · Problem → why → process");
-  assert.equal(draftLabel({ style: "6 PP", angle: "Pyramid" }), "V1 · Pyramid");
+  assert.equal(draftLabel({ style: "6 PAS(O)" }), "PAS(O)");
+  assert.equal(draftLabel({ n: 1, situation: "01", style: "2 Attention + Perspective" }), "Attention + Perspective");
+  assert.equal(draftLabel({ variation: 5, situation: "01", style: "12 Problem → why → process" }), "Problem → why → process");
+  assert.equal(draftLabel({ style: "6 PP", angle: "Pyramid" }), "PP");
+  assert.equal(draftLabel({ angle: "Pyramid" }), "Pyramid");
   assert.equal(draftLabel({ origin: "next_draft" }), "Draft 1");
-  assert.equal(draftLabel({ origin: "suggestion", variation: 1 }), "Draft 1");
+  assert.equal(draftLabel({ origin: "suggestion", variation: 3 }), "Draft 3");
+});
+
+test("card lines come from the feed and do not invent a missing post", () => {
+  const base = { name: "Ada", handle: "ada", reason: "Surfaced today.", source: "growth_list", profileUrl: "https://x.com/ada", yourPost: null, theirPostUrl: "https://x.com/ada/status/99", daysSinceTalk: 5, daysSinceReply: 4, nudge: "" };
+  assert.equal(cardLead({ ...base, queue: "new_today" }).map((part) => part.text).join(""), "Ada (@ada) is new today, found via growth_list. Here's their post");
+  assert.equal(cardLead({ ...base, queue: "new_today" }).at(-1)?.href, "https://x.com/ada/status/99");
+  assert.equal(cardLead({ ...base, queue: "new_today", source: "" }).map((part) => part.text).join(""), "Ada (@ada). Surfaced today.");
+  assert.equal(cardLead({ ...base, queue: "followup_due" }).map((part) => part.text).join(""), "Ada (@ada) is a follow-up, 5 days since you last talked. Here's Ada's new post");
+  assert.equal(cardLead({ ...base, queue: "followup_due", daysSinceTalk: 1 }).map((part) => part.text).join(""), "Ada (@ada) is a follow-up, 1 day since you last talked. Here's Ada's new post");
+  assert.equal(cardLead({ ...base, queue: "waiting", nudge: "2026-11-18" }).map((part) => part.text).join(""), "Ada (@ada), you replied 4 days ago, no answer yet. Next nudge 18 Nov");
+  const quote = cardLead({ ...base, queue: "my_comments", yourPost: { text: "codex made me set up cloudfare as a whole new provider", url: "https://x.com/VaibhavCreates/status/7" } });
+  assert.equal(quote.map((part) => part.text).join(""), "Ada (@ada) commented on your 'codex made me set up cloudfare' tweet");
+  assert.equal(quote.find((part) => part.href?.includes("/status/7"))?.text, "codex made me set up cloudfare");
+  assert.equal(cardLead({ ...base, queue: "my_comments", yourPost: { text: "", url: "https://x.com/VaibhavCreates/status/7" } }).map((part) => part.text).join(""), "Ada (@ada) commented on your post");
 });
 
 test("every generated link is https and has no app scheme", () => {
@@ -38,6 +54,16 @@ test("every generated link is https and has no app scheme", () => {
     assert.doesNotMatch(href, /^(x|twitter):/i);
   }
   assert.equal(httpsLink("x://intent/post"), "");
+  assert.equal(linkHost(""), "twitter.com");
+  assert.equal(linkHost("x.com"), "x.com");
+  assert.match(statusUrl("ada", "99", "twitter.com"), /^https:\/\/twitter\.com\/ada\/status\/99$/);
+  assert.equal(statusUrl("ada", "", "twitter.com"), "");
+  assert.match(prefilledUrl({ tweetId: "99", text: "Hi" }, "twitter.com"), /in_reply_to=99/);
+  assert.equal(prefilledUrl({ tweetId: "", text: "Hi" }), "");
+  assert.equal(prefilledUrl({ intentUrl: "https://x.com/intent/post?text=Hi", tweetId: "" }), "");
+  assert.equal(goHref("x://intent/post"), "");
+  assert.equal(safeGoUrl("javascript:alert(1)"), "");
+  assert.match(goHref("https://twitter.com/ada/status/99"), /^\/go\?u=/);
   assert.match(intentHref({ intentUrl: "https://x.com/intent/post?in_reply_to=99&text=Hi" }, "twitter.com"), /^https:\/\/twitter\.com\/intent\/tweet/);
   assert.match(intentHref({ kind: "dm", handle: "ada", xUserId: "42", text: "Hello" }), /^https:\/\/x\.com\/messages\/compose/);
 });
@@ -101,7 +127,12 @@ test("schema v2 queues come from the queue field, and a null reply target does n
     assert.equal(fresh.cards[0].target?.text, "Shipped the invoicing page.");
     assert.equal(fresh.cards[0].target?.parent?.authorHandle, "greg");
     assert.equal(fresh.cards[0].drafts[0].label, "V1 · 01 · Attention + Perspective");
-    assert.match(fresh.cards[0].drafts[0].href, /^https:\/\/x\.com\/intent\/post/);
+    assert.equal(leadFor(fresh.cards[0], 0).map((part) => part.text).join(""), "Ada (@ada) is new today, found via growth_list. Here's their post");
+    assert.equal(leadFor(comments.cards[0], 0).map((part) => part.text).join(""), "Bea (@bea) commented on your post");
+    assert.match(fresh.cards[0].drafts[0].href, /\/ada\/status\/99$/);
+    assert.match(fresh.cards[0].drafts[0].prefilled, /in_reply_to=99/);
+    assert.equal(comments.cards[0].drafts[0].href, "");
+    assert.equal(comments.cards[0].drafts[0].prefilled, "");
     assert.equal(comments.cards[0].handle, "bea");
     assert.equal(comments.cards[0].target, null);
     assert.equal(comments.cards[0].drafts[0].label, "Next step");
@@ -130,24 +161,33 @@ test("schema v2 queues come from the queue field, and a null reply target does n
 test("the live schema v2 feed matches the published queue counts", () => {
   const db = tempDb();
   try {
+    const today = "2026-11-15";
     const raw = fs.readFileSync("tests/fixtures/reply_guy_v2.json", "utf8");
     const data = JSON.parse(raw) as { people: unknown[]; queues: Record<string, number> };
     const result = syncPeopleJson(db, raw, now);
     assert.equal(result.rejected.length, 0);
-    assert.equal(data.people.length, 224);
-    const deck = queueDeck(db, "new_today");
-    assert.deepEqual(deck.counts, { new_today: 29, waiting: 63, my_comments: 27, followup_due: 7 });
-    assert.equal(deck.counts.new_today + deck.counts.waiting + deck.counts.my_comments + deck.counts.followup_due, 126);
-    const none = 224 - 126;
+    assert.equal(data.people.length, 229);
+    const deck = queueDeck(db, "new_today", "x.com", today);
+    assert.deepEqual(deck.counts, { new_today: 34, waiting: 62, my_comments: 27, followup_due: 8 });
+    assert.equal(deck.counts.new_today + deck.counts.waiting + deck.counts.my_comments + deck.counts.followup_due, 131);
+    const none = 229 - 131;
     assert.equal(none, data.queues.none);
     for (const queue of ["new_today", "waiting", "my_comments", "followup_due"] as const) {
-      const cards = queueDeck(db, queue).cards;
+      const cards = queueDeck(db, queue, "x.com", today).cards;
       assert.equal(cards.length, deck.counts[queue]);
       for (const card of cards) {
         assert.ok(card.name);
         assert.ok(card.handle);
         for (const draft of card.drafts) {
           assert.ok(draft.label);
+          if (!draft.tweetId) {
+            assert.equal(draft.href, "");
+            assert.equal(draft.prefilled, "");
+          } else {
+            assert.match(draft.href, /\/status\/\d+$/);
+            assert.match(draft.prefilled, /[?&]in_reply_to=\d+/);
+            assert.doesNotMatch(draft.href, /intent\/(?:post|tweet)/);
+          }
           if (draft.href) {
             assert.equal(new URL(draft.href).protocol, "https:");
             assert.doesNotMatch(draft.href, /^(x|twitter):/i);
@@ -156,17 +196,37 @@ test("the live schema v2 feed matches the published queue counts", () => {
         if (card.dm) assert.equal(card.target, null);
       }
     }
-    const dm = queueDeck(db, "my_comments").cards.find((card) => card.handle === "anishamwrites");
+    const comments = queueDeck(db, "my_comments", "x.com", today).cards;
+    const dm = comments.find((card) => card.handle === "anishamwrites");
     assert.equal(dm?.dm, true);
     assert.equal(dm?.target, null);
     assert.equal(dm?.drafts[0].label, "Draft 1");
-    const mixed = queueDeck(db, "new_today").cards.find((card) => card.handle === "devfaizanali");
+    const mixed = queueDeck(db, "new_today", "x.com", today).cards.find((card) => card.handle === "devfaizanali");
     assert.ok(mixed && mixed.groups.length > 1);
     for (const group of mixed?.groups || []) {
       const ids = new Set(group.drafts.map((draft) => draft.tweetId).filter(Boolean));
       assert.ok(ids.size <= 1);
       assert.equal(group.target?.authorHandle?.startsWith("@") || false, false);
     }
+    assert.equal(leadFor(mixed!, 0).map((part) => part.text).join("").includes("@@"), false);
+    assert.match(leadFor(mixed!, 0).map((part) => part.text).join(""), /is new today, found via growth_list/);
+    const adhil = comments.find((card) => card.handle === "adhilbuilds");
+    const adhilLead = leadFor(adhil!, 0);
+    assert.equal(adhilLead.map((part) => part.text).join(""), "Adhil (@adhilbuilds) commented on your 'codex made me set up cloudfare' tweet");
+    assert.equal(adhilLead[0].href, "https://x.com/adhilbuilds");
+    assert.match(adhilLead.find((part) => part.text.startsWith("codex"))?.href || "", /VaibhavCreates\/status\//);
+    const follow = queueDeck(db, "followup_due", "x.com", today).cards[0];
+    assert.match(leadFor(follow, 0).map((part) => part.text).join(""), /is a follow-up, \d+ days? since you last talked/);
+    const waiting = queueDeck(db, "waiting", "x.com", today).cards.find((card) => card.handle === "mrresultss");
+    assert.equal(leadFor(waiting!, 0).map((part) => part.text).join(""), "Isaac S. (@mrresultss), you replied 1 day ago, no answer yet");
+    const dragan = comments.find((card) => card.handle === "dramaricic");
+    const draganPost = dragan?.groups.find((group) => group.target?.parent?.text);
+    assert.match(draganPost?.target?.text || "", /That is true and point itself/);
+    assert.match(draganPost?.target?.parent?.text || "", /Funny actually/);
+    assert.equal(draganPost?.target?.parent?.authorHandle, "VaibhavCreates");
+    const mick = comments.find((card) => card.handle === "mickdeboer");
+    assert.match(mick?.groups.find((group) => group.target?.text)?.target?.text || "", /Absolutely love that VB/);
+    assert.match(mick?.groups.find((group) => group.target?.parent?.text)?.target?.parent?.text || "", /I joined a space/);
   } finally {
     db.close();
   }

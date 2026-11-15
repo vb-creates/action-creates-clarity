@@ -254,46 +254,47 @@ kbd {
 .thread .meta { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
 
 .people-list, .stack { display: flex; flex-direction: column; gap: 14px; }
-.engage-split { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; align-items: start; }
-.engage-panel { position: relative; }
-.engage-tools {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 2px 0 12px;
+.engage-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.engage-head h1 { font-size: 40px; }
+.engage-head .lede { margin-top: 4px; font-size: 14px; }
+.chat-card {
+  max-width: 680px;
   background: var(--white);
-  border-bottom: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 12px 16px 10px;
+  box-shadow: var(--shadow);
 }
-.engage-tools h2 { margin: 0; font-size: 28px; }
-.engage-tools .actions { margin-left: auto; }
-.draft-row { display: grid; gap: 6px; padding-top: 12px; }
-.draft-line { display: flex; align-items: center; gap: 8px; }
-.draft-label { color: var(--terra); font-weight: 650; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
-.draft-label svg, .icon-btn svg { width: 14px; height: 14px; }
+.chat-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.chat-tools .actions { margin-left: auto; }
+.chat-tools .btn { padding: 6px 12px; }
+.chat-lead { font-size: 16px; line-height: 1.4; }
+.chat-lead a { color: var(--terra); text-decoration: none; }
+.chat-lead a:hover { text-decoration: underline; }
+.chat-post { margin-top: 10px; padding: 8px 10px; background: var(--chip); border-radius: 12px; }
+.chat-by { color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+.chat-post p + p { margin-top: 4px; }
+.chat-pills { margin-top: 8px; }
+.draft-list { margin: 8px 0 0; padding: 0; list-style: none; }
+.draft-list li { margin: 1px 0; }
+.draft-list li { display: flex; align-items: center; gap: 8px; }
+.draft-label { color: var(--terra); font-weight: 650; text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; }
 .draft-label:hover { text-decoration: underline; }
-.draft-label.muted, .hint.muted { color: var(--muted); }
-.icon-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: transparent;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  color: var(--muted);
-  flex: none;
+.prefilled { color: var(--muted); font-size: 12px; text-decoration: none; }
+.prefilled:hover { text-decoration: underline; }
+.chat-parent { margin-top: 10px; padding: 8px 10px; background: var(--cream); border-radius: 12px; }
+.chat-parent p + p, .chat-post p + p { margin-top: 4px; }
+.toast {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--green);
+  color: #f6f1e8;
+  padding: 10px 14px;
+  border-radius: 999px;
+  z-index: 5;
 }
-.open-post { color: var(--terra); font-size: 14px; }
-.engage-meta { display: block; color: var(--muted); font-size: 14px; }
-.engage-meta a { color: inherit; text-decoration: none; }
-.parent-post { background: var(--chip); border-radius: 12px; padding: 10px 12px; }
-@media (max-width: 900px) { .engage-split { grid-template-columns: 1fr; } }
+.icon-btn svg { width: 14px; height: 14px; }
 .person-card .pill { margin-left: auto; }
 .filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 16px; }
 .filters a { text-decoration: none; padding: 6px 10px; border-radius: 999px; background: transparent; }

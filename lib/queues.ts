@@ -1,6 +1,6 @@
 import type { DB } from "./db";
 import { dmComposeUrl } from "./cadence";
-import { istDate } from "./ist";
+import { dayOffset, istDate } from "./ist";
 import { run } from "./sql";
 import { replyIntent } from "./xguard";
 
@@ -23,7 +23,7 @@ export type ReplyTarget = {
 export type LinkHost = "x.com" | "twitter.com";
 
 export function linkHost(value: string): LinkHost {
-  return value === "twitter.com" ? "twitter.com" : "x.com";
+  return value === "x.com" ? "x.com" : "twitter.com";
 }
 
 export function stripStyleNumber(style: string): string {
@@ -41,14 +41,81 @@ export function draftLabel(draft: {
 }): string {
   const given = text(draft.label);
   if (given) return given;
-  const angle = text(draft.angle) || stripStyleNumber(text(draft.style));
-  const slot = num(draft.variation) || num(draft.n);
-  const situation = text(draft.situation);
-  if (!situation && !angle) return `Draft ${slot || 1}`;
-  const parts = [`V${slot || 1}`];
-  if (situation) parts.push(situation);
-  if (angle) parts.push(angle);
-  return parts.join(" · ");
+  const style = stripStyleNumber(text(draft.style)) || text(draft.angle);
+  if (style) return style;
+  return `Draft ${num(draft.variation) || num(draft.n) || 1}`;
+}
+
+export type LeadPart = { text: string; href?: string };
+
+export function firstWords(value: string, count = 6): string {
+  return value.replace(/\s+/g, " ").trim().split(" ").filter(Boolean).slice(0, count).join(" ");
+}
+
+export function daysSince(value: string, today: string): number | null {
+  const day = /^(\d{4}-\d{2}-\d{2})/.exec(value.trim())?.[1] || "";
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return null;
+  const diff = dayOffset(day, today);
+  return diff < 0 ? null : diff;
+}
+
+export function istDay(value: string): string {
+  const day = /^(\d{4}-\d{2}-\d{2})/.exec(value.trim())?.[1] || "";
+  if (!day) return value.trim();
+  const clock = istClock(`${day}T12:00:00+05:30`);
+  return clock.replace(/,?\s*\d{2}:\d{2}$/, "").trim() || day;
+}
+
+export function cardLead(input: {
+  queue: string;
+  name: string;
+  handle: string;
+  reason: string;
+  source: string;
+  profileUrl: string;
+  yourPost: { text: string; url: string } | null;
+  theirPostUrl: string;
+  daysSinceTalk: number | null;
+  daysSinceReply: number | null;
+  nudge: string;
+}): LeadPart[] {
+  const handle = bareHandle(input.handle);
+  const name = input.name || handle;
+  const who: LeadPart[] = [
+    input.profileUrl ? { text: name, href: input.profileUrl } : { text: name },
+    { text: ` (@${handle})` },
+  ];
+  if (input.queue === "my_comments") {
+    const words = input.yourPost?.text ? firstWords(input.yourPost.text) : "";
+    if (words) {
+      return [...who, { text: " commented on your '" }, input.yourPost?.url ? { text: words, href: input.yourPost.url } : { text: words }, { text: "' tweet" }];
+    }
+    const post = input.yourPost?.url ? { text: "your post", href: input.yourPost.url } : { text: "your post" };
+    return [...who, { text: " commented on " }, post];
+  }
+  if (input.queue === "followup_due") {
+    if (input.daysSinceTalk == null) return covered(input.reason, who);
+    return [...who, { text: ` is a follow-up, ${dayPhrase(input.daysSinceTalk)} since you last talked. Here's ${name}'s ` }, input.theirPostUrl ? { text: "new post", href: input.theirPostUrl } : { text: "new post" }];
+  }
+  if (input.queue === "waiting") {
+    if (input.daysSinceReply == null) return covered(input.reason, who);
+    const parts = [...who, { text: `, you replied ${dayPhrase(input.daysSinceReply)} ago, no answer yet` }];
+    if (input.nudge) parts.push({ text: `. Next nudge ${istDay(input.nudge)}` });
+    return parts;
+  }
+  if (input.queue === "new_today") {
+    if (!input.source) return covered(input.reason, who);
+    return [...who, { text: ` is new today, found via ${input.source}. Here's ` }, input.theirPostUrl ? { text: "their post", href: input.theirPostUrl } : { text: "their post" }];
+  }
+  return covered(input.reason, who);
+}
+
+function dayPhrase(days: number): string {
+  return days === 1 ? "1 day" : `${days} days`;
+}
+
+function covered(reason: string, who: LeadPart[]): LeadPart[] {
+  return reason ? [...who, { text: `. ${reason}` }] : who;
 }
 
 export function bareHandle(value: string): string {
@@ -92,6 +159,52 @@ export function httpsLink(raw: string, host: LinkHost = "x.com"): string {
   if (host === "twitter.com" && url.pathname === "/intent/post") url.pathname = "/intent/tweet";
   if (host === "x.com" && url.pathname === "/intent/tweet") url.pathname = "/intent/post";
   return url.toString();
+}
+
+export function statusUrl(handle: string, tweetId: string, host: LinkHost = "twitter.com"): string {
+  const name = bareHandle(handle);
+  if (!name || !/^\d+$/.test(tweetId)) return "";
+  return httpsLink(`https://x.com/${name}/status/${tweetId}`, host);
+}
+
+export function prefilledUrl(input: { intentUrl?: string; tweetId?: string; text?: string }, host: LinkHost = "twitter.com"): string {
+  const tweetId = input.tweetId || "";
+  if (!/^\d+$/.test(tweetId)) return "";
+  const given = input.intentUrl ? httpsLink(input.intentUrl, host) : "";
+  if (hasReplyTo(given, tweetId)) return given;
+  try {
+    const built = httpsLink(replyIntent(input.text || "", tweetId), host);
+    return hasReplyTo(built, tweetId) ? built : "";
+  } catch {
+    return "";
+  }
+}
+
+export function safeGoUrl(raw: string): string {
+  const value = raw.trim();
+  if (!value || /^(x|twitter):/i.test(value)) return "";
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return "";
+  }
+  if (url.protocol !== "https:" || url.username || url.password) return "";
+  return url.toString();
+}
+
+export function goHref(url: string): string {
+  const safe = safeGoUrl(url);
+  return safe ? `/go?u=${encodeURIComponent(safe)}` : "";
+}
+
+function hasReplyTo(href: string, tweetId: string): boolean {
+  if (!href) return false;
+  try {
+    return new URL(href).searchParams.get("in_reply_to") === tweetId;
+  } catch {
+    return false;
+  }
 }
 
 export function intentHref(input: { intentUrl?: string; tweetId?: string; text?: string; handle?: string; xUserId?: string; kind?: string }, host: LinkHost = "x.com"): string {
@@ -156,7 +269,32 @@ export function queueCounts(people: Array<{ queue: QueueKey | null }>): Record<Q
 
 export function saveFeedPlacement(db: DB, personId: number, person: Record<string, unknown>, schemaVersion: number, today: string, cadence?: { day1Due?: string; day1Sent?: string; day4Due?: string; day4Sent?: string; nextPublicOn?: string }): void {
   const placed = assignQueue(person, schemaVersion, today, cadence);
-  run(db, "UPDATE cadence SET feed_queue = ?, queue_reason = ?, feed_sort = ? WHERE person_id = ?", [placed.queue || "", placed.reason, placed.sort, personId]);
+  run(db, "UPDATE cadence SET feed_queue = ?, queue_reason = ?, feed_sort = ?, feed_source = ?, feed_post_url = ? WHERE person_id = ?", [
+    placed.queue || "",
+    placed.reason,
+    placed.sort,
+    feedSource(person),
+    feedPostUrl(person),
+    personId,
+  ]);
+}
+
+export function feedSource(person: Record<string, unknown>): string {
+  const listed = Array.isArray(person.source) ? person.source.map(text).filter(Boolean) : [];
+  const suggested = suggestionsOf(person).map((item) => text(item.source)).filter(Boolean);
+  const values = [...listed, ...suggested];
+  const reason = text(person.queue_reason);
+  const named = values.find((item) => reason.includes(`(${item})`));
+  if (named) return named;
+  return values.find((item) => NEW_SOURCES.has(item)) || values.find((item) => item !== "people_json" && item !== "awaiting") || "";
+}
+
+export function feedPostUrl(person: Record<string, unknown>): string {
+  const suggested = suggestionsOf(person).map((item) => text(item.post_url)).find(Boolean);
+  if (suggested) return suggested;
+  const next = objectOf(person.next_draft);
+  const target = objectOf(next?.reply_target);
+  return text(target?.url) || text(next?.post_url) || text(next?.reply_to_url);
 }
 
 export function istClock(value: string): string {

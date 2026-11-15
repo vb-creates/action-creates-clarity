@@ -38,7 +38,7 @@ export default async function PeoplePage({
       <header className="engage-head">
         <div>
           <h1>People</h1>
-          <p className="lede">One person at a time. The link opens in the browser. Mark as done when you have replied.</p>
+          <p className="lede">One person at a time. The link opens in the browser. Press I replied after you reply.</p>
         </div>
         <Link className="btn" href="/people/all">All people</Link>
       </header>

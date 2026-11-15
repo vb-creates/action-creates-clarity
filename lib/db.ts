@@ -417,6 +417,8 @@ function migrate(db: DB): void {
   ensureColumn(db, "cadence", "feed_queue", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "cadence", "queue_reason", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "cadence", "feed_sort", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "cadence", "feed_source", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "cadence", "feed_post_url", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "cadence_drafts", "intent_url", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "cadence_drafts", "situation", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "cadence_drafts", "style", "TEXT NOT NULL DEFAULT ''");
