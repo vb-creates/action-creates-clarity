@@ -44,6 +44,12 @@ export const DAY4_TYPES = [
 
 export const DM_WRAPPER = "This is what needs to be done, so I did it for you. Thought it would help.";
 
+export function dmUrl(handle: string, xUserId: string): string {
+  const id = xUserId.trim();
+  if (id) return `https://x.com/messages/compose?recipient_id=${encodeURIComponent(id)}`;
+  return `https://x.com/${handle}`;
+}
+
 export function statusLabel(status: CadenceStatus): string {
   if (status === "in_conversation") return "In Conversation";
   if (status === "opt_out") return "Opt-Out";
@@ -134,6 +140,20 @@ export function markInvited(state: CadenceState): CadenceState {
 export function markSubscribed(state: CadenceState): CadenceState {
   if (state.status !== "invited") return state;
   return { ...state, status: "subscribed" };
+}
+
+export function limitDay1<T extends { kind: string }>(items: T[], showAll = false, limit = 5): { visible: T[]; hiddenDay1: number } {
+  let shown = 0;
+  const visible = items.filter((item) => {
+    if (item.kind !== "day1") return true;
+    if (showAll || shown < limit) {
+      shown += 1;
+      return true;
+    }
+    return false;
+  });
+  const total = items.filter((item) => item.kind === "day1").length;
+  return { visible, hiddenDay1: showAll ? 0 : Math.max(0, total - shown) };
 }
 
 export function nextAction(state: CadenceState, today: string): { kind: NextKind; due: string } | null {

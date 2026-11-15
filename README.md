@@ -87,6 +87,10 @@ Pasting a post link reads the public oEmbed endpoint, then `https://cdn.syndicat
 
 People picked from Find start Active, in public. Two further public touches are dated three days apart. After the third touch with no engagement, the status is Dormant. A saved engagement starts Day 1 the next day and Day 4 four days later. Day 1 and Day 4 drafts are templates filled only from saved context, unless a Content Writer draft is pasted over them. VB copies the text and opens X himself. A reply moves the person to In Conversation. The newsletter invite appears only after "conversation touched a newsletter topic" is on. Themes and the Beehiiv link live in Settings and start empty. Opt-out stops reminders immediately. No reply after both Day 1 and Day 4 are marked sent sets Dormant, and no invite goes out.
 
+## Import people
+
+`npm run import:people` reads `data/import/reply_guy_people.json`. Pass another path after `--` when the file lives somewhere else. Settings has the same import as a button. A second run updates missing ids and new exchanges, and leaves status, notes, and drafts as they are.
+
 ## Test
 
 ```bash

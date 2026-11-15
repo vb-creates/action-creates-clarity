@@ -29,6 +29,7 @@ import {
 } from "@/lib/cadence-store";
 import { getDb } from "@/lib/db";
 import { recognizeTweet } from "@/lib/ocr";
+import { DEFAULT_PEOPLE_IMPORT, importPeopleFile, importPeopleJson } from "@/lib/import-people";
 import { run } from "@/lib/sql";
 import { errMsg, parseXPostUrl } from "@/lib/text";
 
@@ -225,4 +226,19 @@ export async function saveNewsletterAction(formData: FormData) {
   }
   revalidatePath("/settings");
   redirect("/settings?saved=1");
+}
+
+export async function importPeopleAction(formData: FormData) {
+  try {
+    const file = formData.get("file");
+    const db = getDb();
+    if (file instanceof File && file.size) importPeopleJson(db, await file.text());
+    else importPeopleFile(db, DEFAULT_PEOPLE_IMPORT);
+  } catch (error) {
+    bail("/settings", error);
+  }
+  revalidatePath("/settings");
+  revalidatePath("/");
+  revalidatePath("/people");
+  redirect("/settings?saved=people");
 }

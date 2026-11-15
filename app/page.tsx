@@ -7,7 +7,7 @@ import { listChat } from "@/lib/brain";
 import { getDb } from "@/lib/db";
 import { sampleBanner } from "@/lib/feed";
 import { getDirection, needsOnboarding } from "@/lib/onboarding";
-import { CADENCE_STATUSES, statusLabel } from "@/lib/cadence";
+import { CADENCE_STATUSES, limitDay1, statusLabel } from "@/lib/cadence";
 import { listDue } from "@/lib/cadence-store";
 import { istDate } from "@/lib/ist";
 import { dayMark, focusRows, hareKrishna, istLongDate, journeyChips, oneLineRecap } from "@/lib/today";
@@ -17,7 +17,7 @@ export const metadata = { title: "Today" };
 export default async function TodayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; saved?: string; cadence?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; cadence?: string; more?: string }>;
 }) {
   const params = await searchParams;
   const db = getDb();
@@ -29,6 +29,7 @@ export default async function TodayPage({
   const chat = listChat(db);
   const filter = params.cadence || "";
   const due = listDue(db, istDate(), filter);
+  const capped = limitDay1(due, params.more === "1");
   const dueLabel: Record<string, string> = {
     public_touch: "Public touch",
     day1: "Day 1",
@@ -64,9 +65,9 @@ export default async function TodayPage({
             <Link key={status} href={`/?cadence=${status}`} aria-current={filter === status ? "page" : undefined}>{statusLabel(status)}</Link>
           ))}
         </nav>
-        {due.length === 0 ? <p className="empty">Nothing due.</p> : null}
+        {capped.visible.length === 0 ? <p className="empty">Nothing due.</p> : null}
         <ul>
-          {due.map((item) => (
+          {capped.visible.map((item) => (
             <li key={`${item.personId}-${item.kind}`}>
               <Link href={`/people/${item.personId}#cadence`}>
                 <span className={item.due < istDate() ? "tick" : "tick done"} aria-hidden="true" />
@@ -76,6 +77,9 @@ export default async function TodayPage({
             </li>
           ))}
         </ul>
+        {capped.hiddenDay1 > 0 ? (
+          <p><Link href={filter ? `/?cadence=${filter}&more=1` : "/?more=1"}>Show more</Link> · {capped.hiddenDay1} more Day 1</p>
+        ) : null}
       </section>
       <section className="focus">
         <h2>Today's focus</h2>

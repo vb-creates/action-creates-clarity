@@ -233,6 +233,7 @@ function migrate(db: DB): void {
   ensureColumn(db, "people", "warm_reason", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "people", "about", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "people", "latest_post_id", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "people", "x_user_id", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "conversations", "intent_opened_at", "TEXT");
   ensureColumn(db, "conversations", "avatar_url", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "conversations", "posted_at", "TEXT NOT NULL DEFAULT ''");
@@ -334,7 +335,11 @@ function migrate(db: DB): void {
       agree_reply TEXT NOT NULL DEFAULT '',
       nuance_reply TEXT NOT NULL DEFAULT '',
       perspective_reply TEXT NOT NULL DEFAULT '',
-      resource_reply TEXT NOT NULL DEFAULT ''
+      resource_reply TEXT NOT NULL DEFAULT '',
+      last_reply_at TEXT NOT NULL DEFAULT '',
+      original_stage TEXT NOT NULL DEFAULT '',
+      source_links TEXT NOT NULL DEFAULT '',
+      first_contact TEXT NOT NULL DEFAULT ''
     );
 
     CREATE TABLE IF NOT EXISTS cadence_assets (
@@ -354,6 +359,17 @@ function migrate(db: DB): void {
       person_id INTEGER NOT NULL,
       body TEXT NOT NULL,
       created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS cadence_exchanges (
+      id INTEGER PRIMARY KEY,
+      person_id INTEGER NOT NULL,
+      exchange_date TEXT NOT NULL DEFAULT '',
+      side TEXT NOT NULL DEFAULT '',
+      kind TEXT NOT NULL DEFAULT '',
+      link TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      UNIQUE(person_id, link, exchange_date)
     );
 
     CREATE TABLE IF NOT EXISTS screenshot_drafts (
@@ -381,6 +397,10 @@ function migrate(db: DB): void {
       created_at TEXT NOT NULL
     );
   `);
+  ensureColumn(db, "cadence", "last_reply_at", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "cadence", "original_stage", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "cadence", "source_links", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "cadence", "first_contact", "TEXT NOT NULL DEFAULT ''");
 }
 
 function ensureColumn(db: DB, table: string, column: string, definition: string): void {

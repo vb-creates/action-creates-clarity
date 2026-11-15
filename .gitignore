@@ -1,6 +1,9 @@
 node_modules/
 .next/
-data/
+data/*
+!data/import/
+data/import/*
+!data/import/reply_guy_people.json
 .env
 .env.local
 *.log

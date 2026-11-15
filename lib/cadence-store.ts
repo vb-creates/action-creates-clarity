@@ -76,6 +76,7 @@ export type DueItem = {
   status: CadenceStatus;
   kind: NextKind;
   due: string;
+  lastReplyAt: string;
 };
 
 export function importCandidates(db: DB, raw: string, now = new Date()): number {
@@ -219,9 +220,18 @@ export function listDue(db: DB, today: string, status = ""): DueItem[] {
       status: stored.status,
       kind: action.kind,
       due: action.due,
+      lastReplyAt: str(row.last_reply_at),
     });
   }
+  items.sort(byLastReply);
   return items;
+}
+
+function byLastReply(a: { lastReplyAt: string }, b: { lastReplyAt: string }): number {
+  if (!a.lastReplyAt && !b.lastReplyAt) return 0;
+  if (!a.lastReplyAt) return 1;
+  if (!b.lastReplyAt) return -1;
+  return b.lastReplyAt.localeCompare(a.lastReplyAt);
 }
 
 export function engagePerson(
@@ -397,6 +407,16 @@ export function confirmScreenshot(
     ]);
   }
   return personId;
+}
+
+export function ensurePersonDrafts(db: DB, personId: number): void {
+  const state = loadCadence(db, personId);
+  if (!state || state.status !== "active" || state.stage !== "dm") return;
+  seedAssets(db, personId, { what: state.what, interests: state.interests, goals: state.goals, notes: state.notes });
+}
+
+export function personXUserId(db: DB, personId: number): string {
+  return str(get(db, "SELECT x_user_id FROM people WHERE id = ?", [personId])?.x_user_id);
 }
 
 function seedAssets(db: DB, personId: number, context: PersonContext): void {

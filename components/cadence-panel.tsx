@@ -1,8 +1,8 @@
 import { personCadenceAction } from "@/app/cadence/actions";
 import { AngleFields } from "@/components/angle-fields";
 import { CopyButton } from "@/components/copy-button";
-import { DAY1_TYPES, DAY4_TYPES, statusLabel } from "@/lib/cadence";
-import { inviteFor, listAssets, listCadenceNotes, loadCadence, shownAsset, type AssetRow } from "@/lib/cadence-store";
+import { DAY1_TYPES, DAY4_TYPES, dmUrl, statusLabel } from "@/lib/cadence";
+import { inviteFor, listAssets, listCadenceNotes, listExchanges, loadCadence, personXUserId, shownAsset, type AssetRow } from "@/lib/cadence-store";
 import type { DB } from "@/lib/db";
 import { istDate } from "@/lib/ist";
 
@@ -16,6 +16,8 @@ export function CadencePanel({ db, personId, handle }: { db: DB; personId: numbe
   const notes = listCadenceNotes(db, personId);
   const invite = cadence.newsletterTopic && cadence.status === "in_conversation" ? inviteFor(db) : null;
   const profile = `https://x.com/${handle}`;
+  const messages = dmUrl(handle, personXUserId(db, personId));
+  const history = listExchanges(db, personId);
   const today = istDate();
 
   return (
@@ -68,8 +70,20 @@ export function CadencePanel({ db, personId, handle }: { db: DB; personId: numbe
       ) : null}
 
       {assets.map((asset) => (
-        <AssetEditor key={asset.id} asset={asset} personId={personId} profile={profile} today={today} stopped={stopped} label={labels[asset.assetType] || asset.assetType} />
+        <AssetEditor key={asset.id} asset={asset} personId={personId} profile={messages} today={today} stopped={stopped} label={labels[asset.assetType] || asset.assetType} />
       ))}
+
+      {history.length ? (
+        <article className="card stack">
+          <h2>Exchanges</h2>
+          {history.map((item) => (
+            <p key={`x-${item.id}`}>
+              <span className="hint">{[item.date, item.side, item.kind].filter(Boolean).join(" · ")}</span><br />
+              {item.note || null} {item.link ? <a href={item.link} target="_blank" rel="noreferrer">{item.link}</a> : null}
+            </p>
+          ))}
+        </article>
+      ) : null}
 
       {cadence.status === "in_conversation" || notes.length ? (
         <article className="card stack">
@@ -102,7 +116,7 @@ export function CadencePanel({ db, personId, handle }: { db: DB; personId: numbe
               <p className="hint">{invite.link || "The Beehiiv link is empty in Settings."}</p>
               <div className="actions">
                 <CopyButton text={`${invite.text}${invite.link ? `\n${invite.link}` : ""}`} />
-                <a className="btn" href={profile} target="_blank" rel="noreferrer">Open on X</a>
+                <a className="btn" href={messages} target="_blank" rel="noreferrer">Open on X</a>
                 <form action={personCadenceAction}>
                   <input type="hidden" name="personId" value={personId} />
                   <button className="btn" type="submit" name="intent" value="invited">Invited</button>

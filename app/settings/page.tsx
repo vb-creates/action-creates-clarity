@@ -1,4 +1,4 @@
-import { saveNewsletterAction } from "@/app/cadence/actions";
+import { importPeopleAction, saveNewsletterAction } from "@/app/cadence/actions";
 import { newsletterSettings } from "@/lib/cadence-store";
 import { onboardingAction, reopenOnboardingAction } from "@/app/onboarding/actions";
 import { importKnowledgeAction, saveSettingsAction, syncNotionAction } from "@/app/work-actions";
@@ -26,7 +26,9 @@ export default async function SettingsPage({
         ? "Page saved. The chat can use it with no token."
         : params.saved === "x"
           ? "X is connected for reading only."
-          : undefined;
+          : params.saved === "people"
+            ? "People JSON imported."
+            : undefined;
 
   return (
     <>
@@ -75,6 +77,12 @@ export default async function SettingsPage({
         <label className="field"><span>Themes</span><input name="themes" defaultValue={newsletterSettings(db).themes} aria-label="Themes" /></label>
         <label className="field"><span>Beehiiv link</span><input name="link" defaultValue={newsletterSettings(db).link} aria-label="Beehiiv link" /></label>
         <button className="btn" type="submit">Save newsletter</button>
+      </form>
+      <form action={importPeopleAction} className="card stack">
+        <h2>Import people JSON</h2>
+        <p className="hint">Leave the file empty to import data/import/reply_guy_people.json. Running it again does not duplicate people or replace status, notes, or drafts.</p>
+        <input name="file" type="file" accept="application/json,.json" aria-label="People JSON" />
+        <button className="btn" type="submit">Import people JSON</button>
       </form>
       <form action={reopenOnboardingAction}>
         <button className="btn" type="submit">Replay onboarding</button>

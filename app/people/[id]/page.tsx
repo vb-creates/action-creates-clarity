@@ -5,6 +5,7 @@ import { warmAction } from "@/app/work-actions";
 import { CopyButton } from "@/components/copy-button";
 import { Flash } from "@/components/flash";
 import { CadencePanel } from "@/components/cadence-panel";
+import { ensurePersonDrafts } from "@/lib/cadence-store";
 import { getDb, getPerson, listInteractions } from "@/lib/db";
 import { aiConfigured } from "@/lib/env";
 import { formatShortDate, formatWhen, PERSON_STATUSES, statusLabel } from "@/lib/text";
@@ -36,6 +37,7 @@ export default async function PersonPage({
   const db = getDb();
   const person = getPerson(db, id);
   if (!person) notFound();
+  ensurePersonDrafts(db, id);
   const interactions = listInteractions(db, id);
   const ai = aiConfigured();
   const dmId = `dm-${person.id}`;
