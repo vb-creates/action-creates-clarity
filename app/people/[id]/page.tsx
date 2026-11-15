@@ -4,6 +4,7 @@ import { addNoteAction, draftDmAction, logDmAction, updatePersonAction } from "@
 import { warmAction } from "@/app/work-actions";
 import { CopyButton } from "@/components/copy-button";
 import { Flash } from "@/components/flash";
+import { CadencePanel } from "@/components/cadence-panel";
 import { getDb, getPerson, listInteractions } from "@/lib/db";
 import { aiConfigured } from "@/lib/env";
 import { formatShortDate, formatWhen, PERSON_STATUSES, statusLabel } from "@/lib/text";
@@ -65,7 +66,8 @@ export default async function PersonPage({
           </span>
         </div>
       </header>
-      <Flash error={query.error} ok={ok} />
+      <Flash error={query.error} ok={query.saved === "cadence" ? "Cadence saved. You still send every message yourself." : ok} />
+      <CadencePanel db={db} personId={person.id} handle={person.handle} />
       <div className="detail">
         <section className="stack">
           <article className="card stack">

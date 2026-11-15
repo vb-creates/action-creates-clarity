@@ -45,6 +45,7 @@ export default async function PeoplePage({
           <p className="lede">Filled from the people you reply to, follow, or save. Add someone by hand when you already know them.</p>
         </div>
         <div className="actions">
+          <Link className="btn" href="/find">Find</Link>
           <Link className="btn primary" href="/people/log">Reply log</Link>
           <Link className="btn" href={params.add === "1" ? "/people" : "/people?add=1"}>+ Add</Link>
         </div>

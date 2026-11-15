@@ -7,6 +7,9 @@ import { listChat } from "@/lib/brain";
 import { getDb } from "@/lib/db";
 import { sampleBanner } from "@/lib/feed";
 import { getDirection, needsOnboarding } from "@/lib/onboarding";
+import { CADENCE_STATUSES, statusLabel } from "@/lib/cadence";
+import { listDue } from "@/lib/cadence-store";
+import { istDate } from "@/lib/ist";
 import { dayMark, focusRows, hareKrishna, istLongDate, journeyChips, oneLineRecap } from "@/lib/today";
 
 export const metadata = { title: "Today" };
@@ -14,7 +17,7 @@ export const metadata = { title: "Today" };
 export default async function TodayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; saved?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; cadence?: string }>;
 }) {
   const params = await searchParams;
   const db = getDb();
@@ -24,6 +27,15 @@ export default async function TodayPage({
   const rows = focusRows(db);
   const chips = journeyChips(db);
   const chat = listChat(db);
+  const filter = params.cadence || "";
+  const due = listDue(db, istDate(), filter);
+  const dueLabel: Record<string, string> = {
+    public_touch: "Public touch",
+    day1: "Day 1",
+    day4: "Day 4",
+    conversation: "Follow up conversation",
+    invite: "Invite",
+  };
 
   return (
     <>
@@ -43,6 +55,27 @@ export default async function TodayPage({
       <section className="journey" aria-label="Your journey">
         <strong>Your journey</strong>
         {chips.length ? chips.map((chip) => <span key={chip}>{chip}</span>) : <span className="muted">No change recorded this week.</span>}
+      </section>
+      <section className="focus">
+        <h2>Next actions</h2>
+        <nav className="filters" aria-label="Cadence status">
+          <Link href="/" aria-current={filter ? undefined : "page"}>All</Link>
+          {CADENCE_STATUSES.map((status) => (
+            <Link key={status} href={`/?cadence=${status}`} aria-current={filter === status ? "page" : undefined}>{statusLabel(status)}</Link>
+          ))}
+        </nav>
+        {due.length === 0 ? <p className="empty">Nothing due.</p> : null}
+        <ul>
+          {due.map((item) => (
+            <li key={`${item.personId}-${item.kind}`}>
+              <Link href={`/people/${item.personId}#cadence`}>
+                <span className={item.due < istDate() ? "tick" : "tick done"} aria-hidden="true" />
+                <span>{dueLabel[item.kind]} · @{item.handle}{item.due < istDate() ? " · overdue" : ""}</span>
+                <span className="jump">{statusLabel(item.status)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
       <section className="focus">
         <h2>Today's focus</h2>

@@ -1,3 +1,5 @@
+import { saveNewsletterAction } from "@/app/cadence/actions";
+import { newsletterSettings } from "@/lib/cadence-store";
 import { onboardingAction, reopenOnboardingAction } from "@/app/onboarding/actions";
 import { importKnowledgeAction, saveSettingsAction, syncNotionAction } from "@/app/work-actions";
 import { Flash } from "@/components/flash";
@@ -66,6 +68,13 @@ export default async function SettingsPage({
         <input name="url" placeholder="https://… optional" aria-label="URL" />
         <textarea name="body" rows={8} required placeholder="Paste the page text." />
         <button className="btn" type="submit">Save into memory</button>
+      </form>
+      <form action={saveNewsletterAction} className="card stack">
+        <h2>Newsletter invite</h2>
+        <p className="hint">Starts empty. The invite uses these words only after a conversation has touched a newsletter topic.</p>
+        <label className="field"><span>Themes</span><input name="themes" defaultValue={newsletterSettings(db).themes} aria-label="Themes" /></label>
+        <label className="field"><span>Beehiiv link</span><input name="link" defaultValue={newsletterSettings(db).link} aria-label="Beehiiv link" /></label>
+        <button className="btn" type="submit">Save newsletter</button>
       </form>
       <form action={reopenOnboardingAction}>
         <button className="btn" type="submit">Replay onboarding</button>

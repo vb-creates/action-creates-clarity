@@ -282,6 +282,7 @@ kbd {
 .handoff h1 { font-size: 40px; }
 .handoff-actions { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 22px; }
 .import-link { margin-top: 18px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
 .log-form h2 { font-size: 28px; }
 .log-dates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .log-list { display: flex; flex-direction: column; gap: 16px; margin-top: 22px; }
@@ -324,6 +325,6 @@ kbd {
   .side-foot { display: none; }
   .wrap { padding: 20px 16px 48px; }
   h1, .hero h1 { font-size: 40px; }
-  .post-grid, .feed, .hero, .site-row, .toward ol, .log-dates, .log-edit { grid-template-columns: 1fr; }
+  .post-grid, .feed, .hero, .site-row, .toward ol, .log-dates, .log-edit, .pair { grid-template-columns: 1fr; }
   .journey { border-radius: 18px; flex-wrap: wrap; }
 }

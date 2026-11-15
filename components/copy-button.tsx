@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export function CopyButton({ targetId, label = "Copy" }: { targetId: string; label?: string }) {
+export function CopyButton({ targetId, text, label = "Copy" }: { targetId?: string; text?: string; label?: string }) {
   const [copied, setCopied] = useState(false);
 
   return (
@@ -10,8 +10,8 @@ export function CopyButton({ targetId, label = "Copy" }: { targetId: string; lab
       type="button"
       className="btn"
       onClick={async () => {
-        const element = document.getElementById(targetId);
-        const value = element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement ? element.value : "";
+        const element = targetId ? document.getElementById(targetId) : null;
+        const value = text ?? (element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement ? element.value : "");
         try {
           await navigator.clipboard.writeText(value);
         } catch {

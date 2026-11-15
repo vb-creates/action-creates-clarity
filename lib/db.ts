@@ -293,6 +293,80 @@ function migrate(db: DB): void {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS candidates (
+      id INTEGER PRIMARY KEY,
+      handle TEXT NOT NULL DEFAULT '',
+      name TEXT NOT NULL DEFAULT '',
+      post_url TEXT NOT NULL DEFAULT '',
+      post_text TEXT NOT NULL DEFAULT '',
+      why TEXT NOT NULL DEFAULT '',
+      posted_at TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'inbox',
+      agree_reply TEXT NOT NULL DEFAULT '',
+      nuance_reply TEXT NOT NULL DEFAULT '',
+      perspective_reply TEXT NOT NULL DEFAULT '',
+      resource_reply TEXT NOT NULL DEFAULT '',
+      reply_url TEXT NOT NULL DEFAULT '',
+      logged_reply TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS cadence (
+      person_id INTEGER PRIMARY KEY,
+      status TEXT NOT NULL,
+      stage TEXT NOT NULL,
+      public_touches INTEGER NOT NULL DEFAULT 0,
+      next_public_on TEXT NOT NULL DEFAULT '',
+      engaged INTEGER NOT NULL DEFAULT 0,
+      day1_due TEXT NOT NULL DEFAULT '',
+      day1_sent_on TEXT NOT NULL DEFAULT '',
+      day4_due TEXT NOT NULL DEFAULT '',
+      day4_sent_on TEXT NOT NULL DEFAULT '',
+      replied INTEGER NOT NULL DEFAULT 0,
+      newsletter_topic INTEGER NOT NULL DEFAULT 0,
+      context_what TEXT NOT NULL DEFAULT '',
+      context_interests TEXT NOT NULL DEFAULT '',
+      context_goals TEXT NOT NULL DEFAULT '',
+      context_notes TEXT NOT NULL DEFAULT '',
+      screenshot_path TEXT NOT NULL DEFAULT '',
+      source_url TEXT NOT NULL DEFAULT '',
+      follow_up_on TEXT NOT NULL DEFAULT '',
+      agree_reply TEXT NOT NULL DEFAULT '',
+      nuance_reply TEXT NOT NULL DEFAULT '',
+      perspective_reply TEXT NOT NULL DEFAULT '',
+      resource_reply TEXT NOT NULL DEFAULT ''
+    );
+
+    CREATE TABLE IF NOT EXISTS cadence_assets (
+      id INTEGER PRIMARY KEY,
+      person_id INTEGER NOT NULL,
+      day TEXT NOT NULL,
+      asset_type TEXT NOT NULL,
+      body TEXT NOT NULL DEFAULT '',
+      dm_text TEXT NOT NULL DEFAULT '',
+      writer_draft TEXT NOT NULL DEFAULT '',
+      sent_on TEXT NOT NULL DEFAULT '',
+      UNIQUE(person_id, day, asset_type)
+    );
+
+    CREATE TABLE IF NOT EXISTS cadence_notes (
+      id INTEGER PRIMARY KEY,
+      person_id INTEGER NOT NULL,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS screenshot_drafts (
+      id INTEGER PRIMARY KEY,
+      file_path TEXT NOT NULL,
+      handle TEXT NOT NULL DEFAULT '',
+      name TEXT NOT NULL DEFAULT '',
+      post_text TEXT NOT NULL DEFAULT '',
+      post_url TEXT NOT NULL DEFAULT '',
+      ocr_text TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS handoffs (
       id INTEGER PRIMARY KEY,
       kind TEXT NOT NULL,

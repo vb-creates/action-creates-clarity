@@ -63,6 +63,30 @@ Settings has a monthly spend cap. The default is $5. ACC counts a search as $0.1
 
 Voice rules are seeded from the founder voice page: no "isn't X, it's Y" flips, plain openers, concrete building detail, fuller paragraphs, and "Anyone else?" only sometimes. Each Post or Reply stores the draft and the text you actually sent.
 
+## Candidates JSON
+
+Find (`/find`) imports a file or pasted JSON. A bare array is also accepted. Missing fields stay empty.
+
+```json
+{
+  "candidates": [
+    {
+      "handle": "someone",
+      "name": "Someone",
+      "post_url": "https://x.com/someone/status/123",
+      "post_text": "The pasted post.",
+      "why": "Why this person fits."
+    }
+  ]
+}
+```
+
+Pasting a post link reads the public oEmbed endpoint, then `https://cdn.syndication.twimg.com/tweet-result` if oEmbed is empty. That is not the paid X API and does not use OAuth.
+
+## Relationship cadence
+
+People picked from Find start Active, in public. Two further public touches are dated three days apart. After the third touch with no engagement, the status is Dormant. A saved engagement starts Day 1 the next day and Day 4 four days later. Day 1 and Day 4 drafts are templates filled only from saved context, unless a Content Writer draft is pasted over them. VB copies the text and opens X himself. A reply moves the person to In Conversation. The newsletter invite appears only after "conversation touched a newsletter topic" is on. Themes and the Beehiiv link live in Settings and start empty. Opt-out stops reminders immediately. No reply after both Day 1 and Day 4 are marked sent sets Dormant, and no invite goes out.
+
 ## Test
 
 ```bash
