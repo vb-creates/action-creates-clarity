@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   addCadenceNote,
+  confirmReplied,
   confirmScreenshot,
   engagePerson,
   fetchPublicPost,
@@ -11,7 +12,6 @@ import {
   invitePerson,
   loadCadence,
   logCandidateReply,
-  logPersonReply,
   markAssetSent,
   recordExchange,
   optOutPerson,
@@ -102,10 +102,15 @@ export async function candidateAction(formData: FormData) {
   redirect(next);
 }
 
+function safeReturn(value: string, fallback: string): string {
+  if (value.startsWith("/") && !value.startsWith("//") && !value.includes("://")) return value;
+  return fallback;
+}
+
 export async function personCadenceAction(formData: FormData) {
   const personId = Number(formData.get("personId"));
   const intent = String(formData.get("intent") || "");
-  const back = `/people/${personId}`;
+  const back = safeReturn(String(formData.get("returnTo") || ""), `/people/${personId}`);
   try {
     const db = getDb();
     if (intent === "angles") {
@@ -116,17 +121,7 @@ export async function personCadenceAction(formData: FormData) {
         resource: String(formData.get("resource") || ""),
       });
     } else if (intent === "replied") {
-      let link = String(formData.get("replyUrl") || "");
-      if (link.trim()) {
-        try {
-          const parsed = parseXPostUrl(link);
-          link = parsed.url;
-          await fetchPublicPost(parsed.url, parsed.statusId, fetch);
-        } catch {
-          link = String(formData.get("replyUrl") || "").trim();
-        }
-      }
-      logPersonReply(db, personId, link);
+      confirmReplied(db, personId, String(formData.get("replyUrl") || ""));
     } else if (intent === "log_vb" || intent === "log_them") {
       const side = intent === "log_vb" ? "vb" : "them";
       recordExchange(db, personId, {
@@ -162,7 +157,17 @@ export async function personCadenceAction(formData: FormData) {
         String(formData.get("writerDraft") || ""),
       );
       markAssetSent(db, assetId, String(formData.get("sentOn") || ""));
-    } else if (intent === "they_replied") replyInCadence(db, personId);
+    } else if (intent === "they_replied") {
+      const state = loadCadence(db, personId);
+      if (state && (state.stage === "public" || state.stage === "engaging") && !state.day1Due) {
+        recordExchange(db, personId, {
+          side: "them",
+          date: istDate(),
+          link: String(formData.get("replyUrl") || ""),
+          note: "",
+        });
+      } else replyInCadence(db, personId);
+    }
     else if (intent === "opt_out") optOutPerson(db, personId);
     else if (intent === "newsletter") toggleNewsletter(db, personId, formData.get("on") === "1");
     else if (intent === "invited") invitePerson(db, personId);
@@ -186,9 +191,10 @@ export async function personCadenceAction(formData: FormData) {
   } catch (error) {
     bail(back, error);
   }
-  revalidatePath(back);
+  revalidatePath("/people");
+  revalidatePath(`/people/${personId}`);
   revalidatePath("/");
-  redirect(`${back}?saved=cadence`);
+  redirect(`${back}${back.includes("?") ? "&" : "?"}saved=cadence`);
 }
 
 export async function uploadScreenshotAction(formData: FormData) {

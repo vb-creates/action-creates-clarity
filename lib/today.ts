@@ -119,7 +119,7 @@ export function focusRows(db: DB, now = new Date()): FocusRow[] {
       ? {
           id: "follow",
           label: `${dueCount} follow-up${dueCount === 1 ? "" : "s"} due · ${str(due.name)}`,
-          href: `/people?due=1#p-${str(due.id)}`,
+          href: "/people",
           done: false,
           jump: "People",
         }

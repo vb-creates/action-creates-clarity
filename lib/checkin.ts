@@ -349,7 +349,7 @@ export function rebuildFocus(db: DB, now = new Date()): FocusItem[] {
     wanted.push({
       kind: "follow",
       label: warm ? `Follow up with ${str(person.name)}. They've been warm.` : `Follow up with ${str(person.name)}`,
-      href: `/people?due=1#p-${str(person.id)}`,
+      href: "/people",
       ref: `person:${str(person.id)}`,
       done: followedUpToday(db, Number(person.id), day),
     });

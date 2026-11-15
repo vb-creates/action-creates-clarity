@@ -143,7 +143,7 @@ export async function replyInboxAction(formData: FormData) {
 export async function personAction(formData: FormData) {
   const id = Number(formData.get("id"));
   const intent = String(formData.get("intent") || "");
-  let next = "/people";
+  let next = "/people/discovered";
   try {
     const db = getDb();
     if (intent === "snooze") snoozePerson(db, id);
@@ -171,7 +171,7 @@ export async function personAction(formData: FormData) {
         instruction: "Reply on X, then come back.",
         buttonLabel: "Open X",
         openUrl: replyIntent(text, postId),
-        resumePath: "/people?due=1",
+        resumePath: "/people/discovered?due=1",
         checkKind: "x_post",
         context: { text },
       });
@@ -185,14 +185,14 @@ export async function personAction(formData: FormData) {
         instruction: `Open @${handle} on X, then come back.`,
         buttonLabel: "Open profile",
         openUrl: `https://x.com/${handle}`,
-        resumePath: "/people?due=1",
+        resumePath: "/people/discovered?due=1",
         checkKind: "none",
         context: { handle },
       });
       next = `/handoff/${handoff.id}`;
     }
   } catch (error) {
-    bail(`/people?due=1`, error);
+    bail(`/people/discovered?due=1`, error);
   }
   revalidatePath("/people");
   revalidatePath("/");

@@ -46,9 +46,18 @@ export const DAY4_TYPES = [
 export const DM_WRAPPER = "This is what needs to be done, so I did it for you. Thought it would help.";
 
 export function dmUrl(handle: string, xUserId: string): string {
+  return dmComposeUrl(handle, xUserId, "");
+}
+
+export function dmComposeUrl(handle: string, xUserId: string, text: string): string {
   const id = xUserId.trim();
-  if (id) return `https://x.com/messages/compose?recipient_id=${encodeURIComponent(id)}`;
-  return `https://x.com/${handle}`;
+  const clean = handle.replace(/^@/, "");
+  if (!id) return `https://x.com/${clean}`;
+  const url = new URL("https://x.com/messages/compose");
+  url.searchParams.set("recipient_id", id);
+  const message = text.trim().slice(0, 1500);
+  if (message) url.searchParams.set("text", message);
+  return url.toString();
 }
 
 export function statusLabel(status: CadenceStatus): string {

@@ -4,6 +4,7 @@ import path from "node:path";
 import type { DB } from "./db";
 import { createPerson, getPersonByHandle } from "./db";
 import { stageFromExchanges } from "./cadence";
+import { applyFeedDraft } from "./feed-draft";
 import { shiftDay, istDate } from "./ist";
 import { all, get, run, str } from "./sql";
 import { normalizeHandle, profileUrlFor } from "./text";
@@ -30,6 +31,7 @@ type RawPerson = {
   last_reply_at?: unknown;
   dm_happened?: unknown;
   notes?: unknown;
+  next_draft?: unknown;
 };
 
 export function importPeopleFile(db: DB, file = DEFAULT_PEOPLE_IMPORT, now = new Date()): ImportCounts {
@@ -118,6 +120,7 @@ function upsertPerson(db: DB, row: RawPerson, today: string, now: Date): void {
     }
   }
   restageFromStored(db, personId);
+  applyFeedDraft(db, personId, row.next_draft, text(row.last_reply_at));
 }
 
 function restageFromStored(db: DB, personId: number): void {

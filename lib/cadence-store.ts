@@ -26,7 +26,8 @@ import {
   type NextKind,
   type PersonContext,
 } from "./cadence";
-import { istDate } from "./ist";
+import { markCurrentDraftUsed } from "./feed-draft";
+import { istDate, shiftDay } from "./ist";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
 import { normalizeHandle, parseXPostUrl } from "./text";
 
@@ -183,7 +184,25 @@ export function savePersonAngles(db: DB, personId: number, angles: Record<string
 }
 
 export function logPersonReply(db: DB, personId: number, replyUrl: string, now = new Date()): CadenceState {
-  return recordExchange(db, personId, { side: "vb", date: istDate(now), link: replyUrl, note: "" }, now);
+  return confirmReplied(db, personId, replyUrl, now);
+}
+
+export function confirmReplied(db: DB, personId: number, link: string, now = new Date()): CadenceState {
+  const before = mustState(db, personId);
+  if (before.status === "opt_out" || before.status === "dormant") return before;
+  const today = istDate(now);
+  recordExchange(db, personId, { side: "vb", date: today, link: link.trim(), note: "" }, now);
+  markCurrentDraftUsed(db, personId, today);
+  let state = mustState(db, personId);
+  if (before.status === "active" && before.stage === "dm" && before.day1Due) {
+    if (!before.day1SentOn) state = markDay1Sent(state, today);
+    else if (!before.day4SentOn) state = markDay4Sent(state, today);
+    saveState(db, personId, state);
+  } else if (before.status === "in_conversation") {
+    state = { ...state, followUpOn: shiftDay(today, 3) };
+    saveState(db, personId, state);
+  }
+  return mustState(db, personId);
 }
 
 export function recordExchange(

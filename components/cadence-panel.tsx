@@ -2,7 +2,8 @@ import { personCadenceAction } from "@/app/cadence/actions";
 import { AngleFields } from "@/components/angle-fields";
 import { CopyButton } from "@/components/copy-button";
 import { DAY1_TYPES, DAY4_TYPES, dmUrl, stageLabel, statusLabel } from "@/lib/cadence";
-import { inviteFor, listAssets, listCadenceNotes, listExchanges, loadCadence, personXUserId, shownAsset, type AssetRow } from "@/lib/cadence-store";
+import { inviteFor, listAssets, listCadenceNotes, loadCadence, personXUserId, shownAsset, type AssetRow } from "@/lib/cadence-store";
+import { listExchanges } from "@/lib/import-people";
 import type { DB } from "@/lib/db";
 import { istDate } from "@/lib/ist";
 

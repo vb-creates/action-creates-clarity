@@ -383,6 +383,18 @@ function migrate(db: DB): void {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS cadence_drafts (
+      id INTEGER PRIMARY KEY,
+      person_id INTEGER NOT NULL,
+      kind TEXT NOT NULL DEFAULT '',
+      body TEXT NOT NULL DEFAULT '',
+      reply_to_url TEXT NOT NULL DEFAULT '',
+      reply_to_tweet_id TEXT NOT NULL DEFAULT '',
+      drafted_at TEXT NOT NULL DEFAULT '',
+      drafted_by TEXT NOT NULL DEFAULT '',
+      used_on TEXT NOT NULL DEFAULT ''
+    );
+
     CREATE TABLE IF NOT EXISTS handoffs (
       id INTEGER PRIMARY KEY,
       kind TEXT NOT NULL,

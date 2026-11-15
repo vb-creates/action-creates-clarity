@@ -1,24 +1,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addNoteAction, draftDmAction, logDmAction, updatePersonAction } from "@/app/actions";
-import { warmAction } from "@/app/work-actions";
-import { CopyButton } from "@/components/copy-button";
+import { addNoteAction, updatePersonAction } from "@/app/actions";
+import { uploadScreenshotAction } from "@/app/cadence/actions";
 import { Flash } from "@/components/flash";
-import { CadencePanel } from "@/components/cadence-panel";
-import { ensurePersonDrafts } from "@/lib/cadence-store";
+import { NetworkingCard } from "@/components/networking-card";
 import { getDb, getPerson, listInteractions } from "@/lib/db";
-import { aiConfigured } from "@/lib/env";
-import { formatShortDate, formatWhen, PERSON_STATUSES, statusLabel } from "@/lib/text";
+import { listExchanges } from "@/lib/import-people";
+import { networkingPerson } from "@/lib/networking";
+import { formatWhen } from "@/lib/text";
 
 export const metadata = { title: "Person" };
 
 const savedCopy: Record<string, string> = {
-  reply: "Reply saved. They are in People, with a follow-up in 3 days. You posted it yourself.",
+  reply: "Reply saved. You posted it yourself.",
   person: "Person updated.",
   note: "Note added.",
-  dm: "DM logged. Next follow-up moved out a week. ACC did not send it.",
-  dmdraft: "DM draft is ready to copy. Send it yourself.",
-  warm: "Marked warm. Today's focus will nudge a follow-up.",
+  cadence: "Reply logged. You sent it yourself.",
 };
 
 const kindLabel: Record<string, string> = { reply: "Reply", dm: "DM", note: "Note" };
@@ -37,39 +34,35 @@ export default async function PersonPage({
   const db = getDb();
   const person = getPerson(db, id);
   if (!person) notFound();
-  ensurePersonDrafts(db, id);
+  const card = networkingPerson(db, id);
   const interactions = listInteractions(db, id);
-  const ai = aiConfigured();
-  const dmId = `dm-${person.id}`;
-  const ok = query.notice === "manual"
-    ? "Manual mode is on. Write the DM yourself."
-    : query.saved ? savedCopy[query.saved] : undefined;
+  const exchanges = listExchanges(db, id);
+  const ok = query.saved ? savedCopy[query.saved] : undefined;
 
   return (
     <>
       <p><Link className="back" href="/people">← People</Link></p>
-      <header className="page-head person-top">
-        <div>
-          <p className="kicker">People</p>
-          <h1>{person.name}</h1>
-          <a className="handle" href={person.profileUrl} target="_blank" rel="noreferrer">@{person.handle}</a>
-        </div>
-        <div className="stack">
-          <span className={`pill ${person.status}`}>{statusLabel(person.status)}</span>
-          {person.warm ? <span className="pill warm">Warm · {person.warmReason || "more than one reply"}</span> : (
-            <form action={warmAction}>
-              <input type="hidden" name="id" value={person.id} />
-              <input type="hidden" name="handle" value={person.handle} />
-              <button className="btn quiet" type="submit">They DM'd me</button>
-            </form>
-          )}
-          <span className="meta">
-            {person.nextFollowUp ? `Follow up ${formatShortDate(person.nextFollowUp)}` : "No follow-up date"}
-          </span>
-        </div>
-      </header>
-      <Flash error={query.error} ok={query.saved === "cadence" ? "Cadence saved. You still send every message yourself." : ok} />
-      <CadencePanel db={db} personId={person.id} handle={person.handle} />
+      <Flash error={query.error} ok={ok} />
+      {card ? <NetworkingCard person={card} returnTo={`/people/${person.id}`} /> : (
+        <p className="empty">This person is not in the cadence. <Link href="/people/discovered">Discovered</Link></p>
+      )}
+      <form action={uploadScreenshotAction} className="card stack">
+        <h2>They replied</h2>
+        <p className="hint">Drop a screenshot of their reply, then confirm the fields.</p>
+        <input name="screenshot" type="file" accept="image/png,image/jpeg,image/webp" required aria-label="Screenshot" />
+        <button className="btn" type="submit">Read screenshot</button>
+      </form>
+      {exchanges.length ? (
+        <article className="card stack">
+          <h2>Exchanges</h2>
+          {exchanges.map((item) => (
+            <p key={item.id}>
+              <span className="hint">{[item.date, item.side].filter(Boolean).join(" · ")}</span><br />
+              {item.note || null} {item.link ? <a href={item.link} target="_blank" rel="noreferrer">{item.link}</a> : null}
+            </p>
+          ))}
+        </article>
+      ) : null}
       <div className="detail">
         <section className="stack">
           <article className="card stack">
@@ -105,18 +98,8 @@ export default async function PersonPage({
               <span>Handle</span>
               <input name="handle" defaultValue={person.handle} required />
             </label>
-            <label className="field">
-              <span>Status</span>
-              <select name="status" defaultValue={person.status}>
-                {PERSON_STATUSES.map((status) => (
-                  <option key={status.value} value={status.value}>{status.label}</option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Next follow-up</span>
-              <input name="nextFollowUp" type="date" defaultValue={person.nextFollowUp || ""} />
-            </label>
+            <input type="hidden" name="status" value={person.status} />
+            <input type="hidden" name="nextFollowUp" value={person.nextFollowUp || ""} />
             <label className="field">
               <span>Tags</span>
               <input name="tags" defaultValue={person.tags.join(", ")} placeholder="podcast, warm intro" />
@@ -127,26 +110,6 @@ export default async function PersonPage({
             </label>
             <button className="btn primary" type="submit">Save</button>
           </form>
-          <section className="card stack" id="dm">
-            <h2>Follow-up DM</h2>
-            <p className="hint">Copy it into X. ACC never sends DMs.</p>
-            {ai ? (
-              <form action={draftDmAction}>
-                <input type="hidden" name="id" value={person.id} />
-                <button className="btn" type="submit">Draft from history</button>
-              </form>
-            ) : (
-              <p className="hint">Manual mode. Write the DM from the timeline.</p>
-            )}
-            <form action={logDmAction} className="stack">
-              <input type="hidden" name="id" value={person.id} />
-              <textarea id={dmId} name="body" rows={5} defaultValue={person.dmDraft || ""} aria-label="Follow-up DM" placeholder="A short, specific note. No pitch." />
-              <div className="actions">
-                <CopyButton targetId={dmId} label="Copy DM" />
-                <button className="btn" type="submit">Log sent DM</button>
-              </div>
-            </form>
-          </section>
         </div>
       </div>
     </>

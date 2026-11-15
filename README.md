@@ -97,6 +97,8 @@ npm run sync:people
 
 Pass another path after `--` when needed. People match on `x_user_id` when it is present, otherwise on the lowercased handle. New people stay Engaging until both sides have one exchange. Then Day 1 is the next day. Opt-Out and Dormant people are not put back into the cadence.
 
+`next_draft` is optional. An object has `kind` (`public_reply` or `dm`), `text`, `reply_to_url`, `reply_to_tweet_id`, `drafted_at`, and `drafted_by` (`reply_guy` or `content_writer`). A public reply needs the post URL and the tweet id. A DM can leave both empty. A plain string is read as a public reply on the latest them-side exchange link. People shows that draft with one X link. Starters stay collapsed, and only when there is no draft. A later sync replaces the draft when `drafted_at` is newer and the current draft has not been marked used. Used drafts stay used. Older drafts stay in `cadence_drafts`.
+
 ```json
 {
   "generated_at": "2026-11-15T10:31:00+05:30",
@@ -117,7 +119,15 @@ Pass another path after `--` when needed. People match on `x_user_id` when it is
       "last_reply_by": "them",
       "last_reply_at": "2026-11-15T09:05:00+05:30",
       "dm_happened": false,
-      "notes": ""
+      "notes": "",
+      "next_draft": {
+        "kind": "public_reply",
+        "text": "The invoicing page is the part I would keep.",
+        "reply_to_url": "https://x.com/someone/status/1",
+        "reply_to_tweet_id": "1",
+        "drafted_at": "2026-11-15T10:40:00+05:30",
+        "drafted_by": "reply_guy"
+      }
     }
   ]
 }
