@@ -1,4 +1,5 @@
-import { importPeopleAction, saveNewsletterAction, syncFeedAction } from "@/app/cadence/actions";
+import { importPeopleAction, saveNewsletterAction, syncFeedAction, syncNowAction } from "@/app/cadence/actions";
+import { syncStatus } from "@/lib/acc-sync";
 import { lastFeedSync } from "@/lib/sync-feed";
 import { newsletterSettings } from "@/lib/cadence-store";
 import { onboardingAction, reopenOnboardingAction } from "@/app/onboarding/actions";
@@ -31,7 +32,9 @@ export default async function SettingsPage({
             ? "People JSON imported."
             : params.saved === "feed"
               ? "Reply guy feed synced."
-              : undefined;
+              : params.saved === "acc"
+                ? "acc-sync pulled and the outbox pushed."
+                : undefined;
 
   return (
     <>
@@ -92,11 +95,21 @@ export default async function SettingsPage({
         <p className="hint">Reads data/import/feed/reply_guy_contacts.json. Leave the file empty to use that path.</p>
         {lastFeedSync(db) ? (
           <p className="hint">
-            Last sync {lastFeedSync(db)?.syncedAt}. New {lastFeedSync(db)?.new}, updated {lastFeedSync(db)?.updated}, unchanged {lastFeedSync(db)?.unchanged}.
+            Last sync {lastFeedSync(db)?.syncedAt}. New {lastFeedSync(db)?.new}, updated {lastFeedSync(db)?.updated}, unchanged {lastFeedSync(db)?.unchanged}, drafts {lastFeedSync(db)?.drafts}.
           </p>
         ) : <p className="hint">No sync yet.</p>}
         <input name="file" type="file" accept="application/json,.json" aria-label="Reply guy feed" />
         <button className="btn" type="submit">Sync Reply guy feed</button>
+      </form>
+      <form action={syncNowAction} className="card stack">
+        <h2>acc-sync</h2>
+        <p className="hint">The laptop pulls feed/reply_guy_contacts.json from the acc-sync branch and pushes cadence taps to sync/events. The local feed file is the fallback.</p>
+        <p>Last pulled {syncStatus(db).pulledAt || "never"}</p>
+        <p>Last pushed {syncStatus(db).pushedAt || "never"}</p>
+        <p>Outbox {syncStatus(db).outbox}</p>
+        {syncStatus(db).pullError ? <p className="hint">{syncStatus(db).pullError}</p> : null}
+        {syncStatus(db).pushError ? <p className="hint">{syncStatus(db).pushError}</p> : null}
+        <button className="btn primary" type="submit">Sync now</button>
       </form>
       <form action={reopenOnboardingAction}>
         <button className="btn" type="submit">Replay onboarding</button>

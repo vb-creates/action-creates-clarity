@@ -414,6 +414,13 @@ function migrate(db: DB): void {
   ensureColumn(db, "cadence", "source_links", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "cadence", "first_contact", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "cadence", "feed_hash", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "cadence_drafts", "intent_url", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "cadence_drafts", "situation", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "cadence_drafts", "style", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "cadence_drafts", "slot", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "cadence_drafts", "origin", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "cadence_drafts", "post_url", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "cadence_drafts", "active", "INTEGER NOT NULL DEFAULT 1");
   ensureExchangeSideUnique(db);
 }
 

@@ -8,7 +8,6 @@ export function NetworkingCard({ person, returnTo }: { person: NetworkingPerson;
   return (
     <article className="person-card" id={`p-${person.id}`}>
       <div className="post-author">
-        <span className="avatar">{person.name.slice(0, 1)}</span>
         <div>
           <strong><Link href={`/people/${person.id}`}>{person.name}</Link></strong>
           <a className="handle" href={`https://x.com/${person.handle}`} target="_blank" rel="noreferrer">@{person.handle}</a>
@@ -18,7 +17,25 @@ export function NetworkingCard({ person, returnTo }: { person: NetworkingPerson;
       {person.postUrl ? (
         <p><a href={person.postUrl} target="_blank" rel="noreferrer">{person.postUrl}</a></p>
       ) : null}
-      {person.draft ? <p className="post-body">{person.draft}</p> : null}
+      {person.drafts.map((draft) => (
+        <div className="stack" key={`${draft.id}-${draft.text.slice(0, 24)}`}>
+          {draft.style ? <p className="hint">{draft.style}</p> : null}
+          {draft.postUrl && draft.postUrl !== person.postUrl ? (
+            <p><a href={draft.postUrl} target="_blank" rel="noreferrer">{draft.postUrl}</a></p>
+          ) : null}
+          <p className="post-body">{draft.text}</p>
+          <form action={personCadenceAction} className="actions">
+            <input type="hidden" name="personId" value={person.id} />
+            <input type="hidden" name="returnTo" value={returnTo} />
+            <input type="hidden" name="draftId" value={draft.id} />
+            <input type="hidden" name="draftText" value={draft.text} />
+            <input type="hidden" name="postUrl" value={draft.postUrl} />
+            <a className="btn primary" href={draft.href} target="_blank" rel="noreferrer">{draft.label}</a>
+            {draft.showCopy ? <CopyButton text={draft.text} label="Copy draft" /> : null}
+            <button className="btn" type="submit" name="intent" value="replied">I replied</button>
+          </form>
+        </div>
+      ))}
       {person.starters.length ? (
         <details>
           <summary>Starters, not a finished reply</summary>
@@ -29,17 +46,9 @@ export function NetworkingCard({ person, returnTo }: { person: NetworkingPerson;
           </ul>
         </details>
       ) : null}
-      <div className="actions">
-        {person.primaryHref ? (
-          <a className="btn primary" href={person.primaryHref} target="_blank" rel="noreferrer">{person.primaryLabel}</a>
-        ) : null}
-        {person.showCopy && person.draft ? <CopyButton text={person.draft} label="Copy draft" /> : null}
-      </div>
       <form action={personCadenceAction} className="actions">
         <input type="hidden" name="personId" value={person.id} />
         <input type="hidden" name="returnTo" value={returnTo} />
-        <input name="replyUrl" type="url" placeholder="Link to your reply, optional" aria-label="Reply link" />
-        <button className="btn" type="submit" name="intent" value="replied">I replied</button>
         <button className="btn ghost" type="submit" name="intent" value="they_replied">They replied</button>
         <button className="btn ghost" type="submit" name="intent" value="opt_out">Opt-out</button>
       </form>

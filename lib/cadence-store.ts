@@ -26,7 +26,7 @@ import {
   type NextKind,
   type PersonContext,
 } from "./cadence";
-import { markCurrentDraftUsed } from "./feed-draft";
+import { markDraftUsed } from "./feed-draft";
 import { istDate, shiftDay } from "./ist";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
 import { normalizeHandle, parseXPostUrl } from "./text";
@@ -187,14 +187,16 @@ export function logPersonReply(db: DB, personId: number, replyUrl: string, now =
   return confirmReplied(db, personId, replyUrl, now);
 }
 
-export function confirmReplied(db: DB, personId: number, link: string, now = new Date()): CadenceState {
+export function confirmReplied(db: DB, personId: number, link: string, now = new Date(), note = "", draftId = 0): CadenceState {
   const before = mustState(db, personId);
   if (before.status === "opt_out" || before.status === "dormant") return before;
   const today = istDate(now);
-  recordExchange(db, personId, { side: "vb", date: today, link: link.trim(), note: "" }, now);
-  markCurrentDraftUsed(db, personId, today);
+  const draft = draftId ? get(db, "SELECT kind FROM cadence_drafts WHERE id = ? AND person_id = ?", [draftId, personId]) : undefined;
+  recordExchange(db, personId, { side: "vb", date: today, link: link.trim(), note: note.trim() }, now);
+  markDraftUsed(db, personId, draftId, today);
   let state = mustState(db, personId);
-  if (before.status === "active" && before.stage === "dm" && before.day1Due) {
+  const publicDraft = str(draft?.kind) === "public_reply";
+  if (!publicDraft && before.status === "active" && before.stage === "dm" && before.day1Due) {
     if (!before.day1SentOn) state = markDay1Sent(state, today);
     else if (!before.day4SentOn) state = markDay4Sent(state, today);
     saveState(db, personId, state);

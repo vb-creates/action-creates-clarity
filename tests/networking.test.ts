@@ -10,7 +10,7 @@ import { createPerson } from "../lib/db";
 import { currentDraft, listDraftHistory, parseNextDraft, replyStarters } from "../lib/feed-draft";
 import { syncPeopleJson } from "../lib/import-people";
 import { listNetworking } from "../lib/networking";
-import { get } from "../lib/sql";
+import { get, run } from "../lib/sql";
 import { replyIntent } from "../lib/xguard";
 import { tempDb } from "./helpers";
 
@@ -135,6 +135,49 @@ test("a string next_draft uses the latest them-side post, and starters quote onl
     assert.equal(person.draft, "Short reply.");
     assert.equal(person.starters.length, 0);
     assert.match(person.primaryHref, /in_reply_to=99/);
+  } finally {
+    db.close();
+  }
+});
+
+test("Sansser's real feed row shows next_draft and four suggestion links, and a matching hash still applies them", () => {
+  const raw = fs.readFileSync("tests/fixtures/sansser-feed.json", "utf8");
+  const db = tempDb();
+  try {
+    const first = syncPeopleJson(db, raw, now);
+    assert.equal(first.new, 1);
+    const person = listNetworking(db).find((item) => item.handle === "heysansser");
+    assert.ok(person);
+    assert.equal(person?.drafts.length, 5);
+    assert.equal(person?.starters.length, 0);
+    assert.match(person?.drafts[0].text || "", /best and worst rows only makes sense/);
+    assert.match(person?.drafts[0].href || "", /in_reply_to=2121820025267069034/);
+    assert.match(person?.postUrl || "", /2121820025267069034/);
+    const links = [
+      "https://x.com/intent/post?in_reply_to=2121820025267069034&text=best%20and%20worst%20rows%20only%20is%20the%20bit%20i%27ll%20take.%20the%20middle%20rows%20don%27t%20teach%20it%20much",
+      "https://x.com/intent/post?in_reply_to=2121820025267069034&text=keep%20it%20plain%20is%20right.%20views%2C%20profile%20clicks%2C%20follows.%20if%20a%20row%20can%27t%20show%20why%20it%20won%2C%20the%20bot%20shouldn%27t%20plan%20off%20it",
+      "https://x.com/intent/post?in_reply_to=2121820025267069034&text=gonna%20try%20this.%20i%27d%20add%20one%20column%20for%20what%20kind%20of%20post%20it%20was%2C%20so%20it%20learns%20the%20format%20and%20not%20just%20the%20number",
+      "https://x.com/intent/post?in_reply_to=2121820025267069034&text=follows%20is%20the%20column%20i%20care%20about%20most.%20that%27s%20the%20number%20that%20says%20the%20post%20actually%20did%20something",
+    ];
+    links.forEach((link, index) => assert.equal(person?.drafts[index + 1].href, link));
+    const html = renderToStaticMarkup(createElement(NetworkingCard, { person: person!, returnTo: "/people?stage=engaging" }));
+    assert.equal((html.match(/Reply on X/g) || []).length, 5);
+    assert.doesNotMatch(html, /Mark stage|Snooze|Follow on X|<select|class="avatar"/);
+
+    const id = person!.id;
+    run(db, "DELETE FROM cadence_drafts WHERE person_id = ?", [id]);
+    const again = syncPeopleJson(db, raw, now);
+    assert.equal(again.new, 0);
+    assert.equal(again.updated, 0);
+    assert.equal(again.unchanged, 1);
+    const restored = listNetworking(db).find((item) => item.handle === "heysansser");
+    assert.equal(restored?.drafts.length, 5);
+
+    const sent = confirmReplied(db, id, restored!.drafts[0].postUrl, now, restored!.drafts[0].text, restored!.drafts[0].id);
+    assert.equal(sent.stage, "dm");
+    assert.equal(sent.day1SentOn, "");
+    assert.match(String(get(db, "SELECT note FROM cadence_exchanges WHERE person_id = ? AND side = 'vb'", [id])?.note), /best and worst rows only makes sense/);
+    assert.ok(String(get(db, "SELECT used_on FROM cadence_drafts WHERE id = ?", [restored!.drafts[0].id])?.used_on));
   } finally {
     db.close();
   }

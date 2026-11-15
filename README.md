@@ -95,9 +95,11 @@ Reply guy rewrites `data/import/feed/reply_guy_contacts.json` as a full snapshot
 npm run sync:people
 ```
 
+The laptop also pulls branch `acc-sync` on startup and every 10 minutes. That branch holds `feed/reply_guy_contacts.json`, which is imported through the same path. `data/import/feed/reply_guy_contacts.json` is the fallback. Taps on I replied, They replied, and Opt-out go to `data/sync-outbox.jsonl`, then to `sync/events/` on `acc-sync`. `npm run sync:pull` and `npm run sync:push` run those two directions. Settings shows the last times and the outbox count.
+
 Pass another path after `--` when needed. People match on `x_user_id` when it is present, otherwise on the lowercased handle. New people stay Engaging until both sides have one exchange. Then Day 1 is the next day. Opt-Out and Dormant people are not put back into the cadence.
 
-`next_draft` is optional. An object has `kind` (`public_reply` or `dm`), `text`, `reply_to_url`, `reply_to_tweet_id`, `drafted_at`, and `drafted_by` (`reply_guy` or `content_writer`). A public reply needs the post URL and the tweet id. A DM can leave both empty. A plain string is read as a public reply on the latest them-side exchange link. People shows that draft with one X link. Starters stay collapsed, and only when there is no draft. A later sync replaces the draft when `drafted_at` is newer and the current draft has not been marked used. Used drafts stay used. Older drafts stay in `cadence_drafts`.
+`next_draft` is optional. An object has `kind` (`public_reply` or `dm`), `text`, `reply_to_url`, `reply_to_tweet_id`, `drafted_at`, and `drafted_by` (`reply_guy` or `content_writer`). A public reply needs the post URL and the tweet id. A DM can leave both empty. A plain string is read as a public reply on the latest them-side exchange link. `suggestions[].drafts[]` are extra replies, each with `text` and `intent_url`. People shows `next_draft` first, then those drafts, each with its own Reply on X link, using `intent_url` as written. Starters stay collapsed, and only when there are no drafts. The person hash includes `next_draft` and `suggestions`. A re-sync applies those drafts even when the rest of the row is unchanged. A later `next_draft` replaces the previous one when `drafted_at` is newer and it has not been marked used. Used drafts stay used.
 
 ```json
 {

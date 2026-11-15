@@ -32,6 +32,7 @@ import { getDb } from "@/lib/db";
 import { recognizeTweet } from "@/lib/ocr";
 import { DEFAULT_PEOPLE_IMPORT, importPeopleFile, importPeopleJson } from "@/lib/import-people";
 import { istDate } from "@/lib/ist";
+import { enqueueCadenceTap, nextDueOf, pullFeed, pushAccOutbox, stageMark } from "@/lib/acc-sync";
 import { DEFAULT_FEED, syncPeopleFile } from "@/lib/sync-feed";
 import { run } from "@/lib/sql";
 import { errMsg, parseXPostUrl } from "@/lib/text";
@@ -113,6 +114,7 @@ export async function personCadenceAction(formData: FormData) {
   const back = safeReturn(String(formData.get("returnTo") || ""), `/people/${personId}`);
   try {
     const db = getDb();
+    const before = loadCadence(db, personId);
     if (intent === "angles") {
       savePersonAngles(db, personId, {
         agree: String(formData.get("agree") || ""),
@@ -121,7 +123,8 @@ export async function personCadenceAction(formData: FormData) {
         resource: String(formData.get("resource") || ""),
       });
     } else if (intent === "replied") {
-      confirmReplied(db, personId, String(formData.get("replyUrl") || ""));
+      const link = String(formData.get("replyUrl") || formData.get("postUrl") || "");
+      confirmReplied(db, personId, link, new Date(), String(formData.get("draftText") || ""), Number(formData.get("draftId") || 0));
     } else if (intent === "log_vb" || intent === "log_them") {
       const side = intent === "log_vb" ? "vb" : "them";
       recordExchange(db, personId, {
@@ -187,6 +190,22 @@ export async function personCadenceAction(formData: FormData) {
           personId,
         ],
       );
+    }
+    const after = loadCadence(db, personId);
+    if (before && after && (intent === "replied" || intent === "they_replied" || intent === "opt_out")) {
+      const action = intent === "replied" ? "vb_replied" : intent === "they_replied" ? "they_replied" : "opt_out";
+      try {
+        enqueueCadenceTap(db, {
+          personId,
+          action,
+          draftId: intent === "replied" ? Number(formData.get("draftId") || 0) : 0,
+          stageBefore: stageMark(before),
+          stageAfter: stageMark(after),
+          nextDue: nextDueOf(after),
+        });
+      } catch {
+        // The cadence row is already saved. The outbox retry picks up a later tap.
+      }
     }
   } catch (error) {
     bail(back, error);
@@ -261,6 +280,19 @@ export async function importPeopleAction(formData: FormData) {
   redirect("/settings?saved=people");
 }
 
+export async function syncNowAction() {
+  const db = getDb();
+  try {
+    await pullFeed(db);
+    await pushAccOutbox(db);
+  } catch (error) {
+    bail("/settings", error);
+  }
+  revalidatePath("/settings");
+  revalidatePath("/people");
+  redirect("/settings?saved=acc");
+}
+
 export async function syncFeedAction(formData: FormData) {
   try {
     const file = formData.get("file");
@@ -273,6 +305,7 @@ export async function syncFeedAction(formData: FormData) {
       setSetting(db, "feed_new", String(result.new));
       setSetting(db, "feed_updated", String(result.updated));
       setSetting(db, "feed_unchanged", String(result.unchanged));
+      setSetting(db, "feed_drafts", String(result.drafts));
       setSetting(db, "feed_rejected", JSON.stringify(result.rejected));
     } else {
       syncPeopleFile(db, DEFAULT_FEED);

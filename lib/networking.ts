@@ -1,9 +1,8 @@
 import { dmComposeUrl, stageLabel, statusLabel, type CadenceStatus } from "./cadence";
 import { ensurePersonDrafts, listAssets, listCadenceNotes, loadCadence, shownAsset } from "./cadence-store";
 import type { DB } from "./db";
-import { currentDraft, replyStarters } from "./feed-draft";
+import { listOpenDrafts, replyStarters } from "./feed-draft";
 import { all, str } from "./sql";
-import { replyIntent } from "./xguard";
 
 export type NetworkingPerson = {
   id: number;
@@ -21,6 +20,7 @@ export type NetworkingPerson = {
   primaryLabel: string;
   draft: string;
   showCopy: boolean;
+  drafts: Array<{ id: number; text: string; href: string; label: string; postUrl: string; style: string; showCopy: boolean }>;
   starters: Array<{ key: string; label: string; starter: string }>;
   newsletterOn: boolean;
 };
@@ -69,45 +69,34 @@ function buildNetworking(db: DB, personId: number, name: string, handle: string,
   );
   const postUrl = str(exchanges.find((row) => str(row.link))?.link);
   const postText = str(exchanges.find((row) => str(row.side) === "them" && str(row.note))?.note) || str(exchanges.find((row) => str(row.note))?.note);
-  const feed = currentDraft(db, personId);
-  const active = feed && !feed.usedOn ? feed : null;
-  let draft = "";
-  let primaryHref = "";
-  let primaryLabel = "";
-  let showCopy = false;
-  let starters: NetworkingPerson["starters"] = [];
-  let shownPost = postUrl;
-
-  if (active?.kind === "public_reply" && active.replyToTweetId) {
-    draft = active.text;
-    shownPost = active.replyToUrl || postUrl;
-    primaryHref = safeReply(active.text, active.replyToTweetId);
-    primaryLabel = primaryHref ? "Reply on X" : "";
-  } else if (active?.kind === "dm") {
-    draft = active.text;
-    showCopy = true;
-    primaryHref = dmComposeUrl(handle, xUserId, active.text);
-    primaryLabel = "Open DM on X";
-    if (active.replyToUrl) shownPost = active.replyToUrl;
-  } else if (state.status === "active" && state.stage === "dm") {
+  const stopped = state.status === "opt_out" || state.status === "dormant";
+  let drafts: NetworkingPerson["drafts"] = stopped ? [] : listOpenDrafts(db, personId).map((item) => {
+    const dm = item.kind === "dm";
+    const href = dm ? (item.intentUrl || dmComposeUrl(handle, xUserId, item.text)) : item.intentUrl;
+    return {
+      id: item.id,
+      text: item.text,
+      href,
+      label: dm ? "Open DM on X" : "Reply on X",
+      postUrl: item.postUrl || item.replyToUrl,
+      style: item.style,
+      showCopy: dm,
+    };
+  }).filter((item) => item.href && item.text);
+  if (!drafts.length && !stopped && state.status === "active" && state.stage === "dm") {
     ensurePersonDrafts(db, personId);
     const day = state.day1SentOn && !state.day4SentOn ? "day4" : "day1";
-    draft = dayCopy(db, personId, day);
-    if (draft) {
-      showCopy = true;
-      primaryHref = dmComposeUrl(handle, xUserId, draft);
-      primaryLabel = "Open DM on X";
-    }
-  } else if (state.status === "in_conversation" || state.status === "invited") {
-    draft = [state.notes, notes].map((item) => item.trim()).filter(Boolean).join("\n\n");
-    if (draft) {
-      showCopy = true;
-      primaryHref = dmComposeUrl(handle, xUserId, draft);
-      primaryLabel = "Open DM on X";
-    }
-  } else if (state.status === "active" && (state.stage === "engaging" || state.stage === "public")) {
-    starters = replyStarters(postText, { what: state.what, interests: state.interests, goals: state.goals, notes: state.notes });
+    const text = dayCopy(db, personId, day);
+    if (text) drafts = [{ id: 0, text, href: dmComposeUrl(handle, xUserId, text), label: "Open DM on X", postUrl, style: "", showCopy: true }];
+  } else if (!drafts.length && !stopped && (state.status === "in_conversation" || state.status === "invited")) {
+    const text = [state.notes, notes].map((item) => item.trim()).filter(Boolean).join("\n\n");
+    if (text) drafts = [{ id: 0, text, href: dmComposeUrl(handle, xUserId, text), label: "Open DM on X", postUrl, style: "", showCopy: true }];
   }
+  const starters = drafts.length || stopped || state.status !== "active" || (state.stage !== "engaging" && state.stage !== "public")
+    ? []
+    : replyStarters(postText, { what: state.what, interests: state.interests, goals: state.goals, notes: state.notes });
+  const first = drafts[0];
+  const shownPost = first?.postUrl || postUrl;
 
   return {
     id: personId,
@@ -121,10 +110,11 @@ function buildNetworking(db: DB, personId: number, name: string, handle: string,
     day1Sent: Boolean(state.day1SentOn),
     day4Sent: Boolean(state.day4SentOn),
     postUrl: shownPost,
-    primaryHref,
-    primaryLabel,
-    draft,
-    showCopy,
+    primaryHref: first?.href || "",
+    primaryLabel: first?.label || "",
+    draft: first?.text || "",
+    showCopy: Boolean(first?.showCopy),
+    drafts,
     starters,
     newsletterOn: state.newsletterTopic,
   };
@@ -135,12 +125,4 @@ function dayCopy(db: DB, personId: number, day: "day1" | "day4"): string {
   const picked = assets.find((asset) => asset.writerDraft.trim()) || assets[0];
   if (!picked) return "";
   return [shownAsset(picked), picked.dmText].filter(Boolean).join("\n\n");
-}
-
-function safeReply(text: string, tweetId: string): string {
-  try {
-    return replyIntent(text, tweetId);
-  } catch {
-    return "";
-  }
 }
