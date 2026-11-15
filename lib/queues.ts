@@ -44,11 +44,15 @@ export function draftLabel(draft: {
   const angle = text(draft.angle) || stripStyleNumber(text(draft.style));
   const slot = num(draft.variation) || num(draft.n);
   const situation = text(draft.situation);
-  if (!slot && !situation && !angle) return draft.origin === "suggestion" ? "V1" : "Next step";
+  if (!situation && !angle) return `Draft ${slot || 1}`;
   const parts = [`V${slot || 1}`];
   if (situation) parts.push(situation);
   if (angle) parts.push(angle);
   return parts.join(" · ");
+}
+
+export function bareHandle(value: string): string {
+  return value.trim().replace(/^@+/, "");
 }
 
 export function readReplyTarget(raw: unknown, fallbackUrl = ""): ReplyTarget | null {
@@ -57,12 +61,12 @@ export function readReplyTarget(raw: unknown, fallbackUrl = ""): ReplyTarget | n
   const parentRaw = objectOf(target?.parent_post) || objectOf(row?.parent_post);
   const tweetId = text(target?.tweet_id) || text(row?.reply_to_tweet_id);
   const url = text(target?.url) || text(row?.reply_to_url) || text(row?.post_url) || fallbackUrl;
-  const authorHandle = text(target?.author_handle) || text(row?.post_author_handle);
+  const authorHandle = bareHandle(text(target?.author_handle) || text(row?.post_author_handle));
   const authorName = text(target?.author_name) || text(row?.post_author_name);
   const body = text(target?.text) || text(row?.post_text);
   const createdAt = text(target?.created_at) || text(row?.posted_at);
   const parent = parentRaw
-    ? { url: text(parentRaw.url), authorHandle: text(parentRaw.author_handle), text: text(parentRaw.text) }
+    ? { url: text(parentRaw.url), authorHandle: bareHandle(text(parentRaw.author_handle)), text: text(parentRaw.text) }
     : null;
   if (!tweetId && !url && !body && !authorHandle && !parent) return null;
   return { tweetId, url, authorHandle, authorName, text: body, createdAt, parent: parent && (parent.url || parent.text || parent.authorHandle) ? parent : null };

@@ -18,7 +18,7 @@ const labels: Record<QueueKey, string> = {
 export default async function PeoplePage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; queue?: string; at?: string; saved?: string }>;
+  searchParams: Promise<{ error?: string; queue?: string; at?: string; post?: string; saved?: string }>;
 }) {
   const params = await searchParams;
   const db = getDb();
@@ -30,6 +30,9 @@ export default async function PeoplePage({
   const total = deck.cards.length;
   const rawIndex = Number(params.at);
   const index = total ? Math.min(Math.max(Number.isFinite(rawIndex) ? rawIndex : 0, 0), total - 1) : 0;
+  const groups = deck.cards[index]?.groups.length || 0;
+  const rawPost = Number(params.post);
+  const postIndex = groups ? Math.min(Math.max(Number.isFinite(rawPost) ? rawPost : 0, 0), groups - 1) : 0;
   return (
     <>
       <header className="engage-head">
@@ -47,7 +50,7 @@ export default async function PeoplePage({
           </Link>
         ))}
       </nav>
-      <EngageDeck card={deck.cards[index] || null} index={index} total={total} queue={queue} host={host} />
+      <EngageDeck card={deck.cards[index] || null} index={index} total={total} postIndex={postIndex} queue={queue} host={host} />
     </>
   );
 }

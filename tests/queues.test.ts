@@ -18,8 +18,8 @@ test("draft labels use the feed label, or variation, situation, and style withou
   assert.equal(draftLabel({ n: 1, situation: "01", style: "2 Attention + Perspective" }), "V1 · 01 · Attention + Perspective");
   assert.equal(draftLabel({ variation: 5, situation: "01", style: "12 Problem → why → process" }), "V5 · 01 · Problem → why → process");
   assert.equal(draftLabel({ style: "6 PP", angle: "Pyramid" }), "V1 · Pyramid");
-  assert.equal(draftLabel({ origin: "next_draft" }), "Next step");
-  assert.equal(draftLabel({ origin: "suggestion", variation: 1 }), "V1");
+  assert.equal(draftLabel({ origin: "next_draft" }), "Draft 1");
+  assert.equal(draftLabel({ origin: "suggestion", variation: 1 }), "Draft 1");
 });
 
 test("every generated link is https and has no app scheme", () => {
@@ -159,7 +159,14 @@ test("the live schema v2 feed matches the published queue counts", () => {
     const dm = queueDeck(db, "my_comments").cards.find((card) => card.handle === "anishamwrites");
     assert.equal(dm?.dm, true);
     assert.equal(dm?.target, null);
-    assert.equal(dm?.drafts[0].label, "Next step");
+    assert.equal(dm?.drafts[0].label, "Draft 1");
+    const mixed = queueDeck(db, "new_today").cards.find((card) => card.handle === "devfaizanali");
+    assert.ok(mixed && mixed.groups.length > 1);
+    for (const group of mixed?.groups || []) {
+      const ids = new Set(group.drafts.map((draft) => draft.tweetId).filter(Boolean));
+      assert.ok(ids.size <= 1);
+      assert.equal(group.target?.authorHandle?.startsWith("@") || false, false);
+    }
   } finally {
     db.close();
   }

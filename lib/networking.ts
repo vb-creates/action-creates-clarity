@@ -2,7 +2,7 @@ import { dmComposeUrl, stageLabel, statusLabel, type CadenceStatus } from "./cad
 import { ensurePersonDrafts, listAssets, listCadenceNotes, loadCadence, shownAsset } from "./cadence-store";
 import type { DB } from "./db";
 import { listOpenDrafts, replyStarters } from "./feed-draft";
-import { draftLabel, intentHref, QUEUE_KEYS, readReplyTarget, type LinkHost, type QueueKey, type ReplyTarget } from "./queues";
+import { bareHandle, draftLabel, intentHref, QUEUE_KEYS, readReplyTarget, type LinkHost, type QueueKey, type ReplyTarget } from "./queues";
 import { all, getSetting, str } from "./sql";
 
 export type NetworkingPerson = {
@@ -60,6 +60,7 @@ export type EngageDraft = {
   placeholder: boolean;
   postUrl: string;
   kind: string;
+  tweetId: string;
 };
 
 export type EngageCard = {
@@ -71,6 +72,7 @@ export type EngageCard = {
   queue: QueueKey;
   target: ReplyTarget | null;
   drafts: EngageDraft[];
+  groups: Array<{ key: string; label: string; dm: boolean; target: ReplyTarget | null; drafts: EngageDraft[] }>;
   readOnly: boolean;
   dm: boolean;
 };
@@ -137,26 +139,47 @@ function engageCard(db: DB, row: Record<string, unknown>, host: LinkHost): Engag
       placeholder,
       postUrl: target?.url || item.postUrl,
       kind: item.kind,
-      target,
+      tweetId: item.kind === "dm" ? "" : (target?.tweetId || item.replyToTweetId),
+      target: item.kind === "dm" ? null : target,
     };
   });
-  const primary = drafts.find((item) => item.kind === "dm") && drafts[0]?.kind === "dm" ? drafts[0] : null;
-  const dm = Boolean(primary);
-  const target = dm ? null : drafts.find((item) => item.target)?.target || null;
+  const groups = groupDrafts(drafts);
+  const first = groups[0];
+  const dm = Boolean(first?.dm);
   const queue = str(row.feed_queue) as QueueKey;
   const nudge = str(row.day1_due) || str(row.day4_due) || str(row.next_public_on);
   return {
     id: Number(row.person_id),
     name: str(row.name) || handle,
-    handle,
+    handle: bareHandle(handle),
     reason: str(row.queue_reason),
     nudge,
     queue,
-    target,
+    target: first?.target || null,
     drafts: drafts.map(({ target: _target, ...item }) => item),
+    groups,
     readOnly: queue === "waiting",
     dm,
   };
+}
+
+function groupDrafts(drafts: Array<EngageDraft & { target: ReplyTarget | null }>): EngageCard["groups"] {
+  const groups: EngageCard["groups"] = [];
+  let posts = 0;
+  for (const draft of drafts) {
+    const dm = draft.kind === "dm" || !draft.tweetId && draft.kind === "dm";
+    const key = draft.kind === "dm" ? "dm" : draft.tweetId || (draft.postUrl ? `url:${draft.postUrl}` : `draft:${draft.id}`);
+    let group = groups.find((item) => item.key === key);
+    if (!group) {
+      const isDm = draft.kind === "dm";
+      posts += isDm ? 0 : 1;
+      group = { key, label: isDm ? "DM" : `Post ${posts}`, dm: isDm, target: isDm ? null : draft.target, drafts: [] };
+      groups.push(group);
+    }
+    const { target: _target, ...item } = draft;
+    group.drafts.push(item);
+  }
+  return groups;
 }
 
 function parseMeta(raw: string): Record<string, unknown> {
