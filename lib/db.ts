@@ -431,6 +431,14 @@ function migrate(db: DB): void {
   ensureColumn(db, "cadence_drafts", "post_url", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "cadence_drafts", "active", "INTEGER NOT NULL DEFAULT 1");
   ensureColumn(db, "cadence_drafts", "meta", "TEXT NOT NULL DEFAULT ''");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS tap_events (
+      event_id TEXT PRIMARY KEY,
+      person_id INTEGER NOT NULL,
+      action TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+  `);
   ensureExchangeSideUnique(db);
 }
 

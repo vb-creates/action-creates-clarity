@@ -1,7 +1,7 @@
 import React from "react";
-import { personCadenceAction } from "@/app/cadence/actions";
 import { DraftLabel } from "@/components/draft-link";
 import { EngageKeys } from "@/components/engage-keys";
+import { TapButton, TapProvider } from "@/components/people-taps";
 import { leadFor, type EngageCard } from "@/lib/networking";
 import { bareHandle, goHref, httpsLink, istClock, labelTarget, type LinkHost } from "@/lib/queues";
 
@@ -29,24 +29,19 @@ export function EngageDeck({
   const doneDraft = group?.drafts.find((item) => !item.placeholder);
   const authorHandle = bareHandle(post?.authorHandle || card?.handle || "");
   const showPost = Boolean(post && (post.text || post.authorName || post.createdAt || post.parent));
+  const backHref = `/people?queue=${queue}&at=${index}&post=${postIndex}`;
   return (
+    <TapProvider personId={card?.id || 0} nextHref={nextHref} backHref={backHref}>
     <article className="chat-card">
       {card ? <EngageKeys nextHref={nextHref} doneId={`done-${card.id}`} /> : null}
       <div className="chat-tools">
         <span className="pill">{total ? `${index + 1} / ${total}` : "0 / 0"}</span>
         <div className="actions">
           {card && !card.readOnly ? (
-            <form action={personCadenceAction}>
-              <input type="hidden" name="personId" value={card.id} />
-              <input type="hidden" name="returnTo" value={nextHref} />
-              <input type="hidden" name="draftId" value={doneDraft?.id || 0} />
-              <input type="hidden" name="draftText" value={doneDraft?.text || ""} />
-              <input type="hidden" name="postUrl" value={postHref} />
-              <button className="btn primary" id={`done-${card.id}`} type="submit" name="intent" value="replied">I replied</button>
-            </form>
+            <TapButton id={`done-${card.id}`} intent="replied" label="I replied" primary fields={{ draftId: String(doneDraft?.id || 0), draftText: doneDraft?.text || "", postUrl: postHref }} />
           ) : null}
-          <a className="btn" href={nextHref}>Skip</a>
-          <a className="btn" href={nextHref}>Next</a>
+          <TapButton intent="skip" label="Skip" />
+          <TapButton intent="next" label="Next" />
         </div>
       </div>
       {card ? (
@@ -95,13 +90,12 @@ export function EngageDeck({
       ) : null}
       <p className="hint">J or N next · S skip · D done</p>
       {card ? (
-        <form action={personCadenceAction} className="actions">
-          <input type="hidden" name="personId" value={card.id} />
-          <input type="hidden" name="returnTo" value={`/people?queue=${queue}&at=${index}&post=${postIndex}`} />
-          <button className="btn ghost" type="submit" name="intent" value="they_replied">They replied</button>
-          <button className="btn ghost" type="submit" name="intent" value="opt_out">Opt-out</button>
-        </form>
+        <div className="actions">
+          <TapButton intent="they_replied" label="They replied" ghost />
+          <TapButton intent="opt_out" label="Opt-out" ghost />
+        </div>
       ) : null}
     </article>
+    </TapProvider>
   );
 }

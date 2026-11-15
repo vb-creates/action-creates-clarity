@@ -1,7 +1,7 @@
 import React from "react";
-import { personCadenceAction } from "@/app/cadence/actions";
 import { DraftLabel } from "@/components/draft-link";
 import { EngageKeys } from "@/components/engage-keys";
+import { TapButton, TapProvider } from "@/components/people-taps";
 import type { CadenceCard } from "@/lib/dm-cadence";
 import { goHref, httpsLink, istDay, type LinkHost } from "@/lib/queues";
 
@@ -29,31 +29,18 @@ export function CadenceDeck({
   const nextHref = `/people?queue=${queue}&at=${next}`;
   const profile = card ? httpsLink(`https://x.com/${card.handle}`, host) : "";
   const canSend = queue === "dm_day1_due" || queue === "day4_due";
+  const backHref = `/people?queue=${queue}&at=${index}`;
   return (
+    <TapProvider personId={card?.id || 0} nextHref={nextHref} backHref={backHref}>
     <article className="chat-card">
       {card ? <EngageKeys nextHref={nextHref} doneId={`sent-${card.id}`} /> : null}
       <div className="chat-tools">
         <span className="pill">{total ? `${index + 1} / ${total}` : "0 / 0"}</span>
         <div className="actions">
-          {card && canSend ? (
-            <form action={personCadenceAction}>
-              <input type="hidden" name="personId" value={card.id} />
-              <input type="hidden" name="queue" value={queue} />
-              <input type="hidden" name="returnTo" value={nextHref} />
-              <input type="hidden" name="draftText" value={card.draft?.text || ""} />
-              <button className="btn primary" id={`sent-${card.id}`} type="submit" name="intent" value="sent_dm">I sent the DM</button>
-            </form>
-          ) : null}
-          {card ? (
-            <form action={personCadenceAction}>
-              <input type="hidden" name="personId" value={card.id} />
-              <input type="hidden" name="queue" value={queue} />
-              <input type="hidden" name="returnTo" value={nextHref} />
-              <button className="btn" type="submit" name="intent" value="replied_dm">They replied to my DM</button>
-            </form>
-          ) : null}
-          <a className="btn" href={nextHref}>Skip</a>
-          <a className="btn" href={nextHref}>Next</a>
+          {card && canSend ? <TapButton id={`sent-${card.id}`} intent="sent_dm" label="I sent the DM" primary fields={{ queue, draftText: card.draft?.text || "" }} /> : null}
+          {card ? <TapButton intent="replied_dm" label="They replied to my DM" fields={{ queue, draftText: card.draft?.text || "" }} /> : null}
+          <TapButton intent="skip" label="Skip" />
+          <TapButton intent="next" label="Next" />
         </div>
       </div>
       {card ? (
@@ -79,5 +66,6 @@ export function CadenceDeck({
         </>
       ) : <p className="empty">Nothing in this queue.</p>}
     </article>
+    </TapProvider>
   );
 }

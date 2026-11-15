@@ -306,6 +306,7 @@ export function enqueueCadenceTap(db: DB, input: {
   stageBefore: string;
   stageAfter: string;
   nextDue: string;
+  eventId?: string;
 }, outbox = OUTBOX_FILE): SyncEvent | null {
   const person = get(db, "SELECT handle, x_user_id FROM people WHERE id = ?", [input.personId]);
   if (!person) return null;
@@ -330,6 +331,7 @@ export function enqueueCadenceTap(db: DB, input: {
     stageBefore: input.stageBefore,
     stageAfter: input.stageAfter,
     nextDue: input.nextDue,
+    eventId: input.eventId,
   });
   appendOutbox(event, outbox);
   if (outbox === OUTBOX_FILE) schedulePush(db);

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CadenceDeck } from "@/components/cadence-card";
 import { EngageDeck } from "@/components/engage-card";
+import { TapSync } from "@/components/people-taps";
 import { Flash } from "@/components/flash";
 import { DM_QUEUES, type DmQueue } from "@/lib/cadence";
 import { cadenceDeck } from "@/lib/dm-cadence";
@@ -56,6 +57,7 @@ export default async function PeoplePage({
         <Link className="btn" href="/people/all">All people</Link>
       </header>
       <Flash error={params.error} ok={params.saved === "cadence" ? "Marked done. You sent it yourself." : undefined} />
+      <TapSync />
       <nav className="filters" aria-label="Queues">
         {QUEUE_KEYS.map((item) => (
           <Link key={item} href={`/people?queue=${item}`} aria-current={item === queue ? "page" : undefined}>

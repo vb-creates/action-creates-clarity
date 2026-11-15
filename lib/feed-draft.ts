@@ -79,8 +79,8 @@ export type IncomingDraft = {
 export function collectIncomingDrafts(raw: unknown, themLink = ""): IncomingDraft[] {
   if (!raw || typeof raw !== "object") return [];
   const person = raw as Record<string, unknown>;
-  const seen = new Set<string>();
   const drafts: IncomingDraft[] = [];
+  const seen = new Set<string>();
   const add = (draft: IncomingDraft | null) => {
     if (!draft) return;
     const key = draft.text.trim();
@@ -90,14 +90,54 @@ export function collectIncomingDrafts(raw: unknown, themLink = ""): IncomingDraf
   };
   add(incomingNextDraft(person.next_draft, themLink));
   const suggestions = Array.isArray(person.suggestions) ? person.suggestions : [];
+  const latest = new Map<string, IncomingDraft[]>();
+  const order: string[] = [];
   for (const suggestion of suggestions) {
     if (!suggestion || typeof suggestion !== "object") continue;
     const postUrl = str((suggestion as Record<string, unknown>).post_url);
     const items = (suggestion as Record<string, unknown>).drafts;
     if (!Array.isArray(items)) continue;
-    for (const item of items) add(incomingSuggestion(item, postUrl));
+    const batch = new Map<string, IncomingDraft[]>();
+    for (const item of items) {
+      const draft = incomingSuggestion(item, postUrl);
+      if (!draft || !draft.text.trim()) continue;
+      const key = draft.tweetId || draft.postUrl || draft.text;
+      const list = batch.get(key) || [];
+      list.push({ ...draft, text: draft.text.trim() });
+      batch.set(key, list);
+    }
+    for (const [key, list] of batch) {
+      if (!latest.has(key)) order.push(key);
+      latest.set(key, list);
+    }
+  }
+  for (const key of order) {
+    for (const draft of latest.get(key) || []) add(draft);
   }
   return drafts;
+}
+
+export function keepLatestSuggestionSets<T extends { id: number; origin: string; slot: number; replyToTweetId: string; text: string; kind?: string }>(drafts: T[]): T[] {
+  const next = drafts.filter((draft) => draft.origin !== "suggestion");
+  const suggestions = drafts.filter((draft) => draft.origin === "suggestion" && draft.kind !== "dm").sort((a, b) => a.id - b.id);
+  const kept = new Map<string, T[]>();
+  const seen = new Map<string, Set<string>>();
+  for (const draft of suggestions) {
+    const key = draft.replyToTweetId || draft.text;
+    const mark = String(draft.slot || draft.text);
+    const marks = seen.get(key) || new Set<string>();
+    if (marks.has(mark)) {
+      kept.set(key, [draft]);
+      seen.set(key, new Set([mark]));
+      continue;
+    }
+    const list = kept.get(key) || [];
+    list.push(draft);
+    kept.set(key, list);
+    marks.add(mark);
+    seen.set(key, marks);
+  }
+  return [...next, ...[...kept.values()].flat()];
 }
 
 export function applyPersonDrafts(db: DB, personId: number, raw: unknown, fallbackDraftedAt = ""): number {
@@ -110,6 +150,13 @@ export function applyPersonDrafts(db: DB, personId: number, raw: unknown, fallba
       continue;
     }
     if (applySuggestion(db, personId, draft)) wrote += 1;
+  }
+  const keep = new Set(incoming.filter((draft) => draft.origin === "suggestion").map((draft) => draft.text));
+  if (Array.isArray((raw as { suggestions?: unknown })?.suggestions)) {
+    const stale = all(db, "SELECT id, body FROM cadence_drafts WHERE person_id = ? AND origin = 'suggestion' AND used_on = '' AND active = 1", [personId]);
+    for (const row of stale) {
+      if (!keep.has(str(row.body))) run(db, "UPDATE cadence_drafts SET active = 0 WHERE id = ?", [Number(row.id)]);
+    }
   }
   return wrote;
 }
@@ -134,18 +181,18 @@ export function listOpenDrafts(db: DB, personId: number): Array<FeedDraft & { in
     db,
     `SELECT * FROM cadence_drafts
      WHERE person_id = ? AND used_on = '' AND active = 1
-     ORDER BY CASE origin WHEN 'next_draft' THEN 0 WHEN '' THEN 0 ELSE 1 END, slot, id`,
+     ORDER BY id`,
     [personId],
   );
   const seen = new Set<string>();
   const drafts = [];
-  for (const row of rows) {
-    const draft = openFrom(row);
+  for (const draft of keepLatestSuggestionSets(rows.map(openFrom))) {
     const key = draft.text.trim();
     if (!key || seen.has(key)) continue;
     seen.add(key);
     drafts.push(draft);
   }
+  drafts.sort((a, b) => Number(a.origin === "suggestion") - Number(b.origin === "suggestion") || a.slot - b.slot || a.id - b.id);
   return drafts;
 }
 

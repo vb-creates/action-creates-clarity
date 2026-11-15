@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   addCadenceNote,
-  confirmReplied,
   confirmScreenshot,
   engagePerson,
   fetchPublicPost,
@@ -14,10 +13,8 @@ import {
   logCandidateReply,
   markAssetSent,
   recordExchange,
-  optOutPerson,
   pastePost,
   pickCandidate,
-  replyInCadence,
   saveAssetDraft,
   saveCandidateAngles,
   saveNewsletterSettings,
@@ -32,8 +29,8 @@ import { getDb } from "@/lib/db";
 import { recognizeTweet } from "@/lib/ocr";
 import { DEFAULT_PEOPLE_IMPORT, importPeopleFile, importPeopleJson } from "@/lib/import-people";
 import { istDate } from "@/lib/ist";
-import { enqueueCadenceTap, nextDueOf, pullFeed, pushAccOutbox, stageMark } from "@/lib/acc-sync";
-import { dmTapPlan, type DmQueue } from "@/lib/cadence";
+import { pullFeed, pushAccOutbox } from "@/lib/acc-sync";
+import { applyPersonTap, isPersonTap } from "@/lib/person-tap";
 import { DEFAULT_FEED, syncPeopleFile } from "@/lib/sync-feed";
 import { run } from "@/lib/sql";
 import { errMsg, parseXPostUrl } from "@/lib/text";
@@ -115,17 +112,21 @@ export async function personCadenceAction(formData: FormData) {
   const back = safeReturn(String(formData.get("returnTo") || ""), `/people/${personId}`);
   try {
     const db = getDb();
-    const before = loadCadence(db, personId);
-    if (intent === "angles") {
+    if (isPersonTap(intent)) {
+      const fields: Record<string, string> = {};
+      formData.forEach((value, key) => {
+        if (typeof value === "string") fields[key] = value;
+      });
+      fields.intent = intent;
+      const result = applyPersonTap(db, fields);
+      if (!result.ok) throw new Error(result.error);
+    } else if (intent === "angles") {
       savePersonAngles(db, personId, {
         agree: String(formData.get("agree") || ""),
         nuance: String(formData.get("nuance") || ""),
         perspective: String(formData.get("perspective") || ""),
         resource: String(formData.get("resource") || ""),
       });
-    } else if (intent === "replied") {
-      const link = String(formData.get("replyUrl") || formData.get("postUrl") || "");
-      confirmReplied(db, personId, link, new Date(), String(formData.get("draftText") || ""), Number(formData.get("draftId") || 0));
     } else if (intent === "log_vb" || intent === "log_them") {
       const side = intent === "log_vb" ? "vb" : "them";
       recordExchange(db, personId, {
@@ -161,43 +162,7 @@ export async function personCadenceAction(formData: FormData) {
         String(formData.get("writerDraft") || ""),
       );
       markAssetSent(db, assetId, String(formData.get("sentOn") || ""));
-    } else if (intent === "they_replied") {
-      const state = loadCadence(db, personId);
-      if (state && (state.stage === "public" || state.stage === "engaging") && !state.day1Due) {
-        recordExchange(db, personId, {
-          side: "them",
-          date: istDate(),
-          link: String(formData.get("replyUrl") || ""),
-          note: "",
-        });
-      } else replyInCadence(db, personId);
-    }
-    else if (intent === "sent_dm" || intent === "replied_dm") {
-      const queue = String(formData.get("queue") || "dm_day1_due") as DmQueue;
-      const today = istDate();
-      const plan = dmTapPlan(queue, today, intent === "sent_dm" ? "sent" : "replied");
-      if (intent === "sent_dm" && queue === "day4_due") {
-        run(db, "UPDATE cadence SET followup_sent_on = ? WHERE person_id = ?", [today, personId]);
-      } else if (intent === "sent_dm") {
-        run(db, "UPDATE cadence SET dm_sent_on = ? WHERE person_id = ?", [today, personId]);
-      } else {
-        run(db, "UPDATE cadence SET dm_replied_on = ?, status = 'in_conversation', stage = 'conversation', replied = 1 WHERE person_id = ?", [today, personId]);
-      }
-      try {
-        enqueueCadenceTap(db, {
-          personId,
-          action: plan.action,
-          draftText: String(formData.get("draftText") || ""),
-          stageBefore: plan.stageBefore,
-          stageAfter: plan.stageAfter,
-          nextDue: plan.nextDue,
-        });
-      } catch {
-        // The cadence row is already saved. The outbox retry picks up a later tap.
-      }
-    }
-    else if (intent === "opt_out") optOutPerson(db, personId);
-    else if (intent === "newsletter") toggleNewsletter(db, personId, formData.get("on") === "1");
+    } else if (intent === "newsletter") toggleNewsletter(db, personId, formData.get("on") === "1");
     else if (intent === "invited") invitePerson(db, personId);
     else if (intent === "subscribed") subscribePerson(db, personId);
     else if (intent === "note") addCadenceNote(db, personId, String(formData.get("body") || ""));
@@ -215,22 +180,6 @@ export async function personCadenceAction(formData: FormData) {
           personId,
         ],
       );
-    }
-    const after = loadCadence(db, personId);
-    if (before && after && (intent === "replied" || intent === "they_replied" || intent === "opt_out")) {
-      const action = intent === "replied" ? "vb_replied" : intent === "they_replied" ? "they_replied" : "opt_out";
-      try {
-        enqueueCadenceTap(db, {
-          personId,
-          action,
-          draftId: intent === "replied" ? Number(formData.get("draftId") || 0) : 0,
-          stageBefore: stageMark(before),
-          stageAfter: stageMark(after),
-          nextDue: nextDueOf(after),
-        });
-      } catch {
-        // The cadence row is already saved. The outbox retry picks up a later tap.
-      }
     }
   } catch (error) {
     bail(back, error);
