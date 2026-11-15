@@ -1,11 +1,11 @@
 {
  "schema_version": 2,
- "generated_at": "2026-11-15T14:14:12+05:30",
+ "generated_at": "2026-11-15T14:33:47+05:30",
  "source": "reply_guy",
  "queues": {
-  "my_comments": 27,
+  "my_comments": 26,
   "followup_due": 8,
-  "waiting": 62,
+  "waiting": 63,
   "new_today": 34,
   "none": 98
  },
@@ -747,6 +747,7 @@
    "stage": "regular",
    "first_contact_date": "2026-11-13T12:43:46+05:30",
    "links": [
+    "https://x.com/VaibhavCreates/status/2121879821265543171",
     "https://x.com/adhilbuilds/status/2121139440051781746"
    ],
    "exchanges": [
@@ -758,180 +759,25 @@
      "note": null
     },
     {
-     "date": "2026-11-13T12:43:46+05:30",
-     "side": "them",
-     "type": "they_replied_to_vb",
-     "link": "https://x.com/adhilbuilds/status/2121139440051781746",
-     "note": "VB's Codex/Cloudflare post"
+     "date": "2026-11-15T13:45:46+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121879821265543171",
+     "note": null
     }
    ],
-   "last_reply_by": "them",
-   "last_reply_at": "2026-11-13T12:43:46+05:30",
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-15T13:45:46+05:30",
    "dm_happened": false,
    "notes": "photo/followers not filled: user lookup tool unavailable this run",
    "updated_at": "2026-11-13",
-   "one_way": true,
+   "one_way": false,
    "source": [
-    "people_json",
-    "awaiting"
+    "people_json"
    ],
-   "suggestions": [
-    {
-     "source": "comments_watch",
-     "kind": "awaiting_reply",
-     "surfaced_at": "2026-11-13T12:43:46+05:30",
-     "post_url": "https://x.com/adhilbuilds/status/2121139440051781746",
-     "found_under": null,
-     "list_file": null,
-     "drafts": [
-      {
-       "n": 1,
-       "situation": "01",
-       "style": "Attention + Perspective",
-       "text": "test what's already there first. that one line would've saved me 6 hours.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121139440051781746&text=test%20what%27s%20already%20there%20first.%20that%20one%20line%20would%27ve%20saved%20me%206%20hours.",
-       "variation": 1,
-       "label": "V1 · 01 · Attention + Perspective",
-       "label_inferred": false,
-       "reply_target": {
-        "tweet_id": "2121139440051781746",
-        "url": "https://x.com/adhilbuilds/status/2121139440051781746",
-        "author_handle": "@adhilbuilds",
-        "author_name": "Adhil",
-        "text": "whenever it asks you to sign up for something new, stop and ask it to test what's already in the app first. if that works, there's nothing new to set up",
-        "created_at": "2026-11-13T12:43:46+05:30",
-        "parent_post": {
-         "url": "https://x.com/VaibhavCreates/status/2121098136852848971",
-         "author_handle": "@VaibhavCreates",
-         "text": "codex made me set up cloudfare as a whole new ai provider for my app — that was a mistake. \n\nwe’d already integrated gpt 6.1.\n\n6+ hours of following instructions, sending screenshots, debugging unnecessary errors, signing up to stuff, burning fu**ing tokens... only to find out the original integration was working all along.\n\nand then it says \"I'm sorry.\"\n\nbut honestly, that one's on me.\n\nin vibe coding you don’t trust. you note down things on a piece of paper.\n\nwe didn’t note down. & ended up moving around in circles. \n\ngot so frustrated I switched to grok bot + cursor.\n\nnow I just draw what I need. ask it to ask me questions. & simply talk. \n\nit gets it done. \n\n—\n\nin simple words. \n\nbuild anything, but build. fix whatever needs fixing. Then get your own results. to make people ask questions. \n\nThat last part, is crucial."
-        }
-       }
-      },
-      {
-       "n": 2,
-       "situation": "01",
-       "style": "PPP",
-       "text": "that's the check I skipped. it said sign up, I signed up. should've asked what's already working.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121139440051781746&text=that%27s%20the%20check%20I%20skipped.%20it%20said%20sign%20up%2C%20I%20signed%20up.%20should%27ve%20asked%20what%27s%20already%20working.",
-       "variation": 2,
-       "label": "V2 · 01 · PPP",
-       "label_inferred": false,
-       "reply_target": {
-        "tweet_id": "2121139440051781746",
-        "url": "https://x.com/adhilbuilds/status/2121139440051781746",
-        "author_handle": "@adhilbuilds",
-        "author_name": "Adhil",
-        "text": "whenever it asks you to sign up for something new, stop and ask it to test what's already in the app first. if that works, there's nothing new to set up",
-        "created_at": "2026-11-13T12:43:46+05:30",
-        "parent_post": {
-         "url": "https://x.com/VaibhavCreates/status/2121098136852848971",
-         "author_handle": "@VaibhavCreates",
-         "text": "codex made me set up cloudfare as a whole new ai provider for my app — that was a mistake. \n\nwe’d already integrated gpt 6.1.\n\n6+ hours of following instructions, sending screenshots, debugging unnecessary errors, signing up to stuff, burning fu**ing tokens... only to find out the original integration was working all along.\n\nand then it says \"I'm sorry.\"\n\nbut honestly, that one's on me.\n\nin vibe coding you don’t trust. you note down things on a piece of paper.\n\nwe didn’t note down. & ended up moving around in circles. \n\ngot so frustrated I switched to grok bot + cursor.\n\nnow I just draw what I need. ask it to ask me questions. & simply talk. \n\nit gets it done. \n\n—\n\nin simple words. \n\nbuild anything, but build. fix whatever needs fixing. Then get your own results. to make people ask questions. \n\nThat last part, is crucial."
-        }
-       }
-      },
-      {
-       "n": 3,
-       "situation": "01",
-       "style": "Why the topic matters",
-       "text": "this matters more than it sounds. every new signup is one more thing that can break. testing what's there keeps the app small.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121139440051781746&text=this%20matters%20more%20than%20it%20sounds.%20every%20new%20signup%20is%20one%20more%20thing%20that%20can%20break.%20testing%20what%27s%20there%20keeps%20the%20app%20small.",
-       "variation": 3,
-       "label": "V3 · 01 · Why the topic matters",
-       "label_inferred": false,
-       "reply_target": {
-        "tweet_id": "2121139440051781746",
-        "url": "https://x.com/adhilbuilds/status/2121139440051781746",
-        "author_handle": "@adhilbuilds",
-        "author_name": "Adhil",
-        "text": "whenever it asks you to sign up for something new, stop and ask it to test what's already in the app first. if that works, there's nothing new to set up",
-        "created_at": "2026-11-13T12:43:46+05:30",
-        "parent_post": {
-         "url": "https://x.com/VaibhavCreates/status/2121098136852848971",
-         "author_handle": "@VaibhavCreates",
-         "text": "codex made me set up cloudfare as a whole new ai provider for my app — that was a mistake. \n\nwe’d already integrated gpt 6.1.\n\n6+ hours of following instructions, sending screenshots, debugging unnecessary errors, signing up to stuff, burning fu**ing tokens... only to find out the original integration was working all along.\n\nand then it says \"I'm sorry.\"\n\nbut honestly, that one's on me.\n\nin vibe coding you don’t trust. you note down things on a piece of paper.\n\nwe didn’t note down. & ended up moving around in circles. \n\ngot so frustrated I switched to grok bot + cursor.\n\nnow I just draw what I need. ask it to ask me questions. & simply talk. \n\nit gets it done. \n\n—\n\nin simple words. \n\nbuild anything, but build. fix whatever needs fixing. Then get your own results. to make people ask questions. \n\nThat last part, is crucial."
-        }
-       }
-      },
-      {
-       "n": 4,
-       "situation": "01",
-       "style": "Actionable principles",
-       "text": "simple rule. before adding anything new, make it prove the old thing is broken.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121139440051781746&text=simple%20rule.%20before%20adding%20anything%20new%2C%20make%20it%20prove%20the%20old%20thing%20is%20broken.",
-       "variation": 4,
-       "label": "V4 · 01 · Actionable principles",
-       "label_inferred": false,
-       "reply_target": {
-        "tweet_id": "2121139440051781746",
-        "url": "https://x.com/adhilbuilds/status/2121139440051781746",
-        "author_handle": "@adhilbuilds",
-        "author_name": "Adhil",
-        "text": "whenever it asks you to sign up for something new, stop and ask it to test what's already in the app first. if that works, there's nothing new to set up",
-        "created_at": "2026-11-13T12:43:46+05:30",
-        "parent_post": {
-         "url": "https://x.com/VaibhavCreates/status/2121098136852848971",
-         "author_handle": "@VaibhavCreates",
-         "text": "codex made me set up cloudfare as a whole new ai provider for my app — that was a mistake. \n\nwe’d already integrated gpt 6.1.\n\n6+ hours of following instructions, sending screenshots, debugging unnecessary errors, signing up to stuff, burning fu**ing tokens... only to find out the original integration was working all along.\n\nand then it says \"I'm sorry.\"\n\nbut honestly, that one's on me.\n\nin vibe coding you don’t trust. you note down things on a piece of paper.\n\nwe didn’t note down. & ended up moving around in circles. \n\ngot so frustrated I switched to grok bot + cursor.\n\nnow I just draw what I need. ask it to ask me questions. & simply talk. \n\nit gets it done. \n\n—\n\nin simple words. \n\nbuild anything, but build. fix whatever needs fixing. Then get your own results. to make people ask questions. \n\nThat last part, is crucial."
-        }
-       }
-      },
-      {
-       "n": 5,
-       "situation": "01",
-       "style": "Attention + Advantage",
-       "text": "yes. ask it to test first and you skip the whole setup loop. no new keys, no new errors.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121139440051781746&text=yes.%20ask%20it%20to%20test%20first%20and%20you%20skip%20the%20whole%20setup%20loop.%20no%20new%20keys%2C%20no%20new%20errors.",
-       "variation": 5,
-       "label": "V5 · 01 · Attention + Advantage",
-       "label_inferred": false,
-       "reply_target": {
-        "tweet_id": "2121139440051781746",
-        "url": "https://x.com/adhilbuilds/status/2121139440051781746",
-        "author_handle": "@adhilbuilds",
-        "author_name": "Adhil",
-        "text": "whenever it asks you to sign up for something new, stop and ask it to test what's already in the app first. if that works, there's nothing new to set up",
-        "created_at": "2026-11-13T12:43:46+05:30",
-        "parent_post": {
-         "url": "https://x.com/VaibhavCreates/status/2121098136852848971",
-         "author_handle": "@VaibhavCreates",
-         "text": "codex made me set up cloudfare as a whole new ai provider for my app — that was a mistake. \n\nwe’d already integrated gpt 6.1.\n\n6+ hours of following instructions, sending screenshots, debugging unnecessary errors, signing up to stuff, burning fu**ing tokens... only to find out the original integration was working all along.\n\nand then it says \"I'm sorry.\"\n\nbut honestly, that one's on me.\n\nin vibe coding you don’t trust. you note down things on a piece of paper.\n\nwe didn’t note down. & ended up moving around in circles. \n\ngot so frustrated I switched to grok bot + cursor.\n\nnow I just draw what I need. ask it to ask me questions. & simply talk. \n\nit gets it done. \n\n—\n\nin simple words. \n\nbuild anything, but build. fix whatever needs fixing. Then get your own results. to make people ask questions. \n\nThat last part, is crucial."
-        }
-       }
-      }
-     ]
-    }
-   ],
-   "pending_vb_reply": true,
-   "next_draft": {
-    "kind": "public_reply",
-    "text": "test what's already in the app first. that one line would've saved me the whole 6 hours.",
-    "reply_to_url": "https://x.com/adhilbuilds/status/2121139440051781746",
-    "reply_to_tweet_id": "2121139440051781746",
-    "drafted_at": "2026-11-15T11:06:40+05:30",
-    "drafted_by": "reply_guy",
-    "variation": 1,
-    "situation": "01",
-    "style": "Attention + Perspective",
-    "label": "V1 · 01 · Attention + Perspective",
-    "label_inferred": true,
-    "label_basis": "edited from V1 of the comments-watch drafts for this comment (same reply id, text ratio 0.88)",
-    "reply_target": {
-     "tweet_id": "2121139440051781746",
-     "url": "https://x.com/adhilbuilds/status/2121139440051781746",
-     "author_handle": "@adhilbuilds",
-     "author_name": "Adhil",
-     "text": "whenever it asks you to sign up for something new, stop and ask it to test what's already in the app first. if that works, there's nothing new to set up",
-     "created_at": "2026-11-13T12:43:46+05:30",
-     "parent_post": {
-      "url": "https://x.com/VaibhavCreates/status/2121098136852848971",
-      "author_handle": "@VaibhavCreates",
-      "text": "codex made me set up cloudfare as a whole new ai provider for my app — that was a mistake. \n\nwe’d already integrated gpt 6.1.\n\n6+ hours of following instructions, sending screenshots, debugging unnecessary errors, signing up to stuff, burning fu**ing tokens... only to find out the original integration was working all along.\n\nand then it says \"I'm sorry.\"\n\nbut honestly, that one's on me.\n\nin vibe coding you don’t trust. you note down things on a piece of paper.\n\nwe didn’t note down. & ended up moving around in circles. \n\ngot so frustrated I switched to grok bot + cursor.\n\nnow I just draw what I need. ask it to ask me questions. & simply talk. \n\nit gets it done. \n\n—\n\nin simple words. \n\nbuild anything, but build. fix whatever needs fixing. Then get your own results. to make people ask questions. \n\nThat last part, is crucial."
-     }
-    }
-   },
-   "queue": "my_comments",
-   "queue_reason": "They replied to or commented on your post and you owe the reply.",
+   "suggestions": [],
+   "queue": "waiting",
+   "queue_reason": "You replied last (2026-11-15T13:45:46+05:30); no response from them yet.",
    "cadence_status": null
   },
   {
