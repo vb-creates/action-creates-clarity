@@ -1,9 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
-import { startAccSync } from "./acc-sync";
+import { markPeopleFeedBooted, startAccSync, type GitRunner } from "./acc-sync";
 import type { DB } from "./db";
 import { syncPeopleJson, type SyncCounts } from "./import-people";
 import { getSetting, setSetting } from "./sql";
+
+export { resetAccSyncForTests as resetPeopleFeedForTests } from "./acc-sync";
 
 export const DEFAULT_FEED = path.join("data", "import", "feed", "reply_guy_contacts.json");
 
@@ -44,19 +46,27 @@ export function lastFeedSync(db: DB): SyncResult | null {
   };
 }
 
-let booted = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-export function bootPeopleFeed(db: DB): void {
-  if (booted) return;
-  booted = true;
+export function bootPeopleFeed(db: DB, options: { runner?: GitRunner; repoDir?: string; fallback?: string } = {}): Promise<void> {
+  if (!markPeopleFeedBooted()) return Promise.resolve();
   const file = path.resolve(DEFAULT_FEED);
-  if (process.env.ACC_SYNC === "off") {
-    if (fs.existsSync(file)) syncPeopleFile(db, file);
-  } else {
-    startAccSync(db);
+  if (process.env.NODE_ENV === "development") watchFeedDir(db, file);
+  try {
+    if (process.env.ACC_SYNC === "off") {
+      if (fs.existsSync(file)) syncPeopleFile(db, file);
+      return Promise.resolve();
+    }
+    return startAccSync(db, options).catch((error) => {
+      console.error(`acc-sync boot: ${error instanceof Error ? error.message : error}`);
+    });
+  } catch (error) {
+    console.error(`acc-sync boot: ${error instanceof Error ? error.message : error}`);
+    return Promise.resolve();
   }
-  if (process.env.NODE_ENV !== "development") return;
+}
+
+function watchFeedDir(db: DB, file: string): void {
   const dir = path.dirname(file);
   fs.mkdirSync(dir, { recursive: true });
   try {

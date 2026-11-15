@@ -138,36 +138,42 @@ export async function pushOutbox(options: {
   return { pushed: snapshot.length, error: "" };
 }
 
-export function pullFeed(db: DB, options: {
+export async function pullFeed(db: DB, options: {
   repoDir?: string;
   fallback?: string;
-  runner: GitRunner;
+  runner?: GitRunner;
   now?: Date;
-} = { runner: realRunner() }): SyncCounts {
+} = {}): Promise<SyncCounts> {
   const repoDir = options.repoDir || SYNC_REPO;
   const fallback = options.fallback || LOCAL_FEED;
+  const runner = options.runner || realRunner();
   let error = "";
   try {
-    options.runner.ensure();
-    options.runner.pullRebase();
+    try {
+      runner.ensure();
+      runner.pullRebase();
+    } catch (caught) {
+      error = caught instanceof Error ? caught.message : "Pull failed.";
+    }
+    const remoteFeed = path.join(repoDir, "feed", "reply_guy_contacts.json");
+    const source = fs.existsSync(remoteFeed) ? remoteFeed : fs.existsSync(fallback) ? fallback : "";
+    if (!source) {
+      setSetting(db, "sync_pull_error", error || "No feed file yet.");
+      return EMPTY;
+    }
+    const result = syncPeopleJson(db, fs.readFileSync(source, "utf8"), options.now || new Date());
+    setSetting(db, "sync_pulled_at", istStamp(options.now));
+    setSetting(db, "sync_pull_error", error);
+    setSetting(db, "feed_new", String(result.new));
+    setSetting(db, "feed_updated", String(result.updated));
+    setSetting(db, "feed_unchanged", String(result.unchanged));
+    setSetting(db, "feed_drafts", String(result.drafts));
+    setSetting(db, "feed_synced_at", (options.now || new Date()).toISOString());
+    return result;
   } catch (caught) {
-    error = caught instanceof Error ? caught.message : "Pull failed.";
-  }
-  const remoteFeed = path.join(repoDir, "feed", "reply_guy_contacts.json");
-  const source = fs.existsSync(remoteFeed) ? remoteFeed : fs.existsSync(fallback) ? fallback : "";
-  if (!source) {
-    setSetting(db, "sync_pull_error", error || "No feed file yet.");
+    rememberSyncError(db, "sync_pull_error", caught);
     return EMPTY;
   }
-  const result = syncPeopleJson(db, fs.readFileSync(source, "utf8"), options.now || new Date());
-  setSetting(db, "sync_pulled_at", istStamp(options.now));
-  setSetting(db, "sync_pull_error", error);
-  setSetting(db, "feed_new", String(result.new));
-  setSetting(db, "feed_updated", String(result.updated));
-  setSetting(db, "feed_unchanged", String(result.unchanged));
-  setSetting(db, "feed_drafts", String(result.drafts));
-  setSetting(db, "feed_synced_at", (options.now || new Date()).toISOString());
-  return result;
 }
 
 export function syncStatus(db: DB, file = OUTBOX_FILE): { pushedAt: string; pulledAt: string; outbox: number; pushError: string; pullError: string } {
@@ -190,32 +196,90 @@ export async function pushAccOutbox(db: DB | null, options: Parameters<typeof pu
 }
 
 let pushing: Promise<void> | null = null;
-let timer: ReturnType<typeof setInterval> | undefined;
-let started = false;
+
+type SyncSlot = { started: boolean; timer?: ReturnType<typeof setInterval> };
+type BootSlot = { booted: boolean };
+
+const processState = globalThis as typeof globalThis & { __accSync?: SyncSlot; __accBoot?: BootSlot };
+
+function syncSlot(): SyncSlot {
+  if (!processState.__accSync) processState.__accSync = { started: false };
+  return processState.__accSync;
+}
+
+export function resetAccSyncForTests(): void {
+  const current = processState.__accSync;
+  if (current?.timer) clearInterval(current.timer);
+  processState.__accSync = { started: false };
+  processState.__accBoot = { booted: false };
+}
+
+export function markPeopleFeedBooted(): boolean {
+  if (!processState.__accBoot) processState.__accBoot = { booted: false };
+  if (processState.__accBoot.booted) return false;
+  processState.__accBoot.booted = true;
+  return true;
+}
+
+function rememberSyncError(db: DB, key: "sync_pull_error" | "sync_push_error", error: unknown): void {
+  const message = error instanceof Error ? error.message : String(error || "Sync failed.");
+  console.error(`acc-sync ${key}: ${message}`);
+  try {
+    setSetting(db, key, message);
+  } catch {
+    // A closed database stays off the page render.
+  }
+}
+
+function later<T>(work: () => T | Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      Promise.resolve()
+        .then(work)
+        .then(resolve, reject);
+    }, 0);
+  });
+}
 
 export function schedulePush(db?: DB): void {
   if (process.env.ACC_SYNC === "off") return;
   if (pushing) return;
-  pushing = pushAccOutbox(db || null)
+  pushing = Promise.resolve()
+    .then(() => pushAccOutbox(db || null))
     .then((result) => {
       if (!result.error && outboxCount() > 0) schedulePush(db);
     })
-    .catch(() => undefined)
+    .catch((error) => {
+      if (db) rememberSyncError(db, "sync_push_error", error);
+    })
     .finally(() => {
       pushing = null;
     });
 }
 
-export function startAccSync(db: DB): void {
-  if (started || process.env.ACC_SYNC === "off") return;
-  started = true;
-  const runner = realRunner();
-  void pullFeed(db, { runner }).catch(() => undefined);
-  void pushAccOutbox(db, { runner }).catch(() => undefined);
-  timer = setInterval(() => {
-    void pullFeed(db, { runner: realRunner() }).catch(() => undefined);
-  }, 10 * 60 * 1000);
-  timer.unref?.();
+export function startAccSync(db: DB, options: { runner?: GitRunner; repoDir?: string; fallback?: string } = {}): Promise<void> {
+  if (process.env.ACC_SYNC === "off") return Promise.resolve();
+  const slot = syncSlot();
+  if (slot.started) return Promise.resolve();
+  slot.started = true;
+  const use = options.runner || realRunner();
+  const pull = () => pullFeed(db, { runner: use, repoDir: options.repoDir, fallback: options.fallback });
+  const job = later(async () => {
+    await Promise.resolve()
+      .then(pull)
+      .catch((error) => rememberSyncError(db, "sync_pull_error", error));
+    await Promise.resolve()
+      .then(() => pushAccOutbox(db, { runner: use, repoDir: options.repoDir }))
+      .catch((error) => rememberSyncError(db, "sync_push_error", error));
+  }).then(() => undefined, () => undefined);
+  if (!options.runner) {
+    if (slot.timer) clearInterval(slot.timer);
+    slot.timer = setInterval(() => {
+      void later(() => pullFeed(db)).catch((error) => rememberSyncError(db, "sync_pull_error", error));
+    }, 10 * 60 * 1000);
+    slot.timer.unref?.();
+  }
+  return job;
 }
 
 export function enqueueCadenceTap(db: DB, input: {
@@ -309,7 +373,7 @@ let cachedCommit = "";
 function currentCommit(): string {
   if (cachedCommit) return cachedCommit;
   try {
-    cachedCommit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: process.cwd(), encoding: "utf8" }).trim();
+    cachedCommit = git(process.cwd(), ["rev-parse", "HEAD"]).trim();
   } catch {
     cachedCommit = "";
   }
@@ -337,12 +401,46 @@ export function realRunner(repoDir = SYNC_REPO, branch = ACC_SYNC_BRANCH): GitRu
 }
 
 function ensureRepo(repoDir: string, branch: string): void {
-  if (fs.existsSync(path.join(repoDir, ".git"))) return;
+  const resolved = path.resolve(repoDir);
+  if (fs.existsSync(path.join(resolved, ".git"))) return;
   const remote = git(process.cwd(), ["remote", "get-url", "origin"]).trim();
-  fs.mkdirSync(path.dirname(repoDir), { recursive: true });
-  execFileSync("git", ["clone", "--branch", branch, "--single-branch", remote, repoDir], { stdio: "pipe" });
+  fs.mkdirSync(path.dirname(resolved), { recursive: true });
+  git(process.cwd(), ["clone", "--branch", branch, "--single-branch", remote, resolved]);
 }
 
 function git(cwd: string, args: string[]): string {
-  return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const timeout = Number(process.env.ACC_SYNC_GIT_TIMEOUT_MS || 20000);
+  const options = {
+    cwd: path.resolve(cwd),
+    encoding: "utf8" as const,
+    timeout,
+    windowsHide: true,
+    env: gitEnv(),
+    stdio: ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"],
+  };
+  try {
+    if (process.platform === "win32") {
+      return execFileSync(["git", ...args.map(quoteGitArg)].join(" "), { ...options, shell: true });
+    }
+    return execFileSync("git", args, options);
+  } catch (caught) {
+    const error = caught as { stderr?: string; message?: string; killed?: boolean };
+    const detail = error.killed
+      ? "Git timed out. If it is waiting for a password, sign in and press Sync now."
+      : String(error.stderr || error.message || caught);
+    throw new Error(detail.trim());
+  }
+}
+
+function quoteGitArg(value: string): string {
+  if (!/[\s"&]/.test(value)) return value;
+  return `"${value.replace(/"/g, '\\"')}"`;
+}
+
+function gitEnv(): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    GIT_TERMINAL_PROMPT: "0",
+    GCM_INTERACTIVE: "Never",
+  };
 }

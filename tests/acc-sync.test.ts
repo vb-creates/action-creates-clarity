@@ -3,8 +3,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { appendOutbox, buildSyncEvent, pullFeed, pushOutbox, writeEvents, type GitRunner } from "../lib/acc-sync";
-import { get } from "../lib/sql";
+import { appendOutbox, buildSyncEvent, pullFeed, pushOutbox, resetAccSyncForTests, startAccSync, type GitRunner } from "../lib/acc-sync";
+import { listNetworking } from "../lib/networking";
+import { syncPeopleJson } from "../lib/import-people";
+import { bootPeopleFeed } from "../lib/sync-feed";
+import { get, getSetting } from "../lib/sql";
 import { tempDb } from "./helpers";
 
 test("a cadence tap builds one event with the draft that was used", () => {
@@ -92,7 +95,7 @@ test("a failed push rebases and retries without writing the event twice", async 
   assert.equal(again.pushed, 0);
 });
 
-test("pull imports the acc-sync feed and falls back to the local file", () => {
+test("pull imports the acc-sync feed and falls back to the local file", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "acc-pull-"));
   const repo = path.join(dir, "repo");
   fs.mkdirSync(path.join(repo, "feed"), { recursive: true });
@@ -115,17 +118,82 @@ test("pull imports the acc-sync feed and falls back to the local file", () => {
   const runner: GitRunner = { ensure() {}, commitEvents() {}, push() {}, pullRebase() {} };
   const db = tempDb();
   try {
-    const result = pullFeed(db, { repoDir: repo, fallback: path.join(dir, "missing.json"), runner, now: new Date("2026-11-15T11:30:00+05:30") });
+    const result = await pullFeed(db, { repoDir: repo, fallback: path.join(dir, "missing.json"), runner, now: new Date("2026-11-15T11:30:00+05:30") });
     assert.equal(result.new, 1);
     assert.equal(get(db, "SELECT handle FROM people WHERE handle = 'heysansser'")?.handle, "heysansser");
     assert.match(String(get(db, "SELECT body FROM cadence_drafts WHERE person_id = (SELECT id FROM people WHERE handle = 'heysansser')")?.body), /best and worst rows only makes sense/);
     const fallback = path.join(dir, "local.json");
     fs.writeFileSync(fallback, JSON.stringify({ people: [{ handle: "@localonly", display_name: "Local", exchanges: [{ date: "2026-11-15T09:00:00+05:30", side: "vb", link: "https://x.com/localonly/status/1", note: "" }] }] }));
     fs.rmSync(path.join(repo, "feed", "reply_guy_contacts.json"));
-    const local = pullFeed(db, { repoDir: repo, fallback, runner, now: new Date("2026-11-15T11:40:00+05:30") });
+    const local = await pullFeed(db, { repoDir: repo, fallback, runner, now: new Date("2026-11-15T11:40:00+05:30") });
     assert.equal(local.new, 1);
     assert.equal(get(db, "SELECT handle FROM people WHERE handle = 'localonly'")?.handle, "localonly");
   } finally {
     db.close();
   }
 });
+
+test("booting People still lists people when sync succeeds, throws, or fails", async () => {
+  const saved = process.env.ACC_SYNC;
+  const savedNode = process.env.NODE_ENV;
+  process.env.ACC_SYNC = "on";
+  process.env.NODE_ENV = "test";
+  try {
+    await bootCase("sync");
+    await bootCase("throw");
+    await bootCase("fail");
+  } finally {
+    if (saved === undefined) delete process.env.ACC_SYNC;
+    else process.env.ACC_SYNC = saved;
+    if (savedNode === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = savedNode;
+    resetAccSyncForTests();
+  }
+});
+
+async function bootCase(kind: "sync" | "throw" | "fail"): Promise<void> {
+  resetAccSyncForTests();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "acc-boot-"));
+  const repo = path.join(dir, "repo");
+  fs.mkdirSync(path.join(repo, "feed"), { recursive: true });
+  if (kind === "sync") {
+    fs.writeFileSync(path.join(repo, "feed", "reply_guy_contacts.json"), JSON.stringify({
+      people: [{ handle: "@bea", display_name: "Bea", exchanges: [{ date: "2026-11-15T09:00:00+05:30", side: "them", link: "https://x.com/bea/status/9", note: "Hello" }] }],
+    }));
+  }
+  let ensures = 0;
+  const runner: GitRunner = {
+    ensure() {
+      ensures += 1;
+      if (kind === "throw") throw new TypeError("git spawn failed");
+    },
+    commitEvents() {},
+    push() {
+      if (kind === "fail") throw new Error("remote rejected");
+    },
+    pullRebase() {
+      if (kind === "fail") throw new Error("remote rejected");
+    },
+  };
+  const boot = { runner, repoDir: repo, fallback: path.join(dir, "missing.json") };
+  const db = tempDb();
+  try {
+    syncPeopleJson(db, JSON.stringify({
+      people: [{ handle: "@ada", display_name: "Ada", exchanges: [{ date: "2026-11-15T09:00:00+05:30", side: "vb", link: "https://x.com/ada/status/1", note: "" }] }],
+    }));
+    await bootPeopleFeed(db, boot);
+    await startAccSync(db, boot);
+    const handles = listNetworking(db).map((person) => person.handle);
+    assert.ok(handles.includes("ada"), `${kind} still lists Ada`);
+    if (kind === "sync") {
+      assert.ok(handles.includes("bea"), "a finished pull adds Bea");
+      assert.equal(ensures, 1);
+    } else {
+      assert.equal(handles.includes("bea"), false);
+      assert.match(getSetting(db, "sync_pull_error"), kind === "throw" ? /git spawn failed/ : /remote rejected/);
+    }
+  } finally {
+    db.close();
+    resetAccSyncForTests();
+  }
+}
