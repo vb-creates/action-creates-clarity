@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-15T11:32:54+05:30",
+ "generated_at": "2026-11-15T12:33:46+05:30",
  "source": "reply_guy",
  "people": [
   {
@@ -1940,9 +1940,56 @@
    "updated_at": "2026-11-14",
    "one_way": false,
    "source": [
-    "people_json"
+    "people_json",
+    "growth_list"
    ],
-   "suggestions": []
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T12:00:00+05:30",
+     "post_url": "https://x.com/awallacewrites/status/2121840872690237638",
+     "found_under": "Tim Denning",
+     "list_file": "2026-11-15-1200.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "01 Strongly agree",
+       "style": "Full APAG",
+       "text": "deleting a reply because it says nothing is underrated. the replies that get answered are the ones that add one real thought.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121840872690237638&text=deleting%20a%20reply%20because%20it%20says%20nothing%20is%20underrated.%20the%20replies%20that%20get%20answered%20are%20the%20ones%20that%20add%20one%20real%20thought"
+      },
+      {
+       "n": 2,
+       "situation": "01 Strongly agree",
+       "style": "Actionable principles",
+       "text": "a simple check before posting a reply: does it say something the post didn't already say? if not, skip it.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121840872690237638&text=a%20simple%20check%20before%20posting%20a%20reply%3A%20does%20it%20say%20something%20the%20post%20didn%27t%20already%20say%3F%20if%20not%2C%20skip%20it"
+      },
+      {
+       "n": 3,
+       "situation": "01 Strongly agree",
+       "style": "PPP",
+       "text": "same goes for replies. the ones worth posting start a conversation. if it just says 'so true', it can go.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121840872690237638&text=same%20goes%20for%20replies.%20the%20ones%20worth%20posting%20start%20a%20conversation.%20if%20it%20just%20says%20%27so%20true%27%2C%20it%20can%20go"
+      },
+      {
+       "n": 4,
+       "situation": "01 Strongly agree",
+       "style": "Hook → body → conclusion",
+       "text": "the delete button is part of writing. the drafts you kill are what make the ones you keep sharper.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121840872690237638&text=the%20delete%20button%20is%20part%20of%20writing.%20the%20drafts%20you%20kill%20are%20what%20make%20the%20ones%20you%20keep%20sharper"
+      },
+      {
+       "n": 5,
+       "situation": "02 Agree + add what's missing",
+       "style": "Attention + Advantage",
+       "text": "skipping the vague ones also saves energy for the posts where you actually have something to say. those are the ones people remember you for.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121840872690237638&text=skipping%20the%20vague%20ones%20also%20saves%20energy%20for%20the%20posts%20where%20you%20actually%20have%20something%20to%20say.%20those%20are%20the%20ones%20people%20remember%20you%20for"
+      }
+     ]
+    }
+   ]
   },
   {
    "handle": "@awildskappears",
@@ -4978,6 +5025,72 @@
    "pending_vb_reply": true
   },
   {
+   "handle": "@EricPEllsworth",
+   "display_name": "Eric Ellsworth",
+   "profile_url": "https://x.com/EricPEllsworth",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T12:00:00+05:30",
+     "post_url": "https://x.com/EricPEllsworth/status/2121836459095380000",
+     "found_under": "Alex Hormozi",
+     "list_file": "2026-11-15-1200.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "11 Business strategy",
+       "style": "Actionable principles",
+       "text": "writing the checklist is half the work. the other half is letting someone run it badly for two weeks without taking it back.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121836459095380000&text=writing%20the%20checklist%20is%20half%20the%20work.%20the%20other%20half%20is%20letting%20someone%20run%20it%20badly%20for%20two%20weeks%20without%20taking%20it%20back"
+      },
+      {
+       "n": 2,
+       "situation": "11 Business strategy",
+       "style": "PPP",
+       "text": "the top five headaches list is the useful bit. a lot of them are the same decision made over and over, and that's what a checklist is good for.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121836459095380000&text=the%20top%20five%20headaches%20list%20is%20the%20useful%20bit.%20a%20lot%20of%20them%20are%20the%20same%20decision%20made%20over%20and%20over%2C%20and%20that%27s%20what%20a%20checklist%20is%20good%20for"
+      },
+      {
+       "n": 3,
+       "situation": "02 Agree + add what's missing",
+       "style": "Hook → body → conclusion",
+       "text": "the checklist also shows you which approvals never needed you. some of them just disappear once you write them down.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121836459095380000&text=the%20checklist%20also%20shows%20you%20which%20approvals%20never%20needed%20you.%20some%20of%20them%20just%20disappear%20once%20you%20write%20them%20down"
+      },
+      {
+       "n": 4,
+       "situation": "11 Business strategy",
+       "style": "PAS(O)",
+       "text": "routine approvals pile up quietly until they eat the week. a friday deadline helps, it stops it from becoming a someday project.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121836459095380000&text=routine%20approvals%20pile%20up%20quietly%20until%20they%20eat%20the%20week.%20a%20friday%20deadline%20helps%2C%20it%20stops%20it%20from%20becoming%20a%20someday%20project"
+      },
+      {
+       "n": 5,
+       "situation": "01 Strongly agree",
+       "style": "Full APAG",
+       "text": "good friday deadline. curious which headache people usually hand off first. i'd guess the approvals.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121836459095380000&text=good%20friday%20deadline.%20curious%20which%20headache%20people%20usually%20hand%20off%20first.%20i%27d%20guess%20the%20approvals"
+      }
+     ]
+    }
+   ]
+  },
+  {
    "handle": "@Esosa_John1",
    "display_name": "Esosa John",
    "profile_url": "https://x.com/Esosa_John1",
@@ -7036,6 +7149,72 @@
    ]
   },
   {
+   "handle": "@igortimkin441",
+   "display_name": "Igor Timkin",
+   "profile_url": "https://x.com/igortimkin441",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T12:00:00+05:30",
+     "post_url": "https://x.com/igortimkin441/status/2121845654129348610",
+     "found_under": "Dan Koe",
+     "list_file": "2026-11-15-1200.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "02 Agree + add what's missing",
+       "style": "PAS(O)",
+       "text": "a bio is a claim. the feed is where people check it. if the last 10 posts don't show the work, the bio reads like a wish.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121845654129348610&text=a%20bio%20is%20a%20claim.%20the%20feed%20is%20where%20people%20check%20it.%20if%20the%20last%2010%20posts%20don%27t%20show%20the%20work%2C%20the%20bio%20reads%20like%20a%20wish"
+      },
+      {
+       "n": 2,
+       "situation": "02 Agree + add what's missing",
+       "style": "Actionable principles",
+       "text": "the quick test: open your profile in a private tab and read only the last 5 posts. would a stranger know what you do from those alone?",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121845654129348610&text=the%20quick%20test%3A%20open%20your%20profile%20in%20a%20private%20tab%20and%20read%20only%20the%20last%205%20posts.%20would%20a%20stranger%20know%20what%20you%20do%20from%20those%20alone%3F"
+      },
+      {
+       "n": 3,
+       "situation": "02 Agree + add what's missing",
+       "style": "Attention + Advantage",
+       "text": "proof is also easier to write than a clever bio. you just share what you did this week and what happened.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121845654129348610&text=proof%20is%20also%20easier%20to%20write%20than%20a%20clever%20bio.%20you%20just%20share%20what%20you%20did%20this%20week%20and%20what%20happened"
+      },
+      {
+       "n": 4,
+       "situation": "01 Strongly agree",
+       "style": "Hook → body → conclusion",
+       "text": "good analogy. the reviews on the back cover are the posts. those are what make someone open the book.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121845654129348610&text=good%20analogy.%20the%20reviews%20on%20the%20back%20cover%20are%20the%20posts.%20those%20are%20what%20make%20someone%20open%20the%20book"
+      },
+      {
+       "n": 5,
+       "situation": "02 Agree + add what's missing",
+       "style": "PPP",
+       "text": "the bio gets the first glance. what keeps someone on the page is seeing the actual work in the feed. that part takes months, so start posting the work early.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121845654129348610&text=the%20bio%20gets%20the%20first%20glance.%20what%20keeps%20someone%20on%20the%20page%20is%20seeing%20the%20actual%20work%20in%20the%20feed.%20that%20part%20takes%20months%2C%20so%20start%20posting%20the%20work%20early"
+      }
+     ]
+    }
+   ]
+  },
+  {
    "handle": "@ImMediii",
    "display_name": "Medi",
    "profile_url": "https://x.com/ImMediii",
@@ -7177,6 +7356,72 @@
      "found_under": null,
      "list_file": null,
      "drafts": []
+    }
+   ]
+  },
+  {
+   "handle": "@its_ronc",
+   "display_name": "RC",
+   "profile_url": "https://x.com/its_ronc",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T12:00:00+05:30",
+     "post_url": "https://x.com/its_ronc/status/2121497680627339390",
+     "found_under": "Alex Hormozi",
+     "list_file": "2026-11-15-1200.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "02 Agree + add what's missing",
+       "style": "Actionable principles",
+       "text": "the comments part is the gold. i'd add one step: copy the exact words people use. those phrases make better hooks than anything you'd write yourself.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121497680627339390&text=the%20comments%20part%20is%20the%20gold.%20i%27d%20add%20one%20step%3A%20copy%20the%20exact%20words%20people%20use.%20those%20phrases%20make%20better%20hooks%20than%20anything%20you%27d%20write%20yourself"
+      },
+      {
+       "n": 2,
+       "situation": "02 Agree + add what's missing",
+       "style": "PAS(O)",
+       "text": "guessing what to post next is where a lot of founders burn out. reading the complaints under competitor posts gives you a list to work from for weeks.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121497680627339390&text=guessing%20what%20to%20post%20next%20is%20where%20a%20lot%20of%20founders%20burn%20out.%20reading%20the%20complaints%20under%20competitor%20posts%20gives%20you%20a%20list%20to%20work%20from%20for%20weeks"
+      },
+      {
+       "n": 3,
+       "situation": "06 Practical advice",
+       "style": "Hook → body → conclusion",
+       "text": "you don't need a scraper to start. read the replies under 5 top posts in your niche by hand and you'll have a week of ideas.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121497680627339390&text=you%20don%27t%20need%20a%20scraper%20to%20start.%20read%20the%20replies%20under%205%20top%20posts%20in%20your%20niche%20by%20hand%20and%20you%27ll%20have%20a%20week%20of%20ideas"
+      },
+      {
+       "n": 4,
+       "situation": "02 Agree + add what's missing",
+       "style": "Full APAG",
+       "text": "turning each complaint into a post is a good rule. bonus: when the person who complained sees the post, you've got a reason to start a conversation.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121497680627339390&text=turning%20each%20complaint%20into%20a%20post%20is%20a%20good%20rule.%20bonus%3A%20when%20the%20person%20who%20complained%20sees%20the%20post%2C%20you%27ve%20got%20a%20reason%20to%20start%20a%20conversation"
+      },
+      {
+       "n": 5,
+       "situation": "02 Agree + add what's missing",
+       "style": "Attention + Advantage",
+       "text": "this also works for product. the same complaints that make good posts tell you what to build next.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121497680627339390&text=this%20also%20works%20for%20product.%20the%20same%20complaints%20that%20make%20good%20posts%20tell%20you%20what%20to%20build%20next"
+      }
+     ]
     }
    ]
   },
@@ -9170,9 +9415,106 @@
    "updated_at": "2026-11-11",
    "one_way": false,
    "source": [
-    "people_json"
+    "people_json",
+    "relationship_pick",
+    "followup"
    ],
-   "suggestions": []
+   "suggestions": [
+    {
+     "source": "followup",
+     "kind": "followup",
+     "surfaced_at": "2026-11-15T12:13:24+05:30",
+     "post_url": "https://x.com/levimelarax/status/2121347711924367765",
+     "found_under": null,
+     "list_file": "rel-pick-1215-nov15.json",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "02 agree + missing piece",
+       "style": "7 Pyramid Principle",
+       "text": "packaging gets the click.\n\nbut if the content is fluff, nobody comes back for the second post. both have to be there for it to compound.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121347711924367765&text=packaging%20gets%20the%20click.%0A%0Abut%20if%20the%20content%20is%20fluff%2C%20nobody%20comes%20back%20for%20the%20second%20post.%20both%20have%20to%20be%20there%20for%20it%20to%20compound."
+      },
+      {
+       "n": 2,
+       "situation": "02 agree + missing piece",
+       "style": "4 Attention + Gamify",
+       "text": "good test for this: take your best post, rewrite only the hook, post it again a month later.\n\nyou'll see how much of it was packaging.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121347711924367765&text=good%20test%20for%20this%3A%20take%20your%20best%20post%2C%20rewrite%20only%20the%20hook%2C%20post%20it%20again%20a%20month%20later.%0A%0Ayou%27ll%20see%20how%20much%20of%20it%20was%20packaging."
+      },
+      {
+       "n": 3,
+       "situation": "02 agree + missing piece",
+       "style": "11 Capture-Hold-Reward",
+       "text": "packaging gets someone in the door.\n\nwhat makes them follow is whether they walked away with something they can use.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121347711924367765&text=packaging%20gets%20someone%20in%20the%20door.%0A%0Awhat%20makes%20them%20follow%20is%20whether%20they%20walked%20away%20with%20something%20they%20can%20use."
+      },
+      {
+       "n": 4,
+       "situation": "02 agree + missing piece",
+       "style": "16 Common mistake",
+       "text": "the trap is spending all the time on the hook and none on the point.\n\nyou get the views but nobody remembers who wrote it.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121347711924367765&text=the%20trap%20is%20spending%20all%20the%20time%20on%20the%20hook%20and%20none%20on%20the%20point.%0A%0Ayou%20get%20the%20views%20but%20nobody%20remembers%20who%20wrote%20it."
+      },
+      {
+       "n": 5,
+       "situation": "01 strong agree",
+       "style": "2 Attention + Perspective",
+       "text": "packaging is what i'd fix first too.\n\nit's the cheapest thing to change and you get feedback on it fastest.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121347711924367765&text=packaging%20is%20what%20i%27d%20fix%20first%20too.%0A%0Ait%27s%20the%20cheapest%20thing%20to%20change%20and%20you%20get%20feedback%20on%20it%20fastest."
+      }
+     ]
+    },
+    {
+     "source": "relationship_pick",
+     "kind": "followup",
+     "surfaced_at": null,
+     "post_url": "https://x.com/levimelarax/status/2121347711924367765",
+     "found_under": null,
+     "list_file": "rel-pick-1215-nov15.json",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "02 agree + missing piece",
+       "style": "7 Pyramid Principle",
+       "text": "packaging gets the click.\n\nbut if the content is fluff, nobody comes back for the second post. both have to be there for it to compound.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121347711924367765&text=packaging%20gets%20the%20click.%0A%0Abut%20if%20the%20content%20is%20fluff%2C%20nobody%20comes%20back%20for%20the%20second%20post.%20both%20have%20to%20be%20there%20for%20it%20to%20compound."
+      },
+      {
+       "n": 2,
+       "situation": "02 agree + missing piece",
+       "style": "4 Attention + Gamify",
+       "text": "good test for this: take your best post, rewrite only the hook, post it again a month later.\n\nyou'll see how much of it was packaging.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121347711924367765&text=good%20test%20for%20this%3A%20take%20your%20best%20post%2C%20rewrite%20only%20the%20hook%2C%20post%20it%20again%20a%20month%20later.%0A%0Ayou%27ll%20see%20how%20much%20of%20it%20was%20packaging."
+      },
+      {
+       "n": 3,
+       "situation": "02 agree + missing piece",
+       "style": "11 Capture-Hold-Reward",
+       "text": "packaging gets someone in the door.\n\nwhat makes them follow is whether they walked away with something they can use.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121347711924367765&text=packaging%20gets%20someone%20in%20the%20door.%0A%0Awhat%20makes%20them%20follow%20is%20whether%20they%20walked%20away%20with%20something%20they%20can%20use."
+      },
+      {
+       "n": 4,
+       "situation": "02 agree + missing piece",
+       "style": "16 Common mistake",
+       "text": "the trap is spending all the time on the hook and none on the point.\n\nyou get the views but nobody remembers who wrote it.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121347711924367765&text=the%20trap%20is%20spending%20all%20the%20time%20on%20the%20hook%20and%20none%20on%20the%20point.%0A%0Ayou%20get%20the%20views%20but%20nobody%20remembers%20who%20wrote%20it."
+      },
+      {
+       "n": 5,
+       "situation": "01 strong agree",
+       "style": "2 Attention + Perspective",
+       "text": "packaging is what i'd fix first too.\n\nit's the cheapest thing to change and you get feedback on it fastest.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121347711924367765&text=packaging%20is%20what%20i%27d%20fix%20first%20too.%0A%0Ait%27s%20the%20cheapest%20thing%20to%20change%20and%20you%20get%20feedback%20on%20it%20fastest."
+      }
+     ]
+    }
+   ],
+   "pending_followup": {
+    "post_url": "https://x.com/levimelarax/status/2121347711924367765",
+    "surfaced_at": "2026-11-15T12:13:24+05:30"
+   }
   },
   {
    "handle": "@lifedesignshare",
@@ -12736,6 +13078,7 @@
     "https://x.com/SujinBuilds/status/2121125194148548668",
     "https://x.com/SujinBuilds/status/2121125354215813574",
     "https://x.com/SujinBuilds/status/2121280292896002328",
+    "https://x.com/SujinBuilds/status/2121858637035614438",
     "https://x.com/VaibhavCreates/status/2120171941462217111",
     "https://x.com/VaibhavCreates/status/2120877371863732562",
     "https://x.com/VaibhavCreates/status/2121136777163583631",
@@ -12804,12 +13147,26 @@
      "type": "reply_by_vb",
      "link": "https://x.com/VaibhavCreates/status/2121408920740827406",
      "note": null
+    },
+    {
+     "date": "2026-11-15T12:21:35+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/SujinBuilds/status/2121858637035614438",
+     "note": "reads AI-templated again (opens 'agreed on X', echoes VB's post, neat wrap line); flagged to VB for removal decision, not removed"
+    },
+    {
+     "date": "2026-11-15T12:21:35+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/SujinBuilds/status/2121858637035614438",
+     "note": "VB's notebook post"
     }
    ],
-   "last_reply_by": "vb",
-   "last_reply_at": "2026-11-14T06:34:35+05:30",
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-15T12:21:35+05:30",
    "dm_happened": false,
-   "notes": "First comment read AI-templated (echo + neat wrap + generic question). VB: keep tentatively; if further replies stay AI-sounding, remove him from the tracker. No new reply from him after VB answered. ai_watch stays on; do not remove. Nov 13 12:30 sweep: two new replies 40s apart, second reads templated (\"let's connect\"); flagged to VB for removal, not removed. Nov 13 22:30 sweep: new comment on 2121263974243008933 echoes VB's post and near-repeats his Nov 12 line; flagged again, not removed. | Commented on VB's big-goal post; tentative because the comment read AI-templated.",
+   "notes": "First comment read AI-templated (echo + neat wrap + generic question). VB: keep tentatively; if further replies stay AI-sounding, remove him from the tracker. No new reply from him after VB answered. ai_watch stays on; do not remove. Nov 13 12:30 sweep: two new replies 40s apart, second reads templated (\"let's connect\"); flagged to VB for removal, not removed. Nov 13 22:30 sweep: new comment on 2121263974243008933 echoes VB's post and near-repeats his Nov 12 line; flagged again, not removed. Nov 15 12:40 sweep: new comment on notebook post 2121844746629132298 echoes VB's post again; flagged a 4th time, not removed. | Commented on VB's big-goal post; tentative because the comment read AI-templated.",
    "updated_at": "2026-11-12",
    "one_way": false,
    "source": [
@@ -12825,9 +13182,26 @@
      "found_under": null,
      "list_file": null,
      "drafts": []
+    },
+    {
+     "source": "comments_watch",
+     "kind": "awaiting_reply",
+     "surfaced_at": "2026-11-15T12:21:35+05:30",
+     "post_url": "https://x.com/SujinBuilds/status/2121858637035614438",
+     "found_under": null,
+     "list_file": null,
+     "drafts": []
     }
    ],
-   "pending_vb_reply": true
+   "pending_vb_reply": true,
+   "next_draft": {
+    "kind": "public_reply",
+    "text": "same thing you said about writing decisions down. paper is the cheapest place to be wrong.",
+    "reply_to_url": "https://x.com/SujinBuilds/status/2121858637035614438",
+    "reply_to_tweet_id": "2121858637035614438",
+    "drafted_at": "2026-11-15T12:40:00+05:30",
+    "drafted_by": "reply_guy"
+   }
   },
   {
    "handle": "@tamarized",
@@ -13012,7 +13386,8 @@
    "one_way": false,
    "source": [
     "people_json",
-    "awaiting"
+    "awaiting",
+    "growth_list"
    ],
    "suggestions": [
     {
@@ -13023,6 +13398,51 @@
      "found_under": null,
      "list_file": null,
      "drafts": []
+    },
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T12:00:00+05:30",
+     "post_url": "https://x.com/tetsu_thehuman/status/2121841011555250349",
+     "found_under": "Dan Koe",
+     "list_file": "2026-11-15-1200.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "07 Milestone",
+       "style": "Hook → body → conclusion",
+       "text": "replies up 63% with impressions down 12% is a good week. profile visits going up means the conversations are doing their job.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121841011555250349&text=replies%20up%2063%25%20with%20impressions%20down%2012%25%20is%20a%20good%20week.%20profile%20visits%20going%20up%20means%20the%20conversations%20are%20doing%20their%20job"
+      },
+      {
+       "n": 2,
+       "situation": "07 Milestone",
+       "style": "Attention + Advantage",
+       "text": "the profile visits number is the one i'd watch. it climbs when people want to know who's replying to them, and that's where follows come from.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121841011555250349&text=the%20profile%20visits%20number%20is%20the%20one%20i%27d%20watch.%20it%20climbs%20when%20people%20want%20to%20know%20who%27s%20replying%20to%20them%2C%20and%20that%27s%20where%20follows%20come%20from"
+      },
+      {
+       "n": 3,
+       "situation": "07 Milestone",
+       "style": "Full APAG",
+       "text": "nice to see the weekly numbers in public. curious which reply brought in the most profile visits. usually it's one thread that got a real back and forth.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121841011555250349&text=nice%20to%20see%20the%20weekly%20numbers%20in%20public.%20curious%20which%20reply%20brought%20in%20the%20most%20profile%20visits.%20usually%20it%27s%20one%20thread%20that%20got%20a%20real%20back%20and%20forth"
+      },
+      {
+       "n": 4,
+       "situation": "02 Agree + add what's missing",
+       "style": "PPP",
+       "text": "impressions down and still a good week. replies are where people get to know you, and your profile visits went up with them. keep posting these updates.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121841011555250349&text=impressions%20down%20and%20still%20a%20good%20week.%20replies%20are%20where%20people%20get%20to%20know%20you%2C%20and%20your%20profile%20visits%20went%20up%20with%20them.%20keep%20posting%20these%20updates"
+      },
+      {
+       "n": 5,
+       "situation": "02 Agree + add what's missing",
+       "style": "Actionable principles",
+       "text": "one thing worth adding next week: note which 3 conversations went past one reply. those people are the ones to keep showing up for.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121841011555250349&text=one%20thing%20worth%20adding%20next%20week%3A%20note%20which%203%20conversations%20went%20past%20one%20reply.%20those%20people%20are%20the%20ones%20to%20keep%20showing%20up%20for"
+      }
+     ]
     }
    ],
    "pending_vb_reply": true
