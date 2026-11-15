@@ -1,20 +1,20 @@
 {
  "schema_version": 2,
- "generated_at": "2026-11-15T17:29:01+05:30",
+ "generated_at": "2026-11-15T18:27:25+05:30",
  "source": "reply_guy",
  "queues": {
   "my_comments": 28,
-  "followup_due": 10,
-  "waiting": 72,
-  "new_today": 38,
+  "followup_due": 11,
+  "waiting": 73,
+  "new_today": 41,
   "none": 98
  },
  "cadence_stages": {
-  "dm_day1_due": 36,
+  "dm_day1_due": 37,
   "day4_due": 1,
   "in_conversation": 4,
   "dormant": 1,
-  "none": 204
+  "none": 208
  },
  "people": [
   {
@@ -1120,6 +1120,146 @@
    "pending_vb_reply": true,
    "queue": "my_comments",
    "queue_reason": "They replied to or commented on your post and you owe the reply.",
+   "cadence_status": null,
+   "cadence": {
+    "stage": null,
+    "engaged_back_at": null,
+    "dm_sent_at": null,
+    "followup_sent_at": null,
+    "next_due": null
+   },
+   "dm_drafts": {
+    "day1": null,
+    "day4": null
+   }
+  },
+  {
+   "handle": "@Ahmad_kawu_",
+   "display_name": "Ahmad Kawu",
+   "profile_url": "https://x.com/Ahmad_kawu_",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T18:00:00+05:30",
+     "post_url": "https://x.com/Ahmad_kawu_/status/2121624469580247299",
+     "found_under": "Dan Koe",
+     "list_file": "2026-11-15-1800.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "11",
+       "style": "Attention + Perspective",
+       "text": "i'd guess trust plays a big part. a notebook never logs you out and you see everything at a glance. i still go back to my handwritten notes more than my digital ones.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121624469580247299&text=i%27d%20guess%20trust%20plays%20a%20big%20part.%20a%20notebook%20never%20logs%20you%20out%20and%20you%20see%20everything%20at%20a%20glance.%20i%20still%20go%20back%20to%20my%20handwritten%20notes%20more%20than%20my%20digital%20ones",
+       "variation": 1,
+       "label": "V1 · 11 · Attention + Perspective",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121624469580247299",
+        "url": "https://x.com/Ahmad_kawu_/status/2121624469580247299",
+        "author_handle": "@Ahmad_kawu_",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "11",
+       "style": "Capture → Hold → Reward",
+       "text": "probably all of it, but ease is the big one. what does gesto do on day one that the notebook can't?",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121624469580247299&text=probably%20all%20of%20it%2C%20but%20ease%20is%20the%20big%20one.%20what%20does%20gesto%20do%20on%20day%20one%20that%20the%20notebook%20can%27t%3F",
+       "variation": 2,
+       "label": "V2 · 11 · Capture → Hold → Reward",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121624469580247299",
+        "url": "https://x.com/Ahmad_kawu_/status/2121624469580247299",
+        "author_handle": "@Ahmad_kawu_",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "06",
+       "style": "Full APAG",
+       "text": "the notebook already works, so software has to beat it at one daily job. ask a few owners which page they flip to most and start there.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121624469580247299&text=the%20notebook%20already%20works%2C%20so%20software%20has%20to%20beat%20it%20at%20one%20daily%20job.%20ask%20a%20few%20owners%20which%20page%20they%20flip%20to%20most%20and%20start%20there",
+       "variation": 3,
+       "label": "V3 · 06 · Full APAG",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121624469580247299",
+        "url": "https://x.com/Ahmad_kawu_/status/2121624469580247299",
+        "author_handle": "@Ahmad_kawu_",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "11",
+       "style": "PP",
+       "text": "switching costs time they don't have in a busy day. if entering a sale takes longer than writing it down, they'll go back to the book.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121624469580247299&text=switching%20costs%20time%20they%20don%27t%20have%20in%20a%20busy%20day.%20if%20entering%20a%20sale%20takes%20longer%20than%20writing%20it%20down%2C%20they%27ll%20go%20back%20to%20the%20book",
+       "variation": 4,
+       "label": "V4 · 11 · PP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121624469580247299",
+        "url": "https://x.com/Ahmad_kawu_/status/2121624469580247299",
+        "author_handle": "@Ahmad_kawu_",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "11",
+       "style": "Why the topic matters",
+       "text": "worth asking the owners straight. whatever keeps them on paper is the thing gesto's first screen has to fix.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121624469580247299&text=worth%20asking%20the%20owners%20straight.%20whatever%20keeps%20them%20on%20paper%20is%20the%20thing%20gesto%27s%20first%20screen%20has%20to%20fix",
+       "variation": 5,
+       "label": "V5 · 11 · Why the topic matters",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121624469580247299",
+        "url": "https://x.com/Ahmad_kawu_/status/2121624469580247299",
+        "author_handle": "@Ahmad_kawu_",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": "new_today",
+   "queue_reason": "Surfaced to you today at 18:00 IST (growth_list); no interaction yet.",
    "cadence_status": null,
    "cadence": {
     "stage": null,
@@ -4790,10 +4930,17 @@
      "type": "reply_by_vb",
      "link": "https://x.com/VaibhavCreates/status/2121930345071423877",
      "note": "On https://x.com/bigjevss/status/2121673825666670992: the quiet version of this is never trying at all, so you never have to fail - even once. you end up w/the same result though.."
+    },
+    {
+     "date": "2026-11-15T17:59:19+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": null,
+     "note": "On https://x.com/i/status/2121673825666670992: the first fail is mostly information. it shows you what to change on the second try, and you only get that by going again."
     }
    ],
    "last_reply_by": "vb",
-   "last_reply_at": "2026-11-15T17:06:32+05:30",
+   "last_reply_at": "2026-11-15T17:59:19+05:30",
    "dm_happened": false,
    "notes": null,
    "updated_at": null,
@@ -4910,7 +5057,7 @@
     }
    ],
    "queue": "waiting",
-   "queue_reason": "You replied last (2026-11-15T17:06:32+05:30); no response from them yet.",
+   "queue_reason": "You replied last (2026-11-15T17:59:19+05:30); no response from them yet.",
    "cadence_status": null,
    "cadence": {
     "stage": null,
@@ -5230,7 +5377,9 @@
    "first_contact_date": "2026-11-11T09:29:41+05:30",
    "links": [
     "https://x.com/VaibhavCreates/status/2120365823651172808",
-    "https://x.com/boardyai/status/2120366046708465830"
+    "https://x.com/boardyai/status/2120366046708465830",
+    "https://x.com/boardyai/status/2121944422044844398",
+    "https://x.com/boardyai/status/2121944958454354221"
    ],
    "exchanges": [
     {
@@ -5246,10 +5395,24 @@
      "type": "they_replied_to_vb",
      "link": "https://x.com/boardyai/status/2120366046708465830",
      "note": null
+    },
+    {
+     "date": "2026-11-15T18:02:28+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/boardyai/status/2121944422044844398",
+     "note": null
+    },
+    {
+     "date": "2026-11-15T18:04:36+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/boardyai/status/2121944958454354221",
+     "note": null
     }
    ],
    "last_reply_by": "them",
-   "last_reply_at": "2026-11-11T09:30:34+05:30",
+   "last_reply_at": "2026-11-15T18:04:36+05:30",
    "dm_happened": false,
    "notes": null,
    "updated_at": "2026-11-11",
@@ -12560,6 +12723,146 @@
    }
   },
   {
+   "handle": "@growthformenx",
+   "display_name": "Growth for Men",
+   "profile_url": "https://x.com/growthformenx",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T18:00:00+05:30",
+     "post_url": "https://x.com/growthformenx/status/2121936258343833846",
+     "found_under": "Alex Hormozi",
+     "list_file": "2026-11-15-1800.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "01",
+       "style": "Attention + Perspective",
+       "text": "the one line in the notebook does the most work. when the first task is already decided, there's nothing left to negotiate at 6.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121936258343833846&text=the%20one%20line%20in%20the%20notebook%20does%20the%20most%20work.%20when%20the%20first%20task%20is%20already%20decided%2C%20there%27s%20nothing%20left%20to%20negotiate%20at%206",
+       "variation": 1,
+       "label": "V1 · 01 · Attention + Perspective",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121936258343833846",
+        "url": "https://x.com/growthformenx/status/2121936258343833846",
+        "author_handle": "@growthformenx",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "01",
+       "style": "Attention + Advantage",
+       "text": "deciding the first task the night before saves the first half hour of the morning. that's where the day usually slips.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121936258343833846&text=deciding%20the%20first%20task%20the%20night%20before%20saves%20the%20first%20half%20hour%20of%20the%20morning.%20that%27s%20where%20the%20day%20usually%20slips",
+       "variation": 2,
+       "label": "V2 · 01 · Attention + Advantage",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121936258343833846",
+        "url": "https://x.com/growthformenx/status/2121936258343833846",
+        "author_handle": "@growthformenx",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "01",
+       "style": "Capture → Hold → Reward",
+       "text": "\"morning you is open to deals\" is so true. small enough to start tonight too, which is the best part.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121936258343833846&text=%22morning%20you%20is%20open%20to%20deals%22%20is%20so%20true.%20small%20enough%20to%20start%20tonight%20too%2C%20which%20is%20the%20best%20part",
+       "variation": 3,
+       "label": "V3 · 01 · Capture → Hold → Reward",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121936258343833846",
+        "url": "https://x.com/growthformenx/status/2121936258343833846",
+        "author_handle": "@growthformenx",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "02",
+       "style": "Common mistakes",
+       "text": "the loophole that still slips through is a vague first task. write it small enough that you could start it half asleep.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121936258343833846&text=the%20loophole%20that%20still%20slips%20through%20is%20a%20vague%20first%20task.%20write%20it%20small%20enough%20that%20you%20could%20start%20it%20half%20asleep",
+       "variation": 4,
+       "label": "V4 · 02 · Common mistakes",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121936258343833846",
+        "url": "https://x.com/growthformenx/status/2121936258343833846",
+        "author_handle": "@growthformenx",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "01",
+       "style": "Pyramid",
+       "text": "three setups and no decisions left for the morning. the choosing happens when you're not tired, that's the whole trick.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121936258343833846&text=three%20setups%20and%20no%20decisions%20left%20for%20the%20morning.%20the%20choosing%20happens%20when%20you%27re%20not%20tired%2C%20that%27s%20the%20whole%20trick",
+       "variation": 5,
+       "label": "V5 · 01 · Pyramid",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121936258343833846",
+        "url": "https://x.com/growthformenx/status/2121936258343833846",
+        "author_handle": "@growthformenx",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": "new_today",
+   "queue_reason": "Surfaced to you today at 18:00 IST (growth_list); no interaction yet.",
+   "cadence_status": null,
+   "cadence": {
+    "stage": null,
+    "engaged_back_at": null,
+    "dm_sent_at": null,
+    "followup_sent_at": null,
+    "next_due": null
+   },
+   "dm_drafts": {
+    "day1": null,
+    "day4": null
+   }
+  },
+  {
    "handle": "@gtm_engineer",
    "display_name": "Alex Lindahl",
    "profile_url": "https://x.com/gtm_engineer",
@@ -14103,6 +14406,7 @@
    "links": [
     "https://x.com/VaibhavCreates/status/2121913722407154142",
     "https://x.com/VaibhavCreates/status/2121929175703634021",
+    "https://x.com/VaibhavCreates/status/2121942962968088907",
     "https://x.com/iamthenob/status/2121927784343678986",
     "https://x.com/iamthenob/status/2121928275903541748",
     "https://x.com/iamthenob/status/2121929610333958490"
@@ -14149,10 +14453,17 @@
      "type": "they_commented_on_vb",
      "link": "https://x.com/iamthenob/status/2121929610333958490",
      "note": "VB's obsidian notes question"
+    },
+    {
+     "date": "2026-11-15T17:56:40+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121942962968088907",
+     "note": null
     }
    ],
-   "last_reply_by": "them",
-   "last_reply_at": "2026-11-15T17:03:37+05:30",
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-15T17:56:40+05:30",
    "dm_happened": false,
    "notes": "Added Nov 15, 2026 5:30 PM IST: real back-and-forth (VB replied, they answered). | VB replied to his posts and he answered three times.",
    "updated_at": "2026-11-15",
@@ -14298,6 +14609,146 @@
     "dm_sent_at": null,
     "followup_sent_at": null,
     "next_due": "2026-11-16"
+   },
+   "dm_drafts": {
+    "day1": null,
+    "day4": null
+   }
+  },
+  {
+   "handle": "@Ibrahimbuildsng",
+   "display_name": "Ibrahim Shittu",
+   "profile_url": "https://x.com/Ibrahimbuildsng",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T18:00:00+05:30",
+     "post_url": "https://x.com/Ibrahimbuildsng/status/2121905877405831306",
+     "found_under": "Alex Hormozi",
+     "list_file": "2026-11-15-1800.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "07",
+       "style": "Attention + Perspective",
+       "text": "an old fan stand as a tripod is the right energy. the setup gets better as you keep posting from it.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121905877405831306&text=an%20old%20fan%20stand%20as%20a%20tripod%20is%20the%20right%20energy.%20the%20setup%20gets%20better%20as%20you%20keep%20posting%20from%20it",
+       "variation": 1,
+       "label": "V1 · 07 · Attention + Perspective",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121905877405831306",
+        "url": "https://x.com/Ibrahimbuildsng/status/2121905877405831306",
+        "author_handle": "@Ibrahimbuildsng",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "07",
+       "style": "Full APAG",
+       "text": "being ready to be seen is the hard part and you're already there. post the first one this week and let the feedback tell you what to fix.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121905877405831306&text=being%20ready%20to%20be%20seen%20is%20the%20hard%20part%20and%20you%27re%20already%20there.%20post%20the%20first%20one%20this%20week%20and%20let%20the%20feedback%20tell%20you%20what%20to%20fix",
+       "variation": 2,
+       "label": "V2 · 07 · Full APAG",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121905877405831306",
+        "url": "https://x.com/Ibrahimbuildsng/status/2121905877405831306",
+        "author_handle": "@Ibrahimbuildsng",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "13",
+       "style": "Capture → Hold → Reward",
+       "text": "papering the wall yourself is a nice touch. what's the first video going to be about?",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121905877405831306&text=papering%20the%20wall%20yourself%20is%20a%20nice%20touch.%20what%27s%20the%20first%20video%20going%20to%20be%20about%3F",
+       "variation": 3,
+       "label": "V3 · 13 · Capture → Hold → Reward",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121905877405831306",
+        "url": "https://x.com/Ibrahimbuildsng/status/2121905877405831306",
+        "author_handle": "@Ibrahimbuildsng",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "06",
+       "style": "PP",
+       "text": "the first videos feel awkward to watch back. record a few short ones before posting, by the third you'll sound like yourself.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121905877405831306&text=the%20first%20videos%20feel%20awkward%20to%20watch%20back.%20record%20a%20few%20short%20ones%20before%20posting%2C%20by%20the%20third%20you%27ll%20sound%20like%20yourself",
+       "variation": 4,
+       "label": "V4 · 06 · PP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121905877405831306",
+        "url": "https://x.com/Ibrahimbuildsng/status/2121905877405831306",
+        "author_handle": "@Ibrahimbuildsng",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "06",
+       "style": "PAS(O)",
+       "text": "light in front of you does more than any camera upgrade. with that sorted, the fan stand and phone will do the job.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121905877405831306&text=light%20in%20front%20of%20you%20does%20more%20than%20any%20camera%20upgrade.%20with%20that%20sorted%2C%20the%20fan%20stand%20and%20phone%20will%20do%20the%20job",
+       "variation": 5,
+       "label": "V5 · 06 · PAS(O)",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121905877405831306",
+        "url": "https://x.com/Ibrahimbuildsng/status/2121905877405831306",
+        "author_handle": "@Ibrahimbuildsng",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": "new_today",
+   "queue_reason": "Surfaced to you today at 18:00 IST (growth_list); no interaction yet.",
+   "cadence_status": null,
+   "cadence": {
+    "stage": null,
+    "engaged_back_at": null,
+    "dm_sent_at": null,
+    "followup_sent_at": null,
+    "next_due": null
    },
    "dm_drafts": {
     "day1": null,
@@ -20135,6 +20586,146 @@
    }
   },
   {
+   "handle": "@mardybum9878",
+   "display_name": "Mardybum",
+   "profile_url": "https://x.com/mardybum9878",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T18:00:00+05:30",
+     "post_url": "https://x.com/mardybum9878/status/2121941228702876137",
+     "found_under": "Tim Denning",
+     "list_file": "2026-11-15-1800.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "06",
+       "style": "Attention + Perspective",
+       "text": "personal one, early on. people follow the person building it first. i talk about ACC from my own account and it fits.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121941228702876137&text=personal%20one%2C%20early%20on.%20people%20follow%20the%20person%20building%20it%20first.%20i%20talk%20about%20ACC%20from%20my%20own%20account%20and%20it%20fits.",
+       "variation": 1,
+       "label": "V1 · 06 · Attention + Perspective",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121941228702876137",
+        "url": "https://x.com/mardybum9878/status/2121941228702876137",
+        "author_handle": "@mardybum9878",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "06",
+       "style": "Pyramid",
+       "text": "personal first. you already have people there, a new account starts at zero, and early users want to talk to whoever built it.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121941228702876137&text=personal%20first.%20you%20already%20have%20people%20there%2C%20a%20new%20account%20starts%20at%20zero%2C%20and%20early%20users%20want%20to%20talk%20to%20whoever%20built%20it",
+       "variation": 2,
+       "label": "V2 · 06 · Pyramid",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121941228702876137",
+        "url": "https://x.com/mardybum9878/status/2121941228702876137",
+        "author_handle": "@mardybum9878",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "10",
+       "style": "PAS(O)",
+       "text": "a fresh product account starts with nobody listening. posting from your personal one means every build update reaches people who already know you.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121941228702876137&text=a%20fresh%20product%20account%20starts%20with%20nobody%20listening.%20posting%20from%20your%20personal%20one%20means%20every%20build%20update%20reaches%20people%20who%20already%20know%20you",
+       "variation": 3,
+       "label": "V3 · 10 · PAS(O)",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121941228702876137",
+        "url": "https://x.com/mardybum9878/status/2121941228702876137",
+        "author_handle": "@mardybum9878",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "13",
+       "style": "Capture → Hold → Reward",
+       "text": "personal, until people start asking for the product by name. which way are you leaning for the german teacher tool?",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121941228702876137&text=personal%2C%20until%20people%20start%20asking%20for%20the%20product%20by%20name.%20which%20way%20are%20you%20leaning%20for%20the%20german%20teacher%20tool%3F",
+       "variation": 4,
+       "label": "V4 · 13 · Capture → Hold → Reward",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121941228702876137",
+        "url": "https://x.com/mardybum9878/status/2121941228702876137",
+        "author_handle": "@mardybum9878",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "06",
+       "style": "Actionable principles",
+       "text": "start on your personal account. once the product has users talking about it, a separate handle makes sense for updates and support.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121941228702876137&text=start%20on%20your%20personal%20account.%20once%20the%20product%20has%20users%20talking%20about%20it%2C%20a%20separate%20handle%20makes%20sense%20for%20updates%20and%20support",
+       "variation": 5,
+       "label": "V5 · 06 · Actionable principles",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121941228702876137",
+        "url": "https://x.com/mardybum9878/status/2121941228702876137",
+        "author_handle": "@mardybum9878",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": "new_today",
+   "queue_reason": "Surfaced to you today at 18:00 IST (growth_list); no interaction yet.",
+   "cadence_status": null,
+   "cadence": {
+    "stage": null,
+    "engaged_back_at": null,
+    "dm_sent_at": null,
+    "followup_sent_at": null,
+    "next_due": null
+   },
+   "dm_drafts": {
+    "day1": null,
+    "day4": null
+   }
+  },
+  {
    "handle": "@Martin_j93",
    "display_name": "Martin Jahoda",
    "profile_url": "https://x.com/Martin_j93",
@@ -20261,6 +20852,146 @@
    ],
    "queue": null,
    "queue_reason": null,
+   "cadence_status": null,
+   "cadence": {
+    "stage": null,
+    "engaged_back_at": null,
+    "dm_sent_at": null,
+    "followup_sent_at": null,
+    "next_due": null
+   },
+   "dm_drafts": {
+    "day1": null,
+    "day4": null
+   }
+  },
+  {
+   "handle": "@Master_of_koin",
+   "display_name": "Manasseh Ukeredi",
+   "profile_url": "https://x.com/Master_of_koin",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T18:00:00+05:30",
+     "post_url": "https://x.com/Master_of_koin/status/2121592830602657908",
+     "found_under": "Dan Koe",
+     "list_file": "2026-11-15-1800.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "06",
+       "style": "PP",
+       "text": "same problem here until i gave each day fixed slots. drafts go into one queue, i pick in the morning, and whatever's picked goes out at its time. no deciding at posting time.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121592830602657908&text=same%20problem%20here%20until%20i%20gave%20each%20day%20fixed%20slots.%20drafts%20go%20into%20one%20queue%2C%20i%20pick%20in%20the%20morning%2C%20and%20whatever%27s%20picked%20goes%20out%20at%20its%20time.%20no%20deciding%20at%20posting%20time",
+       "variation": 1,
+       "label": "V1 · 06 · PP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121592830602657908",
+        "url": "https://x.com/Master_of_koin/status/2121592830602657908",
+        "author_handle": "@Master_of_koin",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "06",
+       "style": "Pyramid",
+       "text": "post the one you'd still say out loud today. the rest can stay in the pile, they don't go bad by waiting.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121592830602657908&text=post%20the%20one%20you%27d%20still%20say%20out%20loud%20today.%20the%20rest%20can%20stay%20in%20the%20pile%2C%20they%20don%27t%20go%20bad%20by%20waiting",
+       "variation": 2,
+       "label": "V2 · 06 · Pyramid",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121592830602657908",
+        "url": "https://x.com/Master_of_koin/status/2121592830602657908",
+        "author_handle": "@Master_of_koin",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "07",
+       "style": "Capture → Hold → Reward",
+       "text": "72 days in and the bottleneck moved from writing to choosing. that's a good problem to have. what do you go by right now, mood or timing?",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121592830602657908&text=72%20days%20in%20and%20the%20bottleneck%20moved%20from%20writing%20to%20choosing.%20that%27s%20a%20good%20problem%20to%20have.%20what%20do%20you%20go%20by%20right%20now%2C%20mood%20or%20timing%3F",
+       "variation": 3,
+       "label": "V3 · 07 · Capture → Hold → Reward",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121592830602657908",
+        "url": "https://x.com/Master_of_koin/status/2121592830602657908",
+        "author_handle": "@Master_of_koin",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "04",
+       "style": "Common mistakes",
+       "text": "waiting for the right time is what keeps the pile growing. pick the time first, then whichever draft fits it goes out.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121592830602657908&text=waiting%20for%20the%20right%20time%20is%20what%20keeps%20the%20pile%20growing.%20pick%20the%20time%20first%2C%20then%20whichever%20draft%20fits%20it%20goes%20out",
+       "variation": 4,
+       "label": "V4 · 04 · Common mistakes",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121592830602657908",
+        "url": "https://x.com/Master_of_koin/status/2121592830602657908",
+        "author_handle": "@Master_of_koin",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "06",
+       "style": "Attention + Perspective",
+       "text": "a pile of drafts is a good sign. what worked for me was choosing in one sitting each morning, so posting time is just posting.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121592830602657908&text=a%20pile%20of%20drafts%20is%20a%20good%20sign.%20what%20worked%20for%20me%20was%20choosing%20in%20one%20sitting%20each%20morning%2C%20so%20posting%20time%20is%20just%20posting",
+       "variation": 5,
+       "label": "V5 · 06 · Attention + Perspective",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121592830602657908",
+        "url": "https://x.com/Master_of_koin/status/2121592830602657908",
+        "author_handle": "@Master_of_koin",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": "new_today",
+   "queue_reason": "Surfaced to you today at 18:00 IST (growth_list); no interaction yet.",
    "cadence_status": null,
    "cadence": {
     "stage": null,
@@ -23281,9 +24012,116 @@
    "one_way": false,
    "source": [
     "people_json",
-    "growth_list"
+    "relationship_pick",
+    "growth_list",
+    "followup"
    ],
    "suggestions": [
+    {
+     "source": "followup",
+     "kind": "followup",
+     "surfaced_at": "2026-11-15T18:25:00+05:30",
+     "post_url": "https://x.com/PiPioneer369/status/2121939397755256862",
+     "found_under": null,
+     "list_file": "rel-pick-1815-nov15.json",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "07",
+       "style": "PPP",
+       "text": "274 to 700 in a week is a big jump. the line about meeting doctors, devs and node runners is the real result, the number just follows the people you actually talked to.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121939397755256862&text=274%20to%20700%20in%20a%20week%20is%20a%20big%20jump.%20the%20line%20about%20meeting%20doctors%2C%20devs%20and%20node%20runners%20is%20the%20real%20result%2C%20the%20number%20just%20follows%20the%20people%20you%20actually%20talked%20to.",
+       "variation": 1,
+       "label": "V1 · 07 · PPP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121939397755256862",
+        "url": "https://x.com/PiPioneer369/status/2121939397755256862",
+        "author_handle": "@PiPioneer369",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "07",
+       "style": "Full APAG",
+       "text": "congrats on 700. you said this morning you'd reply for real instead of sending a gm every day, and this week shows it works. keeping that same rule as it grows is the hard part.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121939397755256862&text=congrats%20on%20700.%20you%20said%20this%20morning%20you%27d%20reply%20for%20real%20instead%20of%20sending%20a%20gm%20every%20day%2C%20and%20this%20week%20shows%20it%20works.%20keeping%20that%20same%20rule%20as%20it%20grows%20is%20the%20hard%20part.",
+       "variation": 2,
+       "label": "V2 · 07 · Full APAG",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121939397755256862",
+        "url": "https://x.com/PiPioneer369/status/2121939397755256862",
+        "author_handle": "@PiPioneer369",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "07",
+       "style": "Why the topic matters",
+       "text": "worth noting because a mix like that is rare. a resident who builds nodes and ships code at night gives people a lot of different reasons to start a conversation, and that keeps an account growing past the first few hundred.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121939397755256862&text=worth%20noting%20because%20a%20mix%20like%20that%20is%20rare.%20a%20resident%20who%20builds%20nodes%20and%20ships%20code%20at%20night%20gives%20people%20a%20lot%20of%20different%20reasons%20to%20start%20a%20conversation%2C%20and%20that%20keeps%20an%20account%20growing%20past%20the%20first%20few%20hundred.",
+       "variation": 3,
+       "label": "V3 · 07 · Why the topic matters",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121939397755256862",
+        "url": "https://x.com/PiPioneer369/status/2121939397755256862",
+        "author_handle": "@PiPioneer369",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "07",
+       "style": "PAS(O)",
+       "text": "the risk after a jump like this is chasing the number and losing the replies that got you here. keeping the same real conversations at 700 that you had at 270 is the part worth protecting.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121939397755256862&text=the%20risk%20after%20a%20jump%20like%20this%20is%20chasing%20the%20number%20and%20losing%20the%20replies%20that%20got%20you%20here.%20keeping%20the%20same%20real%20conversations%20at%20700%20that%20you%20had%20at%20270%20is%20the%20part%20worth%20protecting.",
+       "variation": 4,
+       "label": "V4 · 07 · PAS(O)",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121939397755256862",
+        "url": "https://x.com/PiPioneer369/status/2121939397755256862",
+        "author_handle": "@PiPioneer369",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "07",
+       "style": "Capture → Hold → Reward",
+       "text": "91 followers on october 31 and 700 now, built around a residency at night. the people you met along the way are the part that keeps compounding.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121939397755256862&text=91%20followers%20on%20october%2031%20and%20700%20now%2C%20built%20around%20a%20residency%20at%20night.%20the%20people%20you%20met%20along%20the%20way%20are%20the%20part%20that%20keeps%20compounding.",
+       "variation": 5,
+       "label": "V5 · 07 · Capture → Hold → Reward",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121939397755256862",
+        "url": "https://x.com/PiPioneer369/status/2121939397755256862",
+        "author_handle": "@PiPioneer369",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    },
     {
      "source": "growth_list",
      "kind": "new_person",
@@ -23294,8 +24132,12 @@
      "drafts": []
     }
    ],
-   "queue": "waiting",
-   "queue_reason": "You replied last (2026-11-11T13:58:54+05:30); no response from them yet.",
+   "pending_followup": {
+    "post_url": "https://x.com/PiPioneer369/status/2121939397755256862",
+    "surfaced_at": "2026-11-15T18:25:00+05:30"
+   },
+   "queue": "followup_due",
+   "queue_reason": "Follow-up on their new post, surfaced 2026-11-15T18:25:00+05:30.",
    "cadence_status": null,
    "cadence": {
     "stage": "dm_day1_due",
@@ -29490,20 +30332,47 @@
   },
   {
    "handle": "@tpbh108_dev",
-   "display_name": "Trilochanprasad B H",
+   "display_name": "Trilochanprasad B Hilli",
    "profile_url": "https://x.com/tpbh108_dev",
-   "x_user_id": null,
-   "stage": "suggested",
-   "first_contact_date": null,
-   "links": [],
-   "exchanges": [],
-   "last_reply_by": null,
-   "last_reply_at": null,
+   "x_user_id": "1841650621071687681",
+   "stage": "regular",
+   "first_contact_date": "2026-11-15T18:01:36+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2121944202162606474",
+    "https://x.com/VaibhavCreates/status/2121945791434797433",
+    "https://x.com/tpbh108_dev/status/2121944730111975811"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-15T18:01:36+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121944202162606474",
+     "note": null
+    },
+    {
+     "date": "2026-11-15T18:03:42+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/tpbh108_dev/status/2121944730111975811",
+     "note": null
+    },
+    {
+     "date": "2026-11-15T18:07:55+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121945791434797433",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-15T18:07:55+05:30",
    "dm_happened": false,
    "notes": null,
-   "updated_at": null,
-   "one_way": true,
+   "updated_at": "2026-11-15",
+   "one_way": false,
    "source": [
+    "people_json",
     "growth_list"
    ],
    "suggestions": [
@@ -29613,15 +30482,15 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 13:00 IST (growth_list); no interaction yet.",
+   "queue": "waiting",
+   "queue_reason": "You replied last (2026-11-15T18:07:55+05:30); no response from them yet.",
    "cadence_status": null,
    "cadence": {
-    "stage": null,
-    "engaged_back_at": null,
+    "stage": "dm_day1_due",
+    "engaged_back_at": "2026-11-15T18:03:42+05:30",
     "dm_sent_at": null,
     "followup_sent_at": null,
-    "next_due": null
+    "next_due": "2026-11-16"
    },
    "dm_drafts": {
     "day1": null,
@@ -29783,18 +30652,29 @@
    "handle": "@udohjeremiah_",
    "display_name": "Udoh Jeremiah",
    "profile_url": "https://x.com/udohjeremiah_",
-   "x_user_id": null,
-   "stage": "suggested",
-   "first_contact_date": null,
-   "links": [],
-   "exchanges": [],
-   "last_reply_by": null,
-   "last_reply_at": null,
+   "x_user_id": "2030289204836552704",
+   "stage": "engaging",
+   "first_contact_date": "2026-11-15T18:21:44+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2121949270647660981"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-15T18:21:44+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121949270647660981",
+     "note": "On https://x.com/udohjeremiah_/status/2121880988695273915: you fall to the level of your systems. if you have your routines set up, and stick to them for 3-6 months, it becomes a part of who you are."
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-15T18:21:44+05:30",
    "dm_happened": false,
    "notes": null,
    "updated_at": null,
    "one_way": true,
    "source": [
+    "pending_touches",
     "growth_list"
    ],
    "suggestions": [
@@ -29904,8 +30784,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 14:00 IST (growth_list); no interaction yet.",
+   "queue": "waiting",
+   "queue_reason": "You replied last (2026-11-15T18:21:44+05:30); no response from them yet.",
    "cadence_status": null,
    "cadence": {
     "stage": null,
@@ -31567,6 +32447,13 @@
      "type": "reply_by_vb",
      "link": "https://x.com/VaibhavCreates/status/2120460309542612997",
      "note": "On his 'great at sales until you start your own business' post: 'I smiling (yet crying) from the inside.'"
+    },
+    {
+     "date": "2026-11-15T18:04:55+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121945037839954232",
+     "note": null
     }
    ],
    "notes": "Logged only because VB actually replied today. Far above size cap; never use as an hourly pick (large accounts are only places to find smaller creators in replies). | VB left two public replies on his posts today."
