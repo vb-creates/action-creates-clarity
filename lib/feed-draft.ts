@@ -73,6 +73,7 @@ export type IncomingDraft = {
   situation: string;
   style: string;
   slot: number;
+  meta: string;
 };
 
 export function collectIncomingDrafts(raw: unknown, themLink = ""): IncomingDraft[] {
@@ -128,7 +129,7 @@ export function currentDraft(db: DB, personId: number): FeedDraft | null {
   return row ? draftFrom(row) : null;
 }
 
-export function listOpenDrafts(db: DB, personId: number): Array<FeedDraft & { intentUrl: string; style: string; situation: string; slot: number; origin: string; postUrl: string }> {
+export function listOpenDrafts(db: DB, personId: number): Array<FeedDraft & { intentUrl: string; style: string; situation: string; slot: number; origin: string; postUrl: string; meta: string }> {
   const rows = all(
     db,
     `SELECT * FROM cadence_drafts
@@ -181,7 +182,9 @@ function applyNextDraft(db: DB, personId: number, draft: IncomingDraft): boolean
   const latest = currentDraft(db, personId);
   if (latest?.usedOn) return false;
   if (latest && latest.text === draft.text) {
-    run(db, "UPDATE cadence_drafts SET intent_url = ?, post_url = ?, active = 1 WHERE id = ?", [draft.intentUrl, draft.postUrl, latest.id]);
+    run(db, "UPDATE cadence_drafts SET intent_url = ?, post_url = ?, reply_to_tweet_id = ?, situation = ?, style = ?, slot = ?, meta = ?, active = 1 WHERE id = ?", [
+      draft.intentUrl, draft.postUrl, draft.tweetId, draft.situation, draft.style, draft.slot, draft.meta, latest.id,
+    ]);
     return false;
   }
   if (latest && draft.draftedAt <= latest.draftedAt) return false;
@@ -200,9 +203,9 @@ function applySuggestion(db: DB, personId: number, draft: IncomingDraft): boolea
   run(
     db,
     `UPDATE cadence_drafts
-     SET intent_url = ?, post_url = ?, reply_to_url = ?, reply_to_tweet_id = ?, situation = ?, style = ?, slot = ?, origin = 'suggestion', active = 1
+     SET intent_url = ?, post_url = ?, reply_to_url = ?, reply_to_tweet_id = ?, situation = ?, style = ?, slot = ?, meta = ?, origin = 'suggestion', active = 1
      WHERE id = ?`,
-    [draft.intentUrl, draft.postUrl, draft.postUrl, draft.tweetId, draft.situation, draft.style, draft.slot, Number(existing.id)],
+    [draft.intentUrl, draft.postUrl, draft.postUrl, draft.tweetId, draft.situation, draft.style, draft.slot, draft.meta, Number(existing.id)],
   );
   return false;
 }
@@ -212,54 +215,85 @@ function insertDraft(db: DB, personId: number, draft: IncomingDraft): void {
     db,
     `INSERT INTO cadence_drafts (
       person_id, kind, body, reply_to_url, reply_to_tweet_id, drafted_at, drafted_by, used_on,
-      intent_url, situation, style, slot, origin, post_url, active
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, 1)`,
+      intent_url, situation, style, slot, origin, post_url, active, meta
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, 1, ?)`,
     [
       personId, draft.kind, draft.text, draft.postUrl, draft.tweetId, draft.draftedAt, draft.draftedBy,
-      draft.intentUrl, draft.situation, draft.style, draft.slot, draft.origin, draft.postUrl,
+      draft.intentUrl, draft.situation, draft.style, draft.slot, draft.origin, draft.postUrl, draft.meta,
     ],
   );
 }
 
 function incomingNextDraft(raw: unknown, themLink: string): IncomingDraft | null {
-  const parsed = parseNextDraft(raw, themLink);
-  if (!parsed) return null;
-  const given = raw && typeof raw === "object" ? str((raw as Record<string, unknown>).intent_url) : "";
-  return {
-    origin: "next_draft",
-    kind: parsed.kind,
-    text: parsed.text,
-    intentUrl: given || intentFor(parsed.kind, parsed.text, parsed.replyToTweetId, ""),
-    postUrl: parsed.replyToUrl,
-    tweetId: parsed.replyToTweetId,
-    draftedAt: parsed.draftedAt,
-    draftedBy: parsed.draftedBy,
-    situation: "",
-    style: "",
-    slot: 0,
-  };
+  if (typeof raw === "string") {
+    const parsed = parseNextDraft(raw, themLink);
+    if (!parsed) return null;
+    return packDraft("next_draft", parsed.kind, parsed.text, "", parsed.replyToUrl, parsed.replyToTweetId, "", "", "", {}, 0, false);
+  }
+  const row = objectRow(raw);
+  if (!row) return null;
+  const body = str(row.text);
+  if (!body) return null;
+  const target = readTarget(row, "");
+  const kind = row.kind === "dm" ? "dm" : "public_reply";
+  const given = str(row.intent_url);
+  return packDraft(kind === "dm" ? "next_draft" : "next_draft", kind, body, given, target.url, target.tweetId, str(row.drafted_at), str(row.drafted_by), str(row.situation), row, num(row.variation) || num(row.n), row.placeholder === true);
 }
 
 function incomingSuggestion(raw: unknown, postUrl: string): IncomingDraft | null {
-  if (!raw || typeof raw !== "object") return null;
-  const row = raw as Record<string, unknown>;
-  const text = str(row.text);
-  const intentUrl = str(row.intent_url);
-  if (!text || !intentUrl) return null;
-  const located = locatePost(postUrl, "");
+  const row = objectRow(raw);
+  if (!row) return null;
+  const body = str(row.text);
+  if (!body) return null;
+  const target = readTarget(row, postUrl);
+  return packDraft("suggestion", "public_reply", body, str(row.intent_url), target.url || postUrl, target.tweetId, "", "", str(row.situation), row, num(row.variation) || num(row.n), row.placeholder === true);
+}
+
+function packDraft(origin: "next_draft" | "suggestion", kind: DraftKind, body: string, given: string, postUrl: string, tweetId: string, draftedAt: string, draftedBy: string, situation: string, row: Record<string, unknown>, slot: number, placeholder: boolean): IncomingDraft {
+  const style = str(row.style);
+  const intentUrl = given || intentFor(kind, body, tweetId, "");
   return {
-    origin: "suggestion",
-    kind: "public_reply",
-    text,
+    origin,
+    kind,
+    text: body,
     intentUrl,
-    postUrl: located?.url || postUrl,
-    tweetId: located?.id || "",
-    draftedAt: "",
-    draftedBy: "",
-    situation: str(row.situation),
-    style: str(row.style),
-    slot: Number(row.n || 0) || 0,
+    postUrl,
+    tweetId,
+    draftedAt,
+    draftedBy: draftedBy === "reply_guy" || draftedBy === "content_writer" ? draftedBy : "",
+    situation,
+    style,
+    slot,
+    meta: JSON.stringify({
+      label: str(row.label),
+      variation: slot,
+      angle: str(row.angle),
+      placeholder,
+      reply_target: objectRow(row.reply_target),
+      post_text: str(row.post_text),
+      post_author_handle: str(row.post_author_handle),
+      post_author_name: str(row.post_author_name),
+      posted_at: str(row.posted_at),
+      parent_post: objectRow(row.parent_post),
+    }),
   };
+}
+
+function readTarget(row: Record<string, unknown>, fallbackUrl: string): { url: string; tweetId: string } {
+  const target = objectRow(row.reply_target);
+  const fromTarget = locatePost(str(target?.url), target?.tweet_id);
+  if (fromTarget?.id) return { url: fromTarget.url, tweetId: fromTarget.id };
+  const located = locatePost(str(row.reply_to_url) || str(row.post_url) || fallbackUrl, row.reply_to_tweet_id);
+  return { url: located?.url || str(row.reply_to_url) || str(row.post_url) || fallbackUrl, tweetId: located?.id || "" };
+}
+
+function objectRow(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+
+function num(value: unknown): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
 function intentFor(kind: DraftKind, text: string, tweetId: string, handle: string): string {
@@ -278,7 +312,7 @@ function locatePost(url: string, rawId: unknown): { url: string; id: string } | 
   return id ? { url: "", id } : null;
 }
 
-function openFrom(row: Record<string, unknown>): FeedDraft & { intentUrl: string; style: string; situation: string; slot: number; origin: string; postUrl: string } {
+function openFrom(row: Record<string, unknown>): FeedDraft & { intentUrl: string; style: string; situation: string; slot: number; origin: string; postUrl: string; meta: string } {
   const base = draftFrom(row);
   return {
     ...base,
@@ -288,6 +322,7 @@ function openFrom(row: Record<string, unknown>): FeedDraft & { intentUrl: string
     slot: Number(row.slot || 0),
     origin: str(row.origin),
     postUrl: str(row.post_url) || base.replyToUrl,
+    meta: str(row.meta),
   };
 }
 

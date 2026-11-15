@@ -1,64 +1,53 @@
 import Link from "next/link";
-import { uploadScreenshotAction } from "@/app/cadence/actions";
+import { EngageDeck } from "@/components/engage-card";
 import { Flash } from "@/components/flash";
-import { NetworkingCard } from "@/components/networking-card";
 import { getDb } from "@/lib/db";
-import { listNetworking } from "@/lib/networking";
+import { queueDeck } from "@/lib/networking";
+import { linkHost, QUEUE_KEYS, type QueueKey } from "@/lib/queues";
+import { getSetting } from "@/lib/sql";
 
 export const metadata = { title: "People" };
 
-const tabs = [
-  { href: "/people", label: "All", key: "" },
-  { href: "/people?stage=engaging", label: "Engaging", key: "engaging" },
-  { href: "/people?stage=day1", label: "Day 1", key: "day1" },
-  { href: "/people?stage=day4", label: "Day 4", key: "day4" },
-  { href: "/people?status=in_conversation", label: "In Conversation", key: "in_conversation" },
-  { href: "/people?status=dormant", label: "Dormant", key: "dormant" },
-  { href: "/people?status=opt_out", label: "Opt-Out", key: "opt_out" },
-];
+const labels: Record<QueueKey, string> = {
+  new_today: "New today",
+  waiting: "Waiting",
+  my_comments: "My comments",
+  followup_due: "Follow-ups due",
+};
 
 export default async function PeoplePage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; status?: string; stage?: string; saved?: string }>;
+  searchParams: Promise<{ error?: string; queue?: string; at?: string; saved?: string }>;
 }) {
   const params = await searchParams;
-  const filter = params.stage || params.status || "";
-  const people = listNetworking(getDb(), filter);
-  const returnTo = filter ? `/people?${params.stage ? `stage=${params.stage}` : `status=${params.status}`}` : "/people";
-
+  const db = getDb();
+  const requested = (QUEUE_KEYS as readonly string[]).includes(params.queue || "") ? params.queue as QueueKey : "";
+  const host = linkHost(getSetting(db, "link_host"));
+  const first = queueDeck(db, requested || "new_today", host);
+  const queue = requested || QUEUE_KEYS.find((item) => first.counts[item] > 0) || "new_today";
+  const deck = queue === (requested || "new_today") ? first : queueDeck(db, queue, host);
+  const total = deck.cards.length;
+  const rawIndex = Number(params.at);
+  const index = total ? Math.min(Math.max(Number.isFinite(rawIndex) ? rawIndex : 0, 0), total - 1) : 0;
   return (
     <>
       <header className="engage-head">
         <div>
           <h1>People</h1>
-          <p className="lede">Reply from the draft, then confirm. The stage updates from that.</p>
+          <p className="lede">One person at a time. The link opens in the browser. Mark as done when you have replied.</p>
         </div>
-        <div className="actions">
-          <Link className="btn" href="/find">Find</Link>
-          <Link className="btn" href="/people/log">Reply log</Link>
-        </div>
+        <Link className="btn" href="/people/all">All people</Link>
       </header>
-      <Flash error={params.error} ok={params.saved === "cadence" ? "Reply logged. You sent it yourself." : undefined} />
-      <form action={uploadScreenshotAction} className="card stack">
-        <h2>They replied</h2>
-        <p className="hint">Drop a screenshot of their reply. ACC reads it on this machine, then you confirm the fields.</p>
-        <input name="screenshot" type="file" accept="image/png,image/jpeg,image/webp" required aria-label="Screenshot" />
-        <button className="btn" type="submit">Read screenshot</button>
-      </form>
-      <nav className="filters" aria-label="Cadence">
-        {tabs.map((tab) => (
-          <Link key={tab.href} href={tab.href} aria-current={filter === tab.key ? "page" : undefined}>
-            {tab.label}
+      <Flash error={params.error} ok={params.saved === "cadence" ? "Marked done. You sent it yourself." : undefined} />
+      <nav className="filters" aria-label="Queues">
+        {QUEUE_KEYS.map((item) => (
+          <Link key={item} href={`/people?queue=${item}`} aria-current={item === queue ? "page" : undefined}>
+            {labels[item]} {deck.counts[item]}
           </Link>
         ))}
       </nav>
-      {people.length === 0 ? <p className="empty">No one in this list yet. Sync the Reply guy feed from Settings.</p> : null}
-      <div className="people-list">
-        {people.map((person) => (
-          <NetworkingCard key={person.id} person={person} returnTo={returnTo} />
-        ))}
-      </div>
+      <EngageDeck card={deck.cards[index] || null} index={index} total={total} queue={queue} host={host} />
     </>
   );
 }

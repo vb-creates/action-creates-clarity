@@ -2,28 +2,23 @@
 
 import { useEffect } from "react";
 
-const keys: Record<string, string> = {
-  r: "act-reply",
-  f: "act-follow",
-  s: "act-save",
-  n: "act-skip",
-  x: "act-reject",
-  l: "act-like",
-  h: "act-handled",
-};
-
-export function EngageKeys() {
+export function EngageKeys({ nextHref, doneId }: { nextHref: string; doneId: string }) {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      const target = event.target;
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
-      const id = keys[event.key.toLowerCase()];
-      if (!id) return;
-      event.preventDefault();
-      document.getElementById(id)?.click();
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || target?.isContentEditable) return;
+      const key = event.key.toLowerCase();
+      if (key === "j" || key === "n" || key === "s") {
+        event.preventDefault();
+        window.location.assign(nextHref);
+      } else if (key === "d") {
+        event.preventDefault();
+        document.getElementById(doneId)?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [nextHref, doneId]);
   return null;
 }

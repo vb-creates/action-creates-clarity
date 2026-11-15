@@ -5,8 +5,9 @@ import type { DB } from "./db";
 import { createPerson, getPersonByHandle } from "./db";
 import { stageFromExchanges } from "./cadence";
 import { applyPersonDrafts } from "./feed-draft";
+import { saveFeedPlacement } from "./queues";
 import { shiftDay, istDate } from "./ist";
-import { all, get, run, str } from "./sql";
+import { all, get, run, setSetting, str } from "./sql";
 import { normalizeHandle, profileUrlFor } from "./text";
 
 export const DM_IMPORT_NOTE = "Imported: DM already happened (from Reply guy log)";
@@ -51,7 +52,7 @@ export function importPeopleJson(db: DB, raw: string, now = new Date()): ImportC
   return statusCounts(db);
 }
 
-function upsertPerson(db: DB, row: RawPerson, today: string, now: Date): number {
+function upsertPerson(db: DB, row: RawPerson, today: string, now: Date, schemaVersion = 0): number {
   const handle = cleanHandle(row.handle);
   if (!handle) return 0;
   const name = text(row.display_name);
@@ -121,7 +122,9 @@ function upsertPerson(db: DB, row: RawPerson, today: string, now: Date): number 
     }
   }
   restageFromStored(db, personId);
-  return applyPersonDrafts(db, personId, row, text(row.last_reply_at));
+  const wrote = applyPersonDrafts(db, personId, row, text(row.last_reply_at));
+  placePerson(db, personId, row, schemaVersion, today);
+  return wrote;
 }
 
 function restageFromStored(db: DB, personId: number): void {
@@ -147,6 +150,17 @@ function restageFromStored(db: DB, personId: number): void {
       personId,
     ],
   );
+}
+
+function placePerson(db: DB, personId: number, row: RawPerson, schemaVersion: number, today: string): void {
+  const cadence = get(db, "SELECT day1_due, day1_sent_on, day4_due, day4_sent_on, next_public_on FROM cadence WHERE person_id = ?", [personId]);
+  saveFeedPlacement(db, personId, row as Record<string, unknown>, schemaVersion, today, {
+    day1Due: str(cadence?.day1_due),
+    day1Sent: str(cadence?.day1_sent_on),
+    day4Due: str(cadence?.day4_due),
+    day4Sent: str(cadence?.day4_sent_on),
+    nextPublicOn: str(cadence?.next_public_on),
+  });
 }
 
 function parseLeadingDay(value: string): string {
@@ -179,8 +193,10 @@ export type SyncCounts = {
 };
 
 export function syncPeopleJson(db: DB, raw: string, now = new Date()): SyncCounts {
-  const parsed = JSON.parse(raw) as { people?: unknown };
+  const parsed = JSON.parse(raw) as { people?: unknown; schema_version?: unknown; queues?: { counts?: unknown } };
   if (!parsed || !Array.isArray(parsed.people)) throw new Error("JSON needs a people list.");
+  const schemaVersion = Number(parsed.schema_version) || 0;
+  if (parsed.queues && typeof parsed.queues === "object") setSetting(db, "feed_queue_counts", JSON.stringify(parsed.queues.counts || {}));
   const result: SyncCounts = { new: 0, updated: 0, unchanged: 0, drafts: 0, rejected: [] };
   parsed.people.forEach((row, index) => {
     const reason = rejectReason(row);
@@ -200,6 +216,7 @@ export function syncPeopleJson(db: DB, raw: string, now = new Date()): SyncCount
       if (status !== "opt_out" && status !== "dormant") {
         result.drafts += applyPersonDrafts(db, found.id, person, text(person.last_reply_at));
       }
+      placePerson(db, found.id, person, schemaVersion, istDate(now));
       result.unchanged += 1;
       return;
     }
@@ -207,7 +224,7 @@ export function syncPeopleJson(db: DB, raw: string, now = new Date()): SyncCount
       const taken = getPersonByHandle(db, clean);
       if (!taken || taken.id === found.id) run(db, "UPDATE people SET handle = ?, profile_url = ? WHERE id = ?", [clean, text(person.profile_url) || `https://x.com/${clean}`, found.id]);
     }
-    result.drafts += upsertPerson(db, person, istDate(now), now);
+    result.drafts += upsertPerson(db, person, istDate(now), now, schemaVersion);
     const saved = findPerson(db, cleanHandle(person.handle) || found?.handle || "", id);
     if (saved) run(db, "UPDATE cadence SET feed_hash = ? WHERE person_id = ?", [hash, saved.id]);
     if (found) result.updated += 1;

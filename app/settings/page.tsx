@@ -1,4 +1,4 @@
-import { importPeopleAction, saveNewsletterAction, syncFeedAction, syncNowAction } from "@/app/cadence/actions";
+import { importPeopleAction, saveLinkHostAction, saveNewsletterAction, syncFeedAction, syncNowAction } from "@/app/cadence/actions";
 import { syncStatus } from "@/lib/acc-sync";
 import { lastFeedSync } from "@/lib/sync-feed";
 import { newsletterSettings } from "@/lib/cadence-store";
@@ -7,6 +7,8 @@ import { importKnowledgeAction, saveSettingsAction, syncNotionAction } from "@/a
 import { Flash } from "@/components/flash";
 import { ensureSeed } from "@/lib/checkin";
 import { getDb } from "@/lib/db";
+import { linkHost } from "@/lib/queues";
+import { getSetting } from "@/lib/sql";
 import { allowlist, listKnowledge } from "@/lib/knowledge";
 import { dollars, notionToken, spendCapCents, usageLabel, xConnected, xUsername } from "@/lib/xguard";
 
@@ -34,7 +36,9 @@ export default async function SettingsPage({
               ? "Reply guy feed synced."
               : params.saved === "acc"
                 ? "acc-sync pulled and the outbox pushed."
-                : undefined;
+                : params.saved === "host"
+                  ? "Reply links will open on the host you picked."
+                  : undefined;
 
   return (
     <>
@@ -110,6 +114,13 @@ export default async function SettingsPage({
         {syncStatus(db).pullError ? <p className="hint">{syncStatus(db).pullError}</p> : null}
         {syncStatus(db).pushError ? <p className="hint">{syncStatus(db).pushError}</p> : null}
         <button className="btn primary" type="submit">Sync now</button>
+      </form>
+      <form action={saveLinkHostAction} className="card stack">
+        <h2>Where reply links open</h2>
+        <p className="hint">Both stay in the browser. Use twitter.com if Windows opens the X app for x.com links.</p>
+        <label className="pick"><input type="radio" name="host" value="x.com" defaultChecked={linkHost(getSetting(db, "link_host")) === "x.com"} /> x.com</label>
+        <label className="pick"><input type="radio" name="host" value="twitter.com" defaultChecked={linkHost(getSetting(db, "link_host")) === "twitter.com"} /> twitter.com</label>
+        <button className="btn" type="submit">Save link host</button>
       </form>
       <form action={reopenOnboardingAction}>
         <button className="btn" type="submit">Replay onboarding</button>

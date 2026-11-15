@@ -2,7 +2,8 @@ import { dmComposeUrl, stageLabel, statusLabel, type CadenceStatus } from "./cad
 import { ensurePersonDrafts, listAssets, listCadenceNotes, loadCadence, shownAsset } from "./cadence-store";
 import type { DB } from "./db";
 import { listOpenDrafts, replyStarters } from "./feed-draft";
-import { all, str } from "./sql";
+import { draftLabel, intentHref, QUEUE_KEYS, readReplyTarget, type LinkHost, type QueueKey, type ReplyTarget } from "./queues";
+import { all, getSetting, str } from "./sql";
 
 export type NetworkingPerson = {
   id: number;
@@ -49,6 +50,116 @@ export function networkingPerson(db: DB, personId: number): NetworkingPerson | n
   )[0];
   if (!row) return null;
   return buildNetworking(db, personId, str(row.name), str(row.handle), str(row.x_user_id));
+}
+
+export type EngageDraft = {
+  id: number;
+  text: string;
+  href: string;
+  label: string;
+  placeholder: boolean;
+  postUrl: string;
+};
+
+export type EngageCard = {
+  id: number;
+  name: string;
+  handle: string;
+  reason: string;
+  nudge: string;
+  queue: QueueKey;
+  target: ReplyTarget | null;
+  drafts: EngageDraft[];
+  readOnly: boolean;
+};
+
+export function queueDeck(db: DB, queue: QueueKey, host: LinkHost = "x.com"): { cards: EngageCard[]; counts: Record<QueueKey, number> } {
+  const counts = { new_today: 0, waiting: 0, my_comments: 0, followup_due: 0 };
+  const rows = all(
+    db,
+    `SELECT cadence.person_id, cadence.feed_queue, cadence.queue_reason, cadence.feed_sort, cadence.day1_due, cadence.day4_due, cadence.next_public_on,
+            people.name, people.handle, people.x_user_id
+     FROM cadence JOIN people ON people.id = cadence.person_id
+     WHERE cadence.status NOT IN ('opt_out', 'dormant')
+     ORDER BY cadence.feed_sort, people.handle`,
+  );
+  const cards: EngageCard[] = [];
+  for (const row of rows) {
+    const key = str(row.feed_queue);
+    if (!(QUEUE_KEYS as readonly string[]).includes(key)) continue;
+    counts[key as QueueKey] += 1;
+    if (key !== queue) continue;
+    cards.push(engageCard(db, row, host));
+  }
+  const expected = getSetting(db, "feed_queue_counts");
+  if (expected) {
+    try {
+      const parsed = JSON.parse(expected) as Record<string, number>;
+      const differ = QUEUE_KEYS.some((item) => Number(parsed[item] || 0) !== counts[item]);
+      if (differ) console.error("Queue counts differ from the feed.", { rendered: counts, feed: parsed });
+    } catch {
+      console.error("Queue counts in the feed could not be read.");
+    }
+  }
+  return { cards, counts };
+}
+
+function engageCard(db: DB, row: Record<string, unknown>, host: LinkHost): EngageCard {
+  const handle = str(row.handle);
+  const xUserId = str(row.x_user_id);
+  const drafts = listOpenDrafts(db, Number(row.person_id)).map((item) => {
+    const meta = parseMeta(item.meta);
+    const target = readReplyTarget({ ...meta, reply_target: meta.reply_target, reply_to_url: item.replyToUrl, reply_to_tweet_id: item.replyToTweetId, post_url: item.postUrl });
+    const placeholder = meta.placeholder === true;
+    const href = placeholder ? "" : intentHref({
+      intentUrl: item.intentUrl,
+      tweetId: target?.tweetId || item.replyToTweetId,
+      text: item.text,
+      handle,
+      xUserId,
+      kind: item.kind,
+    }, host);
+    return {
+      id: item.id,
+      text: item.text,
+      href,
+      label: draftLabel({
+        label: meta.label,
+        variation: meta.variation || item.slot,
+        situation: item.situation,
+        style: item.style,
+        angle: meta.angle,
+        origin: item.origin,
+      }),
+      placeholder,
+      postUrl: target?.url || item.postUrl,
+      target,
+    };
+  });
+  const target = drafts.find((item) => item.target)?.target || null;
+  const queue = str(row.feed_queue) as QueueKey;
+  const nudge = str(row.day1_due) || str(row.day4_due) || str(row.next_public_on);
+  return {
+    id: Number(row.person_id),
+    name: str(row.name) || handle,
+    handle,
+    reason: str(row.queue_reason),
+    nudge,
+    queue,
+    target,
+    drafts: drafts.map(({ target: _target, ...item }) => item),
+    readOnly: queue === "waiting",
+  };
+}
+
+function parseMeta(raw: string): Record<string, unknown> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : {};
+  } catch {
+    return {};
+  }
 }
 
 export function matchesFilter(person: NetworkingPerson, filter: string): boolean {

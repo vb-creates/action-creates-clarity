@@ -254,6 +254,12 @@ kbd {
 .thread .meta { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
 
 .people-list, .stack { display: flex; flex-direction: column; gap: 14px; }
+.engage-split { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; align-items: start; }
+.draft-row { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.draft-label { color: var(--terra); font-weight: 650; text-decoration: none; }
+.draft-label.muted, .hint.muted { color: var(--muted); }
+.parent-post { background: var(--chip); border-radius: 12px; padding: 10px 12px; }
+@media (max-width: 900px) { .engage-split { grid-template-columns: 1fr; } }
 .person-card .pill { margin-left: auto; }
 .filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 16px; }
 .filters a { text-decoration: none; padding: 6px 10px; border-radius: 999px; background: transparent; }

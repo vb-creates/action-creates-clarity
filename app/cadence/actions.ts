@@ -280,6 +280,15 @@ export async function importPeopleAction(formData: FormData) {
   redirect("/settings?saved=people");
 }
 
+export async function saveLinkHostAction(formData: FormData) {
+  const host = String(formData.get("host") || "") === "twitter.com" ? "twitter.com" : "x.com";
+  const { setSetting } = await import("@/lib/sql");
+  setSetting(getDb(), "link_host", host);
+  revalidatePath("/settings");
+  revalidatePath("/people");
+  redirect("/settings?saved=host");
+}
+
 export async function syncNowAction() {
   const db = getDb();
   try {
