@@ -12,7 +12,7 @@ export const OUTBOX_FILE = path.join("data", "sync-outbox.jsonl");
 export const SYNC_REPO = path.join("data", "sync-repo");
 export const LOCAL_FEED = path.join("data", "import", "feed", "reply_guy_contacts.json");
 
-export type SyncAction = "vb_replied" | "they_replied" | "opt_out" | "vb_dm" | "they_replied_dm";
+export type SyncAction = "vb_replied" | "they_replied" | "opt_out" | "vb_dm" | "they_replied_dm" | "skip";
 
 export type DraftUsed = {
   source: "next_draft" | "suggestion";
@@ -59,13 +59,13 @@ export function buildSyncEvent(input: {
 }): SyncEvent {
   const action = input.action;
   const side = action === "vb_replied" || action === "vb_dm" ? "vb" : action === "they_replied" || action === "they_replied_dm" ? "them" : "";
-  const draft = input.draft?.text
+  const draft = input.draft && (input.draft.text || input.draft.replyToTweetId)
     ? {
         source: input.draft.source === "suggestion" ? "suggestion" as const : "next_draft" as const,
-        text: input.draft.text,
+        text: input.draft.text || "",
         n: input.draft.n ?? null,
         reply_to_tweet_id: input.draft.replyToTweetId || "",
-        intent_url: action === "vb_dm" || action === "they_replied_dm" ? "" : input.draft.intentUrl || "",
+        intent_url: action === "vb_dm" || action === "they_replied_dm" || action === "skip" ? "" : input.draft.intentUrl || "",
       }
     : null;
   return {
@@ -307,6 +307,7 @@ export function enqueueCadenceTap(db: DB, input: {
   stageAfter: string;
   nextDue: string;
   eventId?: string;
+  tweetId?: string;
 }, outbox = OUTBOX_FILE): SyncEvent | null {
   const person = get(db, "SELECT handle, x_user_id FROM people WHERE id = ?", [input.personId]);
   if (!person) return null;
@@ -322,11 +323,11 @@ export function enqueueCadenceTap(db: DB, input: {
           source: str(draft.origin) === "suggestion" ? "suggestion" : "next_draft",
           text: str(draft.body),
           n: Number(draft.slot || 0) || null,
-          replyToTweetId: str(draft.reply_to_tweet_id),
-          intentUrl: input.action === "vb_dm" || input.action === "they_replied_dm" ? "" : str(draft.intent_url),
+          replyToTweetId: str(draft.reply_to_tweet_id) || input.tweetId || "",
+          intentUrl: input.action === "vb_dm" || input.action === "they_replied_dm" || input.action === "skip" ? "" : str(draft.intent_url),
         }
-      : input.draftText
-        ? { source: "next_draft", text: input.draftText, n: null, replyToTweetId: "", intentUrl: "" }
+      : input.draftText || input.tweetId
+        ? { source: "next_draft", text: input.draftText || "", n: null, replyToTweetId: input.tweetId || "", intentUrl: "" }
         : null,
     stageBefore: input.stageBefore,
     stageAfter: input.stageAfter,

@@ -439,6 +439,8 @@ function migrate(db: DB): void {
       created_at TEXT NOT NULL
     );
   `);
+  ensureColumn(db, "tap_events", "tweet_id", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "tap_events", "handle", "TEXT NOT NULL DEFAULT ''");
   ensureExchangeSideUnique(db);
 }
 

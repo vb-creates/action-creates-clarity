@@ -25,7 +25,7 @@ export function TapProvider({
 
   function go(intent: string, fields: Record<string, string> = {}) {
     if (disabled) return;
-    if (intent === "skip" || intent === "next") {
+    if (intent === "next") {
       setDisabled(true);
       window.location.assign(nextHref);
       return;
@@ -69,7 +69,7 @@ export function TapButton({
 }) {
   const tap = useContext(TapContext);
   const disabled = tap?.disabled || false;
-  const saving = disabled && intent !== "skip" && intent !== "next";
+  const saving = disabled && intent !== "next";
   return (
     <button
       id={id}

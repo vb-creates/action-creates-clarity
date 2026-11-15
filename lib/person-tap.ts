@@ -3,9 +3,9 @@ import { dmTapPlan, type DmQueue } from "./cadence";
 import { confirmReplied, loadCadence, optOutPerson, recordExchange, replyInCadence } from "./cadence-store";
 import type { DB } from "./db";
 import { istDate, istStamp } from "./ist";
-import { get, run } from "./sql";
+import { get, run, str } from "./sql";
 
-const TAP_INTENTS = new Set(["replied", "they_replied", "opt_out", "sent_dm", "replied_dm"]);
+const TAP_INTENTS = new Set(["replied", "they_replied", "opt_out", "sent_dm", "replied_dm", "skip"]);
 
 export function isPersonTap(intent: string): boolean {
   return TAP_INTENTS.has(intent);
@@ -19,6 +19,11 @@ export function applyPersonTap(db: DB, fields: Record<string, string>, outbox?: 
   if (eventId && get(db, "SELECT event_id FROM tap_events WHERE event_id = ?", [eventId])) return { ok: true, duplicate: true };
   try {
     const before = loadCadence(db, personId);
+    const person = get(db, "SELECT handle FROM people WHERE id = ?", [personId]);
+    const handle = str(person?.handle).replace(/^@+/, "").toLowerCase();
+    let tweetId = fields.tweetId || "";
+    if (!tweetId && fields.draftId) tweetId = str(get(db, "SELECT reply_to_tweet_id FROM cadence_drafts WHERE id = ? AND person_id = ?", [Number(fields.draftId), personId])?.reply_to_tweet_id);
+    if (!tweetId) tweetId = /status\/(\d+)/.exec(fields.postUrl || "")?.[1] || "";
     if (intent === "replied") {
       const link = fields.replyUrl || fields.postUrl || "";
       confirmReplied(db, personId, link, new Date(), fields.draftText || "", Number(fields.draftId || 0));
@@ -44,6 +49,17 @@ export function applyPersonTap(db: DB, fields: Record<string, string>, outbox?: 
         eventId,
       }, outbox);
     } else if (intent === "opt_out") optOutPerson(db, personId);
+    else if (intent === "skip") {
+      enqueueCadenceTap(db, {
+        personId,
+        action: "skip",
+        tweetId,
+        stageBefore: fields.queue || "new_today",
+        stageAfter: "skipped",
+        nextDue: "",
+        eventId,
+      }, outbox);
+    }
     if (intent === "replied" || intent === "they_replied" || intent === "opt_out") {
       const after = loadCadence(db, personId);
       if (before && after) {
@@ -52,6 +68,8 @@ export function applyPersonTap(db: DB, fields: Record<string, string>, outbox?: 
           personId,
           action,
           draftId: intent === "replied" ? Number(fields.draftId || 0) : 0,
+          draftText: fields.draftText || "",
+          tweetId,
           stageBefore: stageMark(before),
           stageAfter: stageMark(after),
           nextDue: nextDueOf(after),
@@ -60,11 +78,13 @@ export function applyPersonTap(db: DB, fields: Record<string, string>, outbox?: 
       }
     }
     if (eventId) {
-      run(db, "INSERT INTO tap_events (event_id, person_id, action, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(event_id) DO NOTHING", [
+      run(db, "INSERT INTO tap_events (event_id, person_id, action, created_at, tweet_id, handle) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(event_id) DO NOTHING", [
         eventId,
         personId,
-        intent,
+        intent === "replied" ? "vb_replied" : intent,
         istStamp(),
+        tweetId,
+        handle,
       ]);
     }
     return { ok: true };

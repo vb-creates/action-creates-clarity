@@ -2,9 +2,11 @@ import { dmComposeUrl, stageLabel, statusLabel, type CadenceStatus } from "./cad
 import { ensurePersonDrafts, listAssets, listCadenceNotes, loadCadence, shownAsset } from "./cadence-store";
 import type { DB } from "./db";
 import { listOpenDrafts, replyStarters } from "./feed-draft";
+import { listLocalEvents } from "./acc-sync";
 import { istDate } from "./ist";
+import { applyLocalQueue, bareHandle as actHandle, normalizeAct, type LocalAct } from "./local-queue";
 import { bareHandle, cardLead, daysSince, draftLabel, httpsLink, prefilledUrl, QUEUE_KEYS, readReplyTarget, statusUrl, type LeadPart, type LinkHost, type QueueKey, type ReplyTarget } from "./queues";
-import { all, getSetting, str } from "./sql";
+import { all, str } from "./sql";
 
 export type NetworkingPerson = {
   id: number;
@@ -96,25 +98,63 @@ export function queueDeck(db: DB, queue: QueueKey, host: LinkHost = "x.com", tod
      WHERE cadence.status != 'opt_out'
      ORDER BY cadence.feed_sort, people.handle`,
   );
+  const acts = localActs(db);
   const cards: EngageCard[] = [];
   for (const row of rows) {
-    const key = str(row.feed_queue);
-    if (!(QUEUE_KEYS as readonly string[]).includes(key)) continue;
-    counts[key as QueueKey] += 1;
-    if (key !== queue) continue;
-    cards.push(engageCard(db, row, host, today));
-  }
-  const expected = getSetting(db, "feed_queue_counts");
-  if (expected) {
-    try {
-      const parsed = JSON.parse(expected) as Record<string, number>;
-      const differ = QUEUE_KEYS.some((item) => Number(parsed[item] || 0) !== counts[item]);
-      if (differ) console.error("Queue counts differ from the feed.", { rendered: counts, feed: parsed });
-    } catch {
-      console.error("Queue counts in the feed could not be read.");
-    }
+    const feedKey = (QUEUE_KEYS as readonly string[]).includes(str(row.feed_queue)) ? str(row.feed_queue) as QueueKey : null;
+    const handle = actHandle(str(row.handle));
+    const mine = acts.get(handle) || [];
+    if (!feedKey && !mine.length) continue;
+    const card = engageCard(db, row, host, today);
+    const exchanges = mine.length
+      ? all(db, "SELECT side, exchange_date FROM cadence_exchanges WHERE person_id = ?", [Number(row.person_id)]).map((item) => ({ side: str(item.side), date: str(item.exchange_date) }))
+      : [];
+    const resolved = applyLocalQueue({
+      feedQueue: feedKey,
+      acts: mine,
+      exchanges,
+      draftTweetIds: card.drafts.map((draft) => draft.tweetId),
+    });
+    if (!resolved.queue) continue;
+    const shown = resolved.hidden.size ? filterHidden(card, resolved.hidden) : card;
+    shown.queue = resolved.queue;
+    counts[resolved.queue] += 1;
+    if (resolved.queue === queue) cards.push(shown);
   }
   return { cards, counts };
+}
+
+function filterHidden(card: EngageCard, hidden: Set<string>): EngageCard {
+  const drafts = card.drafts.filter((draft) => !draft.tweetId || !hidden.has(draft.tweetId));
+  const groups = card.groups
+    .map((group) => ({ ...group, drafts: group.drafts.filter((draft) => !draft.tweetId || !hidden.has(draft.tweetId)) }))
+    .filter((group) => group.drafts.length || group.dm);
+  return { ...card, drafts, groups };
+}
+
+function localActs(db: DB): Map<string, LocalAct[]> {
+  const map = new Map<string, LocalAct[]>();
+  const add = (handle: string, act: LocalAct) => {
+    const key = actHandle(handle);
+    if (!key) return;
+    const list = map.get(key) || [];
+    const stamp = `${normalizeAct(act.action)}|${act.tweetId}|${act.at}`;
+    if (list.some((item) => `${normalizeAct(item.action)}|${item.tweetId}|${item.at}` === stamp)) return;
+    list.push(act);
+    map.set(key, list);
+  };
+  for (const row of all(db, `SELECT tap_events.action, tap_events.created_at, tap_events.tweet_id, tap_events.handle, people.handle AS person_handle
+     FROM tap_events LEFT JOIN people ON people.id = tap_events.person_id`)) {
+    add(str(row.handle) || str(row.person_handle), { action: str(row.action), at: str(row.created_at), tweetId: str(row.tweet_id) });
+  }
+  try {
+    for (const event of listLocalEvents()) {
+      add(event.handle, { action: event.action, at: event.at, tweetId: event.draft_used?.reply_to_tweet_id || "" });
+    }
+  } catch {
+    // A missing sync folder does not change the queues already stored in SQLite.
+  }
+  return map;
 }
 
 function engageCard(db: DB, row: Record<string, unknown>, host: LinkHost, today: string): EngageCard {

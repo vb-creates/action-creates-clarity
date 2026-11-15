@@ -38,9 +38,9 @@ export function EngageDeck({
         <span className="pill">{total ? `${index + 1} / ${total}` : "0 / 0"}</span>
         <div className="actions">
           {card && !card.readOnly ? (
-            <TapButton id={`done-${card.id}`} intent="replied" label="I replied" primary fields={{ draftId: String(doneDraft?.id || 0), draftText: doneDraft?.text || "", postUrl: postHref }} />
+            <TapButton id={`done-${card.id}`} intent="replied" label="I replied" primary fields={{ draftId: String(doneDraft?.id || 0), draftText: doneDraft?.text || "", postUrl: postHref, tweetId: post?.tweetId || doneDraft?.tweetId || "", queue }} />
           ) : null}
-          <TapButton intent="skip" label="Skip" />
+          <TapButton intent="skip" label="Skip" fields={{ tweetId: post?.tweetId || doneDraft?.tweetId || "", queue }} />
           <TapButton intent="next" label="Next" />
         </div>
       </div>
