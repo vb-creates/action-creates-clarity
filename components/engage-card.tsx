@@ -43,17 +43,22 @@ export function EngageDeck({
               </div>
             </div>
             {card.reason ? <p className="hint">{card.reason}</p> : null}
-            {post?.parent ? (
+            {card.dm ? <p className="hint">Direct message. There is no post to open.</p> : null}
+            {!card.dm && post?.parent ? (
               <div className="parent-post">
                 <p className="hint">Replying to @{post.parent.authorHandle || "them"}</p>
                 {post.parent.text ? <p>{post.parent.text}</p> : null}
               </div>
             ) : null}
-            <p className="hint">
-              {[post?.authorName, post?.authorHandle ? `@${post.authorHandle}` : "", post?.createdAt ? istClock(post.createdAt) : ""].filter(Boolean).join(" · ") || names[queue]}
-            </p>
-            <p className="post-body">{post?.text || "Post text not in feed yet"}</p>
-            {postHref ? <p><a href={postHref} target="_blank" rel="noopener noreferrer">{postHref}</a></p> : null}
+            {card.dm ? null : (
+              <>
+                <p className="hint">
+                  {[post?.authorName, post?.authorHandle ? `@${post.authorHandle}` : "", post?.createdAt ? istClock(post.createdAt) : ""].filter(Boolean).join(" · ") || names[queue]}
+                </p>
+                <p className="post-body">{post?.text || "Post text not in feed yet"}</p>
+                {postHref ? <p><a href={postHref} target="_blank" rel="noopener noreferrer">{postHref}</a></p> : null}
+              </>
+            )}
             {card.readOnly && card.nudge ? <p className="hint">Next nudge {card.nudge}</p> : null}
           </>
         ) : <p className="empty">Nothing in this queue.</p>}

@@ -44,11 +44,10 @@ export function draftLabel(draft: {
   const angle = text(draft.angle) || stripStyleNumber(text(draft.style));
   const slot = num(draft.variation) || num(draft.n);
   const situation = text(draft.situation);
-  if (!slot && !situation && !angle) return "Next step";
+  if (!slot && !situation && !angle) return draft.origin === "suggestion" ? "V1" : "Next step";
   const parts = [`V${slot || 1}`];
   if (situation) parts.push(situation);
   if (angle) parts.push(angle);
-  else if (!situation) parts.push("Next step");
   return parts.join(" · ");
 }
 

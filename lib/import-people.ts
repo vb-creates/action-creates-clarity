@@ -196,7 +196,10 @@ export function syncPeopleJson(db: DB, raw: string, now = new Date()): SyncCount
   const parsed = JSON.parse(raw) as { people?: unknown; schema_version?: unknown; queues?: { counts?: unknown } };
   if (!parsed || !Array.isArray(parsed.people)) throw new Error("JSON needs a people list.");
   const schemaVersion = Number(parsed.schema_version) || 0;
-  if (parsed.queues && typeof parsed.queues === "object") setSetting(db, "feed_queue_counts", JSON.stringify(parsed.queues.counts || {}));
+  if (parsed.queues && typeof parsed.queues === "object") {
+    const counts = parsed.queues.counts && typeof parsed.queues.counts === "object" ? parsed.queues.counts : parsed.queues;
+    setSetting(db, "feed_queue_counts", JSON.stringify(counts));
+  }
   const result: SyncCounts = { new: 0, updated: 0, unchanged: 0, drafts: 0, rejected: [] };
   parsed.people.forEach((row, index) => {
     const reason = rejectReason(row);

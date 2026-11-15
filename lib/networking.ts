@@ -59,6 +59,7 @@ export type EngageDraft = {
   label: string;
   placeholder: boolean;
   postUrl: string;
+  kind: string;
 };
 
 export type EngageCard = {
@@ -71,6 +72,7 @@ export type EngageCard = {
   target: ReplyTarget | null;
   drafts: EngageDraft[];
   readOnly: boolean;
+  dm: boolean;
 };
 
 export function queueDeck(db: DB, queue: QueueKey, host: LinkHost = "x.com"): { cards: EngageCard[]; counts: Record<QueueKey, number> } {
@@ -80,7 +82,7 @@ export function queueDeck(db: DB, queue: QueueKey, host: LinkHost = "x.com"): { 
     `SELECT cadence.person_id, cadence.feed_queue, cadence.queue_reason, cadence.feed_sort, cadence.day1_due, cadence.day4_due, cadence.next_public_on,
             people.name, people.handle, people.x_user_id
      FROM cadence JOIN people ON people.id = cadence.person_id
-     WHERE cadence.status NOT IN ('opt_out', 'dormant')
+     WHERE cadence.status != 'opt_out'
      ORDER BY cadence.feed_sort, people.handle`,
   );
   const cards: EngageCard[] = [];
@@ -126,6 +128,7 @@ function engageCard(db: DB, row: Record<string, unknown>, host: LinkHost): Engag
       label: draftLabel({
         label: meta.label,
         variation: meta.variation || item.slot,
+        n: item.slot,
         situation: item.situation,
         style: item.style,
         angle: meta.angle,
@@ -133,10 +136,13 @@ function engageCard(db: DB, row: Record<string, unknown>, host: LinkHost): Engag
       }),
       placeholder,
       postUrl: target?.url || item.postUrl,
+      kind: item.kind,
       target,
     };
   });
-  const target = drafts.find((item) => item.target)?.target || null;
+  const primary = drafts.find((item) => item.kind === "dm") && drafts[0]?.kind === "dm" ? drafts[0] : null;
+  const dm = Boolean(primary);
+  const target = dm ? null : drafts.find((item) => item.target)?.target || null;
   const queue = str(row.feed_queue) as QueueKey;
   const nudge = str(row.day1_due) || str(row.day4_due) || str(row.next_public_on);
   return {
@@ -149,6 +155,7 @@ function engageCard(db: DB, row: Record<string, unknown>, host: LinkHost): Engag
     target,
     drafts: drafts.map(({ target: _target, ...item }) => item),
     readOnly: queue === "waiting",
+    dm,
   };
 }
 

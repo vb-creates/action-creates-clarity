@@ -19,6 +19,7 @@ test("draft labels use the feed label, or variation, situation, and style withou
   assert.equal(draftLabel({ variation: 5, situation: "01", style: "12 Problem → why → process" }), "V5 · 01 · Problem → why → process");
   assert.equal(draftLabel({ style: "6 PP", angle: "Pyramid" }), "V1 · Pyramid");
   assert.equal(draftLabel({ origin: "next_draft" }), "Next step");
+  assert.equal(draftLabel({ origin: "suggestion", variation: 1 }), "V1");
 });
 
 test("every generated link is https and has no app scheme", () => {
@@ -121,6 +122,44 @@ test("schema v2 queues come from the queue field, and a null reply target does n
     assert.equal(event?.action, "vb_replied");
     assert.equal(event?.draft_used?.text, "The invoicing page is the part I would keep.");
     assert.equal(JSON.parse(fs.readFileSync(outbox, "utf8")).event_id, event?.event_id);
+  } finally {
+    db.close();
+  }
+});
+
+test("the live schema v2 feed matches the published queue counts", () => {
+  const db = tempDb();
+  try {
+    const raw = fs.readFileSync("tests/fixtures/reply_guy_v2.json", "utf8");
+    const data = JSON.parse(raw) as { people: unknown[]; queues: Record<string, number> };
+    const result = syncPeopleJson(db, raw, now);
+    assert.equal(result.rejected.length, 0);
+    assert.equal(data.people.length, 224);
+    const deck = queueDeck(db, "new_today");
+    assert.deepEqual(deck.counts, { new_today: 29, waiting: 63, my_comments: 27, followup_due: 7 });
+    assert.equal(deck.counts.new_today + deck.counts.waiting + deck.counts.my_comments + deck.counts.followup_due, 126);
+    const none = 224 - 126;
+    assert.equal(none, data.queues.none);
+    for (const queue of ["new_today", "waiting", "my_comments", "followup_due"] as const) {
+      const cards = queueDeck(db, queue).cards;
+      assert.equal(cards.length, deck.counts[queue]);
+      for (const card of cards) {
+        assert.ok(card.name);
+        assert.ok(card.handle);
+        for (const draft of card.drafts) {
+          assert.ok(draft.label);
+          if (draft.href) {
+            assert.equal(new URL(draft.href).protocol, "https:");
+            assert.doesNotMatch(draft.href, /^(x|twitter):/i);
+          }
+        }
+        if (card.dm) assert.equal(card.target, null);
+      }
+    }
+    const dm = queueDeck(db, "my_comments").cards.find((card) => card.handle === "anishamwrites");
+    assert.equal(dm?.dm, true);
+    assert.equal(dm?.target, null);
+    assert.equal(dm?.drafts[0].label, "Next step");
   } finally {
     db.close();
   }
