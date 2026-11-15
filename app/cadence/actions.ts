@@ -13,6 +13,7 @@ import {
   logCandidateReply,
   logPersonReply,
   markAssetSent,
+  recordExchange,
   optOutPerson,
   pastePost,
   pickCandidate,
@@ -30,6 +31,8 @@ import {
 import { getDb } from "@/lib/db";
 import { recognizeTweet } from "@/lib/ocr";
 import { DEFAULT_PEOPLE_IMPORT, importPeopleFile, importPeopleJson } from "@/lib/import-people";
+import { istDate } from "@/lib/ist";
+import { DEFAULT_FEED, syncPeopleFile } from "@/lib/sync-feed";
 import { run } from "@/lib/sql";
 import { errMsg, parseXPostUrl } from "@/lib/text";
 
@@ -124,6 +127,14 @@ export async function personCadenceAction(formData: FormData) {
         }
       }
       logPersonReply(db, personId, link);
+    } else if (intent === "log_vb" || intent === "log_them") {
+      const side = intent === "log_vb" ? "vb" : "them";
+      recordExchange(db, personId, {
+        side,
+        date: String(formData.get("exchangeDate") || istDate()),
+        link: String(formData.get("link") || ""),
+        note: String(formData.get("note") || ""),
+      });
     } else if (intent === "engage") {
       engagePerson(db, personId, {
         what: String(formData.get("what") || ""),
@@ -210,6 +221,7 @@ export async function confirmScreenshotAction(formData: FormData) {
       goals: String(formData.get("goals") || ""),
       notes: String(formData.get("notes") || ""),
       screenshotPath: String(formData.get("screenshotPath") || ""),
+      direction: String(formData.get("direction") || "") === "vb" ? "vb" : "them",
     });
   } catch (error) {
     bail(`/find/confirm/${draftId}`, error);
@@ -241,4 +253,29 @@ export async function importPeopleAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/people");
   redirect("/settings?saved=people");
+}
+
+export async function syncFeedAction(formData: FormData) {
+  try {
+    const file = formData.get("file");
+    const db = getDb();
+    if (file instanceof File && file.size) {
+      const { syncPeopleJson } = await import("@/lib/import-people");
+      const { setSetting } = await import("@/lib/sql");
+      const result = syncPeopleJson(db, await file.text());
+      setSetting(db, "feed_synced_at", new Date().toISOString());
+      setSetting(db, "feed_new", String(result.new));
+      setSetting(db, "feed_updated", String(result.updated));
+      setSetting(db, "feed_unchanged", String(result.unchanged));
+      setSetting(db, "feed_rejected", JSON.stringify(result.rejected));
+    } else {
+      syncPeopleFile(db, DEFAULT_FEED);
+    }
+  } catch (error) {
+    bail("/settings", error);
+  }
+  revalidatePath("/settings");
+  revalidatePath("/");
+  revalidatePath("/people");
+  redirect("/settings?saved=feed");
 }

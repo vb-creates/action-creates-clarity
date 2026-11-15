@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  applyExchange,
   assetTemplate,
   inviteDraft,
   logPublicTouch,
@@ -15,11 +16,30 @@ import {
   setNewsletterTopic,
   theyReplied,
 } from "../lib/cadence";
-import { engagePerson, importCandidates, listAssets, listDue, loadCadence, markAssetSent, pastePost, pickCandidate } from "../lib/cadence-store";
+import { engagePerson, ensurePersonDrafts, importCandidates, listAssets, listDue, loadCadence, markAssetSent, pastePost, pickCandidate, recordExchange } from "../lib/cadence-store";
 import { istDate, shiftDay } from "../lib/ist";
 import { tempDb } from "./helpers";
 
 const today = "2026-11-15";
+
+test("one side stays Engaging, and either order of a back-and-forth sets Day 1 for the next day", () => {
+  const vbOnly = applyExchange(pick(), "vb", true, false, today);
+  assert.equal(vbOnly.stage, "engaging");
+  assert.equal(vbOnly.day1Due, "");
+  assert.equal(nextAction(vbOnly, vbOnly.nextPublicOn)?.kind, "public_touch");
+  assert.equal(nextAction(vbOnly, today)?.kind, undefined);
+  const themOnly = applyExchange(pick(), "them", false, true, today);
+  assert.equal(themOnly.stage, "engaging");
+  assert.equal(themOnly.day1Due, "");
+  assert.equal(nextAction(themOnly, today)?.kind === "day1", false);
+
+  const vbThenThem = applyExchange(vbOnly, "them", true, true, today);
+  assert.equal(vbThenThem.stage, "dm");
+  assert.equal(vbThenThem.day1Due, shiftDay(today, 1));
+  const themThenVb = applyExchange(themOnly, "vb", true, true, today);
+  assert.equal(themThenVb.stage, "dm");
+  assert.equal(themThenVb.day1Due, shiftDay(today, 1));
+});
 
 test("no engagement becomes dormant after the first reply and two more touches", () => {
   let state = pick();
@@ -135,7 +155,10 @@ test("marking both day assets sent without a reply stores dormant", () => {
   try {
     importCandidates(db, JSON.stringify({ candidates: [{ handle: "mina", name: "Mina", post_url: "", post_text: "Hello", why: "" }] }));
     const personId = pickCandidate(db, 1, new Date(`${today}T08:00:00+05:30`));
-    engagePerson(db, personId, { what: "Builds", interests: "", goals: "", notes: "", sourceUrl: "", screenshotPath: "" }, new Date(`${today}T09:00:00+05:30`));
+    engagePerson(db, personId, { what: "Builds", interests: "", goals: "", notes: "", sourceUrl: "", screenshotPath: "" });
+    recordExchange(db, personId, { side: "vb", date: today, link: "https://x.com/vb/status/1" }, new Date(`${today}T09:00:00+05:30`));
+    recordExchange(db, personId, { side: "them", date: today, link: "https://x.com/mina/status/2" }, new Date(`${today}T09:00:00+05:30`));
+    ensurePersonDrafts(db, personId);
     const assets = listAssets(db, personId);
     const day1 = assets.find((asset) => asset.day === "day1");
     const day4 = assets.find((asset) => asset.day === "day4");

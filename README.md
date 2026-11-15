@@ -87,6 +87,42 @@ Pasting a post link reads the public oEmbed endpoint, then `https://cdn.syndicat
 
 People picked from Find start Active, in public. Two further public touches are dated three days apart. After the third touch with no engagement, the status is Dormant. A saved engagement starts Day 1 the next day and Day 4 four days later. Day 1 and Day 4 drafts are templates filled only from saved context, unless a Content Writer draft is pasted over them. VB copies the text and opens X himself. A reply moves the person to In Conversation. The newsletter invite appears only after "conversation touched a newsletter topic" is on. Themes and the Beehiiv link live in Settings and start empty. Opt-out stops reminders immediately. No reply after both Day 1 and Day 4 are marked sent sets Dormant, and no invite goes out.
 
+## Reply guy feed
+
+Reply guy rewrites `data/import/feed/reply_guy_contacts.json` as a full snapshot. On this machine that is `C:\Users\Vaibhav\ACC\data\import\feed\reply_guy_contacts.json`. The file is gitignored. ACC syncs it on startup, from Settings, from a file watcher during `npm run dev`, and from:
+
+```bash
+npm run sync:people
+```
+
+Pass another path after `--` when needed. People match on `x_user_id` when it is present, otherwise on the lowercased handle. New people stay Engaging until both sides have one exchange. Then Day 1 is the next day. Opt-Out and Dormant people are not put back into the cadence.
+
+```json
+{
+  "generated_at": "2026-11-15T10:31:00+05:30",
+  "source": "reply_guy",
+  "people": [
+    {
+      "handle": "@someone",
+      "display_name": "Someone",
+      "profile_url": "https://x.com/someone",
+      "x_user_id": "",
+      "stage": "regular",
+      "first_contact_date": "2026-11-15",
+      "links": ["https://x.com/someone/status/1"],
+      "exchanges": [
+        {"date": "2026-11-15T09:00:00+05:30", "side": "vb", "type": "reply_by_vb", "link": "https://x.com/VaibhavCreates/status/2", "note": ""},
+        {"date": "2026-11-15T09:05:00+05:30", "side": "them", "type": "they_replied_to_vb", "link": "https://x.com/someone/status/1", "note": ""}
+      ],
+      "last_reply_by": "them",
+      "last_reply_at": "2026-11-15T09:05:00+05:30",
+      "dm_happened": false,
+      "notes": ""
+    }
+  ]
+}
+```
+
 ## Import people
 
 `npm run import:people` reads `data/import/reply_guy_people.json`. Pass another path after `--` when the file lives somewhere else. Settings has the same import as a button. A second run updates missing ids and new exchanges, and leaves status, notes, and drafts as they are.

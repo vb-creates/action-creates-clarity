@@ -1,7 +1,7 @@
 import { personCadenceAction } from "@/app/cadence/actions";
 import { AngleFields } from "@/components/angle-fields";
 import { CopyButton } from "@/components/copy-button";
-import { DAY1_TYPES, DAY4_TYPES, dmUrl, statusLabel } from "@/lib/cadence";
+import { DAY1_TYPES, DAY4_TYPES, dmUrl, stageLabel, statusLabel } from "@/lib/cadence";
 import { inviteFor, listAssets, listCadenceNotes, listExchanges, loadCadence, personXUserId, shownAsset, type AssetRow } from "@/lib/cadence-store";
 import type { DB } from "@/lib/db";
 import { istDate } from "@/lib/ist";
@@ -24,7 +24,7 @@ export function CadencePanel({ db, personId, handle }: { db: DB; personId: numbe
     <section className="stack" id="cadence">
       <article className="card stack">
         <h2>Cadence</h2>
-        <p>{statusLabel(cadence.status)} · {cadence.stage === "public" ? "Public" : cadence.stage === "dm" ? "DM" : "Conversation"}</p>
+        <p>{statusLabel(cadence.status)} · {stageLabel(cadence.stage)}</p>
         {cadence.publicTouches ? <p className="hint">Public touches logged: {cadence.publicTouches}. Next: {cadence.nextPublicOn || "—"}</p> : null}
         {cadence.day1Due ? <p className="hint">Day 1 {cadence.day1Due}{cadence.day1SentOn ? ` · sent ${cadence.day1SentOn}` : ""}</p> : null}
         {cadence.day4Due ? <p className="hint">Day 4 {cadence.day4Due}{cadence.day4SentOn ? ` · sent ${cadence.day4SentOn}` : ""}</p> : null}
@@ -34,7 +34,7 @@ export function CadencePanel({ db, personId, handle }: { db: DB; personId: numbe
         </form>
       </article>
 
-      {cadence.stage === "public" && !stopped ? (
+      {(cadence.stage === "public" || cadence.stage === "engaging") && !stopped ? (
         <form action={personCadenceAction} className="card stack">
           <h2>Public reply</h2>
           <input type="hidden" name="personId" value={personId} />
@@ -48,7 +48,20 @@ export function CadencePanel({ db, personId, handle }: { db: DB; personId: numbe
         </form>
       ) : null}
 
-      {cadence.stage === "public" && cadence.status === "active" ? (
+      {!stopped ? (
+        <form action={personCadenceAction} className="card stack">
+          <h2>Log exchange</h2>
+          <input type="hidden" name="personId" value={personId} />
+          <label className="field"><span>Date</span><input name="exchangeDate" type="date" defaultValue={today} required aria-label="Exchange date" /></label>
+          <label className="field"><span>Link</span><input name="link" type="url" placeholder="https://x.com/…/status/…" aria-label="Exchange link" /></label>
+          <div className="actions">
+            <button className="btn" type="submit" name="intent" value="log_vb">I engaged</button>
+            <button className="btn" type="submit" name="intent" value="log_them">They engaged</button>
+          </div>
+        </form>
+      ) : null}
+
+      {(cadence.stage === "public" || cadence.stage === "engaging") && cadence.status === "active" ? (
         <form action={personCadenceAction} className="card stack">
           <h2>They engaged</h2>
           <input type="hidden" name="personId" value={personId} />
@@ -58,7 +71,7 @@ export function CadencePanel({ db, personId, handle }: { db: DB; personId: numbe
           <label className="field"><span>Interests</span><textarea name="interests" rows={2} defaultValue={cadence.interests} /></label>
           <label className="field"><span>Current goals</span><textarea name="goals" rows={2} defaultValue={cadence.goals} /></label>
           <label className="field"><span>Notes</span><textarea name="notes" rows={2} defaultValue={cadence.notes} /></label>
-          <button className="btn primary" type="submit" name="intent" value="engage">Save context and start Day 1</button>
+          <button className="btn" type="submit" name="intent" value="engage">Save context</button>
         </form>
       ) : null}
 

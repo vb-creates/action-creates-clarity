@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import test from "node:test";
-import { confirmScreenshot, listAssets, loadCadence, writeScreenshot } from "../lib/cadence-store";
+import { confirmScreenshot, ensurePersonDrafts, listAssets, loadCadence, recordExchange, writeScreenshot } from "../lib/cadence-store";
 import { recognizeTweet } from "../lib/ocr";
 import { shiftDay } from "../lib/ist";
 import { tempDb } from "./helpers";
@@ -79,7 +79,11 @@ test("screenshot OCR prefills a TEST tweet, then saving starts a day 1 draft", {
       goals: "",
       notes: "",
       screenshotPath: file,
+      direction: "them",
     }, new Date("2026-11-15T10:00:00+05:30"));
+    assert.equal(loadCadence(db, personId)?.stage, "engaging");
+    recordExchange(db, personId, { side: "vb", date: "2026-11-15", link: "https://x.com/vb/status/1" }, new Date("2026-11-15T10:00:00+05:30"));
+    ensurePersonDrafts(db, personId);
     const cadence = loadCadence(db, personId);
     assert.equal(cadence?.status, "active");
     assert.equal(cadence?.stage, "dm");

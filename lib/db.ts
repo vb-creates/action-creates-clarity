@@ -369,7 +369,7 @@ function migrate(db: DB): void {
       kind TEXT NOT NULL DEFAULT '',
       link TEXT NOT NULL DEFAULT '',
       note TEXT NOT NULL DEFAULT '',
-      UNIQUE(person_id, link, exchange_date)
+      UNIQUE(person_id, link, exchange_date, side)
     );
 
     CREATE TABLE IF NOT EXISTS screenshot_drafts (
@@ -401,6 +401,30 @@ function migrate(db: DB): void {
   ensureColumn(db, "cadence", "original_stage", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "cadence", "source_links", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "cadence", "first_contact", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "cadence", "feed_hash", "TEXT NOT NULL DEFAULT ''");
+  ensureExchangeSideUnique(db);
+}
+
+function ensureExchangeSideUnique(db: DB): void {
+  const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'cadence_exchanges'").get() as { sql?: string } | undefined;
+  const sql = String(row?.sql || "");
+  if (!sql || sql.includes("exchange_date, side")) return;
+  db.exec(`
+    CREATE TABLE cadence_exchanges_v2 (
+      id INTEGER PRIMARY KEY,
+      person_id INTEGER NOT NULL,
+      exchange_date TEXT NOT NULL DEFAULT '',
+      side TEXT NOT NULL DEFAULT '',
+      kind TEXT NOT NULL DEFAULT '',
+      link TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      UNIQUE(person_id, link, exchange_date, side)
+    );
+    INSERT INTO cadence_exchanges_v2 (id, person_id, exchange_date, side, kind, link, note)
+      SELECT id, person_id, exchange_date, side, kind, link, note FROM cadence_exchanges;
+    DROP TABLE cadence_exchanges;
+    ALTER TABLE cadence_exchanges_v2 RENAME TO cadence_exchanges;
+  `);
 }
 
 function ensureColumn(db: DB, table: string, column: string, definition: string): void {

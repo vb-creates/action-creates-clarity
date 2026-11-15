@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { DB } from "./db";
 import { createPerson, getPersonByHandle } from "./db";
-import { istDate } from "./ist";
+import { stageFromExchanges } from "./cadence";
+import { shiftDay, istDate } from "./ist";
 import { all, get, run, str } from "./sql";
 import { normalizeHandle, profileUrlFor } from "./text";
 
@@ -62,8 +64,12 @@ function upsertPerson(db: DB, row: RawPerson, today: string, now: Date): void {
   const stage = text(row.stage);
   const firstContact = text(row.first_contact_date);
   const lastReplyAt = text(row.last_reply_at);
+  const exchanges = Array.isArray(row.exchanges) ? row.exchanges.filter((item) => item && typeof item === "object") as Exchange[] : [];
+  const placed = stageFromExchanges(exchanges.map((item) => ({ side: text(item.side), date: text(item.date) })));
+  const day = placed.qualificationDay || parseLeadingDay(lastReplyAt);
   if (!existing) {
     const dm = row.dm_happened === true;
+    const qualified = !dm && placed.qualified;
     run(
       db,
       `INSERT INTO cadence (
@@ -71,12 +77,15 @@ function upsertPerson(db: DB, row: RawPerson, today: string, now: Date): void {
         day4_due, day4_sent_on, replied, newsletter_topic, context_what, context_interests, context_goals,
         context_notes, screenshot_path, source_url, follow_up_on, agree_reply, nuance_reply, perspective_reply, resource_reply,
         last_reply_at, original_stage, source_links, first_contact
-      ) VALUES (?, ?, ?, 0, '', 1, ?, '', '', '', ?, 0, '', '', '', ?, '', '', '', '', '', '', '', ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, '', ?, ?, '', ?, '', ?, 0, '', '', '', ?, '', '', '', '', '', '', '', ?, ?, ?, ?)`,
       [
         personId,
-        dm ? "in_conversation" : "active",
-        dm ? "conversation" : "dm",
-        dm ? "" : today,
+        dm ? "in_conversation" : placed.dormant ? "dormant" : "active",
+        dm ? "conversation" : qualified ? "dm" : "engaging",
+        placed.publicTouches,
+        qualified || dm ? 1 : 0,
+        qualified && day ? shiftDay(day, 1) : "",
+        qualified && day ? shiftDay(day, 4) : "",
         dm ? 1 : 0,
         notes,
         lastReplyAt,
@@ -103,11 +112,42 @@ function upsertPerson(db: DB, row: RawPerson, today: string, now: Date): void {
         db,
         `INSERT INTO cadence_exchanges (person_id, exchange_date, side, kind, link, note)
          VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(person_id, link, exchange_date) DO NOTHING`,
+         ON CONFLICT(person_id, link, exchange_date, side) DO NOTHING`,
         [personId, text(exchange.date), text(exchange.side), text(exchange.type), text(exchange.link), text(exchange.note)],
       );
     }
   }
+  restageFromStored(db, personId);
+}
+
+function restageFromStored(db: DB, personId: number): void {
+  const row = get(db, "SELECT status, stage, day1_due, day1_sent_on, last_reply_at FROM cadence WHERE person_id = ?", [personId]);
+  if (!row || str(row.status) !== "active" || str(row.day1_sent_on)) return;
+  if (get(db, "SELECT id FROM cadence_assets WHERE person_id = ? LIMIT 1", [personId])) return;
+  if (str(row.stage) === "dm" && str(row.day1_due)) return;
+  const exchanges = all(db, "SELECT side, exchange_date FROM cadence_exchanges WHERE person_id = ?", [personId]);
+  const placed = stageFromExchanges(exchanges.map((item) => ({ side: str(item.side), date: str(item.exchange_date) })));
+  const day = placed.qualificationDay || parseLeadingDay(str(row.last_reply_at));
+  run(
+    db,
+    `UPDATE cadence SET status = ?, stage = ?, public_touches = ?, engaged = ?, day1_due = ?, day4_due = ?, next_public_on = ?
+     WHERE person_id = ?`,
+    [
+      placed.dormant ? "dormant" : "active",
+      placed.qualified ? "dm" : "engaging",
+      placed.publicTouches,
+      placed.qualified ? 1 : 0,
+      placed.qualified && day ? shiftDay(day, 1) : "",
+      placed.qualified && day ? shiftDay(day, 4) : "",
+      "",
+      personId,
+    ],
+  );
+}
+
+function parseLeadingDay(value: string): string {
+  const match = /^(\d{4}-\d{2}-\d{2})(?:T.*)?$/.exec(value.trim());
+  return match ? match[1] : "";
 }
 
 function ensureImportedPerson(db: DB, handle: string, name: string, profile: string, now: Date): number {
@@ -124,6 +164,83 @@ function insertNoteOnce(db: DB, personId: number, body: string, now: Date): void
   const existing = get(db, "SELECT id FROM cadence_notes WHERE person_id = ? AND body = ?", [personId, body]);
   if (existing) return;
   run(db, "INSERT INTO cadence_notes (person_id, body, created_at) VALUES (?, ?, ?)", [personId, body, now.toISOString()]);
+}
+
+export type SyncCounts = {
+  new: number;
+  updated: number;
+  unchanged: number;
+  rejected: Array<{ index: number; handle: string; reason: string }>;
+};
+
+export function syncPeopleJson(db: DB, raw: string, now = new Date()): SyncCounts {
+  const parsed = JSON.parse(raw) as { people?: unknown };
+  if (!parsed || !Array.isArray(parsed.people)) throw new Error("JSON needs a people list.");
+  const result: SyncCounts = { new: 0, updated: 0, unchanged: 0, rejected: [] };
+  parsed.people.forEach((row, index) => {
+    const reason = rejectReason(row);
+    const handle = row && typeof row === "object" ? text((row as RawPerson).handle) : "";
+    if (reason) {
+      result.rejected.push({ index, handle, reason });
+      return;
+    }
+    const person = row as RawPerson;
+    const hash = createHash("sha256").update(stable(person)).digest("hex");
+    const id = text(person.x_user_id);
+    const clean = cleanHandle(person.handle);
+    const found = findPerson(db, clean, id);
+    const currentHash = found ? text(get(db, "SELECT feed_hash FROM cadence WHERE person_id = ?", [found.id])?.feed_hash) : "";
+    if (found && currentHash === hash) {
+      result.unchanged += 1;
+      return;
+    }
+    if (found && clean && found.handle !== clean) {
+      const taken = getPersonByHandle(db, clean);
+      if (!taken || taken.id === found.id) run(db, "UPDATE people SET handle = ?, profile_url = ? WHERE id = ?", [clean, text(person.profile_url) || `https://x.com/${clean}`, found.id]);
+    }
+    upsertPerson(db, person, istDate(now), now);
+    const saved = findPerson(db, cleanHandle(person.handle) || found?.handle || "", id);
+    if (saved) run(db, "UPDATE cadence SET feed_hash = ? WHERE person_id = ?", [hash, saved.id]);
+    if (found) result.updated += 1;
+    else result.new += 1;
+  });
+  return result;
+}
+
+function rejectReason(row: unknown): string {
+  if (!row || typeof row !== "object") return "Row is not an object.";
+  const person = row as RawPerson;
+  const handle = cleanHandle(person.handle);
+  const id = text(person.x_user_id);
+  if (!handle && !id) return "Missing handle and x_user_id.";
+  if (person.exchanges != null && !Array.isArray(person.exchanges)) return "Exchanges must be a list.";
+  if (Array.isArray(person.exchanges)) {
+    for (const item of person.exchanges) {
+      if (!item || typeof item !== "object") return "An exchange is not an object.";
+      const side = text((item as Exchange).side);
+      if (side && side !== "vb" && side !== "them") return `Unknown side ${side}.`;
+    }
+  }
+  return "";
+}
+
+function findPerson(db: DB, handle: string, xUserId: string): { id: number; handle: string } | null {
+  if (xUserId) {
+    const row = get(db, "SELECT id, handle FROM people WHERE x_user_id = ?", [xUserId]);
+    if (row) return { id: Number(row.id), handle: str(row.handle) };
+  }
+  if (!handle) return null;
+  const person = getPersonByHandle(db, handle);
+  return person ? { id: person.id, handle: person.handle } : null;
+}
+
+function stable(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stable(record[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value ?? null);
 }
 
 export function statusCounts(db: DB): ImportCounts {

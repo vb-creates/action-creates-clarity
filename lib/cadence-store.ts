@@ -3,25 +3,26 @@ import path from "node:path";
 import type { DB } from "./db";
 import { createPerson, getPersonByHandle } from "./db";
 import {
+  applyExchange,
   assetCopy,
   assetTemplate,
   DAY1_TYPES,
   DAY4_TYPES,
   DM_WRAPPER,
   inviteDraft,
-  logPublicTouch,
   markDay1Sent,
   markDay4Sent,
   markInvited,
   markSubscribed,
   nextAction,
   optOut,
+  parseExchangeDay,
   pick,
-  saveEngagement,
   setNewsletterTopic,
   theyReplied,
   type CadenceState,
   type CadenceStatus,
+  type ExchangeSide,
   type NextKind,
   type PersonContext,
 } from "./cadence";
@@ -182,16 +183,38 @@ export function savePersonAngles(db: DB, personId: number, angles: Record<string
 }
 
 export function logPersonReply(db: DB, personId: number, replyUrl: string, now = new Date()): CadenceState {
+  return recordExchange(db, personId, { side: "vb", date: istDate(now), link: replyUrl, note: "" }, now);
+}
+
+export function recordExchange(
+  db: DB,
+  personId: number,
+  input: { side: ExchangeSide; date: string; link: string; note?: string },
+  now = new Date(),
+): CadenceState {
   const state = mustState(db, personId);
-  const next = logPublicTouch(state, istDate(now));
-  saveState(db, personId, next);
-  if (replyUrl.trim()) {
+  if (state.status === "opt_out" || state.status === "dormant") return state;
+  const date = input.date.trim();
+  const link = input.link.trim();
+  const existing = get(
+    db,
+    "SELECT id FROM cadence_exchanges WHERE person_id = ? AND link = ? AND exchange_date = ? AND side = ?",
+    [personId, link, date, input.side],
+  );
+  if (!existing) {
     run(
       db,
-      "INSERT INTO cadence_notes (person_id, body, created_at) VALUES (?, ?, ?)",
-      [personId, `Public reply: ${replyUrl.trim()}`, now.toISOString()],
+      `INSERT INTO cadence_exchanges (person_id, exchange_date, side, kind, link, note) VALUES (?, ?, ?, '', ?, ?)`,
+      [personId, date, input.side, link, input.note || ""],
     );
   }
+  if (state.status !== "active" || state.stage === "dm" || state.stage === "conversation" || state.day1Due) return state;
+  const rows = all(db, "SELECT side FROM cadence_exchanges WHERE person_id = ?", [personId]);
+  const hasVb = rows.some((row) => str(row.side) === "vb");
+  const hasThem = rows.some((row) => str(row.side) === "them");
+  const basis = parseExchangeDay(date) || istDate(now);
+  const next = applyExchange(state, input.side, hasVb, hasThem, basis);
+  saveState(db, personId, next);
   return next;
 }
 
@@ -238,13 +261,10 @@ export function engagePerson(
   db: DB,
   personId: number,
   input: PersonContext & { sourceUrl: string; screenshotPath: string },
-  now = new Date(),
 ): void {
   const state = mustState(db, personId);
-  const next = saveEngagement(state, istDate(now));
-  if (next === state && state.status !== "opt_out") throw new Error("Engagement starts from an active public stage.");
-  if (next.status === "opt_out") throw new Error("They opted out. The cadence stays stopped.");
-  saveState(db, personId, next, {
+  if (state.status === "opt_out") throw new Error("They opted out. The cadence stays stopped.");
+  saveState(db, personId, state, {
     what: input.what,
     interests: input.interests,
     goals: input.goals,
@@ -252,7 +272,6 @@ export function engagePerson(
     screenshotPath: input.screenshotPath,
     sourceUrl: input.sourceUrl,
   });
-  seedAssets(db, personId, input);
 }
 
 export function listAssets(db: DB, personId: number): AssetRow[] {
@@ -380,17 +399,14 @@ export function getScreenshotDraft(db: DB, id: number) {
 
 export function confirmScreenshot(
   db: DB,
-  input: PersonContext & { handle: string; name: string; postText: string; postUrl: string; screenshotPath: string },
+  input: PersonContext & { handle: string; name: string; postText: string; postUrl: string; screenshotPath: string; direction: "vb" | "them" },
   now = new Date(),
 ): number {
   const personId = ensurePerson(db, input.handle, input.name, now);
   const existing = loadCadence(db, personId);
-  const base = existing ?? { ...pick(), personId };
-  if (base.status === "opt_out") throw new Error("They opted out. The cadence stays stopped.");
+  if (existing?.status === "opt_out") throw new Error("They opted out. The cadence stays stopped.");
   if (!existing) saveState(db, personId, pick());
-  const current = mustState(db, personId);
-  const started = current.stage === "public" && current.status === "active" ? saveEngagement(current, istDate(now)) : current;
-  saveState(db, personId, started, {
+  saveState(db, personId, mustState(db, personId), {
     what: input.what,
     interests: input.interests,
     goals: input.goals,
@@ -398,14 +414,12 @@ export function confirmScreenshot(
     screenshotPath: input.screenshotPath,
     sourceUrl: input.postUrl,
   });
-  if (started !== current) seedAssets(db, personId, input);
-  if (input.postText.trim()) {
-    run(db, "INSERT INTO cadence_notes (person_id, body, created_at) VALUES (?, ?, ?)", [
-      personId,
-      input.postText.trim(),
-      now.toISOString(),
-    ]);
-  }
+  recordExchange(db, personId, {
+    side: input.direction,
+    date: istDate(now),
+    link: input.postUrl,
+    note: input.postText,
+  }, now);
   return personId;
 }
 
@@ -607,7 +621,9 @@ function storedFrom(row: Record<string, unknown>): StoredCadence {
   return {
     personId: Number(row.person_id),
     status: str(row.status) as CadenceStatus,
-    stage: str(row.stage) === "dm" || str(row.stage) === "conversation" ? (str(row.stage) as "dm" | "conversation") : "public",
+    stage: str(row.stage) === "dm" || str(row.stage) === "conversation" || str(row.stage) === "engaging"
+      ? (str(row.stage) as "dm" | "conversation" | "engaging")
+      : "public",
     publicTouches: Number(row.public_touches || 0),
     nextPublicOn: str(row.next_public_on),
     engaged: Number(row.engaged || 0) === 1,

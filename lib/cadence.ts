@@ -2,7 +2,8 @@ import { shiftDay } from "./ist";
 
 export const CADENCE_STATUSES = ["active", "in_conversation", "invited", "subscribed", "dormant", "opt_out"] as const;
 export type CadenceStatus = (typeof CADENCE_STATUSES)[number];
-export type CadenceStage = "public" | "dm" | "conversation";
+export type CadenceStage = "public" | "engaging" | "dm" | "conversation";
+export type ExchangeSide = "vb" | "them";
 
 export type CadenceState = {
   status: CadenceStatus;
@@ -59,7 +60,7 @@ export function statusLabel(status: CadenceStatus): string {
 export function blankCadence(): CadenceState {
   return {
     status: "active",
-    stage: "public",
+    stage: "engaging",
     publicTouches: 0,
     nextPublicOn: "",
     engaged: false,
@@ -77,8 +78,67 @@ export function pick(): CadenceState {
   return blankCadence();
 }
 
+export function parseExchangeDay(value: string): string {
+  const match = /^(\d{4}-\d{2}-\d{2})(?:T.*)?$/.exec(value.trim());
+  return match ? match[1] : "";
+}
+
+export function stageFromExchanges(exchanges: Array<{ side: string; date: string }>): {
+  qualified: boolean;
+  dormant: boolean;
+  qualificationDay: string;
+  publicTouches: number;
+} {
+  const ordered = exchanges
+    .filter((item) => item.side === "vb" || item.side === "them")
+    .sort((a, b) => a.date.localeCompare(b.date) || a.side.localeCompare(b.side));
+  let vb = false;
+  let them = false;
+  let touches = 0;
+  let dormant = false;
+  let qualificationDay = "";
+  for (const item of ordered) {
+    if (dormant) break;
+    if (item.side === "vb") {
+      vb = true;
+      if (!them) {
+        touches += 1;
+        if (touches >= 3) dormant = true;
+      }
+    } else {
+      them = true;
+    }
+    if (vb && them && !qualificationDay && !dormant) qualificationDay = parseExchangeDay(item.date);
+  }
+  if (vb && them && !dormant && !qualificationDay) {
+    const days = ordered.map((item) => parseExchangeDay(item.date)).filter(Boolean).sort();
+    qualificationDay = days[days.length - 1] || "";
+  }
+  return { qualified: vb && them && !dormant, dormant: dormant && !(vb && them), qualificationDay, publicTouches: touches };
+}
+
+export function applyExchange(state: CadenceState, side: ExchangeSide, hasVb: boolean, hasThem: boolean, today: string): CadenceState {
+  if (state.status === "opt_out" || state.status === "in_conversation" || state.status === "invited" || state.status === "subscribed" || state.status === "dormant") {
+    return state;
+  }
+  if (state.stage === "dm" || state.stage === "conversation" || state.day1Due) return state;
+  if (hasVb && hasThem) {
+    return {
+      ...state,
+      status: "active",
+      stage: "dm",
+      engaged: true,
+      nextPublicOn: "",
+      day1Due: shiftDay(today, 1),
+      day4Due: shiftDay(today, 4),
+    };
+  }
+  if (side === "vb") return logPublicTouch({ ...state, status: "active", stage: "engaging" }, today);
+  return { ...state, status: "active", stage: "engaging", engaged: false, day1Due: "", day4Due: "" };
+}
+
 export function logPublicTouch(state: CadenceState, today: string): CadenceState {
-  if (stopped(state) || state.stage !== "public" || state.status !== "active") return state;
+  if (stopped(state) || !inEngaging(state) || state.status !== "active") return state;
   const publicTouches = state.publicTouches + 1;
   if (publicTouches >= 3) {
     return { ...state, publicTouches, nextPublicOn: "", status: "dormant" };
@@ -87,7 +147,7 @@ export function logPublicTouch(state: CadenceState, today: string): CadenceState
 }
 
 export function saveEngagement(state: CadenceState, today: string): CadenceState {
-  if (stopped(state) || state.stage !== "public" || state.status !== "active") return state;
+  if (stopped(state) || !inEngaging(state) || state.status !== "active") return state;
   return {
     ...state,
     engaged: true,
@@ -165,7 +225,7 @@ export function nextAction(state: CadenceState, today: string): { kind: NextKind
     if (state.followUpOn && state.followUpOn <= today) return { kind: "conversation", due: state.followUpOn };
     return null;
   }
-  if (state.stage === "public" && state.status === "active") {
+  if (inEngaging(state) && state.status === "active") {
     if (state.publicTouches === 0) return { kind: "public_touch", due: today };
     if (state.nextPublicOn && state.nextPublicOn <= today) return { kind: "public_touch", due: state.nextPublicOn };
     return null;
@@ -204,6 +264,16 @@ export function assetTemplate(label: string, context: PersonContext): string {
 
 export function assetCopy(body: string, writerDraft: string): string {
   return writerDraft.trim() || body;
+}
+
+function inEngaging(state: CadenceState): boolean {
+  return state.stage === "public" || state.stage === "engaging";
+}
+
+export function stageLabel(stage: CadenceStage): string {
+  if (stage === "engaging" || stage === "public") return "Engaging (not qualified yet)";
+  if (stage === "dm") return "DM";
+  return "Conversation";
 }
 
 function stopped(state: CadenceState): boolean {

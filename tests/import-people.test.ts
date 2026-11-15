@@ -20,6 +20,9 @@ test("importing the reply guy file twice keeps 52 people and does not overwrite 
     assert.equal(first.people, 52);
     assert.equal(first.active, 51);
     assert.equal(first.inConversation, 1);
+    const engaging = all(db, "SELECT people.handle FROM cadence JOIN people ON people.id = cadence.person_id WHERE cadence.stage = 'engaging'").map((row) => String(row.handle));
+    assert.deepEqual(engaging, []);
+    assert.equal(Number(get(db, "SELECT COUNT(*) AS n FROM cadence WHERE status = 'active' AND stage = 'dm' AND day1_due != ''")?.n), 51);
     assert.deepEqual(second, first);
     assert.equal(Number(get(db, "SELECT COUNT(*) AS n FROM people")?.n), 52);
     assert.equal(Number(get(db, "SELECT COUNT(*) AS n FROM cadence_assets")?.n), 0);

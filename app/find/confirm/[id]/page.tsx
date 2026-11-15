@@ -41,7 +41,12 @@ export default async function ConfirmScreenshotPage({
         <label className="field"><span>Interests</span><textarea name="interests" rows={2} aria-label="Interests" /></label>
         <label className="field"><span>Current goals</span><textarea name="goals" rows={2} aria-label="Current goals" /></label>
         <label className="field"><span>Notes</span><textarea name="notes" rows={2} aria-label="Notes" /></label>
-        <button className="btn primary" type="submit">Save and start Day 1</button>
+        <fieldset className="stack">
+          <legend>Which way was this?</legend>
+          <label className="pick"><input type="radio" name="direction" value="them" defaultChecked /> <span>They engaged with my reply</span></label>
+          <label className="pick"><input type="radio" name="direction" value="vb" /> <span>I engaged with their reply/comment</span></label>
+        </fieldset>
+        <button className="btn primary" type="submit">Save exchange</button>
       </form>
     </>
   );

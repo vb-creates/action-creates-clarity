@@ -9,6 +9,7 @@ import { getDb } from "@/lib/db";
 import { aiConfigured } from "@/lib/env";
 import { getDirection } from "@/lib/onboarding";
 import { getSetting } from "@/lib/sql";
+import { bootPeopleFeed } from "@/lib/sync-feed";
 import "./globals.css";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const db = getDb();
+  bootPeopleFeed(db);
   const direction = getDirection(db);
   return (
     <html lang="en">

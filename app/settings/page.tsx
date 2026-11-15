@@ -1,4 +1,5 @@
-import { importPeopleAction, saveNewsletterAction } from "@/app/cadence/actions";
+import { importPeopleAction, saveNewsletterAction, syncFeedAction } from "@/app/cadence/actions";
+import { lastFeedSync } from "@/lib/sync-feed";
 import { newsletterSettings } from "@/lib/cadence-store";
 import { onboardingAction, reopenOnboardingAction } from "@/app/onboarding/actions";
 import { importKnowledgeAction, saveSettingsAction, syncNotionAction } from "@/app/work-actions";
@@ -28,7 +29,9 @@ export default async function SettingsPage({
           ? "X is connected for reading only."
           : params.saved === "people"
             ? "People JSON imported."
-            : undefined;
+            : params.saved === "feed"
+              ? "Reply guy feed synced."
+              : undefined;
 
   return (
     <>
@@ -83,6 +86,17 @@ export default async function SettingsPage({
         <p className="hint">Leave the file empty to import data/import/reply_guy_people.json. Running it again does not duplicate people or replace status, notes, or drafts.</p>
         <input name="file" type="file" accept="application/json,.json" aria-label="People JSON" />
         <button className="btn" type="submit">Import people JSON</button>
+      </form>
+      <form action={syncFeedAction} className="card stack">
+        <h2>Sync Reply guy feed</h2>
+        <p className="hint">Reads data/import/feed/reply_guy_contacts.json. Leave the file empty to use that path.</p>
+        {lastFeedSync(db) ? (
+          <p className="hint">
+            Last sync {lastFeedSync(db)?.syncedAt}. New {lastFeedSync(db)?.new}, updated {lastFeedSync(db)?.updated}, unchanged {lastFeedSync(db)?.unchanged}.
+          </p>
+        ) : <p className="hint">No sync yet.</p>}
+        <input name="file" type="file" accept="application/json,.json" aria-label="Reply guy feed" />
+        <button className="btn" type="submit">Sync Reply guy feed</button>
       </form>
       <form action={reopenOnboardingAction}>
         <button className="btn" type="submit">Replay onboarding</button>

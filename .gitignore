@@ -4,6 +4,10 @@ data/*
 !data/import/
 data/import/*
 !data/import/reply_guy_people.json
+!data/import/feed/
+data/import/feed/*
+!data/import/feed/.gitkeep
+test/fixtures/reply_guy_contacts.json
 .env
 .env.local
 *.log
