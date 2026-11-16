@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at": "2026-11-16T08:35:07+05:30",
+ "generated_at": "2026-11-16T08:36:34+05:30",
  "source": "reply_guy",
  "queues": {
   "my_comments": 30,
@@ -5569,117 +5569,18 @@
    "source": [
     "lead_list"
    ],
-   "suggestions": [
-    {
-     "source": "lead_list",
-     "kind": "new_person",
-     "surfaced_at": "2026-11-13T19:00:00+05:30",
-     "post_url": "https://x.com/bjoernware/status/2121151087071703456",
-     "found_under": "Tim Denning",
-     "list_file": "daily-x-lead-list-2026-11-13.json",
-     "drafts": [
-      {
-       "n": 1,
-       "situation": "11",
-       "style": "Hook → body → conclusion",
-       "text": "shipping on plan as the scoreboard makes sense when revenue isn't there yet. it's the one number you fully control, and it's what the revenue ends up following.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121151087071703456&text=shipping%20on%20plan%20as%20the%20scoreboard%20makes%20sense%20when%20revenue%20isn%27t%20there%20yet.%20it%27s%20the%20one%20number%20you%20fully%20control%2C%20and%20it%27s%20what%20the%20revenue%20ends%20up%20following.",
-       "variation": 1,
-       "label": "V1 · 11 · Hook → body → conclusion",
-       "label_inferred": false,
-       "reply_target": {
-        "tweet_id": "2121151087071703456",
-        "url": "https://x.com/bjoernware/status/2121151087071703456",
-        "author_handle": "@bjoernware",
-        "author_name": "Björn Schreiner",
-        "text": "My business doesn't pay for itself yet. So I stopped judging it by revenue alone.\n\nRevenue is a lagging indicator. It shows up after everything else.\n\nWhat I watch instead is if I shipped according to my plan.\n\nRevenue follows (hopefully), even if I don’t know when. 🤞",
-        "created_at": "2026-11-13T13:30:02+05:30",
-        "parent_post": null
-       }
-      },
-      {
-       "n": 2,
-       "situation": "11",
-       "style": "Actionable principles",
-       "text": "one thing i'd add: write the plan down before the week starts. then checking whether you shipped to it is a yes or no, not a feeling.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121151087071703456&text=one%20thing%20i%27d%20add%3A%20write%20the%20plan%20down%20before%20the%20week%20starts.%20then%20checking%20whether%20you%20shipped%20to%20it%20is%20a%20yes%20or%20no%2C%20not%20a%20feeling.",
-       "variation": 2,
-       "label": "V2 · 11 · Actionable principles",
-       "label_inferred": false,
-       "reply_target": {
-        "tweet_id": "2121151087071703456",
-        "url": "https://x.com/bjoernware/status/2121151087071703456",
-        "author_handle": "@bjoernware",
-        "author_name": "Björn Schreiner",
-        "text": "My business doesn't pay for itself yet. So I stopped judging it by revenue alone.\n\nRevenue is a lagging indicator. It shows up after everything else.\n\nWhat I watch instead is if I shipped according to my plan.\n\nRevenue follows (hopefully), even if I don’t know when. 🤞",
-        "created_at": "2026-11-13T13:30:02+05:30",
-        "parent_post": null
-       }
-      },
-      {
-       "n": 3,
-       "situation": "11",
-       "style": "Attention + Perspective",
-       "text": "revenue showing up last is what makes the early stage hard. you're doing the work months before anything confirms it was the right work.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121151087071703456&text=revenue%20showing%20up%20last%20is%20what%20makes%20the%20early%20stage%20hard.%20you%27re%20doing%20the%20work%20months%20before%20anything%20confirms%20it%20was%20the%20right%20work.",
-       "variation": 3,
-       "label": "V3 · 11 · Attention + Perspective",
-       "label_inferred": false,
-       "reply_target": {
-        "tweet_id": "2121151087071703456",
-        "url": "https://x.com/bjoernware/status/2121151087071703456",
-        "author_handle": "@bjoernware",
-        "author_name": "Björn Schreiner",
-        "text": "My business doesn't pay for itself yet. So I stopped judging it by revenue alone.\n\nRevenue is a lagging indicator. It shows up after everything else.\n\nWhat I watch instead is if I shipped according to my plan.\n\nRevenue follows (hopefully), even if I don’t know when. 🤞",
-        "created_at": "2026-11-13T13:30:02+05:30",
-        "parent_post": null
-       }
-      },
-      {
-       "n": 4,
-       "situation": "11",
-       "style": "Why the topic matters",
-       "text": "this matters because judging an early business by revenue alone makes you quit or pivot too soon. shipping is the part that builds up before the money shows.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121151087071703456&text=this%20matters%20because%20judging%20an%20early%20business%20by%20revenue%20alone%20makes%20you%20quit%20or%20pivot%20too%20soon.%20shipping%20is%20the%20part%20that%20builds%20up%20before%20the%20money%20shows.",
-       "variation": 4,
-       "label": "V4 · 11 · Why the topic matters",
-       "label_inferred": false,
-       "reply_target": {
-        "tweet_id": "2121151087071703456",
-        "url": "https://x.com/bjoernware/status/2121151087071703456",
-        "author_handle": "@bjoernware",
-        "author_name": "Björn Schreiner",
-        "text": "My business doesn't pay for itself yet. So I stopped judging it by revenue alone.\n\nRevenue is a lagging indicator. It shows up after everything else.\n\nWhat I watch instead is if I shipped according to my plan.\n\nRevenue follows (hopefully), even if I don’t know when. 🤞",
-        "created_at": "2026-11-13T13:30:02+05:30",
-        "parent_post": null
-       }
-      },
-      {
-       "n": 5,
-       "situation": "11",
-       "style": "Pyramid",
-       "text": "watching shipping over revenue is the right call early on. you control it, it shows up every week, and revenue can't happen without it anyway.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121151087071703456&text=watching%20shipping%20over%20revenue%20is%20the%20right%20call%20early%20on.%20you%20control%20it%2C%20it%20shows%20up%20every%20week%2C%20and%20revenue%20can%27t%20happen%20without%20it%20anyway.",
-       "variation": 5,
-       "label": "V5 · 11 · Pyramid",
-       "label_inferred": false,
-       "reply_target": {
-        "tweet_id": "2121151087071703456",
-        "url": "https://x.com/bjoernware/status/2121151087071703456",
-        "author_handle": "@bjoernware",
-        "author_name": "Björn Schreiner",
-        "text": "My business doesn't pay for itself yet. So I stopped judging it by revenue alone.\n\nRevenue is a lagging indicator. It shows up after everything else.\n\nWhat I watch instead is if I shipped according to my plan.\n\nRevenue follows (hopefully), even if I don’t know when. 🤞",
-        "created_at": "2026-11-13T13:30:02+05:30",
-        "parent_post": null
-       }
-      }
-     ]
-    }
-   ],
+   "suggestions": [],
    "queue": null,
    "queue_reason": null,
    "cadence_status": null,
-   "acc_actions": [],
+   "acc_actions": [
+    {
+     "action": "skip",
+     "at": "2026-11-16T08:36:17+05:30",
+     "post_id": "2121151087071703456",
+     "event_id": "8373040c-5e53-42a7-b46e-328f96bf0ebf"
+    }
+   ],
    "cadence": {
     "stage": null,
     "engaged_back_at": null,
