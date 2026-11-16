@@ -94,7 +94,7 @@ Optional keys. ACC shows these when they are present and ignores any other key.
 
 ## Events the laptop appends
 
-`vb_no_dm`: VB chose Don't DM. `stage_before` is the queue, `stage_after` is `no_dm`, `next_due` is empty. The card leaves the queue.
+`vb_no_dm`: VB chose Don't DM. `stage_before` is the queue, `stage_after` is `no_dm`, `next_due` is empty. The DM card stays hidden. `draft_used.reply_to_tweet_id` is the post ACC already put back on To reply. When that id is empty, no post was cached: put their next public post in To reply.
 
 `vb_remind_later`: VB chose Remind me later. `next_due` is the date the card returns. `stage_after` stays the queue.
 
