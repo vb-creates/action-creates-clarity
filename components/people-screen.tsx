@@ -17,8 +17,10 @@ const labels = {
 const cadenceLabels = {
   dm_day1_due: "DM Day 1 due",
   day4_due: "Day 4 follow-up due",
+  sell_due: "Newsletter invite due",
   in_conversation: "In conversation",
   dormant: "Dormant",
+  invited: "Invited",
 };
 
 type Counts = Record<keyof typeof labels, number>;
@@ -56,6 +58,7 @@ export function PeopleScreen({
   const [clock, setClock] = useState(syncedAt);
   const [failed, setFailed] = useState(false);
   const [fresh, setFresh] = useState(0);
+  const [deckCount, setDeckCount] = useState(cadence ? cards.length : items.length);
   const [patch, setPatch] = useState<{ token: number; items: ReplyItem[]; cards: CadenceCard[] } | null>(null);
   const known = useRef(toReplyIds);
   const lastPull = useRef(syncedMs || Date.now());
@@ -122,21 +125,21 @@ export function PeopleScreen({
       <nav className="filters" aria-label="Queues">
         {(Object.keys(labels) as Array<keyof typeof labels>).map((item) => (
           <Link key={item} href={`/people?queue=${item}`} aria-current={item === queue ? "page" : undefined}>
-            {labels[item]} {counts[item]}{item === "new_today" && fresh ? ` · ${fresh} new` : ""}
+            {labels[item]} {item === queue && !cadence ? deckCount : counts[item]}{item === "new_today" && fresh ? ` · ${fresh} new` : ""}
           </Link>
         ))}
       </nav>
       <nav className="filters" aria-label="Cadence">
         {(Object.keys(cadenceLabels) as Array<keyof typeof cadenceLabels>).map((item) => (
           <Link key={item} href={`/people?queue=${item}`} aria-current={item === queue ? "page" : undefined}>
-            {cadenceLabels[item]} {cadenceCounts[item]}
+            {cadenceLabels[item]} {item === queue && cadence ? deckCount : cadenceCounts[item]}
           </Link>
         ))}
       </nav>
       {cadence ? (
-        <CadenceBrowser cards={cards} initialIndex={index} queue={queue} host={host} patch={patch} />
+        <CadenceBrowser cards={cards} initialIndex={index} queue={queue} host={host} patch={patch} onCount={setDeckCount} />
       ) : (
-        <ReplyBrowser items={items} initialIndex={index} initialPost={postIndex} queue={queue} host={host} patch={patch} />
+        <ReplyBrowser items={items} initialIndex={index} initialPost={postIndex} queue={queue} host={host} patch={patch} onCount={setDeckCount} />
       )}
     </>
   );

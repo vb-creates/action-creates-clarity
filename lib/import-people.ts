@@ -179,9 +179,11 @@ function feedDmJson(person: Record<string, unknown>): string {
           dm_sent_at: cadence.dm_sent_at == null ? null : text(cadence.dm_sent_at),
           followup_sent_at: cadence.followup_sent_at == null ? null : text(cadence.followup_sent_at),
           next_due: cadence.next_due == null ? null : text(cadence.next_due),
+          second_value_at: cadence.second_value_at == null ? null : text(cadence.second_value_at),
+          sell_sent_at: cadence.sell_sent_at == null ? null : text(cadence.sell_sent_at),
         }
       : null,
-    dm_drafts: drafts ? { day1: drafts.day1 ?? null, day4: drafts.day4 ?? null } : null,
+    dm_drafts: drafts ? { day1: drafts.day1 ?? null, day4: drafts.day4 ?? null, sell: drafts.sell ?? null } : null,
     dm_context: dmContextJson(person.dm_context),
     to_reply: toReplyRows(person),
   });

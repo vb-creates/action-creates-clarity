@@ -97,7 +97,7 @@ npm run sync:people
 
 The laptop also pulls branch `acc-sync` on startup and every 10 minutes. While People is open it pulls again every 5 minutes, and on focus when the last pull is older than that. An unchanged feed file is left as it is. That branch holds `feed/reply_guy_contacts.json`, which is imported through the same path. `data/import/feed/reply_guy_contacts.json` is the fallback. Taps on I replied, They replied, Opt-out, Skip, and the DM buttons go to `data/sync-outbox.jsonl`, then to `sync/events/` on `acc-sync`. `npm run sync:pull` and `npm run sync:push` run those two directions. Settings shows the last times and the outbox count.
 
-The log is append-only. `action` is `vb_replied`, `they_replied`, `opt_out`, `vb_dm`, `they_replied_dm`, `skip`, or `undo`. Undo does not edit or delete an earlier line. If the original tap is still in the outbox, ACC drops that line. If it was already pushed, ACC appends one compensating line:
+The log is append-only. `action` is `vb_replied`, `they_replied`, `opt_out`, `vb_dm`, `they_replied_dm`, `vb_sent_invite`, `skip`, or `undo`. `vb_sent_invite` means VB sent the newsletter invite: `stage_before` is `sell_due` and `stage_after` is `invited`. A local `vb_sent_invite` keeps that person out of Newsletter invite due even if a later feed still says `sell_due`. Undo does not edit or delete an earlier line. If the original tap is still in the outbox, ACC drops that line. If it was already pushed, ACC appends one compensating line:
 
 ```json
 {"event_id":"new-id","handle":"someone","x_user_id":"123","action":"undo","undoes_event_id":"original-id","at":"2026-11-16T08:20:00+05:30","acc_commit":"ca8d79c"}

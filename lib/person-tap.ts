@@ -5,7 +5,7 @@ import type { DB } from "./db";
 import { istDate, istStamp } from "./ist";
 import { all, get, run, str } from "./sql";
 
-const TAP_INTENTS = new Set(["replied", "they_replied", "opt_out", "sent_dm", "replied_dm", "skip"]);
+const TAP_INTENTS = new Set(["replied", "they_replied", "opt_out", "sent_dm", "replied_dm", "sent_invite", "skip"]);
 
 export function isPersonTap(intent: string): boolean {
   return TAP_INTENTS.has(intent);
@@ -33,6 +33,19 @@ export function applyPersonTap(db: DB, fields: Record<string, string>, outbox?: 
       if (state && (state.stage === "public" || state.stage === "engaging") && !state.day1Due) {
         recordExchange(db, personId, { side: "them", date: istDate(), link: fields.replyUrl || "", note: "" });
       } else replyInCadence(db, personId);
+    } else if (intent === "sent_invite") {
+      const today = istDate();
+      const plan = dmTapPlan("sell_due", today, "sent");
+      run(db, "UPDATE cadence SET sell_sent_on = ? WHERE person_id = ?", [today, personId]);
+      enqueueCadenceTap(db, {
+        personId,
+        action: plan.action,
+        draftText: fields.draftText || "",
+        stageBefore: plan.stageBefore,
+        stageAfter: plan.stageAfter,
+        nextDue: plan.nextDue,
+        eventId,
+      }, outbox);
     } else if (intent === "sent_dm" || intent === "replied_dm") {
       const queue = (fields.queue || "dm_day1_due") as DmQueue;
       const today = istDate();
@@ -131,7 +144,7 @@ export function applyUndo(db: DB, fields: Record<string, string>, outbox = ""): 
 }
 
 function cadenceSnap(db: DB, personId: number): Record<string, string | number | number[]> {
-  const row = get(db, `SELECT status, stage, public_touches, next_public_on, engaged, day1_due, day1_sent_on, day4_due, day4_sent_on, replied, follow_up_on, dm_sent_on, followup_sent_on, dm_replied_on FROM cadence WHERE person_id = ?`, [personId]);
+  const row = get(db, `SELECT status, stage, public_touches, next_public_on, engaged, day1_due, day1_sent_on, day4_due, day4_sent_on, replied, follow_up_on, dm_sent_on, followup_sent_on, dm_replied_on, sell_sent_on FROM cadence WHERE person_id = ?`, [personId]);
   return {
     status: str(row?.status),
     stage: str(row?.stage),
@@ -147,6 +160,7 @@ function cadenceSnap(db: DB, personId: number): Record<string, string | number |
     dm_sent_on: str(row?.dm_sent_on),
     followup_sent_on: str(row?.followup_sent_on),
     dm_replied_on: str(row?.dm_replied_on),
+    sell_sent_on: str(row?.sell_sent_on),
     exchangeIds: exchangeIds(db, personId),
   };
 }
@@ -163,7 +177,7 @@ function restoreCadence(db: DB, personId: number, raw: string): void {
   } catch {
     return;
   }
-  run(db, `UPDATE cadence SET status = ?, stage = ?, public_touches = ?, next_public_on = ?, engaged = ?, day1_due = ?, day1_sent_on = ?, day4_due = ?, day4_sent_on = ?, replied = ?, follow_up_on = ?, dm_sent_on = ?, followup_sent_on = ?, dm_replied_on = ? WHERE person_id = ?`, [
+  run(db, `UPDATE cadence SET status = ?, stage = ?, public_touches = ?, next_public_on = ?, engaged = ?, day1_due = ?, day1_sent_on = ?, day4_due = ?, day4_sent_on = ?, replied = ?, follow_up_on = ?, dm_sent_on = ?, followup_sent_on = ?, dm_replied_on = ?, sell_sent_on = ? WHERE person_id = ?`, [
     str(snap.status) || "active",
     str(snap.stage) || "engaging",
     Number(snap.public_touches || 0),
@@ -178,6 +192,7 @@ function restoreCadence(db: DB, personId: number, raw: string): void {
     str(snap.dm_sent_on),
     str(snap.followup_sent_on),
     str(snap.dm_replied_on),
+    str(snap.sell_sent_on),
     personId,
   ]);
   const kept = new Set(Array.isArray(snap.exchangeIds) ? snap.exchangeIds.map(Number) : []);

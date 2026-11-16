@@ -10,8 +10,10 @@ import { goHref, httpsLink, istDay, type LinkHost } from "@/lib/queues";
 const names: Record<string, string> = {
   dm_day1_due: "DM Day 1",
   day4_due: "Day 4 follow-up",
+  sell_due: "Newsletter invite",
   in_conversation: "In conversation",
   dormant: "Dormant",
+  invited: "Invited",
 };
 
 export function CadenceDeck({
@@ -21,6 +23,7 @@ export function CadenceDeck({
   queue,
   host,
   canUndo,
+  syncToken = 0,
   live = true,
   onMove,
   onAct,
@@ -32,16 +35,19 @@ export function CadenceDeck({
   queue: string;
   host: LinkHost;
   canUndo: boolean;
+  syncToken?: number;
   live?: boolean;
   onMove: (direction: 1 | -1) => void;
   onAct: (eventId: string, intent: string) => void;
   onUndo: () => void;
 }) {
   const profile = card ? httpsLink(`https://x.com/${card.handle}`, host) : "";
-  const canSend = queue === "dm_day1_due" || queue === "day4_due";
+  const canSend = queue === "dm_day1_due" || queue === "day4_due" || queue === "sell_due";
+  const sendIntent = queue === "sell_due" ? "sent_invite" : "sent_dm";
+  const sendLabel = queue === "sell_due" ? "I sent the invite" : "I sent the DM";
   const openLabel = card?.openDm.includes("/messages/compose") ? "Open DM" : "Open profile";
   return (
-    <TapProvider personId={card?.id || 0} canUndo={canUndo} onMove={onMove} onAct={onAct} onUndo={onUndo}>
+    <TapProvider personId={card?.id || 0} canUndo={canUndo} syncToken={syncToken} onMove={onMove} onAct={onAct} onUndo={onUndo}>
     <article className="chat-card" data-person={card?.handle || ""} data-index={index}>
       {card && live ? <EngageKeys doneId={`sent-${card.id}`} /> : null}
       <div className="chat-tools">
@@ -49,7 +55,7 @@ export function CadenceDeck({
         <div className="actions">
           <TapButton intent="back" label="Back" />
           <TapButton intent="undo" label="Undo" />
-          {card && canSend ? <TapButton id={`sent-${card.id}`} intent="sent_dm" label="I sent the DM" primary fields={{ queue, draftText: card.draft?.text || "" }} /> : null}
+          {card && canSend ? <TapButton id={`sent-${card.id}`} intent={sendIntent} label={sendLabel} primary fields={{ queue, draftText: card.draft?.text || "" }} /> : null}
           {card ? <TapButton intent="replied_dm" label="They replied to my DM" fields={{ queue, draftText: card.draft?.text || "" }} /> : null}
           <TapButton intent="skip" label="Skip" />
           <TapButton intent="next" label="Next" />

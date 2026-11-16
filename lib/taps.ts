@@ -25,6 +25,17 @@ export function advanceTap(tap: TapRecord): { toast: "Saved"; href: string } {
   return { toast: "Saved", href: tap.nextHref };
 }
 
+export function tapButtonView(input: { intent: string; label: string; pending: string; canUndo: boolean }): { text: string; disabled: boolean } {
+  if (input.intent === "back" || input.intent === "next") return { text: input.label, disabled: false };
+  if (input.intent === "undo") return { text: input.label, disabled: !input.canUndo };
+  const saving = input.pending === input.intent;
+  return { text: saving ? "Saved" : input.label, disabled: saving };
+}
+
+export function pendingAfterResync(): string {
+  return "";
+}
+
 export function dropTap(queue: TapRecord[], eventId: string): TapRecord[] {
   return queue.filter((item) => item.eventId !== eventId);
 }

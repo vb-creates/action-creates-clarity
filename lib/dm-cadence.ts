@@ -47,17 +47,17 @@ type FeedDm = {
     followup_sent_at?: string | null;
     next_due?: string | null;
   } | null;
-  dm_drafts?: { day1?: unknown; day4?: unknown } | null;
+  dm_drafts?: { day1?: unknown; day4?: unknown; sell?: unknown } | null;
   dm_context?: { why_dm?: string | null; what_to_send?: string | null; history?: unknown } | null;
 };
 
 export function cadenceDeck(db: DB, queue: DmQueue, host: LinkHost = "twitter.com", today = "", events?: SyncEvent[]): { cards: CadenceCard[]; counts: Record<DmQueue, number> } {
-  const counts: Record<DmQueue, number> = { dm_day1_due: 0, day4_due: 0, in_conversation: 0, dormant: 0 };
+  const counts: Record<DmQueue, number> = { dm_day1_due: 0, day4_due: 0, sell_due: 0, in_conversation: 0, dormant: 0, invited: 0 };
   const day = today || istDate();
   const taps = (events || listLocalEvents()).map(tapFromEvent);
   const rows = all(
     db,
-    `SELECT people.id, people.name, people.handle, people.x_user_id, cadence.feed_dm, cadence.dm_sent_on, cadence.followup_sent_on, cadence.dm_replied_on, cadence.status
+    `SELECT people.id, people.name, people.handle, people.x_user_id, cadence.feed_dm, cadence.dm_sent_on, cadence.followup_sent_on, cadence.dm_replied_on, cadence.sell_sent_on, cadence.status
      FROM cadence JOIN people ON people.id = cadence.person_id
      ORDER BY people.handle`,
   );
@@ -67,7 +67,7 @@ export function cadenceDeck(db: DB, queue: DmQueue, host: LinkHost = "twitter.co
     const feed = parseFeed(str(row.feed_dm));
     const local = dedupeTaps([
       ...taps.filter((tap) => tap.handle === bare(str(row.handle))),
-      ...sentTaps(str(row.dm_sent_on), str(row.followup_sent_on), str(row.dm_replied_on), str(row.status)),
+      ...sentTaps(str(row.dm_sent_on), str(row.followup_sent_on), str(row.dm_replied_on), str(row.status), str(row.sell_sent_on)),
     ]);
     const placed = placeDmCadence({
       doNotEngage: feed.do_not_engage === true,
@@ -85,7 +85,7 @@ export function cadenceDeck(db: DB, queue: DmQueue, host: LinkHost = "twitter.co
     const context = dmCardContext({
       queue: placed.queue,
       context: feed.dm_context || null,
-      drafts: placed.queue === "day4_due" ? feed.dm_drafts?.day4 : feed.dm_drafts?.day1,
+      drafts: placed.queue === "sell_due" ? feed.dm_drafts?.sell : placed.queue === "day4_due" ? feed.dm_drafts?.day4 : feed.dm_drafts?.day1,
       found,
       whyFallback: dmWhyFallback(placed.queue, placed.engageBackAt, placed.dmSentAt),
       exchanges: loadExchanges(db, id),
@@ -123,12 +123,13 @@ function dedupeTaps(taps: DmTap[]): DmTap[] {
   });
 }
 
-function sentTaps(day1: string, day4: string, replied: string, status: string): DmTap[] {
+function sentTaps(day1: string, day4: string, replied: string, status: string, invite = ""): DmTap[] {
   const taps: DmTap[] = [];
   if (day1) taps.push({ action: "vb_dm", at: day1, stageBefore: "dm_day1_due" });
   if (day4) taps.push({ action: "vb_dm", at: day4, stageBefore: "day4_due" });
   if (replied) taps.push({ action: "they_replied_dm", at: replied });
-  if (status === "opt_out") taps.push({ action: "opt_out", at: day1 || day4 || replied || "1970-01-01" });
+  if (invite) taps.push({ action: "vb_sent_invite", at: invite, stageBefore: "sell_due" });
+  if (status === "opt_out") taps.push({ action: "opt_out", at: day1 || day4 || replied || invite || "1970-01-01" });
   return taps;
 }
 

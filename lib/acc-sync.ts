@@ -26,7 +26,7 @@ function refuseRealSyncTarget(repoDir: string, outboxFile: string): void {
 }
 export const LOCAL_FEED = path.join("data", "import", "feed", "reply_guy_contacts.json");
 
-export type SyncAction = "vb_replied" | "they_replied" | "opt_out" | "vb_dm" | "they_replied_dm" | "skip" | "undo";
+export type SyncAction = "vb_replied" | "they_replied" | "opt_out" | "vb_dm" | "they_replied_dm" | "vb_sent_invite" | "skip" | "undo";
 
 export type DraftUsed = {
   source: "next_draft" | "suggestion";
@@ -73,14 +73,14 @@ export function buildSyncEvent(input: {
   eventId?: string;
 }): SyncEvent {
   const action = input.action;
-  const side = action === "vb_replied" || action === "vb_dm" ? "vb" : action === "they_replied" || action === "they_replied_dm" ? "them" : "";
+  const side = action === "vb_replied" || action === "vb_dm" || action === "vb_sent_invite" ? "vb" : action === "they_replied" || action === "they_replied_dm" ? "them" : "";
   const draft = input.draft && (input.draft.text || input.draft.replyToTweetId)
     ? {
         source: input.draft.source === "suggestion" ? "suggestion" as const : "next_draft" as const,
         text: input.draft.text || "",
         n: input.draft.n ?? null,
         reply_to_tweet_id: input.draft.replyToTweetId || "",
-        intent_url: action === "vb_dm" || action === "they_replied_dm" || action === "skip" ? "" : input.draft.intentUrl || "",
+        intent_url: action === "vb_dm" || action === "they_replied_dm" || action === "vb_sent_invite" || action === "skip" ? "" : input.draft.intentUrl || "",
       }
     : null;
   return {
@@ -384,7 +384,7 @@ export function enqueueCadenceTap(db: DB, input: {
           text: str(draft.body),
           n: Number(draft.slot || 0) || null,
           replyToTweetId: str(draft.reply_to_tweet_id) || input.tweetId || "",
-          intentUrl: input.action === "vb_dm" || input.action === "they_replied_dm" || input.action === "skip" ? "" : str(draft.intent_url),
+          intentUrl: input.action === "vb_dm" || input.action === "they_replied_dm" || input.action === "vb_sent_invite" || input.action === "skip" ? "" : str(draft.intent_url),
         }
       : input.draftText || input.tweetId
         ? { source: "next_draft", text: input.draftText || "", n: null, replyToTweetId: input.tweetId || "", intentUrl: "" }

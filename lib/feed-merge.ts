@@ -21,6 +21,12 @@ export function mergePeople<T>(input: { current: T[]; incoming: T[]; index: numb
   return { items, index, added: added.map((item) => input.id(item)) };
 }
 
+export function advanceDeck<T>(items: T[], index: number): { items: T[]; index: number; count: number } {
+  const kept = items.filter((_, itemIndex) => itemIndex !== index);
+  const next = kept.length ? Math.min(index, kept.length - 1) : 0;
+  return { items: kept, index: next, count: kept.length };
+}
+
 export function freshToReply(previous: number[], next: number[]): number {
   const seen = new Set(previous);
   return next.filter((id) => !seen.has(id)).length;

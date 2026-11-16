@@ -275,7 +275,7 @@ export function assetCopy(body: string, writerDraft: string): string {
   return writerDraft.trim() || body;
 }
 
-export const DM_QUEUES = ["dm_day1_due", "day4_due", "in_conversation", "dormant"] as const;
+export const DM_QUEUES = ["dm_day1_due", "day4_due", "sell_due", "in_conversation", "dormant", "invited"] as const;
 export type DmQueue = (typeof DM_QUEUES)[number];
 
 const PUBLIC_THEM = new Set(["they_replied", "they_commented_on_vb", "they_replied_to_vb"]);
@@ -288,10 +288,13 @@ export type FeedCadenceFields = {
   dm_sent_at?: string | null;
   followup_sent_at?: string | null;
   next_due?: string | null;
+  second_value_at?: string | null;
+  sell_sent_at?: string | null;
 };
 export type NamedDmDrafts = {
   day1?: { text?: string | null; label?: string | null } | null;
   day4?: { text?: string | null; label?: string | null } | null;
+  sell?: unknown;
 } | null;
 
 export type DmPersonInput = {
@@ -348,6 +351,7 @@ export function placeDmCadence(person: DmPersonInput, today: string): DmPlacemen
   let followupSentAt = "";
   let dmReplied = false;
   let optedOut = false;
+  let inviteSent = false;
   const cadence = person.cadence || null;
   if (cadence) {
     const back = exchangeDay(cadence.engaged_back_at || "");
@@ -356,13 +360,15 @@ export function placeDmCadence(person: DmPersonInput, today: string): DmPlacemen
     if (cadence.engaged_back_at) engageBackAt = back;
     if (cadence.dm_sent_at) dmSentAt = sent;
     if (cadence.followup_sent_at) followupSentAt = follow;
+    if (cadence.sell_sent_at) inviteSent = true;
   }
   const taps = [...(person.taps || [])].sort((a, b) => a.at.localeCompare(b.at));
-  const localTap = taps.some((tap) => tap.action === "vb_dm" || tap.action === "they_replied_dm" || tap.action === "opt_out");
+  const localTap = taps.some((tap) => tap.action === "vb_dm" || tap.action === "they_replied_dm" || tap.action === "opt_out" || tap.action === "vb_sent_invite");
   for (const tap of taps) {
     const day = exchangeDay(tap.at);
     if (tap.action === "opt_out") optedOut = true;
     if (tap.action === "they_replied_dm") dmReplied = true;
+    if (tap.action === "vb_sent_invite") inviteSent = true;
     if (tap.action === "vb_dm" && day) {
       if (tap.stageBefore === "day4_due") followupSentAt = day;
       else dmSentAt = day;
@@ -374,6 +380,7 @@ export function placeDmCadence(person: DmPersonInput, today: string): DmPlacemen
   let queue: DmQueue | null = null;
   let due = "";
   if (person.doNotEngage || optedOut) queue = "dormant";
+  else if (inviteSent) queue = "invited";
   else if (dmReplied) queue = "in_conversation";
   else if (!localTap && explicit) queue = explicit;
   else if (person.feedStage === "conversation") queue = "in_conversation";
@@ -393,6 +400,8 @@ export function placeDmCadence(person: DmPersonInput, today: string): DmPlacemen
   if (queue === "dm_day1_due") due = nextDue || (engageBackAt ? shiftDay(engageBackAt, 1) : due);
   if (queue === "day4_due") due = nextDue || (dmSentAt ? shiftDay(dmSentAt, 3) : due);
   if (queue === "dormant" && followupSentAt) due = nextDue || shiftDay(followupSentAt, 3);
+  if (queue === "sell_due") due = nextDue || due;
+  if (queue === "invited") due = "";
   if (queue === "in_conversation") due = "";
   const reason = reasonExchange ? engagementLine(reasonExchange.type, reasonExchange.note) : stoppedLine(person, optedOut);
   return {
@@ -451,6 +460,7 @@ export function dmDraftNote(count: number): string {
 }
 
 export function dmWhyFallback(queue: DmQueue, engageBackAt: string, dmSentAt: string): string {
+  if (queue === "sell_due") return "Newsletter invite due";
   if (queue === "day4_due") return dmSentAt ? `You sent the Day 1 DM on ${dmSentAt}, Day 4 follow-up due` : "Day 4 follow-up due";
   return engageBackAt ? `They replied to you on ${engageBackAt}, Day 1 DM due` : "Day 1 DM due";
 }
@@ -465,14 +475,14 @@ export function historyFromRecord(exchanges: DmExchange[], taps: DmTap[] = []): 
   }));
   const covered = new Set(exchanges.map((item) => `${item.type}|${exchangeDay(item.date)}`));
   for (const tap of taps) {
-    const type = tap.action === "vb_dm" ? "dm_by_vb" : tap.action === "they_replied_dm" ? "they_replied_dm" : tap.action === "vb_replied" ? "reply_by_vb" : tap.action === "they_replied" ? "they_replied" : "";
+    const type = tap.action === "vb_sent_invite" ? "vb_sent_invite" : tap.action === "vb_dm" ? "dm_by_vb" : tap.action === "they_replied_dm" ? "they_replied_dm" : tap.action === "vb_replied" ? "reply_by_vb" : tap.action === "they_replied" ? "they_replied" : "";
     if (!type) continue;
     const key = `${type}|${exchangeDay(tap.at)}`;
     if (covered.has(key)) continue;
     covered.add(key);
     items.push({
       date: tap.at,
-      who: tap.action === "vb_dm" || tap.action === "vb_replied" ? "You" : "They",
+      who: tap.action === "vb_dm" || tap.action === "vb_replied" || tap.action === "vb_sent_invite" ? "You" : "They",
       text: historyPhrase(type),
       link: tap.link || "",
       when: tap.at,
@@ -506,13 +516,14 @@ export function pickDmDraft(input: {
   found?: Array<{ text: string; label: string }>;
 }): ShownDmDraft | null {
   const named = input.named || null;
-  const preferred = input.queue === "day4_due" ? named?.day4 : named?.day1;
+  const preferred = input.queue === "sell_due" ? named?.sell : input.queue === "day4_due" ? named?.day4 : named?.day1;
   const view = dmCardContext({ queue: input.queue, drafts: preferred, found: input.found });
   return view.variations[0] || null;
 }
 
-export function dmTapPlan(queue: DmQueue, today: string, which: "sent" | "replied"): { action: "vb_dm" | "they_replied_dm"; stageBefore: string; stageAfter: string; nextDue: string } {
+export function dmTapPlan(queue: DmQueue, today: string, which: "sent" | "replied"): { action: "vb_dm" | "they_replied_dm" | "vb_sent_invite"; stageBefore: string; stageAfter: string; nextDue: string } {
   if (which === "replied") return { action: "they_replied_dm", stageBefore: queue, stageAfter: "in_conversation", nextDue: "" };
+  if (queue === "sell_due") return { action: "vb_sent_invite", stageBefore: "sell_due", stageAfter: "invited", nextDue: "" };
   if (queue === "day4_due") return { action: "vb_dm", stageBefore: queue, stageAfter: "dormant", nextDue: shiftDay(today, 3) };
   return { action: "vb_dm", stageBefore: "dm_day1_due", stageAfter: "day4_due", nextDue: shiftDay(today, 3) };
 }
@@ -550,14 +561,14 @@ function appendTapHistory(feed: DmHistoryItem[], taps: DmTap[]): DmHistoryItem[]
   const seen = new Set(feed.map((item) => postKey(item.link)).filter(Boolean));
   const extra: DmHistoryItem[] = [];
   for (const tap of taps) {
-    const type = tap.action === "vb_dm" ? "dm_by_vb" : tap.action === "they_replied_dm" ? "they_replied_dm" : tap.action === "vb_replied" ? "reply_by_vb" : tap.action === "they_replied" ? "they_replied" : "";
+    const type = tap.action === "vb_sent_invite" ? "vb_sent_invite" : tap.action === "vb_dm" ? "dm_by_vb" : tap.action === "they_replied_dm" ? "they_replied_dm" : tap.action === "vb_replied" ? "reply_by_vb" : tap.action === "they_replied" ? "they_replied" : "";
     if (!type) continue;
     const key = postKey(tap.link || "");
     if (key && seen.has(key)) continue;
     if (key) seen.add(key);
     extra.push({
       date: tap.at,
-      who: tap.action === "vb_dm" || tap.action === "vb_replied" ? "You" : "They",
+      who: tap.action === "vb_dm" || tap.action === "vb_replied" || tap.action === "vb_sent_invite" ? "You" : "They",
       text: historyPhrase(type),
       link: tap.link || "",
       when: tap.at,
@@ -572,6 +583,7 @@ function postKey(value: string): string {
 }
 
 function historyPhrase(type: string): string {
+  if (type === "vb_sent_invite") return "Invite";
   if (type === "dm_by_vb") return "DM";
   if (type === "they_replied_dm") return "DM reply";
   if (type === "reply_by_vb") return "Public reply";

@@ -1,12 +1,12 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { advanceTap, dropTap, requestTap, type TapRecord } from "@/lib/taps";
+import React, { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { advanceTap, dropTap, requestTap, tapButtonView, type TapRecord } from "@/lib/taps";
 
 const STORAGE = "acc-pending-taps";
 
 const TapContext = createContext<{
-  disabled: boolean;
+  pending: string;
   canUndo: boolean;
   go: (intent: string, fields?: Record<string, string>) => void;
 } | null>(null);
@@ -18,6 +18,7 @@ export function useTap() {
 export function TapProvider({
   personId,
   canUndo = false,
+  syncToken = 0,
   onMove,
   onAct,
   onUndo,
@@ -25,12 +26,16 @@ export function TapProvider({
 }: {
   personId: number;
   canUndo?: boolean;
+  syncToken?: number;
   onMove: (direction: 1 | -1) => void;
   onAct: (eventId: string, intent: string) => void;
   onUndo: () => void;
   children: ReactNode;
 }) {
   const [pending, setPending] = useState("");
+  useEffect(() => {
+    setPending("");
+  }, [personId, syncToken]);
 
   function go(intent: string, fields: Record<string, string> = {}) {
     if (intent === "next") {
@@ -67,7 +72,7 @@ export function TapProvider({
     onAct(result.tap.eventId, intent);
   }
 
-  return <TapContext.Provider value={{ disabled: Boolean(pending), canUndo, go }}>{children}</TapContext.Provider>;
+  return <TapContext.Provider value={{ pending, canUndo, go }}>{children}</TapContext.Provider>;
 }
 
 export function TapButton({
@@ -86,17 +91,16 @@ export function TapButton({
   fields?: Record<string, string>;
 }) {
   const tap = useContext(TapContext);
-  const disabled = intent === "undo" ? !tap?.canUndo : (tap?.disabled || false);
-  const saving = Boolean(tap?.disabled) && intent !== "next" && intent !== "back" && intent !== "undo";
+  const view = tapButtonView({ intent, label, pending: tap?.pending || "", canUndo: Boolean(tap?.canUndo) });
   return (
     <button
       id={id}
       type="button"
       className={primary ? "btn primary" : ghost ? "btn ghost" : "btn"}
-      disabled={disabled}
+      disabled={view.disabled}
       onClick={() => tap?.go(intent, fields)}
     >
-      {saving ? "Saved" : label}
+      {view.text}
     </button>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CadenceDeck } from "@/components/cadence-card";
 import { EngageDeck } from "@/components/engage-card";
 import type { CadenceCard } from "@/lib/dm-cadence";
-import { mergePeople } from "@/lib/feed-merge";
+import { advanceDeck, mergePeople } from "@/lib/feed-merge";
 import type { EngageCard } from "@/lib/networking";
 import { stepIndex, type LeadPart, type LinkHost } from "@/lib/queues";
 
@@ -27,6 +27,7 @@ export function ReplyBrowser({
   queue,
   host,
   patch,
+  onCount,
 }: {
   items: ReplyItem[];
   initialIndex: number;
@@ -34,6 +35,7 @@ export function ReplyBrowser({
   queue: string;
   host: LinkHost;
   patch?: PeoplePatch | null;
+  onCount?: (count: number) => void;
 }) {
   const [items, setItems] = useState(initial);
   const [index, setIndex] = useState(Math.min(initialIndex, Math.max(initial.length - 1, 0)));
@@ -52,6 +54,7 @@ export function ReplyBrowser({
     setItems(merged.items);
     setIndex(merged.index);
   }, [patch]);
+  useEffect(() => { onCount?.(items.length); }, [items.length, onCount]);
   const card = items[index] || null;
   const next = items.length ? items[stepIndex(index, items.length, 1)] : null;
 
@@ -77,13 +80,12 @@ export function ReplyBrowser({
     const current = items[index];
     if (!current) return;
     const at = index;
-    const kept = items.filter((_, itemIndex) => itemIndex !== at);
+    const nextDeck = advanceDeck(items, at);
     setLast({ kind: "tap", eventId: id, undoEventId: eventId(), index: at, postIndex, card: current.card, leads: current.leads, undone: false });
-    setItems(kept);
-    const nextAt = kept.length ? Math.min(at, kept.length - 1) : 0;
-    setIndex(nextAt);
+    setItems(nextDeck.items);
+    setIndex(nextDeck.index);
     setPostIndex(0);
-    remember(nextAt, 0);
+    remember(nextDeck.index, 0);
   }
 
   function undo() {
@@ -125,10 +127,10 @@ export function ReplyBrowser({
   };
   return (
     <>
-      <EngageDeck {...shared} card={card?.card || null} postIndex={postIndex} lead={card?.leads[postIndex] || card?.leads[0] || []} onPost={(value) => { setPostIndex(value); remember(index, value); }} />
+      <EngageDeck key={card?.card.id || "empty"} {...shared} syncToken={patch?.token || 0} card={card?.card || null} postIndex={postIndex} lead={card?.leads[postIndex] || card?.leads[0] || []} onPost={(value) => { setPostIndex(value); remember(index, value); }} />
       {next && next.card.id !== card?.card.id ? (
         <div hidden>
-          <EngageDeck {...shared} live={false} card={next.card} postIndex={0} lead={next.leads[0] || []} onPost={() => undefined} />
+          <EngageDeck key={`next-${next.card.id}`} {...shared} live={false} card={next.card} postIndex={0} lead={next.leads[0] || []} onPost={() => undefined} />
         </div>
       ) : null}
     </>
@@ -141,12 +143,14 @@ export function CadenceBrowser({
   queue,
   host,
   patch,
+  onCount,
 }: {
   cards: CadenceCard[];
   initialIndex: number;
   queue: string;
   host: LinkHost;
   patch?: PeoplePatch | null;
+  onCount?: (count: number) => void;
 }) {
   const [cards, setCards] = useState(initial);
   const [index, setIndex] = useState(Math.min(initialIndex, Math.max(initial.length - 1, 0)));
@@ -164,6 +168,7 @@ export function CadenceBrowser({
     setCards(merged.items);
     setIndex(merged.index);
   }, [patch]);
+  useEffect(() => { onCount?.(cards.length); }, [cards.length, onCount]);
   const card = cards[index] || null;
   const next = cards.length ? cards[stepIndex(index, cards.length, 1)] : null;
 
@@ -186,12 +191,11 @@ export function CadenceBrowser({
     const current = cards[index];
     if (!current) return;
     const at = index;
-    const kept = cards.filter((_, itemIndex) => itemIndex !== at);
+    const nextDeck = advanceDeck(cards, at);
     setLast({ kind: "tap", eventId: id, undoEventId: eventId(), index: at, postIndex: 0, card: current, undone: false });
-    setCards(kept);
-    const nextAt = kept.length ? Math.min(at, kept.length - 1) : 0;
-    setIndex(nextAt);
-    remember(nextAt);
+    setCards(nextDeck.items);
+    setIndex(nextDeck.index);
+    remember(nextDeck.index);
   }
 
   function undo() {
@@ -231,8 +235,8 @@ export function CadenceBrowser({
   };
   return (
     <>
-      <CadenceDeck {...shared} card={card} />
-      {next && next.id !== card?.id ? <div hidden><CadenceDeck {...shared} live={false} card={next} /></div> : null}
+      <CadenceDeck key={card?.id || "empty"} {...shared} syncToken={patch?.token || 0} card={card} />
+      {next && next.id !== card?.id ? <div hidden><CadenceDeck key={`next-${next.id}`} {...shared} live={false} card={next} /></div> : null}
     </>
   );
 }

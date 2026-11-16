@@ -17,6 +17,7 @@ export function EngageDeck({
   host,
   lead,
   canUndo,
+  syncToken = 0,
   live = true,
   onMove,
   onAct,
@@ -31,6 +32,7 @@ export function EngageDeck({
   host: LinkHost;
   lead: LeadPart[];
   canUndo: boolean;
+  syncToken?: number;
   live?: boolean;
   onMove: (direction: 1 | -1) => void;
   onAct: (eventId: string, intent: string) => void;
@@ -45,7 +47,7 @@ export function EngageDeck({
   const showPost = Boolean(post && (post.text || post.authorName || post.createdAt || post.parent));
   const note = replyDraftNote(group?.drafts.length || 0);
   return (
-    <TapProvider personId={card?.id || 0} canUndo={canUndo} onMove={onMove} onAct={onAct} onUndo={onUndo}>
+    <TapProvider personId={card?.id || 0} canUndo={canUndo} syncToken={syncToken} onMove={onMove} onAct={onAct} onUndo={onUndo}>
     <article className="chat-card" data-person={card?.handle || ""} data-index={index}>
       {card && live ? <EngageKeys doneId={`done-${card.id}`} /> : null}
       <div className="chat-tools">
