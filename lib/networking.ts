@@ -5,6 +5,7 @@ import { listOpenDrafts, replyStarters } from "./feed-draft";
 import { listLocalEvents } from "./acc-sync";
 import { istDate } from "./ist";
 import { applyLocalQueue, bareHandle as actHandle, normalizeAct, toReplySurfaced, type LocalAct, type ToReplySuggestion } from "./local-queue";
+import { activePublicReturn } from "./public-return";
 import { bareHandle, cardLead, daysSince, draftLabel, httpsLink, prefilledUrl, QUEUE_KEYS, readReplyTarget, statusUrl, type LeadPart, type LinkHost, type QueueKey, type ReplyTarget } from "./queues";
 import { all, str } from "./sql";
 
@@ -111,10 +112,15 @@ export function queueDeck(db: DB, queue: QueueKey, host: LinkHost = "x.com", tod
       ? all(db, "SELECT side, exchange_date FROM cadence_exchanges WHERE person_id = ?", [Number(row.person_id)]).map((item) => ({ side: str(item.side), date: str(item.exchange_date) }))
       : [];
     const blocked = replyNotes.doNotEngage || replyNotes.cadenceStatus === "dormant" || replyNotes.cadenceStatus === "opt_out";
-    const surfaced = blocked ? "" : toReplySurfaced(replyNotes.suggestions, exchanges, today);
+    let surfaced = blocked ? "" : toReplySurfaced(replyNotes.suggestions, exchanges, today);
     const higher = feedKey === "my_comments" || feedKey === "followup_due";
     if (blocked && feedKey === "new_today") feedKey = null;
     if (!blocked && !higher && (surfaced || feedKey === "new_today")) feedKey = "new_today";
+    const returned = blocked ? null : activePublicReturn(db, Number(row.person_id));
+    if (returned) {
+      feedKey = "new_today";
+      if (!surfaced) surfaced = returned.surfacedAt;
+    }
     if (!feedKey && !mine.length) continue;
     const card = engageCard(db, row, host, today);
     card.surfacedAt = surfaced;

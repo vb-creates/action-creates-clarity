@@ -187,7 +187,7 @@ export function listOpenDrafts(db: DB, personId: number): Array<FeedDraft & { in
   const seen = new Set<string>();
   const drafts = [];
   for (const draft of keepLatestSuggestionSets(rows.map(openFrom))) {
-    const key = draft.text.trim();
+    const key = draft.text.trim() || (draft.origin === "public_return" ? `public_return:${draft.id}` : "");
     if (!key || seen.has(key)) continue;
     seen.add(key);
     drafts.push(draft);

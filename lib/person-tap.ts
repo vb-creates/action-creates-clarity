@@ -1,6 +1,7 @@
 import { OUTBOX_FILE, appendOutbox, buildUndoEvent, dropOutboxEvent, enqueueCadenceTap, nextDueOf, outboxUndoes, schedulePush, stageMark, type SyncAction } from "./acc-sync";
 import { dmTapPlan, type DmQueue } from "./cadence";
 import { clearSnooze, saveRating, snoozePerson } from "./dm-memory";
+import { clearPublicReturn, queuePublicReturn } from "./public-return";
 import { confirmReplied, loadCadence, optOutPerson, recordExchange, replyInCadence } from "./cadence-store";
 import type { DB } from "./db";
 import { istDate, istStamp, shiftDay } from "./ist";
@@ -64,10 +65,12 @@ export function applyPersonTap(db: DB, fields: Record<string, string>, outbox?: 
         eventId,
       }, outbox);
     } else if (intent === "no_dm") {
+      const post = queuePublicReturn(db, personId);
       enqueueCadenceTap(db, {
         personId,
         action: "vb_no_dm",
         draftText: fields.draftText || "",
+        tweetId: post?.tweetId || "",
         stageBefore: fields.queue || "dm_day1_due",
         stageAfter: "no_dm",
         nextDue: "",
@@ -158,6 +161,7 @@ export function applyUndo(db: DB, fields: Record<string, string>, outbox = ""): 
   if (!personId) return { ok: true, duplicate: true };
   restoreCadence(db, personId, str(tap?.before_json));
   if (str(tap?.action) === "remind_later") clearSnooze(db, personId);
+  if (str(tap?.action) === "no_dm") clearPublicReturn(db, personId);
   run(db, "DELETE FROM tap_events WHERE event_id = ?", [eventId]);
   const dropped = dropOutboxEvent(eventId, file);
   const person = get(db, "SELECT handle, x_user_id FROM people WHERE id = ?", [personId]);

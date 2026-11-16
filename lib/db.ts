@@ -475,6 +475,15 @@ function ensureBrainTables(db: DB): void {
       person_id INTEGER PRIMARY KEY,
       until_day TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS public_return (
+      person_id INTEGER PRIMARY KEY,
+      tweet_id TEXT NOT NULL DEFAULT '',
+      post_url TEXT NOT NULL DEFAULT '',
+      post_text TEXT NOT NULL DEFAULT '',
+      surfaced_at TEXT NOT NULL DEFAULT '',
+      waiting_next INTEGER NOT NULL DEFAULT 0,
+      draft_id INTEGER NOT NULL DEFAULT 0
+    );
   `);
 }
 

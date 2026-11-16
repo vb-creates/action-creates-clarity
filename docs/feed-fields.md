@@ -78,7 +78,7 @@ Optional keys. ACC shows these when they are present and ignores any other key.
 
 ## Events ACC appends
 
-`vb_no_dm` is Don't DM. `stage_after` is `no_dm` and the card leaves the queue.
+`vb_no_dm` is Don't DM. `stage_after` is `no_dm`, `next_due` is empty, and the DM card stays hidden. `draft_used.reply_to_tweet_id` is the cached post ACC put back on To reply. When that id is empty, no post was cached: Reply guy should put their next public post in To reply. ACC keeps a local waiting flag and shows that post on the next feed import.
 
 `vb_remind_later` is Remind me later. `next_due` is the date the card returns.
 

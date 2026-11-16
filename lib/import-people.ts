@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { DB } from "./db";
 import { createPerson, getPersonByHandle } from "./db";
+import { refreshWaitingReturn } from "./public-return";
 import { stageFromExchanges } from "./cadence";
 import { applyPersonDrafts } from "./feed-draft";
 import { saveFeedPlacement } from "./queues";
@@ -162,6 +163,7 @@ function placePerson(db: DB, personId: number, row: RawPerson, schemaVersion: nu
     day4Sent: str(cadence?.day4_sent_on),
     nextPublicOn: str(cadence?.next_public_on),
   });
+  refreshWaitingReturn(db, personId);
 }
 
 function feedDmJson(person: Record<string, unknown>): string {
