@@ -14,7 +14,7 @@ import {
   type ShownDmDraft,
 } from "./cadence";
 import { draftsForOption, readFit, readProfile, type FitView, type OptionDraft, type ProfileView } from "./dm-card";
-import { readDmBrain, reviewDates, type DmBrain } from "./dm-brain";
+import { forDay1, readDmBrain, reviewDates, type DmBrain } from "./dm-brain";
 import { brainHidden, ratingTally, type RatingTally } from "./dm-memory";
 import type { DB } from "./db";
 import { httpsLink, type LinkHost } from "./queues";
@@ -98,7 +98,8 @@ export function cadenceDeck(db: DB, queue: DmQueue, host: LinkHost = "twitter.co
       taps: local,
     }, day);
     if (!placed.queue) continue;
-    const brain = readDmBrain(feed.dm_brain);
+    const parsed = readDmBrain(feed.dm_brain);
+    const brain = parsed ? forDay1(parsed) : null;
     const reviews = reviewDates({
       engageBackAt: placed.engageBackAt,
       dmSentAt: placed.dmSentAt,

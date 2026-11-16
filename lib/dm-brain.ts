@@ -23,6 +23,10 @@ export type BrainFact = { text: string; sourceUrl: string };
 export type BrainInference = { text: string; confidence: number | null };
 export type BrainArtifact = { title: string; url: string; madeFrom: string[] } | null;
 export type BrainCheck = { id: string; result: "pass" | "fail" | "unknown" };
+export type BrainHistoryItem = { date: string; type: string; url: string; note: string };
+export type RejectedMove = { move: string; reason: string };
+export type BrainIdentity = { name: string; handle: string; bio: string; followers: number | null; location: string; links: string[]; pinned: string; profileUrl: string };
+export type BrainPost = { date: string; url: string; type: string; text: string };
 
 export type DmBrain = {
   relationshipLevel: number | null;
@@ -49,7 +53,14 @@ export type DmBrain = {
   nextReviewDate: string;
   nextReviewReason: string;
   record: Record<string, unknown>;
+  history: BrainHistoryItem[];
   declined: boolean;
+  relationshipReason: string;
+  postureReason: string;
+  needNote: string;
+  rejectedMoves: RejectedMove[];
+  identity: BrainIdentity | null;
+  recentPosts: BrainPost[];
 };
 
 export type DmDecision = {
@@ -97,7 +108,14 @@ export function readDmBrain(value: unknown): DmBrain | null {
     nextReviewDate: review ? text(review.date).slice(0, 10) : "",
     nextReviewReason: review ? text(review.reason) : "",
     record,
+    history: readHistory(record.history),
     declined: declined(row.state, record),
+    relationshipReason: text(row.relationship_reason),
+    postureReason: text(row.posture_reason),
+    needNote: text(row.need_note),
+    rejectedMoves: readRejected(row.rejected_moves),
+    identity: readIdentity(row.identity),
+    recentPosts: readPosts(row.recent_posts),
   };
 }
 
@@ -128,13 +146,47 @@ export function decideDm(brain: DmBrain | null): DmDecision {
 export function day1Copy(value: string): { text: string; stripped: boolean } {
   let stripped = false;
   const text = value.replace(/https?:\/\/[^\s)]+/g, (url) => {
-    if (/beehiiv\.com/i.test(url) || /[?&]utm_/i.test(url)) {
+    if (newsletterUrl(url)) {
       stripped = true;
       return "";
     }
     return url;
   }).replace(/[ \t]{2,}/g, " ").replace(/\s+\n/g, "\n").trim();
   return { text, stripped };
+}
+
+export function forDay1(brain: DmBrain): DmBrain {
+  const clean = (value: string) => day1Copy(value).text;
+  return {
+    ...brain,
+    relationshipReason: clean(brain.relationshipReason),
+    postureReason: clean(brain.postureReason),
+    needNote: clean(brain.needNote),
+    why: clean(brain.why),
+    needQuote: clean(brain.needQuote),
+    needUrl: day1Url(brain.needUrl),
+    expertiseEvidence: clean(brain.expertiseEvidence),
+    facts: brain.facts.map((fact) => ({ text: clean(fact.text), sourceUrl: day1Url(fact.sourceUrl) })),
+    inferences: brain.inferences.map((item) => ({ ...item, text: clean(item.text) })),
+    unknowns: brain.unknowns.map(clean),
+    evidenceUrls: brain.evidenceUrls.map(day1Url).filter(Boolean),
+    history: brain.history.map((item) => ({ ...item, note: clean(item.note), url: day1Url(item.url) })),
+    rejectedMoves: brain.rejectedMoves.map((item) => ({ ...item, reason: clean(item.reason) })),
+    recommendedDm: brain.recommendedDm ? clean(brain.recommendedDm) : null,
+    alternatives: brain.alternatives.map(clean),
+    identity: brain.identity ? { ...brain.identity, bio: clean(brain.identity.bio), links: brain.identity.links.map(day1Url).filter(Boolean), pinned: day1Url(brain.identity.pinned), profileUrl: day1Url(brain.identity.profileUrl) } : null,
+    recentPosts: brain.recentPosts.map((post) => ({ ...post, text: clean(post.text), url: day1Url(post.url) })),
+  };
+}
+
+export function day1Url(url: string): string {
+  const value = url.trim();
+  if (!value.startsWith("https://") || newsletterUrl(value)) return "";
+  return value;
+}
+
+function newsletterUrl(url: string): boolean {
+  return /beehiiv\.com/i.test(url) || /[?&]utm_/i.test(url);
 }
 
 export function reviewDates(input: { engageBackAt: string; dmSentAt: string; nextReviewDate: string; nextReviewReason: string }): { day4: string; day7: string; nextDate: string; nextReason: string } {
@@ -225,6 +277,48 @@ function readQuality(value: unknown): BrainCheck[] {
     const result = raw === true || raw === "pass" ? "pass" : raw === false || raw === "fail" || raw === "failed" ? "fail" : "unknown";
     return { id, result };
   });
+}
+
+function readHistory(value: unknown): BrainHistoryItem[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => {
+    if (!item || typeof item !== "object") return { date: "", type: "", url: "", note: text(item) };
+    const row = item as Record<string, unknown>;
+    return { date: text(row.date), type: text(row.type), url: text(row.url), note: text(row.note) };
+  }).filter((item) => item.date || item.url || item.note);
+}
+
+function readRejected(value: unknown): RejectedMove[] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  return Object.entries(value as Record<string, unknown>).map(([move, reason]) => ({
+    move: text(move),
+    reason: text(reason),
+  })).filter((item) => item.move);
+}
+
+function readIdentity(value: unknown): BrainIdentity | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  const identity = {
+    name: text(row.name),
+    handle: text(row.handle),
+    bio: text(row.bio),
+    followers: typeof row.followers === "number" ? row.followers : null,
+    location: text(row.location),
+    links: readStrings(row.links),
+    pinned: text(row.pinned_post_url),
+    profileUrl: text(row.profile_url),
+  };
+  return identity.name || identity.handle || identity.bio ? identity : null;
+}
+
+function readPosts(value: unknown): BrainPost[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => {
+    if (!item || typeof item !== "object") return { date: "", url: "", type: "", text: text(item) };
+    const row = item as Record<string, unknown>;
+    return { date: text(row.date), url: text(row.url), type: text(row.type), text: text(row.text) };
+  }).filter((item) => item.url || item.text);
 }
 
 function readStrings(value: unknown): string[] {

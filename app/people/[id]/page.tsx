@@ -5,11 +5,12 @@ import { uploadScreenshotAction } from "@/app/cadence/actions";
 import { saveMemoryAction } from "@/app/people/memory-action";
 import { Flash } from "@/components/flash";
 import { NetworkingCard } from "@/components/networking-card";
-import { readDmBrain } from "@/lib/dm-brain";
+import { forDay1, readDmBrain } from "@/lib/dm-brain";
 import { ratingTally, readMemory } from "@/lib/dm-memory";
 import { getDb, getPerson, listInteractions } from "@/lib/db";
 import { listExchanges } from "@/lib/import-people";
 import { networkingPerson } from "@/lib/networking";
+import { goHref } from "@/lib/queues";
 import { get, str } from "@/lib/sql";
 import { formatWhen } from "@/lib/text";
 
@@ -44,7 +45,8 @@ export default async function PersonPage({
   const exchanges = listExchanges(db, id);
   const memory = readMemory(db, id);
   const tally = ratingTally(db);
-  const brain = readDmBrain(parseBrain(str(get(db, "SELECT feed_dm FROM cadence WHERE person_id = ?", [id])?.feed_dm)));
+  const parsedBrain = readDmBrain(parseBrain(str(get(db, "SELECT feed_dm FROM cadence WHERE person_id = ?", [id])?.feed_dm)));
+  const brain = parsedBrain ? forDay1(parsedBrain) : null;
   const ok = query.saved ? savedCopy[query.saved] : undefined;
 
   return (
@@ -63,6 +65,30 @@ export default async function PersonPage({
       <article className="card stack">
         <h2>Conversation memory</h2>
         <p className="hint">Tally: yes {tally.yes} · yes after edit {tally.yes_after_edit} · no {tally.no}</p>
+        {brain?.identity ? (
+          <>
+            <p>{brain.identity.name || "Name unknown"}{brain.identity.handle ? ` · ${brain.identity.handle}` : ""}{brain.identity.location ? ` · ${brain.identity.location}` : ""}</p>
+            <p>{brain.identity.followers == null ? "Followers unknown" : `${brain.identity.followers} followers`}</p>
+            {brain.identity.bio ? <p>{brain.identity.bio}</p> : <p className="hint">Bio not in the feed.</p>}
+            {brain.identity.profileUrl ? <p><a href={exactLink(brain.identity.profileUrl)} target="_blank" rel="noopener noreferrer">{brain.identity.profileUrl}</a></p> : null}
+            {brain.identity.pinned ? <p>Pinned: <a href={exactLink(brain.identity.pinned)} target="_blank" rel="noopener noreferrer">{brain.identity.pinned}</a></p> : null}
+            {brain.identity.links.map((url) => <p key={url}><a href={exactLink(url)} target="_blank" rel="noopener noreferrer">{url}</a></p>)}
+          </>
+        ) : null}
+        {brain?.recentPosts.length ? (
+          <>
+            <p className="kicker">Recent posts</p>
+            <ol>
+              {brain.recentPosts.map((post, index) => (
+                <li key={`${post.url}-${index}`}>
+                  {[post.date, post.type].filter(Boolean).join(" · ")}
+                  {post.url ? <> · <a href={exactLink(post.url)} target="_blank" rel="noopener noreferrer">{post.url}</a></> : null}
+                  {post.text ? <p>{post.text}</p> : null}
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : null}
         {brain ? (
           <>
             <p>State: {brain.state || "unknown"} · relationship: {brain.relationshipLabel || "unknown"}</p>
@@ -150,6 +176,10 @@ export default async function PersonPage({
       </div>
     </>
   );
+}
+
+function exactLink(url: string): string {
+  return goHref(url) || (url.startsWith("https://") ? url : "");
 }
 
 function parseBrain(raw: string): unknown {

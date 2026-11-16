@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import type { CadenceCard } from "@/lib/dm-cadence";
-import { NO_DM_LINE, decideDm, reviewStop } from "@/lib/dm-brain";
+import { NO_DM_LINE, day1Copy, day1Url, decideDm, reviewStop } from "@/lib/dm-brain";
 import { useTap } from "@/components/people-taps";
-import { goHref, httpsLink, type LinkHost } from "@/lib/x-link";
+import { goHref, type LinkHost } from "@/lib/x-link";
 
 export function DmPanel({ card, host, queue }: { card: CadenceCard; host: LinkHost; queue: string }) {
   const brain = card.brain;
@@ -27,26 +27,55 @@ export function DmPanel({ card, host, queue }: { card: CadenceCard; host: LinkHo
     <div className="dm-brain">
       <p className="kicker">Relationship</p>
       <p>{brain?.relationshipLabel || "Relationship level unknown"}{brain?.state ? ` · ${brain.state}` : ""}</p>
+      {brain?.relationshipReason ? <p>{shown(brain.relationshipReason)}</p> : null}
       {queue === "day4_due" ? <p className="hint">Day 4 review. This date is a review, not a send.</p> : null}
       {card.reviewDay4 ? <p className="hint">Day 4 review {card.reviewDay4}</p> : null}
       {card.reviewDay7 ? <p className="hint">Day 7 review {card.reviewDay7}</p> : null}
-      {card.reviewNext ? <p className="hint">Next review {card.reviewNext}{card.reviewReason ? `: ${card.reviewReason}` : ""}</p> : null}
+      {card.reviewNext ? <p className="hint">Review {card.reviewNext}{card.reviewReason ? `: ${card.reviewReason}` : ""}</p> : null}
       <p className="kicker">ACC's read</p>
-      {brain?.facts.length ? brain.facts.map((fact) => (
-        <p key={fact.text} className="brain-fact">{fact.text}{fact.sourceUrl ? <> · <a href={linkFor(fact.sourceUrl, host)} target="_blank" rel="noopener noreferrer">source</a></> : <span className="hint"> · source missing</span>}</p>
-      )) : <p className="hint">No facts in the feed.</p>}
-      {brain?.inferences.length ? brain.inferences.map((item) => (
-        <p key={item.text} className="brain-inference">{item.text} · confidence {item.confidence == null ? "unknown" : item.confidence}</p>
+      {brain?.facts.length ? brain.facts.map((fact, index) => {
+        const source = day1Url(fact.sourceUrl);
+        return (
+          <p key={`${fact.text}-${index}`} className="brain-fact">{shown(fact.text)}{source ? <> · <a href={linkFor(source)} target="_blank" rel="noopener noreferrer">{source}</a></> : fact.sourceUrl ? <span className="hint"> · source not linked</span> : <span className="hint"> · source missing</span>}</p>
+        );
+      }) : <p className="hint">No facts in the feed.</p>}
+      {brain?.inferences.length ? brain.inferences.map((item, index) => (
+        <p key={`${item.text}-${index}`} className="brain-inference">{shown(item.text)} · confidence {item.confidence == null ? "unknown" : item.confidence}</p>
       )) : <p className="hint">No inferences in the feed.</p>}
-      {brain?.unknowns.length ? brain.unknowns.map((item) => <p key={item} className="brain-unknown">{item}</p>) : <p className="hint">No unknowns in the feed.</p>}
+      {brain?.unknowns.length ? brain.unknowns.map((item, index) => <p key={`${item}-${index}`} className="brain-unknown">{shown(item)}</p>) : <p className="hint">No unknowns in the feed.</p>}
       <p className="kicker">Posture</p>
-      <p>Expertise: {brain?.expertiseLevel || "unknown"}{brain?.expertiseEvidence ? ` · ${brain.expertiseEvidence}` : ""}{brain?.expertiseConfidence == null ? " · confidence unknown" : ` · confidence ${brain.expertiseConfidence}`}</p>
+      <p>Expertise: {brain?.expertiseLevel || "unknown"}{brain?.expertiseEvidence ? ` · ${shown(brain.expertiseEvidence)}` : ""}{brain?.expertiseConfidence == null ? " · confidence unknown" : ` · confidence ${brain.expertiseConfidence}`}</p>
       <p>Posture: {brain?.posture || "unknown"}{brain?.postureNote ? ` · ${brain.postureNote}` : ""}</p>
+      {brain?.postureReason ? <p>{shown(brain.postureReason)}</p> : null}
       <p className="kicker">Next move</p>
       <p>{brain?.bestMove || "unknown"}{brain?.confidence == null ? " · confidence unknown" : ` · confidence ${brain.confidence}`}</p>
-      {brain?.needQuote ? <p>Need: {brain.needQuote}{brain.needUrl ? <> · <a href={linkFor(brain.needUrl, host)} target="_blank" rel="noopener noreferrer">source</a></> : null}</p> : <p className="hint">No stated need in the feed.</p>}
+      {brain?.needQuote ? <p>Need: {shown(brain.needQuote)}{day1Url(brain.needUrl) ? <> · <a href={linkFor(day1Url(brain.needUrl))} target="_blank" rel="noopener noreferrer">{day1Url(brain.needUrl)}</a></> : null}</p> : <p className="hint">No stated need in the feed.</p>}
+      {brain?.needNote ? <p>{shown(brain.needNote)}</p> : null}
       <p className="kicker">Why</p>
-      <p>{brain?.why || "No why in the feed."}</p>
+      <p>{brain?.why ? shown(brain.why) : "No why in the feed."}</p>
+      {brain?.rejectedMoves.length ? (
+        <>
+          <p className="kicker">Rejected moves</p>
+          {brain.rejectedMoves.map((item) => <p key={item.move}>{item.move}: {item.reason ? shown(item.reason) : "reason missing"}</p>)}
+        </>
+      ) : null}
+      {brain?.history.length ? (
+        <>
+          <p className="kicker">History</p>
+          <ol className="thread">
+            {brain.history.map((item, index) => {
+              const href = day1Url(item.url) ? linkFor(day1Url(item.url)) : "";
+              return (
+                <li key={`${item.date}-${index}`}>
+                  <p>{[item.date, item.type].filter(Boolean).join(" · ")}</p>
+                  {item.note ? <p>{shown(item.note)}</p> : null}
+                  {href ? <p><a href={href} target="_blank" rel="noopener noreferrer">{day1Url(item.url)}</a></p> : <p className="hint">No status URL for this line.</p>}
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      ) : null}
       {stop ? <p className="brain-stop">{stop}</p> : null}
       {!stop && !decision.showDm ? (
         <div className="brain-stop">
@@ -78,21 +107,38 @@ export function DmPanel({ card, host, queue }: { card: CadenceCard; host: LinkHo
           {rated ? <p className="hint">Saved: {rated}</p> : null}
         </>
       ) : (
-        <div className="actions">
-          <button type="button" className="btn" onClick={() => taps?.go("no_dm", { queue })}>Don't DM</button>
-          <button type="button" className="btn" onClick={() => taps?.go("remind_later", { queue, until: card.reviewNext })}>Remind me later</button>
-        </div>
+        <>
+          <div className="actions">
+            <button type="button" className="btn" onClick={() => taps?.go("no_dm", { queue })}>Don't DM</button>
+            <button type="button" className="btn" onClick={() => taps?.go("remind_later", { queue, until: card.reviewNext })}>Remind me later</button>
+          </div>
+          <p className="kicker">Would I have sent this myself?</p>
+          <div className="actions">
+            <button type="button" className="btn" onClick={() => rate(card, queue, "", "yes", setRated)}>Yes</button>
+            <button type="button" className="btn" onClick={() => rate(card, queue, "", "yes_after_edit", setRated)}>Yes after edit</button>
+            <button type="button" className="btn" onClick={() => rate(card, queue, "", "no", setRated)}>No</button>
+          </div>
+          {rated ? <p className="hint">Saved: {rated}</p> : null}
+        </>
       )}
       <p className="hint">Tally: yes {tally.yes} · yes after edit {tally.yes_after_edit} · no {tally.no}</p>
       <p className="kicker">Evidence ACC used</p>
-      {brain?.evidenceUrls.length ? brain.evidenceUrls.map((url) => <p key={url}><a href={linkFor(url, host)} target="_blank" rel="noopener noreferrer">{url}</a></p>) : <p className="hint">No evidence URLs in the feed.</p>}
+      {brain?.evidenceUrls.length ? brain.evidenceUrls.map((url) => {
+        const clean = day1Url(url);
+        return clean ? <p key={url}><a href={linkFor(clean)} target="_blank" rel="noopener noreferrer">{clean}</a></p> : <p key={url} className="hint">One evidence link is not shown.</p>;
+      }) : <p className="hint">No evidence URLs in the feed.</p>}
     </div>
   );
 }
 
-function linkFor(url: string, host: LinkHost): string {
-  const href = goHref(httpsLink(url, host));
-  return href || url;
+function shown(value: string): string {
+  return day1Copy(value).text;
+}
+
+function linkFor(url: string): string {
+  const href = goHref(url);
+  if (href) return href;
+  return url.startsWith("https://") ? url : "";
 }
 
 function sendManually(text: string, href: string, arm: (value: boolean) => void) {

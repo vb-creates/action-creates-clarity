@@ -67,6 +67,15 @@
 
 `next_review` is `{date, reason}`. Day 4 and Day 7 are review dates. They do not mean send.
 
+Optional keys. ACC shows these when they are present and ignores any other key.
+
+- `relationship_reason`: why the relationship level was chosen.
+- `posture_reason`: why the posture was chosen.
+- `need_note`: a note when there is no `need_evidence`, or extra context beside it.
+- `rejected_moves`: an object whose keys are moves and whose values are the reason each move was rejected.
+- `identity`: `{name, handle, bio, followers, location, links, profile_url, pinned_post_url}`. Shown on the person record.
+- `recent_posts`: `[{date, url, type, text}]`. Shown on the person record. Each `url` stays the exact URL.
+
 ## Events ACC appends
 
 `vb_no_dm` is Don't DM. `stage_after` is `no_dm` and the card leaves the queue.
