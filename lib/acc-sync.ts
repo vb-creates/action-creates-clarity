@@ -26,7 +26,7 @@ function refuseRealSyncTarget(repoDir: string, outboxFile: string): void {
 }
 export const LOCAL_FEED = path.join("data", "import", "feed", "reply_guy_contacts.json");
 
-export type SyncAction = "vb_replied" | "they_replied" | "opt_out" | "vb_dm" | "they_replied_dm" | "vb_sent_invite" | "skip" | "undo";
+export type SyncAction = "vb_replied" | "they_replied" | "opt_out" | "vb_dm" | "they_replied_dm" | "vb_sent_invite" | "skip" | "undo" | "vb_no_dm" | "vb_remind_later" | "dm_self_rating";
 
 export type DraftUsed = {
   source: "next_draft" | "suggestion";
@@ -73,14 +73,14 @@ export function buildSyncEvent(input: {
   eventId?: string;
 }): SyncEvent {
   const action = input.action;
-  const side = action === "vb_replied" || action === "vb_dm" || action === "vb_sent_invite" ? "vb" : action === "they_replied" || action === "they_replied_dm" ? "them" : "";
+  const side = action === "vb_replied" || action === "vb_dm" || action === "vb_sent_invite" || action === "vb_no_dm" || action === "vb_remind_later" || action === "dm_self_rating" ? "vb" : action === "they_replied" || action === "they_replied_dm" ? "them" : "";
   const draft = input.draft && (input.draft.text || input.draft.replyToTweetId)
     ? {
         source: input.draft.source === "suggestion" ? "suggestion" as const : "next_draft" as const,
         text: input.draft.text || "",
         n: input.draft.n ?? null,
         reply_to_tweet_id: input.draft.replyToTweetId || "",
-        intent_url: action === "vb_dm" || action === "they_replied_dm" || action === "vb_sent_invite" || action === "skip" ? "" : input.draft.intentUrl || "",
+        intent_url: action === "vb_dm" || action === "they_replied_dm" || action === "vb_sent_invite" || action === "skip" || action === "vb_no_dm" || action === "vb_remind_later" || action === "dm_self_rating" ? "" : input.draft.intentUrl || "",
       }
     : null;
   return {

@@ -446,6 +446,36 @@ function migrate(db: DB): void {
   ensureColumn(db, "tap_events", "undoes_event_id", "TEXT NOT NULL DEFAULT ''");
   ensureExchangeSideUnique(db);
   ensureGrowthTables(db);
+  ensureBrainTables(db);
+}
+
+function ensureBrainTables(db: DB): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS dm_memory (
+      person_id INTEGER PRIMARY KEY,
+      said TEXT NOT NULL DEFAULT '',
+      goals TEXT NOT NULL DEFAULT '',
+      problems TEXT NOT NULL DEFAULT '',
+      promises TEXT NOT NULL DEFAULT '',
+      excitement TEXT NOT NULL DEFAULT '',
+      value_given TEXT NOT NULL DEFAULT '',
+      asks TEXT NOT NULL DEFAULT '',
+      responses TEXT NOT NULL DEFAULT '',
+      newsletter_attribution TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS dm_ratings (
+      id INTEGER PRIMARY KEY,
+      person_id INTEGER NOT NULL,
+      rating TEXT NOT NULL,
+      text TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS dm_snooze (
+      person_id INTEGER PRIMARY KEY,
+      until_day TEXT NOT NULL
+    );
+  `);
 }
 
 function ensureGrowthTables(db: DB): void {

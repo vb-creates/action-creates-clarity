@@ -107,7 +107,7 @@ The log is append-only. `action` is `vb_replied`, `they_replied`, `opt_out`, `vb
 
 The Ledger page tracks subscribe links. Beehiiv needs `BEEHIIV_API_KEY` and `BEEHIIV_PUBLICATION_ID` in `.env.local`. With no key the page says to add the key and still shows the 16 Nov 2026 baseline. ACC does not invent a live count. `GET /api/beehiiv/health` is a read-only check: it returns `ok`, `publication_id`, `active_subscribers`, `fetched_subscriptions`, `with_utm`, and `error` when the call failed. It does not return the key or any subscriber email.
 
-Day 1, Day 4, and newsletter-invite cards also read `profile`, `fit`, and `dm_drafts_by_option` when Reply guy and Brand Strategist write them. The field shapes are in `docs/feed-fields.md`. A missing field stays a gap on the card. A DM draft with no `source_post_url` is flagged. Tapping a draft copies it and opens the DM in one click. The copied text includes a subscribe link with `utm_medium=dm`, `utm_campaign=networking`, and `utm_content` set to that draft's asset id.
+Day 1 reads `dm_brain`. The shape, the gates, and the events `vb_no_dm`, `vb_remind_later`, and `dm_self_rating` are in `docs/feed-fields.md`. Older `profile`, `fit`, and `dm_drafts_by_option` fields still import. The Day 1 screen does not render them, and Day 1 copy never includes a subscribe link. Day 4 and Day 7 are review dates.
 
 Day 1 and Day 4 cards read `dm_context` (`why_dm`, `what_to_send`, `history`) and `dm_drafts.day1` / `day4` when Reply guy sends them. A draft list item keeps its `label` (`V1 · angle`). A missing label is shown as `V1`. Suggestion drafts accept `url` or `intent_url`; the reply link is built from the numeric tweet id, and a compose link without a numeric `in_reply_to` is not opened.
 

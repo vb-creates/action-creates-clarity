@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { DraftLabel } from "@/components/draft-link";
 import { EngageKeys } from "@/components/engage-keys";
 import { TapButton, TapProvider } from "@/components/people-taps";
 import type { CadenceCard } from "@/lib/dm-cadence";
@@ -10,8 +9,8 @@ import { goHref, httpsLink, istDay, type LinkHost } from "@/lib/queues";
 
 const names: Record<string, string> = {
   dm_day1_due: "DM Day 1",
-  day4_due: "Day 4 follow-up",
-  sell_due: "Newsletter invite",
+  day4_due: "Day 4 review",
+  sell_due: "Later conversation",
   in_conversation: "In conversation",
   dormant: "Dormant",
   invited: "Invited",
@@ -43,10 +42,8 @@ export function CadenceDeck({
   onUndo: () => void;
 }) {
   const profile = card ? httpsLink(`https://x.com/${card.handle}`, host) : "";
-  const canSend = queue === "dm_day1_due" || queue === "day4_due" || queue === "sell_due";
-  const sendIntent = queue === "sell_due" ? "sent_invite" : "sent_dm";
-  const sendLabel = queue === "sell_due" ? "I sent the invite" : "I sent the DM";
-  const openLabel = card?.openDm.includes("/messages/compose") ? "Open DM" : "Open profile";
+  const brainQueue = queue === "dm_day1_due" || queue === "day4_due";
+  const laterTalk = queue === "in_conversation" || queue === "sell_due";
   return (
     <TapProvider personId={card?.id || 0} canUndo={canUndo} syncToken={syncToken} onMove={onMove} onAct={onAct} onUndo={onUndo}>
     <article className="chat-card" data-person={card?.handle || ""} data-index={index}>
@@ -56,7 +53,6 @@ export function CadenceDeck({
         <div className="actions">
           <TapButton intent="back" label="Back" />
           <TapButton intent="undo" label="Undo" />
-          {card && canSend ? <TapButton id={`sent-${card.id}`} intent={sendIntent} label={sendLabel} primary fields={{ queue, draftText: card.draft?.text || "" }} /> : null}
           {card ? <TapButton intent="replied_dm" label="They replied to my DM" fields={{ queue, draftText: card.draft?.text || "" }} /> : null}
           <TapButton intent="skip" label="Skip" />
           <TapButton intent="next" label="Next" />
@@ -73,21 +69,11 @@ export function CadenceDeck({
             {profile ? <a href={goHref(profile)} target="_blank" rel="noopener noreferrer">{card.name}</a> : card.name}
             <span> (@{card.handle})</span>
           </p>
-          {canSend ? <DmPanel card={card} host={host} /> : null}
-          {card.reason && !canSend ? <p>{card.reason}</p> : null}
-          {card.reasonUrl && !canSend ? <p><a className="open-post" href={goHref(card.reasonUrl)} target="_blank" rel="noopener noreferrer">Open</a></p> : null}
-          {!canSend && card.variations.length ? (
-            <>
-              {card.draftNote ? <p className="hint">{card.draftNote}</p> : null}
-              <ul className="draft-list">
-                {card.variations.map((item) => (
-                  <li key={item.label + item.text}><DraftLabel href="" text={item.text} label={item.label} mode="copy" /></li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-          {!canSend && card.openDm && goHref(card.openDm) ? <p><a className="btn" href={goHref(card.openDm)} target="_blank" rel="noopener noreferrer">{openLabel}</a></p> : null}
-          <p className="hint">J or N next · B back · U undo · S skip{canSend ? " · D sent" : ""}</p>
+          {brainQueue ? <DmPanel card={card} host={host} queue={queue} /> : null}
+          {laterTalk ? <p>A newsletter invite, when the conversation has earned it, is offered without a link: happy to send it if you want.</p> : null}
+          {card.reason && !brainQueue ? <p>{card.reason}</p> : null}
+          {card.reasonUrl && !brainQueue ? <p><a className="open-post" href={goHref(card.reasonUrl)} target="_blank" rel="noopener noreferrer">Open</a></p> : null}
+          <p className="hint">J or N next · B back · U undo · S skip</p>
         </>
       ) : <p className="empty">Nothing in this queue.</p>}
     </article>

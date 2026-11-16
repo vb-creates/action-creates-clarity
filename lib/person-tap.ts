@@ -1,11 +1,12 @@
 import { OUTBOX_FILE, appendOutbox, buildUndoEvent, dropOutboxEvent, enqueueCadenceTap, nextDueOf, outboxUndoes, schedulePush, stageMark, type SyncAction } from "./acc-sync";
 import { dmTapPlan, type DmQueue } from "./cadence";
+import { clearSnooze, saveRating, snoozePerson } from "./dm-memory";
 import { confirmReplied, loadCadence, optOutPerson, recordExchange, replyInCadence } from "./cadence-store";
 import type { DB } from "./db";
-import { istDate, istStamp } from "./ist";
+import { istDate, istStamp, shiftDay } from "./ist";
 import { all, get, run, str } from "./sql";
 
-const TAP_INTENTS = new Set(["replied", "they_replied", "opt_out", "sent_dm", "replied_dm", "sent_invite", "skip"]);
+const TAP_INTENTS = new Set(["replied", "they_replied", "opt_out", "sent_dm", "replied_dm", "sent_invite", "skip", "no_dm", "remind_later", "rate_dm"]);
 
 export function isPersonTap(intent: string): boolean {
   return TAP_INTENTS.has(intent);
@@ -60,6 +61,41 @@ export function applyPersonTap(db: DB, fields: Record<string, string>, outbox?: 
         stageBefore: plan.stageBefore,
         stageAfter: plan.stageAfter,
         nextDue: plan.nextDue,
+        eventId,
+      }, outbox);
+    } else if (intent === "no_dm") {
+      enqueueCadenceTap(db, {
+        personId,
+        action: "vb_no_dm",
+        draftText: fields.draftText || "",
+        stageBefore: fields.queue || "dm_day1_due",
+        stageAfter: "no_dm",
+        nextDue: "",
+        eventId,
+      }, outbox);
+    } else if (intent === "remind_later") {
+      const today = istDate();
+      const until = /^\d{4}-\d{2}-\d{2}$/.test(fields.until || "") && (fields.until || "") > today ? fields.until : shiftDay(today, 3);
+      snoozePerson(db, personId, until);
+      enqueueCadenceTap(db, {
+        personId,
+        action: "vb_remind_later",
+        draftText: fields.draftText || "",
+        stageBefore: fields.queue || "dm_day1_due",
+        stageAfter: fields.queue || "dm_day1_due",
+        nextDue: until,
+        eventId,
+      }, outbox);
+    } else if (intent === "rate_dm") {
+      const rating = fields.rating || "";
+      saveRating(db, personId, rating, fields.draftText || "", istStamp());
+      enqueueCadenceTap(db, {
+        personId,
+        action: "dm_self_rating",
+        draftText: fields.draftText || "",
+        stageBefore: fields.queue || "dm_day1_due",
+        stageAfter: rating,
+        nextDue: "",
         eventId,
       }, outbox);
     } else if (intent === "opt_out") optOutPerson(db, personId);
@@ -117,10 +153,11 @@ export function applyUndo(db: DB, fields: Record<string, string>, outbox = ""): 
   const file = outbox || OUTBOX_FILE;
   if (get(db, "SELECT event_id FROM tap_events WHERE undoes_event_id = ? OR event_id = ?", [eventId, undoEventId])) return { ok: true, duplicate: true };
   if (outboxUndoes(eventId, file)) return { ok: true, duplicate: true };
-  const tap = get(db, "SELECT person_id, before_json FROM tap_events WHERE event_id = ?", [eventId]);
+  const tap = get(db, "SELECT person_id, action, before_json FROM tap_events WHERE event_id = ?", [eventId]);
   const personId = Number(tap?.person_id || fields.personId || 0);
   if (!personId) return { ok: true, duplicate: true };
   restoreCadence(db, personId, str(tap?.before_json));
+  if (str(tap?.action) === "remind_later") clearSnooze(db, personId);
   run(db, "DELETE FROM tap_events WHERE event_id = ?", [eventId]);
   const dropped = dropOutboxEvent(eventId, file);
   const person = get(db, "SELECT handle, x_user_id FROM people WHERE id = ?", [personId]);

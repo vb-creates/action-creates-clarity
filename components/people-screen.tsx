@@ -15,9 +15,8 @@ const labels = {
 };
 
 const cadenceLabels = {
-  dm_day1_due: "DM Day 1 due",
-  day4_due: "Day 4 follow-up due",
-  sell_due: "Newsletter invite due",
+  dm_day1_due: "DM Day 1",
+  day4_due: "Day 4 review",
   in_conversation: "In conversation",
   dormant: "Dormant",
   invited: "Invited",

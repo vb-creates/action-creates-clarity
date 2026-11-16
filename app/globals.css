@@ -251,6 +251,11 @@ kbd {
 .about-col li { margin: 6px 0; }
 .side-actions { margin-top: 18px; }
 .thread { margin: 0 0 14px; padding: 10px 12px; background: #f7f3ec; border-radius: 12px; }
+.brain-fact { margin: 6px 0; padding: 6px 8px; background: #e7f0ea; border-radius: 8px; }
+.brain-inference { margin: 6px 0; padding: 6px 8px; background: #f8efe6; border-radius: 8px; }
+.brain-unknown { margin: 6px 0; padding: 6px 8px; background: #f3f1ee; border-radius: 8px; color: var(--muted); }
+.brain-stop { margin: 8px 0; padding: 10px 12px; background: #f7f3ec; border-radius: 12px; }
+.dm-brain textarea { width: 100%; margin: 8px 0; }
 .thread .meta { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
 
 .people-list, .stack { display: flex; flex-direction: column; gap: 14px; }

@@ -188,6 +188,7 @@ function feedDmJson(person: Record<string, unknown>): string {
     dm_context: dmContextJson(person.dm_context),
     profile: person.profile && typeof person.profile === "object" ? person.profile : null,
     fit: person.fit && typeof person.fit === "object" ? person.fit : null,
+    dm_brain: person.dm_brain && typeof person.dm_brain === "object" ? person.dm_brain : null,
     to_reply: toReplyRows(person),
   });
 }

@@ -1,0 +1,248 @@
+{
+  "generated_at": "2026-11-16T14:53:00+05:30",
+  "source": "test-fixture",
+  "people": [
+    {
+      "handle": "_waela",
+      "name": "Waela (test fixture)",
+      "x_user_id": "2985620024",
+      "stage": "regular",
+      "do_not_engage": false,
+      "cadence": {
+        "stage": "dm_day1_due",
+        "engaged_back_at": "2026-11-10T20:17:58+05:30",
+        "next_due": "2026-11-11"
+      },
+      "dm_brain": {
+        "relationship_level": 2,
+        "state": "public_two_way",
+        "facts": [
+          {
+            "text": "She replied: Exactly! You become your own distribution channel.",
+            "source_url": "https://x.com/_waela/status/2120166579908256136"
+          }
+        ],
+        "inferences": [
+          {
+            "text": "She may be growing Weekwize without ads.",
+            "confidence": 40
+          }
+        ],
+        "unknowns": [
+          "Whether positioning is a problem for her."
+        ],
+        "expertise_relative": {
+          "level": "more_experienced",
+          "evidence": "She runs Weekwize.",
+          "confidence": 40
+        },
+        "posture": "learner",
+        "need_evidence": null,
+        "best_move": "peer_question",
+        "confidence": 68,
+        "why": "The exchange was about becoming your own distribution channel. She did not ask for an audit.",
+        "evidence_urls": [
+          "https://x.com/VaibhavCreates/status/2120156780919742658",
+          "https://x.com/_waela/status/2120166579908256136"
+        ],
+        "recommended_dm": "hey Waela \u2014 your \"you become your own distribution channel\" reply stuck with me. i've been thinking about that exact problem a lot while building my own stuff. curious what that looks like for you with weekwize \u2014 what's actually been working?",
+        "alternatives": [
+          "enjoyed that exchange yesterday. \"you become your own distribution channel\" is probably the cleanest way i've heard that idea put. i'm learning this the hard way building my own thing too."
+        ],
+        "artifact": null,
+        "quality_check": {
+          "facts_supported": "pass",
+          "no_invented_problem": "pass",
+          "not_advising_more_qualified": "pass",
+          "tied_to_real_exchange": "pass",
+          "makes_sense_without_newsletter": "pass",
+          "no_fake_artifact": "pass",
+          "no_unneeded_link": "pass",
+          "small_ask": "pass",
+          "not_ai_audit_tone": "pass"
+        },
+        "next_review": {
+          "date": "2026-11-20",
+          "reason": "Look again if she replies."
+        },
+        "record": {
+          "history": [
+            {
+              "date": "2026-11-10",
+              "type": "they_replied",
+              "url": "https://x.com/_waela/status/2120166579908256136",
+              "note": "Exactly! You become your own distribution channel."
+            }
+          ],
+          "goals_problems": "",
+          "promises": "",
+          "value_history": [],
+          "ask_history": [],
+          "response_history": [],
+          "newsletter_attribution": ""
+        }
+      },
+      "display_name": "Waela (test fixture)"
+    },
+    {
+      "handle": "waela_gate",
+      "name": "Waela gate (test fixture)",
+      "x_user_id": "2985620025",
+      "stage": "regular",
+      "do_not_engage": false,
+      "cadence": {
+        "stage": "dm_day1_due",
+        "engaged_back_at": "2026-11-10T20:17:58+05:30",
+        "next_due": "2026-11-11"
+      },
+      "dm_brain": {
+        "relationship_level": 2,
+        "state": "public_two_way",
+        "facts": [
+          {
+            "text": "She replied: Exactly! You become your own distribution channel.",
+            "source_url": "https://x.com/_waela/status/2120166579908256136"
+          }
+        ],
+        "inferences": [
+          {
+            "text": "She may be growing Weekwize without ads.",
+            "confidence": 40
+          }
+        ],
+        "unknowns": [
+          "Whether positioning is a problem for her."
+        ],
+        "expertise_relative": {
+          "level": "more_experienced",
+          "evidence": "She runs Weekwize.",
+          "confidence": 40
+        },
+        "posture": "learner",
+        "need_evidence": null,
+        "best_move": "done_for_you",
+        "confidence": 92,
+        "why": "Test fixture. The feed called this done-for-you and did not include an artifact.",
+        "evidence_urls": [
+          "https://x.com/VaibhavCreates/status/2120156780919742658",
+          "https://x.com/_waela/status/2120166579908256136"
+        ],
+        "recommended_dm": "I made you a one-page note.",
+        "alternatives": [],
+        "artifact": null,
+        "quality_check": {
+          "facts_supported": "pass",
+          "no_invented_problem": "pass",
+          "not_advising_more_qualified": "pass",
+          "tied_to_real_exchange": "pass",
+          "makes_sense_without_newsletter": "pass",
+          "no_fake_artifact": "pass",
+          "no_unneeded_link": "pass",
+          "small_ask": "pass",
+          "not_ai_audit_tone": "pass"
+        },
+        "next_review": {
+          "date": "2026-11-20",
+          "reason": "Look again if she replies."
+        },
+        "record": {
+          "history": [
+            {
+              "date": "2026-11-10",
+              "type": "they_replied",
+              "url": "https://x.com/_waela/status/2120166579908256136",
+              "note": "Exactly! You become your own distribution channel."
+            }
+          ],
+          "goals_problems": "",
+          "promises": "",
+          "value_history": [],
+          "ask_history": [],
+          "response_history": [],
+          "newsletter_attribution": ""
+        }
+      },
+      "display_name": "Waela gate (test fixture)"
+    },
+    {
+      "handle": "waela_nodm",
+      "name": "Waela no DM (test fixture)",
+      "x_user_id": "2985620026",
+      "stage": "regular",
+      "do_not_engage": false,
+      "cadence": {
+        "stage": "dm_day1_due",
+        "engaged_back_at": "2026-11-10T20:17:58+05:30",
+        "next_due": "2026-11-11"
+      },
+      "dm_brain": {
+        "relationship_level": 2,
+        "state": "public_two_way",
+        "facts": [
+          {
+            "text": "She replied: Exactly! You become your own distribution channel.",
+            "source_url": "https://x.com/_waela/status/2120166579908256136"
+          }
+        ],
+        "inferences": [
+          {
+            "text": "She may be growing Weekwize without ads.",
+            "confidence": 40
+          }
+        ],
+        "unknowns": [
+          "Whether positioning is a problem for her."
+        ],
+        "expertise_relative": {
+          "level": "more_experienced",
+          "evidence": "She runs Weekwize.",
+          "confidence": 40
+        },
+        "posture": "learner",
+        "need_evidence": null,
+        "best_move": "no_dm",
+        "confidence": 30,
+        "why": "Test fixture. Nothing in the exchange asked for a DM.",
+        "evidence_urls": [
+          "https://x.com/VaibhavCreates/status/2120156780919742658",
+          "https://x.com/_waela/status/2120166579908256136"
+        ],
+        "recommended_dm": null,
+        "alternatives": [],
+        "artifact": null,
+        "quality_check": {
+          "facts_supported": "pass",
+          "no_invented_problem": "pass",
+          "not_advising_more_qualified": "pass",
+          "tied_to_real_exchange": "pass",
+          "makes_sense_without_newsletter": "pass",
+          "no_fake_artifact": "pass",
+          "no_unneeded_link": "pass",
+          "small_ask": "pass",
+          "not_ai_audit_tone": "pass"
+        },
+        "next_review": {
+          "date": "2026-11-20",
+          "reason": "Look again if she replies."
+        },
+        "record": {
+          "history": [
+            {
+              "date": "2026-11-10",
+              "type": "they_replied",
+              "url": "https://x.com/_waela/status/2120166579908256136",
+              "note": "Exactly! You become your own distribution channel."
+            }
+          ],
+          "goals_problems": "",
+          "promises": "",
+          "value_history": [],
+          "ask_history": [],
+          "response_history": [],
+          "newsletter_attribution": ""
+        }
+      },
+      "display_name": "Waela no DM (test fixture)"
+    }
+  ]
+}

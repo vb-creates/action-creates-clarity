@@ -2,120 +2,100 @@
 
 import { useState } from "react";
 import type { CadenceCard } from "@/lib/dm-cadence";
-import { linkify } from "@/lib/linkify";
-import { assetIdForDraft, subscribeUrl } from "@/lib/subscribe-link";
+import { NO_DM_LINE, decideDm, reviewStop } from "@/lib/dm-brain";
+import { useTap } from "@/components/people-taps";
 import { goHref, httpsLink, type LinkHost } from "@/lib/x-link";
 
-export function DmPanel({ card, host }: { card: CadenceCard; host: LinkHost }) {
-  const [optionId, setOptionId] = useState(card.fit?.options[0]?.id || "");
-  const optionDrafts = optionId ? card.draftsByOption[optionId] || [] : [];
-  const profileUrl = goHref(httpsLink(`https://x.com/${card.handle}`, host));
+export function DmPanel({ card, host, queue }: { card: CadenceCard; host: LinkHost; queue: string }) {
+  const brain = card.brain;
+  const decision = decideDm(brain);
+  const stop = reviewStop({
+    queue,
+    replied: card.dmReplied,
+    valueHistory: brain?.record.value_history,
+    declined: brain?.declined || false,
+  });
+  const showDm = decision.showDm && !stop;
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(decision.text);
+  const [armed, setArmed] = useState(false);
+  const [rated, setRated] = useState("");
+  const taps = useTap();
   const openDm = card.openDm ? goHref(card.openDm) : "";
+  const tally = card.tally;
   return (
-    <div className="dm-x">
-      <section>
-        <p className="kicker">Who</p>
-        {profileUrl ? <p><a href={profileUrl} target="_blank" rel="noopener noreferrer">{card.name} (@{card.handle})</a></p> : <p>{card.name} (@{card.handle})</p>}
-        {card.profile ? (
-          <>
-            <p>{card.profile.bio || "Bio not in the feed."}</p>
-            <p className="hint">
-              {card.profile.followers == null ? "Followers unknown" : `${card.profile.followers} followers`}
-              {card.profile.newsletter ? ` · newsletter: ${card.profile.newsletter}` : " · newsletter unknown"}
-              {card.profile.links.length ? ` · ${card.profile.links.join(", ")}` : " · no links in the feed"}
-            </p>
-            {card.profile.pinned ? <p className="hint">Pinned: {card.profile.pinned}</p> : <p className="hint">No pinned post in the feed.</p>}
-            {card.profile.recentPosts == null ? <p className="hint">Recent posts not in the feed.</p> : <p className="hint">{card.profile.recentPosts} recent posts stored.</p>}
-          </>
-        ) : <p className="hint">No profile from Reply guy yet.</p>}
-      </section>
-      <section>
-        <p className="kicker">History</p>
-        {card.history.length ? (
-          <ol className="thread">
-            {card.history.map((item, index) => {
-              const href = item.link ? goHref(httpsLink(item.link, host)) : "";
-              return (
-                <li key={`${item.date}-${index}`}>
-                  <p>{item.who}{item.when ? ` · ${item.when}` : ""}</p>
-                  {item.text ? <p>{item.text}</p> : <p className="hint">No post text in the feed.</p>}
-                  {href ? <p><a href={href} target="_blank" rel="noopener noreferrer">Open this post</a></p> : <p className="hint">No status URL for this line.</p>}
-                </li>
-              );
-            })}
-          </ol>
-        ) : <p className="hint">No history in the feed.</p>}
-      </section>
-      <section>
-        <p className="kicker">Why DM</p>
-        {card.fit ? (
-          <>
-            <p>{card.fit.verdict ? `Verdict: ${card.fit.verdict}` : "No verdict in the fit note."}</p>
-            <p>{card.fit.reasoning || "No reasoning in the fit note."}</p>
-            {card.fit.leftOut ? <p className="hint">{card.fit.leftOut} options left out. Only positioning, content, media, and distribution are shown.</p> : null}
-          </>
-        ) : card.why ? null : <p className="hint">No fit note from Brand Strategist yet.</p>}
-        {card.why ? <LinkedText text={card.why} /> : null}
-        {card.whatToSend ? <p>{card.whatToSend}</p> : <p className="hint">No DM context from Reply guy yet</p>}
-      </section>
-      <section>
-        <p className="kicker">Options</p>
-        {card.fit?.options.length ? (
+    <div className="dm-brain">
+      <p className="kicker">Relationship</p>
+      <p>{brain?.relationshipLabel || "Relationship level unknown"}{brain?.state ? ` · ${brain.state}` : ""}</p>
+      {queue === "day4_due" ? <p className="hint">Day 4 review. This date is a review, not a send.</p> : null}
+      {card.reviewDay4 ? <p className="hint">Day 4 review {card.reviewDay4}</p> : null}
+      {card.reviewDay7 ? <p className="hint">Day 7 review {card.reviewDay7}</p> : null}
+      {card.reviewNext ? <p className="hint">Next review {card.reviewNext}{card.reviewReason ? `: ${card.reviewReason}` : ""}</p> : null}
+      <p className="kicker">ACC's read</p>
+      {brain?.facts.length ? brain.facts.map((fact) => (
+        <p key={fact.text} className="brain-fact">{fact.text}{fact.sourceUrl ? <> · <a href={linkFor(fact.sourceUrl, host)} target="_blank" rel="noopener noreferrer">source</a></> : <span className="hint"> · source missing</span>}</p>
+      )) : <p className="hint">No facts in the feed.</p>}
+      {brain?.inferences.length ? brain.inferences.map((item) => (
+        <p key={item.text} className="brain-inference">{item.text} · confidence {item.confidence == null ? "unknown" : item.confidence}</p>
+      )) : <p className="hint">No inferences in the feed.</p>}
+      {brain?.unknowns.length ? brain.unknowns.map((item) => <p key={item} className="brain-unknown">{item}</p>) : <p className="hint">No unknowns in the feed.</p>}
+      <p className="kicker">Posture</p>
+      <p>Expertise: {brain?.expertiseLevel || "unknown"}{brain?.expertiseEvidence ? ` · ${brain.expertiseEvidence}` : ""}{brain?.expertiseConfidence == null ? " · confidence unknown" : ` · confidence ${brain.expertiseConfidence}`}</p>
+      <p>Posture: {brain?.posture || "unknown"}{brain?.postureNote ? ` · ${brain.postureNote}` : ""}</p>
+      <p className="kicker">Next move</p>
+      <p>{brain?.bestMove || "unknown"}{brain?.confidence == null ? " · confidence unknown" : ` · confidence ${brain.confidence}`}</p>
+      {brain?.needQuote ? <p>Need: {brain.needQuote}{brain.needUrl ? <> · <a href={linkFor(brain.needUrl, host)} target="_blank" rel="noopener noreferrer">source</a></> : null}</p> : <p className="hint">No stated need in the feed.</p>}
+      <p className="kicker">Why</p>
+      <p>{brain?.why || "No why in the feed."}</p>
+      {stop ? <p className="brain-stop">{stop}</p> : null}
+      {!stop && !decision.showDm ? (
+        <div className="brain-stop">
+          <p>{NO_DM_LINE}</p>
+          {decision.reasons.map((reason) => <p key={reason}>{reason}</p>)}
+        </div>
+      ) : null}
+      {showDm ? (
+        <>
+          <p className="kicker">Suggested DM</p>
+          <textarea value={text} readOnly={!editing} onChange={(event) => setText(event.target.value)} rows={5} aria-label="Suggested DM" />
+          {decision.alternatives.map((item, index) => (
+            <p key={item}><button type="button" className="btn" onClick={() => { setText(item); setEditing(true); }}>Alternative {index + 1}</button> {item}</p>
+          ))}
+          {decision.artifact?.url ? <p>Artifact: <a href={decision.artifact.url} target="_blank" rel="noopener noreferrer">{decision.artifact.title || decision.artifact.url}</a></p> : null}
           <div className="actions">
-            {card.fit.options.map((option) => (
-              <button key={option.id} type="button" className={option.id === optionId ? "pill" : "btn"} onClick={() => setOptionId(option.id)}>
-                {option.id}
-              </button>
-            ))}
+            <button type="button" className="btn" onClick={() => sendManually(text, openDm, setArmed)}>Send manually</button>
+            <button type="button" className="btn" onClick={() => setEditing(true)}>Edit</button>
+            <button type="button" className="btn" onClick={() => taps?.go("no_dm", { queue, draftText: text })}>Don't DM</button>
+            <button type="button" className="btn" onClick={() => taps?.go("remind_later", { queue, until: card.reviewNext, draftText: text })}>Remind me later</button>
           </div>
-        ) : <p className="hint">No options from Brand Strategist yet.</p>}
-        {optionId && card.fit ? <p className="hint">{card.fit.options.find((option) => option.id === optionId)?.weCanDo || "No detail for this option."}</p> : null}
-        {optionId && !optionDrafts.length ? <p className="hint">No drafts for this option from Reply guy yet.</p> : null}
-        {!optionDrafts.length && card.draftNote ? <p className="hint">{card.draftNote}</p> : null}
-        {!optionDrafts.length && card.variations.length ? (
-          <div>
-            {card.variations.map((draft, index) => {
-              const assetId = assetIdForDraft(card.handle, "day1", index + 1);
-              const sell = subscribeUrl({ medium: "dm", playbook: "networking", assetId });
-              return (
-                <div key={`${draft.label}-${index}`}>
-                  <button type="button" className="draft-label" onClick={() => copyThenOpen(`${draft.text}\n${sell}`, openDm)}>{draft.label}</button>
-                  <p>{draft.text}</p>
-                  <p className="hint">{sell}</p>
-                </div>
-              );
-            })}
+          {armed ? <p><button type="button" className="btn" onClick={() => taps?.go("sent_dm", { queue, draftText: text })}>I sent this</button></p> : null}
+          <p className="kicker">Would I have sent this myself?</p>
+          <div className="actions">
+            <button type="button" className="btn" onClick={() => rate(card, queue, text, "yes", setRated)}>Yes</button>
+            <button type="button" className="btn" onClick={() => rate(card, queue, text, "yes_after_edit", setRated)}>Yes after edit</button>
+            <button type="button" className="btn" onClick={() => rate(card, queue, text, "no", setRated)}>No</button>
           </div>
-        ) : null}
-        {!optionDrafts.length && !card.variations.length && !optionId ? <p className="hint">No DM draft yet, waiting on Reply guy</p> : null}
-        {optionDrafts.length ? (
-          <div>
-            {optionDrafts.map((draft) => {
-              const assetId = assetIdForDraft(card.handle, optionId, draft.v);
-              const sell = subscribeUrl({ medium: "dm", playbook: "networking", assetId });
-              return (
-                <div key={assetId} className={draft.missingSource ? "gap" : undefined}>
-                  {draft.missingSource ? <p className="hint">This draft has no source post.</p> : null}
-                  <button type="button" className="draft-label" onClick={() => copyThenOpen(`${draft.text}\n${sell}`, openDm)}>{draft.label}</button>
-                  <p>{draft.text}</p>
-                  {draft.sourcePostUrl ? <p><a href={goHref(httpsLink(draft.sourcePostUrl, host))} target="_blank" rel="noopener noreferrer">Source post</a></p> : null}
-                  <p className="hint">{sell}</p>
-                </div>
-              );
-            })}
-          </div>
-        ) : null}
-        {openDm ? <p><a className="btn" href={openDm} target="_blank" rel="noopener noreferrer">{card.openDm.includes("/messages/compose") ? "Open DM" : "Open profile"}</a></p> : null}
-      </section>
+          {rated ? <p className="hint">Saved: {rated}</p> : null}
+        </>
+      ) : (
+        <div className="actions">
+          <button type="button" className="btn" onClick={() => taps?.go("no_dm", { queue })}>Don't DM</button>
+          <button type="button" className="btn" onClick={() => taps?.go("remind_later", { queue, until: card.reviewNext })}>Remind me later</button>
+        </div>
+      )}
+      <p className="hint">Tally: yes {tally.yes} · yes after edit {tally.yes_after_edit} · no {tally.no}</p>
+      <p className="kicker">Evidence ACC used</p>
+      {brain?.evidenceUrls.length ? brain.evidenceUrls.map((url) => <p key={url}><a href={linkFor(url, host)} target="_blank" rel="noopener noreferrer">{url}</a></p>) : <p className="hint">No evidence URLs in the feed.</p>}
     </div>
   );
 }
 
-function LinkedText({ text }: { text: string }) {
-  return <p>{linkify(text).map((part, index) => part.href ? <a key={index} href={part.href} target="_blank" rel="noopener noreferrer">{part.text}</a> : <span key={index}>{part.text}</span>)}</p>;
+function linkFor(url: string, host: LinkHost): string {
+  const href = goHref(httpsLink(url, host));
+  return href || url;
 }
 
-function copyThenOpen(text: string, href: string) {
+function sendManually(text: string, href: string, arm: (value: boolean) => void) {
   const area = document.createElement("textarea");
   area.value = text;
   area.setAttribute("readonly", "");
@@ -126,9 +106,26 @@ function copyThenOpen(text: string, href: string) {
   try {
     document.execCommand("copy");
   } catch {
-    // The async clipboard call below is the second attempt.
+    // The clipboard write below is the second attempt.
   }
   area.remove();
   void navigator.clipboard?.writeText(text);
   if (href) window.open(href, "_blank", "noopener,noreferrer");
+  arm(true);
+}
+
+function rate(card: CadenceCard, queue: string, text: string, rating: string, setRated: (value: string) => void) {
+  const eventId = crypto.randomUUID();
+  void fetch("/api/tap", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      eventId,
+      personId: card.id,
+      action: "rate_dm",
+      fields: { intent: "rate_dm", personId: String(card.id), queue, rating, draftText: text, eventId },
+    }),
+    keepalive: true,
+  });
+  setRated(rating);
 }

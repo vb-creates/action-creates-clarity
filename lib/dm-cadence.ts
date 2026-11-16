@@ -14,6 +14,8 @@ import {
   type ShownDmDraft,
 } from "./cadence";
 import { draftsForOption, readFit, readProfile, type FitView, type OptionDraft, type ProfileView } from "./dm-card";
+import { readDmBrain, reviewDates, type DmBrain } from "./dm-brain";
+import { brainHidden, ratingTally, type RatingTally } from "./dm-memory";
 import type { DB } from "./db";
 import { httpsLink, type LinkHost } from "./queues";
 import { all, str } from "./sql";
@@ -37,6 +39,13 @@ export type CadenceCard = {
   profile: ProfileView;
   fit: FitView;
   draftsByOption: Record<string, OptionDraft[]>;
+  brain: DmBrain | null;
+  tally: RatingTally;
+  dmReplied: boolean;
+  reviewDay4: string;
+  reviewDay7: string;
+  reviewNext: string;
+  reviewReason: string;
 };
 
 type FeedDm = {
@@ -56,6 +65,7 @@ type FeedDm = {
   dm_drafts_by_option?: unknown;
   profile?: unknown;
   fit?: unknown;
+  dm_brain?: unknown;
 };
 
 export function cadenceDeck(db: DB, queue: DmQueue, host: LinkHost = "twitter.com", today = "", events?: SyncEvent[]): { cards: CadenceCard[]; counts: Record<DmQueue, number> } {
@@ -68,9 +78,11 @@ export function cadenceDeck(db: DB, queue: DmQueue, host: LinkHost = "twitter.co
      FROM cadence JOIN people ON people.id = cadence.person_id
      ORDER BY people.handle`,
   );
+  const tally = ratingTally(db);
   const cards: CadenceCard[] = [];
   for (const row of rows) {
     const id = Number(row.id);
+    if (brainHidden(db, id, day)) continue;
     const feed = parseFeed(str(row.feed_dm));
     const local = dedupeTaps([
       ...taps.filter((tap) => tap.handle === bare(str(row.handle))),
@@ -86,6 +98,13 @@ export function cadenceDeck(db: DB, queue: DmQueue, host: LinkHost = "twitter.co
       taps: local,
     }, day);
     if (!placed.queue) continue;
+    const brain = readDmBrain(feed.dm_brain);
+    const reviews = reviewDates({
+      engageBackAt: placed.engageBackAt,
+      dmSentAt: placed.dmSentAt,
+      nextReviewDate: brain?.nextReviewDate || "",
+      nextReviewReason: brain?.nextReviewReason || "",
+    });
     counts[placed.queue] += 1;
     if (placed.queue !== queue) continue;
     const found = loadDmDrafts(db, id);
@@ -117,6 +136,13 @@ export function cadenceDeck(db: DB, queue: DmQueue, host: LinkHost = "twitter.co
       profile: readProfile(feed.profile),
       fit: readFit(feed.fit),
       draftsByOption: optionDrafts(feed.dm_drafts_by_option),
+      brain,
+      tally,
+      dmReplied: local.some((tap) => tap.action === "they_replied_dm"),
+      reviewDay4: reviews.day4,
+      reviewDay7: reviews.day7,
+      reviewNext: reviews.nextDate,
+      reviewReason: reviews.nextReason,
     });
   }
   cards.sort((a, b) => a.due.localeCompare(b.due) || a.handle.localeCompare(b.handle));

@@ -2,11 +2,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addNoteAction, updatePersonAction } from "@/app/actions";
 import { uploadScreenshotAction } from "@/app/cadence/actions";
+import { saveMemoryAction } from "@/app/people/memory-action";
 import { Flash } from "@/components/flash";
 import { NetworkingCard } from "@/components/networking-card";
+import { readDmBrain } from "@/lib/dm-brain";
+import { ratingTally, readMemory } from "@/lib/dm-memory";
 import { getDb, getPerson, listInteractions } from "@/lib/db";
 import { listExchanges } from "@/lib/import-people";
 import { networkingPerson } from "@/lib/networking";
+import { get, str } from "@/lib/sql";
 import { formatWhen } from "@/lib/text";
 
 export const metadata = { title: "Person" };
@@ -16,6 +20,7 @@ const savedCopy: Record<string, string> = {
   person: "Person updated.",
   note: "Note added.",
   cadence: "Reply logged. You sent it yourself.",
+  memory: "Conversation memory saved.",
 };
 
 const kindLabel: Record<string, string> = { reply: "Reply", dm: "DM", note: "Note" };
@@ -37,6 +42,9 @@ export default async function PersonPage({
   const card = networkingPerson(db, id);
   const interactions = listInteractions(db, id);
   const exchanges = listExchanges(db, id);
+  const memory = readMemory(db, id);
+  const tally = ratingTally(db);
+  const brain = readDmBrain(parseBrain(str(get(db, "SELECT feed_dm FROM cadence WHERE person_id = ?", [id])?.feed_dm)));
   const ok = query.saved ? savedCopy[query.saved] : undefined;
 
   return (
@@ -52,6 +60,34 @@ export default async function PersonPage({
         <input name="screenshot" type="file" accept="image/png,image/jpeg,image/webp" required aria-label="Screenshot" />
         <button className="btn" type="submit">Read screenshot</button>
       </form>
+      <article className="card stack">
+        <h2>Conversation memory</h2>
+        <p className="hint">Tally: yes {tally.yes} · yes after edit {tally.yes_after_edit} · no {tally.no}</p>
+        {brain ? (
+          <>
+            <p>State: {brain.state || "unknown"} · relationship: {brain.relationshipLabel || "unknown"}</p>
+            <p>Feed goals and problems: {textList(brain.record.goals_problems) || "not in the feed"}</p>
+            <p>Feed promises: {textList(brain.record.promises) || "not in the feed"}</p>
+            <p>Feed value: {textList(brain.record.value_history) || "not in the feed"}</p>
+            <p>Feed asks: {textList(brain.record.ask_history) || "not in the feed"}</p>
+            <p>Feed responses: {textList(brain.record.response_history) || "not in the feed"}</p>
+            <p>Feed newsletter attribution: {textList(brain.record.newsletter_attribution) || "not in the feed"}</p>
+          </>
+        ) : <p className="hint">No dm_brain on this person yet.</p>}
+        <form action={saveMemoryAction} className="stack">
+          <input type="hidden" name="personId" value={person.id} />
+          <label>What they said <textarea name="said" rows={2} defaultValue={memory.said} /></label>
+          <label>Goals <textarea name="goals" rows={2} defaultValue={memory.goals} /></label>
+          <label>Problems <textarea name="problems" rows={2} defaultValue={memory.problems} /></label>
+          <label>Promises <textarea name="promises" rows={2} defaultValue={memory.promises} /></label>
+          <label>Excitement <textarea name="excitement" rows={2} defaultValue={memory.excitement} /></label>
+          <label>Value given <textarea name="valueGiven" rows={2} defaultValue={memory.valueGiven} /></label>
+          <label>Asks <textarea name="asks" rows={2} defaultValue={memory.asks} /></label>
+          <label>Responses <textarea name="responses" rows={2} defaultValue={memory.responses} /></label>
+          <label>Newsletter attribution <textarea name="newsletterAttribution" rows={2} defaultValue={memory.newsletterAttribution} /></label>
+          <button className="btn" type="submit">Save memory</button>
+        </form>
+      </article>
       {exchanges.length ? (
         <article className="card stack">
           <h2>Exchanges</h2>
@@ -114,4 +150,20 @@ export default async function PersonPage({
       </div>
     </>
   );
+}
+
+function parseBrain(raw: string): unknown {
+  if (!raw) return null;
+  try {
+    return (JSON.parse(raw) as { dm_brain?: unknown }).dm_brain ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function textList(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map((item) => typeof item === "string" ? item : JSON.stringify(item)).join("; ");
+  if (value && typeof value === "object") return JSON.stringify(value);
+  return "";
 }
