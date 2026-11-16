@@ -105,7 +105,7 @@ export function cardLead(input: {
   }
   if (input.queue === "new_today") {
     if (!input.source) return covered(input.reason, who);
-    return [...who, { text: ` is new today, found via ${input.source}. Here's ` }, input.theirPostUrl ? { text: "their post", href: input.theirPostUrl } : { text: "their post" }];
+    return [...who, { text: ` is in To reply, found via ${input.source}. Here's ` }, input.theirPostUrl ? { text: "their post", href: input.theirPostUrl } : { text: "their post" }];
   }
   return covered(input.reason, who);
 }

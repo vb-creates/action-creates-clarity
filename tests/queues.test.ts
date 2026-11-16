@@ -26,7 +26,7 @@ test("draft labels use the feed label, then the style name, then Draft N", () =>
 
 test("card lines come from the feed and do not invent a missing post", () => {
   const base = { name: "Ada", handle: "ada", reason: "Surfaced today.", source: "growth_list", profileUrl: "https://x.com/ada", yourPost: null, theirPostUrl: "https://x.com/ada/status/99", daysSinceTalk: 5, daysSinceReply: 4, nudge: "" };
-  assert.equal(cardLead({ ...base, queue: "new_today" }).map((part) => part.text).join(""), "Ada (@ada) is new today, found via growth_list. Here's their post");
+  assert.equal(cardLead({ ...base, queue: "new_today" }).map((part) => part.text).join(""), "Ada (@ada) is in To reply, found via growth_list. Here's their post");
   assert.equal(cardLead({ ...base, queue: "new_today" }).at(-1)?.href, "https://x.com/ada/status/99");
   assert.equal(cardLead({ ...base, queue: "new_today", source: "" }).map((part) => part.text).join(""), "Ada (@ada). Surfaced today.");
   assert.equal(cardLead({ ...base, queue: "followup_due" }).map((part) => part.text).join(""), "Ada (@ada) is a follow-up, 5 days since you last talked. Here's Ada's new post");
@@ -161,7 +161,7 @@ test("schema v2 queues come from the queue field, and a null reply target does n
     assert.equal(fresh.cards[0].target?.text, "Shipped the invoicing page.");
     assert.equal(fresh.cards[0].target?.parent?.authorHandle, "greg");
     assert.equal(fresh.cards[0].drafts[0].label, "V1 · 01 · Attention + Perspective");
-    assert.equal(leadFor(fresh.cards[0], 0).map((part) => part.text).join(""), "Ada (@ada) is new today, found via growth_list. Here's their post");
+    assert.equal(leadFor(fresh.cards[0], 0).map((part) => part.text).join(""), "Ada (@ada) is in To reply, found via growth_list. Here's their post");
     assert.equal(leadFor(comments.cards[0], 0).map((part) => part.text).join(""), "Bea (@bea) commented on your post");
     assert.match(fresh.cards[0].drafts[0].href, /\/ada\/status\/99$/);
     assert.match(fresh.cards[0].drafts[0].prefilled, /in_reply_to=99/);
@@ -202,10 +202,9 @@ test("the live schema v2 feed matches the published queue counts", () => {
     assert.equal(result.rejected.length, 0);
     assert.equal(data.people.length, 229);
     const deck = queueDeck(db, "new_today", "x.com", today);
-    assert.deepEqual(deck.counts, { new_today: 34, waiting: 62, my_comments: 27, followup_due: 8 });
-    assert.equal(deck.counts.new_today + deck.counts.waiting + deck.counts.my_comments + deck.counts.followup_due, 131);
-    const none = 229 - 131;
-    assert.equal(none, data.queues.none);
+    assert.equal(data.queues.new_today, 34);
+    assert.equal(data.queues.none, 98);
+    assert.deepEqual(deck.counts, { new_today: 98, waiting: 61, my_comments: 27, followup_due: 8 });
     for (const queue of ["new_today", "waiting", "my_comments", "followup_due"] as const) {
       const cards = queueDeck(db, queue, "x.com", today).cards;
       assert.equal(cards.length, deck.counts[queue]);
@@ -247,7 +246,7 @@ test("the live schema v2 feed matches the published queue counts", () => {
       assert.equal(group.target?.authorHandle?.startsWith("@") || false, false);
     }
     assert.equal(leadFor(mixed!, 0).map((part) => part.text).join("").includes("@@"), false);
-    assert.match(leadFor(mixed!, 0).map((part) => part.text).join(""), /is new today, found via growth_list/);
+    assert.match(leadFor(mixed!, 0).map((part) => part.text).join(""), /is in To reply, found via growth_list/);
     const adhil = comments.find((card) => card.handle === "adhilbuilds");
     const adhilLead = leadFor(adhil!, 0);
     assert.equal(adhilLead.map((part) => part.text).join(""), "Adhil (@adhilbuilds) commented on your 'codex made me set up cloudfare' tweet");

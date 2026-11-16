@@ -14,7 +14,7 @@ import { getSetting } from "@/lib/sql";
 export const metadata = { title: "People" };
 
 const labels: Record<QueueKey, string> = {
-  new_today: "New today",
+  new_today: "To reply",
   waiting: "Waiting",
   my_comments: "My comments",
   followup_due: "Follow-ups due",

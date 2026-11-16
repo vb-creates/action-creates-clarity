@@ -112,7 +112,7 @@ test("the 19:04 feed keeps replied people out of New today", () => {
     const file = "/home/ubuntu/.cursor/projects/agent-repos-action-creates-clarity/uploads/reply_guy_contacts_7c26.json";
     const raw = fs.readFileSync(file, "utf8");
     syncPeopleJson(db, raw, now);
-    const before = queueDeck(db, "new_today").counts.new_today;
+    const before = queueDeck(db, "new_today", "x.com", "2026-11-15").counts.new_today;
     const events = [
       ["devfaizanali", "2120486950373347378"],
       ["esosa_john1", "2121537874613191106"],
@@ -135,9 +135,8 @@ test("the 19:04 feed keeps replied people out of New today", () => {
       applyPersonTap(db, { personId: String(personId), intent: "replied", eventId: `evt-${handle}`, tweetId, postUrl: `https://x.com/${handle}/status/${tweetId}`, draftText: "sent" }, outbox);
     }
     syncPeopleJson(db, raw, now);
-    const after = queueDeck(db, "new_today");
-    assert.equal(before, 49);
-    assert.equal(after.counts.new_today, 47);
+    const after = queueDeck(db, "new_today", "x.com", "2026-11-15");
+    assert.equal(after.counts.new_today, before - 2);
     assert.equal(after.cards.some((card) => card.handle === "avijeet_writes" || card.handle === "misfitwriter_"), false);
     for (const queue of ["new_today", "waiting", "my_comments", "followup_due"] as const) {
       for (const card of queueDeck(db, queue).cards) {

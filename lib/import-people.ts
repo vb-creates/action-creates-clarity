@@ -188,7 +188,29 @@ function feedDmJson(person: Record<string, unknown>): string {
         }
       : null,
     dm_drafts: drafts ? { day1: one(drafts.day1), day4: one(drafts.day4) } : null,
+    to_reply: toReplyRows(person),
   });
+}
+
+function toReplyRows(person: Record<string, unknown>): Array<{ kind: string; surfaced_at: string; tweet_ids: string[] }> {
+  const suggestions = Array.isArray(person.suggestions) ? person.suggestions : [];
+  const rows: Array<{ kind: string; surfaced_at: string; tweet_ids: string[] }> = [];
+  for (const item of suggestions) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const kind = text(row.kind);
+    if (kind !== "new_person" && kind !== "followup") continue;
+    const drafts = Array.isArray(row.drafts) ? row.drafts : [];
+    if (!drafts.length) continue;
+    const tweetIds = drafts.map((draft) => {
+      if (!draft || typeof draft !== "object") return "";
+      const target = (draft as Record<string, unknown>).reply_target;
+      if (!target || typeof target !== "object") return "";
+      return text((target as Record<string, unknown>).tweet_id);
+    }).filter((id) => /^\d+$/.test(id));
+    rows.push({ kind, surfaced_at: text(row.surfaced_at), tweet_ids: tweetIds });
+  }
+  return rows;
 }
 
 function parseLeadingDay(value: string): string {

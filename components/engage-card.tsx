@@ -3,6 +3,7 @@ import { DraftLabel } from "@/components/draft-link";
 import { EngageKeys } from "@/components/engage-keys";
 import { TapButton, TapProvider } from "@/components/people-taps";
 import { leadFor, type EngageCard } from "@/lib/networking";
+import { surfacedPhrase } from "@/lib/local-queue";
 import { bareHandle, goHref, httpsLink, istClock, labelTarget, type LinkHost } from "@/lib/queues";
 
 export function EngageDeck({
@@ -44,6 +45,7 @@ export function EngageDeck({
           <TapButton intent="next" label="Next" />
         </div>
       </div>
+      {card?.surfacedAt && queue === "new_today" ? <p className="hint">{surfacedPhrase(card.surfacedAt)}</p> : null}
       {card ? (
         <p className="chat-lead">
           {lead.map((part, partIndex) => part.href ? (

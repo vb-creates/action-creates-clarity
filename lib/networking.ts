@@ -4,7 +4,7 @@ import type { DB } from "./db";
 import { listOpenDrafts, replyStarters } from "./feed-draft";
 import { listLocalEvents } from "./acc-sync";
 import { istDate } from "./ist";
-import { applyLocalQueue, bareHandle as actHandle, normalizeAct, type LocalAct } from "./local-queue";
+import { applyLocalQueue, bareHandle as actHandle, normalizeAct, toReplySurfaced, type LocalAct, type ToReplySuggestion } from "./local-queue";
 import { bareHandle, cardLead, daysSince, draftLabel, httpsLink, prefilledUrl, QUEUE_KEYS, readReplyTarget, statusUrl, type LeadPart, type LinkHost, type QueueKey, type ReplyTarget } from "./queues";
 import { all, str } from "./sql";
 
@@ -85,6 +85,7 @@ export type EngageCard = {
   groups: Array<{ key: string; label: string; dm: boolean; target: ReplyTarget | null; drafts: EngageDraft[] }>;
   readOnly: boolean;
   dm: boolean;
+  surfacedAt: string;
 };
 
 export function queueDeck(db: DB, queue: QueueKey, host: LinkHost = "x.com", today = istDate()): { cards: EngageCard[]; counts: Record<QueueKey, number> } {
@@ -92,7 +93,7 @@ export function queueDeck(db: DB, queue: QueueKey, host: LinkHost = "x.com", tod
   const rows = all(
     db,
     `SELECT cadence.person_id, cadence.feed_queue, cadence.queue_reason, cadence.feed_source, cadence.feed_post_url, cadence.feed_sort,
-            cadence.day1_due, cadence.day4_due, cadence.next_public_on, cadence.last_reply_at,
+            cadence.day1_due, cadence.day4_due, cadence.next_public_on, cadence.last_reply_at, cadence.feed_dm, cadence.status,
             people.name, people.handle, people.x_user_id
      FROM cadence JOIN people ON people.id = cadence.person_id
      WHERE cadence.status != 'opt_out'
@@ -101,14 +102,21 @@ export function queueDeck(db: DB, queue: QueueKey, host: LinkHost = "x.com", tod
   const acts = localActs(db);
   const cards: EngageCard[] = [];
   for (const row of rows) {
-    const feedKey = (QUEUE_KEYS as readonly string[]).includes(str(row.feed_queue)) ? str(row.feed_queue) as QueueKey : null;
+    let feedKey = (QUEUE_KEYS as readonly string[]).includes(str(row.feed_queue)) ? str(row.feed_queue) as QueueKey : null;
     const handle = actHandle(str(row.handle));
     const mine = acts.get(handle) || [];
-    if (!feedKey && !mine.length) continue;
-    const card = engageCard(db, row, host, today);
-    const exchanges = mine.length
+    const replyNotes = readToReply(str(row.feed_dm));
+    const exchanges = mine.length || replyNotes.suggestions.length
       ? all(db, "SELECT side, exchange_date FROM cadence_exchanges WHERE person_id = ?", [Number(row.person_id)]).map((item) => ({ side: str(item.side), date: str(item.exchange_date) }))
       : [];
+    const blocked = replyNotes.doNotEngage || replyNotes.cadenceStatus === "dormant" || replyNotes.cadenceStatus === "opt_out";
+    const surfaced = blocked ? "" : toReplySurfaced(replyNotes.suggestions, exchanges, today);
+    const higher = feedKey === "my_comments" || feedKey === "followup_due";
+    if (blocked && feedKey === "new_today") feedKey = null;
+    if (!blocked && !higher && (surfaced || feedKey === "new_today")) feedKey = "new_today";
+    if (!feedKey && !mine.length) continue;
+    const card = engageCard(db, row, host, today);
+    card.surfacedAt = surfaced;
     const resolved = applyLocalQueue({
       feedQueue: feedKey,
       acts: mine,
@@ -121,7 +129,26 @@ export function queueDeck(db: DB, queue: QueueKey, host: LinkHost = "x.com", tod
     counts[resolved.queue] += 1;
     if (resolved.queue === queue) cards.push(shown);
   }
+  if (queue === "new_today") {
+    cards.sort((a, b) => (a.surfacedAt || "9999").localeCompare(b.surfacedAt || "9999") || a.handle.localeCompare(b.handle));
+  }
   return { cards, counts };
+}
+
+function readToReply(raw: string): { doNotEngage: boolean; cadenceStatus: string; suggestions: ToReplySuggestion[] } {
+  const empty = { doNotEngage: false, cadenceStatus: "", suggestions: [] as ToReplySuggestion[] };
+  if (!raw) return empty;
+  try {
+    const parsed = JSON.parse(raw) as { do_not_engage?: boolean; cadence_status?: string | null; to_reply?: Array<{ kind?: string; surfaced_at?: string; tweet_ids?: string[] }> };
+    const suggestions = Array.isArray(parsed.to_reply) ? parsed.to_reply.map((item) => ({
+      kind: String(item.kind || ""),
+      surfacedAt: String(item.surfaced_at || ""),
+      tweetIds: Array.isArray(item.tweet_ids) ? item.tweet_ids.map(String) : [],
+    })) : [];
+    return { doNotEngage: parsed.do_not_engage === true, cadenceStatus: String(parsed.cadence_status || ""), suggestions };
+  } catch {
+    return empty;
+  }
 }
 
 function filterHidden(card: EngageCard, hidden: Set<string>): EngageCard {
@@ -213,6 +240,7 @@ function engageCard(db: DB, row: Record<string, unknown>, host: LinkHost, today:
     groups,
     readOnly: queue === "waiting",
     dm,
+    surfacedAt: "",
   };
 }
 
