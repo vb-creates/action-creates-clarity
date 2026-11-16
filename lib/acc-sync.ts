@@ -342,7 +342,10 @@ export function startAccSync(db: DB, options: { runner?: GitRunner; repoDir?: st
 }
 
 export function listLocalEvents(outboxFile = OUTBOX_FILE, repoDir = SYNC_REPO): SyncEvent[] {
-  const events = readJsonl(outboxFile);
+  if (syncTestMode() && samePath(outboxFile, OUTBOX_FILE)) outboxFile = "";
+  if (syncTestMode() && samePath(repoDir, SYNC_REPO)) repoDir = "";
+  const events = outboxFile ? readJsonl(outboxFile) : [];
+  if (!repoDir) return activeSyncEvents(events);
   const dir = path.join(repoDir, "sync", "events");
   if (fs.existsSync(dir)) {
     const seen = new Set(events.map((event) => event.event_id));

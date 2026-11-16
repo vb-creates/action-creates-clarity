@@ -9,7 +9,7 @@
     "dev": "node scripts/run.js next dev",
     "build": "node scripts/run.js next build",
     "start": "node scripts/run.js next start",
-    "test": "node scripts/run.js tsx --test tests/ai.test.ts tests/discover.test.ts tests/loop.test.ts tests/today.test.ts tests/feed.test.ts tests/handoff.test.ts tests/paper.test.ts tests/reply-log.test.ts tests/cadence.test.ts tests/cadence-screenshot.test.ts tests/import-people.test.ts tests/feed-sync.test.ts tests/networking.test.ts tests/acc-sync.test.ts tests/queues.test.ts tests/dm-cadence.test.ts tests/taps.test.ts tests/local-queue.test.ts tests/to-reply.test.ts tests/undo.test.ts tests/dm-context.test.ts tests/feed-98614ff.test.ts tests/feed-poll.test.ts tests/deck-buttons.test.ts tests/sell-invite.test.ts",
+    "test": "node scripts/run.js tsx --test tests/ai.test.ts tests/discover.test.ts tests/loop.test.ts tests/today.test.ts tests/feed.test.ts tests/handoff.test.ts tests/paper.test.ts tests/reply-log.test.ts tests/cadence.test.ts tests/cadence-screenshot.test.ts tests/import-people.test.ts tests/feed-sync.test.ts tests/networking.test.ts tests/acc-sync.test.ts tests/queues.test.ts tests/dm-cadence.test.ts tests/taps.test.ts tests/local-queue.test.ts tests/to-reply.test.ts tests/undo.test.ts tests/dm-context.test.ts tests/feed-98614ff.test.ts tests/feed-poll.test.ts tests/deck-buttons.test.ts tests/sell-invite.test.ts tests/growth.test.ts tests/dm-card.test.ts",
     "eval": "node scripts/run.js tsx scripts/eval-prompts.ts",
     "import:people": "node scripts/run.js tsx scripts/import-people.ts",
     "sync:people": "node scripts/run.js tsx scripts/sync-people.ts",

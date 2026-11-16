@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { OUTBOX_FILE, SYNC_REPO, TEST_PUSH_REFUSAL, appendOutbox, buildSyncEvent, pullFeed, pushOutbox, realRunner, resetAccSyncForTests, startAccSync, syncTestMode, type GitRunner } from "../lib/acc-sync";
+import { OUTBOX_FILE, SYNC_REPO, TEST_PUSH_REFUSAL, appendOutbox, buildSyncEvent, listLocalEvents, pullFeed, pushOutbox, realRunner, resetAccSyncForTests, startAccSync, syncTestMode, type GitRunner } from "../lib/acc-sync";
 import { listNetworking } from "../lib/networking";
 import { syncPeopleJson } from "../lib/import-people";
 import { bootPeopleFeed } from "../lib/sync-feed";
@@ -200,6 +200,7 @@ async function bootCase(kind: "sync" | "throw" | "fail"): Promise<void> {
 
 test("tests cannot write the real sync events or push to acc-sync", async () => {
   assert.equal(syncTestMode(), true);
+  assert.deepEqual(listLocalEvents(), []);
   const event = buildSyncEvent({
     handle: "ada",
     action: "vb_replied",

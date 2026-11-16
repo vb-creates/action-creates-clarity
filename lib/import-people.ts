@@ -184,7 +184,10 @@ function feedDmJson(person: Record<string, unknown>): string {
         }
       : null,
     dm_drafts: drafts ? { day1: drafts.day1 ?? null, day4: drafts.day4 ?? null, sell: drafts.sell ?? null } : null,
+    dm_drafts_by_option: person.dm_drafts_by_option && typeof person.dm_drafts_by_option === "object" ? person.dm_drafts_by_option : null,
     dm_context: dmContextJson(person.dm_context),
+    profile: person.profile && typeof person.profile === "object" ? person.profile : null,
+    fit: person.fit && typeof person.fit === "object" ? person.fit : null,
     to_reply: toReplyRows(person),
   });
 }

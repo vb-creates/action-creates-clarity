@@ -1,0 +1,51 @@
+{
+  "generated_at": "2026-11-16T12:10:00+05:30",
+  "source": "test-fixture",
+  "people": [
+    {
+      "handle": "_waela",
+      "name": "Waela",
+      "x_user_id": "2985620024",
+      "stage": "regular",
+      "do_not_engage": false,
+      "cadence": { "stage": "dm_day1_due", "engaged_back_at": "2026-11-10T20:17:58+05:30", "next_due": "2026-11-11" },
+      "dm_context": {
+        "why_dm": "They replied back to VB in public on 10 Nov 2026, 8:17 PM IST: \"Exactly! You become your own distribution channel.\" (https://x.com/_waela/status/2120166579908256136). Day 1 DM due 2026-11-11.",
+        "what_to_send": "A short note about that reply.",
+        "history": [
+          { "date": "2026-11-10T19:40:00+05:30", "date_ist": "10 Nov 2026, 7:40 PM IST", "who": "vb", "type": "reply_by_vb", "text": "I see what you mean.", "post_url": "https://x.com/VaibhavCreates/status/2120156780919742658" },
+          { "date": "2026-11-10T20:17:58+05:30", "date_ist": "10 Nov 2026, 8:17 PM IST", "who": "them", "type": "they_replied", "text": "Exactly! You become your own distribution channel.", "post_url": "https://x.com/_waela/status/2120166579908256136" }
+        ]
+      },
+      "profile": {
+        "bio": "Test fixture. Not from X.",
+        "followers": 840,
+        "pinned": "https://x.com/_waela/status/2120166579908256136",
+        "recent_posts": ["A post about distribution."],
+        "links": ["https://example.com"],
+        "newsletter": "none",
+        "fetched_at": "2026-11-16T12:10:00+05:30"
+      },
+      "fit": {
+        "is_audience": true,
+        "growing_newsletter": false,
+        "verdict": "dm",
+        "reasoning": "Test fixture. They replied about distribution.",
+        "options": [
+          { "id": "distribution", "they_have": "a public reply", "they_lack": "a subscribe path", "we_can_do": "a short DM" }
+        ],
+        "written_at": "2026-11-16T12:10:00+05:30",
+        "written_by": "test-fixture"
+      },
+      "dm_drafts_by_option": {
+        "distribution": [
+          { "v": 1, "text": "Draft 1 on your post https://x.com/_waela/status/2120166579908256136", "source_post_url": "https://x.com/_waela/status/2120166579908256136", "label": "V1 · distribution", "drafted_at": "2026-11-16T12:10:00+05:30", "drafted_by": "test-fixture" },
+          { "v": 2, "text": "Draft 2 on your post https://x.com/_waela/status/2120166579908256136", "source_post_url": "https://x.com/_waela/status/2120166579908256136", "label": "V2 · distribution", "drafted_at": "2026-11-16T12:10:00+05:30", "drafted_by": "test-fixture" },
+          { "v": 3, "text": "Draft 3 on your post https://x.com/_waela/status/2120166579908256136", "source_post_url": "https://x.com/_waela/status/2120166579908256136", "label": "V3 · distribution", "drafted_at": "2026-11-16T12:10:00+05:30", "drafted_by": "test-fixture" },
+          { "v": 4, "text": "Draft 4 on your post https://x.com/_waela/status/2120166579908256136", "source_post_url": "https://x.com/_waela/status/2120166579908256136", "label": "V4 · distribution", "drafted_at": "2026-11-16T12:10:00+05:30", "drafted_by": "test-fixture" },
+          { "v": 5, "text": "Draft 5 on your post https://x.com/_waela/status/2120166579908256136", "source_post_url": "https://x.com/_waela/status/2120166579908256136", "label": "V5 · distribution", "drafted_at": "2026-11-16T12:10:00+05:30", "drafted_by": "test-fixture" }
+        ]
+      }
+    }
+  ]
+}

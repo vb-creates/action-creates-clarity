@@ -10,6 +10,7 @@ const links = [
   { href: "/replies", label: "Replies" },
   { href: "/find", label: "Find" },
   { href: "/people", label: "People" },
+  { href: "/ledger", label: "Ledger" },
   { href: "/settings", label: "Settings" },
 ];
 

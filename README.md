@@ -105,6 +105,10 @@ The log is append-only. `action` is `vb_replied`, `they_replied`, `opt_out`, `vb
 
 `undoes_event_id` is the `event_id` of the tap that no longer counts. A second undo of the same tap writes nothing. Every ACC reader treats an undone event as if it never happened: the person returns to the queue they were in, and the cadence stage returns to the stage from before the tap. Reply guy should ignore an event once a later line undoes it.
 
+The Ledger page tracks subscribe links. Beehiiv needs `BEEHIIV_API_KEY` and `BEEHIIV_PUBLICATION_ID` in `.env.local`. With no key the page says to add the key and still shows the 16 Nov 2026 baseline. ACC does not invent a live count. `GET /api/beehiiv/health` is a read-only check: it returns `ok`, `publication_id`, `active_subscribers`, `fetched_subscriptions`, `with_utm`, and `error` when the call failed. It does not return the key or any subscriber email.
+
+Day 1, Day 4, and newsletter-invite cards also read `profile`, `fit`, and `dm_drafts_by_option` when Reply guy and Brand Strategist write them. The field shapes are in `docs/feed-fields.md`. A missing field stays a gap on the card. A DM draft with no `source_post_url` is flagged. Tapping a draft copies it and opens the DM in one click. The copied text includes a subscribe link with `utm_medium=dm`, `utm_campaign=networking`, and `utm_content` set to that draft's asset id.
+
 Day 1 and Day 4 cards read `dm_context` (`why_dm`, `what_to_send`, `history`) and `dm_drafts.day1` / `day4` when Reply guy sends them. A draft list item keeps its `label` (`V1 · angle`). A missing label is shown as `V1`. Suggestion drafts accept `url` or `intent_url`; the reply link is built from the numeric tweet id, and a compose link without a numeric `in_reply_to` is not opened.
 
 Pass another path after `--` when needed. People match on `x_user_id` when it is present, otherwise on the lowercased handle. New people stay Engaging until both sides have one exchange. Then Day 1 is the next day. Opt-Out and Dormant people are not put back into the cadence.

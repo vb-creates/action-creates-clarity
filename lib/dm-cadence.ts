@@ -13,6 +13,7 @@ import {
   type DmTap,
   type ShownDmDraft,
 } from "./cadence";
+import { draftsForOption, readFit, readProfile, type FitView, type OptionDraft, type ProfileView } from "./dm-card";
 import type { DB } from "./db";
 import { httpsLink, type LinkHost } from "./queues";
 import { all, str } from "./sql";
@@ -33,6 +34,9 @@ export type CadenceCard = {
   whatToSend: string;
   history: DmHistoryItem[];
   openDm: string;
+  profile: ProfileView;
+  fit: FitView;
+  draftsByOption: Record<string, OptionDraft[]>;
 };
 
 type FeedDm = {
@@ -49,6 +53,9 @@ type FeedDm = {
   } | null;
   dm_drafts?: { day1?: unknown; day4?: unknown; sell?: unknown } | null;
   dm_context?: { why_dm?: string | null; what_to_send?: string | null; history?: unknown } | null;
+  dm_drafts_by_option?: unknown;
+  profile?: unknown;
+  fit?: unknown;
 };
 
 export function cadenceDeck(db: DB, queue: DmQueue, host: LinkHost = "twitter.com", today = "", events?: SyncEvent[]): { cards: CadenceCard[]; counts: Record<DmQueue, number> } {
@@ -107,6 +114,9 @@ export function cadenceDeck(db: DB, queue: DmQueue, host: LinkHost = "twitter.co
       whatToSend: context.whatToSend,
       history: context.history,
       openDm: httpsLink(dmOpenUrl(str(row.handle), str(row.x_user_id)), host),
+      profile: readProfile(feed.profile),
+      fit: readFit(feed.fit),
+      draftsByOption: optionDrafts(feed.dm_drafts_by_option),
     });
   }
   cards.sort((a, b) => a.due.localeCompare(b.due) || a.handle.localeCompare(b.handle));
@@ -193,6 +203,15 @@ function parseFeed(raw: string): FeedDm {
   } catch {
     return {};
   }
+}
+
+function optionDrafts(raw: unknown): Record<string, OptionDraft[]> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, OptionDraft[]> = {};
+  for (const key of Object.keys(raw as Record<string, unknown>)) {
+    out[key] = draftsForOption(raw, key);
+  }
+  return out;
 }
 
 function text(value: unknown): string {

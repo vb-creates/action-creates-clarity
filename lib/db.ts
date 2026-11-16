@@ -445,6 +445,48 @@ function migrate(db: DB): void {
   ensureColumn(db, "tap_events", "before_json", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "tap_events", "undoes_event_id", "TEXT NOT NULL DEFAULT ''");
   ensureExchangeSideUnique(db);
+  ensureGrowthTables(db);
+}
+
+function ensureGrowthTables(db: DB): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS growth_assets (
+      id TEXT PRIMARY KEY,
+      playbook TEXT NOT NULL,
+      name TEXT NOT NULL,
+      effort TEXT NOT NULL DEFAULT '',
+      decision TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS growth_snapshots (
+      id INTEGER PRIMARY KEY,
+      taken_on TEXT NOT NULL,
+      source TEXT NOT NULL,
+      active_subscribers INTEGER,
+      new_7d INTEGER,
+      churned_7d INTEGER,
+      net_7d INTEGER,
+      open_rate REAL,
+      click_rate REAL,
+      acquisition_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS growth_subscribers (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT '',
+      utm_source TEXT NOT NULL DEFAULT '',
+      utm_medium TEXT NOT NULL DEFAULT '',
+      utm_campaign TEXT NOT NULL DEFAULT '',
+      utm_content TEXT NOT NULL DEFAULT '',
+      referring_site TEXT NOT NULL DEFAULT '',
+      opens INTEGER,
+      clicks INTEGER,
+      stats_known INTEGER NOT NULL DEFAULT 0,
+      fetched_at TEXT NOT NULL
+    );
+  `);
 }
 
 function ensureExchangeSideUnique(db: DB): void {

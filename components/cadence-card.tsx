@@ -5,6 +5,7 @@ import { DraftLabel } from "@/components/draft-link";
 import { EngageKeys } from "@/components/engage-keys";
 import { TapButton, TapProvider } from "@/components/people-taps";
 import type { CadenceCard } from "@/lib/dm-cadence";
+import { DmPanel } from "@/components/dm-panel";
 import { goHref, httpsLink, istDay, type LinkHost } from "@/lib/queues";
 
 const names: Record<string, string> = {
@@ -72,27 +73,10 @@ export function CadenceDeck({
             {profile ? <a href={goHref(profile)} target="_blank" rel="noopener noreferrer">{card.name}</a> : card.name}
             <span> (@{card.handle})</span>
           </p>
-          {canSend ? (
-            <>
-              {card.why ? <p>{card.why}</p> : null}
-              {card.whatToSend ? <p>{card.whatToSend}</p> : <p className="hint">No DM context from Reply guy yet</p>}
-              {card.history.length ? (
-                <ul className="draft-list">
-                  {card.history.map((item, itemIndex) => (
-                    <li key={`${item.date}-${itemIndex}`}>
-                      {item.when || item.date ? <span>{item.when || istDay(item.date)} · </span> : null}
-                      <span>{item.who}</span>
-                      {item.text ? <span> · {item.text}</span> : null}
-                      {item.link && goHref(httpsLink(item.link, host)) ? <> · <a href={goHref(httpsLink(item.link, host))} target="_blank" rel="noopener noreferrer">Open</a></> : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </>
-          ) : null}
+          {canSend ? <DmPanel card={card} host={host} /> : null}
           {card.reason && !canSend ? <p>{card.reason}</p> : null}
           {card.reasonUrl && !canSend ? <p><a className="open-post" href={goHref(card.reasonUrl)} target="_blank" rel="noopener noreferrer">Open</a></p> : null}
-          {card.variations.length ? (
+          {!canSend && card.variations.length ? (
             <>
               {card.draftNote ? <p className="hint">{card.draftNote}</p> : null}
               <ul className="draft-list">
@@ -101,8 +85,8 @@ export function CadenceDeck({
                 ))}
               </ul>
             </>
-          ) : <p className="hint">No DM draft yet, waiting on Reply guy</p>}
-          {card.openDm && goHref(card.openDm) ? <p><a className="btn" href={goHref(card.openDm)} target="_blank" rel="noopener noreferrer">{openLabel}</a></p> : null}
+          ) : null}
+          {!canSend && card.openDm && goHref(card.openDm) ? <p><a className="btn" href={goHref(card.openDm)} target="_blank" rel="noopener noreferrer">{openLabel}</a></p> : null}
           <p className="hint">J or N next · B back · U undo · S skip{canSend ? " · D sent" : ""}</p>
         </>
       ) : <p className="empty">Nothing in this queue.</p>}
