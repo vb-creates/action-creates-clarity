@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { appendOutbox, buildSyncEvent, pullFeed, pushOutbox, resetAccSyncForTests, startAccSync, type GitRunner } from "../lib/acc-sync";
+import { OUTBOX_FILE, SYNC_REPO, TEST_PUSH_REFUSAL, appendOutbox, buildSyncEvent, pullFeed, pushOutbox, realRunner, resetAccSyncForTests, startAccSync, syncTestMode, type GitRunner } from "../lib/acc-sync";
 import { listNetworking } from "../lib/networking";
 import { syncPeopleJson } from "../lib/import-people";
 import { bootPeopleFeed } from "../lib/sync-feed";
@@ -197,3 +197,55 @@ async function bootCase(kind: "sync" | "throw" | "fail"): Promise<void> {
     resetAccSyncForTests();
   }
 }
+
+test("tests cannot write the real sync events or push to acc-sync", async () => {
+  assert.equal(syncTestMode(), true);
+  const event = buildSyncEvent({
+    handle: "ada",
+    action: "vb_replied",
+    stageBefore: "engaging",
+    stageAfter: "engaging",
+    eventId: "evt-guard",
+    at: "2026-11-15T19:11:20+05:30",
+    accCommit: "test",
+    draft: { text: "hi", replyToTweetId: "99" },
+  });
+  const outboxBefore = fs.existsSync(OUTBOX_FILE) ? fs.readFileSync(OUTBOX_FILE, "utf8") : "";
+  const eventsDir = path.join(SYNC_REPO, "sync", "events");
+  const eventsBefore = fs.existsSync(eventsDir) ? fs.readdirSync(eventsDir).sort() : [];
+  assert.throws(() => appendOutbox(event), new RegExp(TEST_PUSH_REFUSAL));
+  let pushed = 0;
+  const stub: GitRunner = { ensure() {}, commitEvents() {}, push() { pushed += 1; }, pullRebase() {} };
+  const refused = await pushOutbox({ runner: stub, delays: [0], sleep: async () => undefined });
+  assert.equal(refused.pushed, 0);
+  assert.equal(refused.error, TEST_PUSH_REFUSAL);
+  assert.equal(pushed, 0);
+  assert.throws(() => realRunner().push(), new RegExp(TEST_PUSH_REFUSAL));
+  assert.equal(fs.existsSync(OUTBOX_FILE) ? fs.readFileSync(OUTBOX_FILE, "utf8") : "", outboxBefore);
+  assert.deepEqual(fs.existsSync(eventsDir) ? fs.readdirSync(eventsDir).sort() : [], eventsBefore);
+
+  const savedNode = process.env.NODE_ENV;
+  const savedVitest = process.env.VITEST;
+  delete process.env.NODE_ENV;
+  process.env.VITEST = "1";
+  try {
+    assert.equal(syncTestMode(), true);
+    assert.throws(() => realRunner().ensure(), new RegExp(TEST_PUSH_REFUSAL));
+  } finally {
+    if (savedNode === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = savedNode;
+    if (savedVitest === undefined) delete process.env.VITEST;
+    else process.env.VITEST = savedVitest;
+  }
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "acc-guard-"));
+  const outbox = path.join(dir, "outbox.jsonl");
+  const repo = path.join(dir, "repo");
+  appendOutbox(event, outbox);
+  const allowed = await pushOutbox({ outboxFile: outbox, repoDir: repo, runner: stub, delays: [0], sleep: async () => undefined });
+  assert.equal(allowed.error, "");
+  assert.equal(allowed.pushed, 1);
+  assert.equal(pushed, 1);
+  assert.equal(fs.existsSync(path.join(repo, "sync", "events", "2026-11-15.jsonl")), true);
+  assert.deepEqual(fs.existsSync(eventsDir) ? fs.readdirSync(eventsDir).sort() : [], eventsBefore);
+});

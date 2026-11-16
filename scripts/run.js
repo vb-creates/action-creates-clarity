@@ -8,6 +8,7 @@ const current = process.env.NODE_OPTIONS || "";
 if (!current.includes(flag)) process.env.NODE_OPTIONS = `${current} ${flag}`.trim();
 
 const [command, ...args] = process.argv.slice(2);
+if (args.includes("--test")) process.env.NODE_ENV = "test";
 const bins = {
   next: path.join(__dirname, "..", "node_modules", "next", "dist", "bin", "next"),
   tsx: path.join(__dirname, "..", "node_modules", "tsx", "dist", "cli.mjs"),

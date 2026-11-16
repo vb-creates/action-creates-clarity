@@ -10,6 +10,20 @@ import { get, getSetting, setSetting, str } from "./sql";
 export const ACC_SYNC_BRANCH = "acc-sync";
 export const OUTBOX_FILE = path.join("data", "sync-outbox.jsonl");
 export const SYNC_REPO = path.join("data", "sync-repo");
+export const TEST_PUSH_REFUSAL = "Refusing to push to acc-sync while tests are running.";
+
+export function syncTestMode(): boolean {
+  return process.env.NODE_ENV === "test" || Boolean(process.env.VITEST);
+}
+
+function samePath(left: string, right: string): boolean {
+  return path.resolve(left) === path.resolve(right);
+}
+
+function refuseRealSyncTarget(repoDir: string, outboxFile: string): void {
+  if (!syncTestMode()) return;
+  if (samePath(repoDir, SYNC_REPO) || samePath(outboxFile, OUTBOX_FILE)) throw new Error(TEST_PUSH_REFUSAL);
+}
 export const LOCAL_FEED = path.join("data", "import", "feed", "reply_guy_contacts.json");
 
 export type SyncAction = "vb_replied" | "they_replied" | "opt_out" | "vb_dm" | "they_replied_dm" | "skip";
@@ -84,6 +98,7 @@ export function buildSyncEvent(input: {
 }
 
 export function appendOutbox(event: SyncEvent, file = OUTBOX_FILE): boolean {
+  if (syncTestMode() && samePath(file, OUTBOX_FILE)) throw new Error(TEST_PUSH_REFUSAL);
   const current = readJsonl(file);
   if (current.some((row) => row.event_id === event.event_id)) return false;
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -96,6 +111,7 @@ export function outboxCount(file = OUTBOX_FILE): number {
 }
 
 export function writeEvents(repoDir: string, events: SyncEvent[]): string[] {
+  if (syncTestMode() && samePath(repoDir, SYNC_REPO)) throw new Error(TEST_PUSH_REFUSAL);
   const known = eventIdsIn(path.join(repoDir, "sync", "events"));
   const changed = new Set<string>();
   for (const event of events) {
@@ -119,6 +135,11 @@ export async function pushOutbox(options: {
 }): Promise<{ pushed: number; error: string }> {
   const outboxFile = options.outboxFile || OUTBOX_FILE;
   const repoDir = options.repoDir || SYNC_REPO;
+  try {
+    refuseRealSyncTarget(repoDir, outboxFile);
+  } catch (error) {
+    return { pushed: 0, error: error instanceof Error ? error.message : TEST_PUSH_REFUSAL };
+  }
   const delays = options.delays || [1000, 2000, 4000];
   const sleep = options.sleep || delay;
   const snapshot = readJsonl(outboxFile);
@@ -242,7 +263,7 @@ function later<T>(work: () => T | Promise<T>): Promise<T> {
 }
 
 export function schedulePush(db?: DB): void {
-  if (process.env.ACC_SYNC === "off") return;
+  if (process.env.ACC_SYNC === "off" || syncTestMode()) return;
   if (pushing) return;
   pushing = Promise.resolve()
     .then(() => pushAccOutbox(db || null))
@@ -259,6 +280,7 @@ export function schedulePush(db?: DB): void {
 
 export function startAccSync(db: DB, options: { runner?: GitRunner; repoDir?: string; fallback?: string } = {}): Promise<void> {
   if (process.env.ACC_SYNC === "off") return Promise.resolve();
+  if (syncTestMode() && !options.runner) return Promise.resolve();
   const slot = syncSlot();
   if (slot.started) return Promise.resolve();
   slot.started = true;
@@ -403,20 +425,27 @@ function currentCommit(): string {
 }
 
 export function realRunner(repoDir = SYNC_REPO, branch = ACC_SYNC_BRANCH): GitRunner {
+  const block = () => {
+    if (syncTestMode()) throw new Error(TEST_PUSH_REFUSAL);
+  };
   return {
     ensure() {
+      block();
       ensureRepo(repoDir, branch);
     },
     commitEvents(message: string) {
+      block();
       git(repoDir, ["add", "sync/events"]);
       const status = git(repoDir, ["status", "--porcelain", "sync/events"]);
       if (!status.trim()) return;
       git(repoDir, ["commit", "-m", message]);
     },
     push() {
+      block();
       git(repoDir, ["push", "origin", branch]);
     },
     pullRebase() {
+      block();
       git(repoDir, ["pull", "--rebase", "origin", branch]);
     },
   };
