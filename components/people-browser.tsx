@@ -1,13 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CadenceDeck } from "@/components/cadence-card";
 import { EngageDeck } from "@/components/engage-card";
 import type { CadenceCard } from "@/lib/dm-cadence";
+import { mergePeople } from "@/lib/feed-merge";
 import type { EngageCard } from "@/lib/networking";
 import { stepIndex, type LeadPart, type LinkHost } from "@/lib/queues";
 
-type ReplyItem = { card: EngageCard; leads: LeadPart[][] };
+export type ReplyItem = { card: EngageCard; leads: LeadPart[][] };
+export type PeoplePatch = { token: number; items: ReplyItem[]; cards: CadenceCard[] };
 type Last<T> =
   | { kind: "next"; index: number; postIndex: number }
   | { kind: "tap"; eventId: string; undoEventId: string; index: number; postIndex: number; card: T; leads?: LeadPart[][]; undone: boolean };
@@ -24,18 +26,32 @@ export function ReplyBrowser({
   initialPost,
   queue,
   host,
+  patch,
 }: {
   items: ReplyItem[];
   initialIndex: number;
   initialPost: number;
   queue: string;
   host: LinkHost;
+  patch?: PeoplePatch | null;
 }) {
   const [items, setItems] = useState(initial);
   const [index, setIndex] = useState(Math.min(initialIndex, Math.max(initial.length - 1, 0)));
   const [postIndex, setPostIndex] = useState(initialPost);
   const [last, setLast] = useState<Last<EngageCard> | null>(null);
   const sent = useRef(new Set<string>());
+  const seen = useRef(0);
+  const itemsRef = useRef(items);
+  const indexRef = useRef(index);
+  itemsRef.current = items;
+  indexRef.current = index;
+  useEffect(() => {
+    if (!patch || patch.token === seen.current) return;
+    seen.current = patch.token;
+    const merged = mergePeople({ current: itemsRef.current, incoming: patch.items, index: indexRef.current, id: (item) => item.card.id });
+    setItems(merged.items);
+    setIndex(merged.index);
+  }, [patch]);
   const card = items[index] || null;
   const next = items.length ? items[stepIndex(index, items.length, 1)] : null;
 
@@ -124,16 +140,30 @@ export function CadenceBrowser({
   initialIndex,
   queue,
   host,
+  patch,
 }: {
   cards: CadenceCard[];
   initialIndex: number;
   queue: string;
   host: LinkHost;
+  patch?: PeoplePatch | null;
 }) {
   const [cards, setCards] = useState(initial);
   const [index, setIndex] = useState(Math.min(initialIndex, Math.max(initial.length - 1, 0)));
   const [last, setLast] = useState<Last<CadenceCard> | null>(null);
   const sent = useRef(new Set<string>());
+  const seen = useRef(0);
+  const cardsRef = useRef(cards);
+  const indexRef = useRef(index);
+  cardsRef.current = cards;
+  indexRef.current = index;
+  useEffect(() => {
+    if (!patch || patch.token === seen.current) return;
+    seen.current = patch.token;
+    const merged = mergePeople({ current: cardsRef.current, incoming: patch.cards, index: indexRef.current, id: (item) => item.id });
+    setCards(merged.items);
+    setIndex(merged.index);
+  }, [patch]);
   const card = cards[index] || null;
   const next = cards.length ? cards[stepIndex(index, cards.length, 1)] : null;
 

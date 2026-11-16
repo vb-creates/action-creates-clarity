@@ -95,7 +95,7 @@ Reply guy rewrites `data/import/feed/reply_guy_contacts.json` as a full snapshot
 npm run sync:people
 ```
 
-The laptop also pulls branch `acc-sync` on startup and every 10 minutes. That branch holds `feed/reply_guy_contacts.json`, which is imported through the same path. `data/import/feed/reply_guy_contacts.json` is the fallback. Taps on I replied, They replied, Opt-out, Skip, and the DM buttons go to `data/sync-outbox.jsonl`, then to `sync/events/` on `acc-sync`. `npm run sync:pull` and `npm run sync:push` run those two directions. Settings shows the last times and the outbox count.
+The laptop also pulls branch `acc-sync` on startup and every 10 minutes. While People is open it pulls again every 5 minutes, and on focus when the last pull is older than that. An unchanged feed file is left as it is. That branch holds `feed/reply_guy_contacts.json`, which is imported through the same path. `data/import/feed/reply_guy_contacts.json` is the fallback. Taps on I replied, They replied, Opt-out, Skip, and the DM buttons go to `data/sync-outbox.jsonl`, then to `sync/events/` on `acc-sync`. `npm run sync:pull` and `npm run sync:push` run those two directions. Settings shows the last times and the outbox count.
 
 The log is append-only. `action` is `vb_replied`, `they_replied`, `opt_out`, `vb_dm`, `they_replied_dm`, `skip`, or `undo`. Undo does not edit or delete an earlier line. If the original tap is still in the outbox, ACC drops that line. If it was already pushed, ACC appends one compensating line:
 

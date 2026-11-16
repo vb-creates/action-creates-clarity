@@ -79,7 +79,8 @@ export function applyPersonTap(db: DB, fields: Record<string, string>, outbox?: 
       }
     }
     if (eventId) {
-      const added = exchangeIds(db, personId).filter((id) => !snap.exchangeIds.includes(id));
+      const beforeIds = Array.isArray(snap.exchangeIds) ? snap.exchangeIds : [];
+      const added = exchangeIds(db, personId).filter((id) => !beforeIds.includes(id));
       run(db, "INSERT INTO tap_events (event_id, person_id, action, created_at, tweet_id, handle, before_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(event_id) DO NOTHING", [
         eventId,
         personId,

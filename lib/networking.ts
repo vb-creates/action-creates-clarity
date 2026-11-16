@@ -88,8 +88,9 @@ export type EngageCard = {
   surfacedAt: string;
 };
 
-export function queueDeck(db: DB, queue: QueueKey, host: LinkHost = "x.com", today = istDate()): { cards: EngageCard[]; counts: Record<QueueKey, number> } {
+export function queueDeck(db: DB, queue: QueueKey, host: LinkHost = "x.com", today = istDate()): { cards: EngageCard[]; counts: Record<QueueKey, number>; ids: Record<QueueKey, number[]> } {
   const counts = { new_today: 0, waiting: 0, my_comments: 0, followup_due: 0 };
+  const ids: Record<QueueKey, number[]> = { new_today: [], waiting: [], my_comments: [], followup_due: [] };
   const rows = all(
     db,
     `SELECT cadence.person_id, cadence.feed_queue, cadence.queue_reason, cadence.feed_source, cadence.feed_post_url, cadence.feed_sort,
@@ -127,12 +128,13 @@ export function queueDeck(db: DB, queue: QueueKey, host: LinkHost = "x.com", tod
     const shown = resolved.hidden.size ? filterHidden(card, resolved.hidden) : card;
     shown.queue = resolved.queue;
     counts[resolved.queue] += 1;
+    ids[resolved.queue].push(Number(row.person_id));
     if (resolved.queue === queue) cards.push(shown);
   }
   if (queue === "new_today") {
     cards.sort((a, b) => (a.surfacedAt || "9999").localeCompare(b.surfacedAt || "9999") || a.handle.localeCompare(b.handle));
   }
-  return { cards, counts };
+  return { cards, counts, ids };
 }
 
 function readToReply(raw: string): { doNotEngage: boolean; cadenceStatus: string; suggestions: ToReplySuggestion[] } {
