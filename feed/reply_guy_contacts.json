@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at": "2026-11-16T12:22:26+05:30",
+ "generated_at": "2026-11-16T12:25:41+05:30",
  "source": "reply_guy",
  "queues": {
   "my_comments": 30,
@@ -532,6 +532,134 @@
       "text": null,
       "note": null,
       "post_url": "https://x.com/VaibhavCreates/status/2122155390372823042"
+     }
+    ]
+   },
+   "dm_drafts_by_option": {
+    "positioning": [
+     {
+      "v": 1,
+      "text": "hey Waela, read your pinned intro, marketing in Sweden and building things with AI. your bio says building weekwize but not who it's for. tried a first line for you: \"building weekwize, weekly planning and time tracking for agencies.\" might save people a click.",
+      "source_post_url": "https://x.com/_waela/status/2119385094141944158",
+      "label": "V1 · positioning: bio line from pinned",
+      "drafted_at": "2026-11-16T12:25:00+05:30",
+      "drafted_by": "reply_guy"
+     },
+     {
+      "v": 2,
+      "text": "hey Waela, did your homepage screenshot test on your X bio instead. a first-time visitor sees marketing, vibe coding, memes and weekwize.com, but not what weekwize does. two lines i'd try: \"helping agencies plan the week and track time with weekwize\" or \"building weekwize, time tracking for agencies who want to see their margins\".",
+      "source_post_url": "https://x.com/_waela/status/2120888115686781393",
+      "label": "V2 · positioning: homepage test on the bio",
+      "drafted_at": "2026-11-16T12:25:00+05:30",
+      "drafted_by": "reply_guy"
+     },
+     {
+      "v": 3,
+      "text": "hey Waela, your pricing page post said people shouldn't have to guess what happens after they pay. a bio works the same way. right now weekwize.com sits there with no hint of who it's for. something like \"building weekwize: weekly planning and time tracking for agencies\" does that job. keep the memes line, it's you.",
+      "source_post_url": "https://x.com/_waela/status/2120980147176116361",
+      "label": "V3 · positioning: pricing page logic",
+      "drafted_at": "2026-11-16T12:25:00+05:30",
+      "drafted_by": "reply_guy"
+     },
+     {
+      "v": 4,
+      "text": "hey Waela, your zero-budget gtm post says tell people why you built it. the bio is the first place they look and it only has the link. if you add who it's for, like \"building weekwize, weekly planning and time tracking for agencies\", the why can live in your pinned.",
+      "source_post_url": "https://x.com/_waela/status/2120668045953917261",
+      "label": "V4 · positioning: who first, why later",
+      "drafted_at": "2026-11-16T12:25:00+05:30",
+      "drafted_by": "reply_guy"
+     },
+     {
+      "v": 5,
+      "text": "hey Waela, saw your post about giving time to people who never interacted with you. glad our back and forth on becoming your own distribution channel was the other kind. small thing i noticed, your bio says building weekwize but not for whom. \"weekly planning and time tracking for agencies\" right after it would tell the right people they're in the right place.",
+      "source_post_url": "https://x.com/_waela/status/2121590402608214510",
+      "label": "V5 · positioning: right people, right place",
+      "drafted_at": "2026-11-16T12:25:00+05:30",
+      "drafted_by": "reply_guy"
+     }
+    ],
+    "content": [
+     {
+      "v": 1,
+      "text": "hey Waela, your password reset post is the kind of thing people save. you already have a few like it, the homepage screenshot check and the pricing page one. if they had one name, like \"one quick fix\", people would start looking for the next one.",
+      "source_post_url": "https://x.com/_waela/status/2120563202782290399",
+      "label": "V1 · content: name the series",
+      "drafted_at": "2026-11-16T12:25:00+05:30",
+      "drafted_by": "reply_guy"
+     },
+     {
+      "v": 2,
+      "text": "hey Waela, your homepage screenshot tip is a good one. you post these quick fixes every few days. next ones could be \"quick fix: read your signup email like a stranger\" or \"quick fix: read your pricing page out loud\". same format each time and people learn to expect it.",
+      "source_post_url": "https://x.com/_waela/status/2120888115686781393",
+      "label": "V2 · content: next hooks",
+      "drafted_at": "2026-11-16T12:25:00+05:30",
+      "drafted_by": "reply_guy"
+     },
+     {
+      "v": 3,
+      "text": "hey Waela, your pricing page post, the password reset one and the homepage check read like one series to me. i'd call it \"builder checks you can do today\". three hooks for the next ones: \"open your app on your phone and sign up\", \"check your 404 page\", \"read your onboarding email out loud\". use any if they help.",
+      "source_post_url": "https://x.com/_waela/status/2120980147176116361",
+      "label": "V3 · content: grouped + 3 hooks",
+      "drafted_at": "2026-11-16T12:25:00+05:30",
+      "drafted_by": "reply_guy"
+     },
+     {
+      "v": 4,
+      "text": "hey Waela, your \"you're not a vibe coder until\" posts are funny and you've done two now, the backend one and the $20 credits one. that's already a format. i spent about 3 months vibe-coding with Codex going in circles before Cursor, so i have plenty for the list, like \"until you set up the same integration twice\".",
+      "source_post_url": "https://x.com/_waela/status/2121042849223577601",
+      "label": "V4 · content: the joke format",
+      "drafted_at": "2026-11-16T12:25:00+05:30",
+      "drafted_by": "reply_guy"
+     },
+     {
+      "v": 5,
+      "text": "hey Waela, your post on making free stuff ridiculously useful made me think your how-to posts already are that. the pricing page one, the password reset one, the homepage check. put one name on them and number them, and they start adding up to something people know you for.",
+      "source_post_url": "https://x.com/_waela/status/2121770658904645637",
+      "label": "V5 · content: useful free stuff",
+      "drafted_at": "2026-11-16T12:25:00+05:30",
+      "drafted_by": "reply_guy"
+     }
+    ],
+    "distribution": [
+     {
+      "v": 1,
+      "text": "hey Waela, still thinking about your line \"you become your own distribution channel\". the gap i see is nothing catches people after they read you, no list of your own. your how-to posts would make a simple free checklist. happy to sketch it if useful.",
+      "source_post_url": "https://x.com/_waela/status/2120166579908256136",
+      "label": "V1 · distribution: your own channel",
+      "drafted_at": "2026-11-16T12:25:00+05:30",
+      "drafted_by": "reply_guy"
+     },
+     {
+      "v": 2,
+      "text": "hey Waela, took your free stuff post literally and sketched one for you. \"the builder launch checklist\": homepage screenshot test, a pricing page that says what happens after you pay, password reset test, and the rest of your quick fixes. could sit in your pinned or bio. all from your posts, i just put them in one place.",
+      "source_post_url": "https://x.com/_waela/status/2121770658904645637",
+      "label": "V2 · distribution: checklist sketched",
+      "drafted_at": "2026-11-16T12:25:00+05:30",
+      "drafted_by": "reply_guy"
+     },
+     {
+      "v": 3,
+      "text": "hey Waela, your zero-budget gtm list is good, especially \"admit what still sucks\". the people it reaches don't have a place to land though, nothing in your bio past the links. even a one-page checklist of your quick fixes linked there would catch some of them.",
+      "source_post_url": "https://x.com/_waela/status/2120668045953917261",
+      "label": "V3 · distribution: where they land",
+      "drafted_at": "2026-11-16T12:25:00+05:30",
+      "drafted_by": "reply_guy"
+     },
+     {
+      "v": 4,
+      "text": "hey Waela, your pinned post got a lot of people saying hi. if a new follower wants more of your marketing stuff, there's nowhere to go yet. a free checklist from your how-to posts, linked in the pinned, would give them that. 9 years in marketing and sales and that's where i'd start.",
+      "source_post_url": "https://x.com/_waela/status/2119385094141944158",
+      "label": "V4 · distribution: pinned as the door",
+      "drafted_at": "2026-11-16T12:25:00+05:30",
+      "drafted_by": "reply_guy"
+     },
+     {
+      "v": 5,
+      "text": "hey Waela, your post about spending time on people who never interacted with you hit. a list of your own fixes part of that, the people who already like your stuff come to you. your quick-fix posts would make a good free checklist to start one.",
+      "source_post_url": "https://x.com/_waela/status/2121590402608214510",
+      "label": "V5 · distribution: people who already like you",
+      "drafted_at": "2026-11-16T12:25:00+05:30",
+      "drafted_by": "reply_guy"
      }
     ]
    },
