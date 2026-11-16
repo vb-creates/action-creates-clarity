@@ -1,20 +1,20 @@
 {
  "schema_version": 2,
- "generated_at": "2026-11-16T08:11:38+05:30",
+ "generated_at": "2026-11-16T08:11:57+05:30",
  "source": "reply_guy",
  "queues": {
   "my_comments": 30,
   "followup_due": 11,
-  "waiting": 74,
-  "new_today": 1,
-  "none": 146
+  "waiting": 75,
+  "new_today": 6,
+  "none": 145
  },
  "cadence_stages": {
   "dm_day1_due": 38,
   "day4_due": 1,
   "in_conversation": 3,
   "dormant": 1,
-  "none": 219
+  "none": 224
  },
  "people": [
   {
@@ -2420,12 +2420,22 @@
    "display_name": "Alpha Diallo",
    "profile_url": "https://x.com/AlphaDiallo0",
    "x_user_id": null,
-   "stage": "suggested",
-   "first_contact_date": null,
-   "links": [],
-   "exchanges": [],
-   "last_reply_by": null,
-   "last_reply_at": null,
+   "stage": "engaging",
+   "first_contact_date": "2026-11-16T08:11:38+05:30",
+   "links": [
+    "https://x.com/i/status/2121166187186864316"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-16T08:11:38+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/i/status/2121166187186864316",
+     "note": "Marked vb_replied in ACC (event c93e358a-5746-4cb0-9b1c-e692327a9127) on post 2121166187186864316"
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-16T08:11:38+05:30",
    "dm_happened": false,
    "notes": null,
    "updated_at": null,
@@ -2433,41 +2443,18 @@
    "source": [
     "lead_list"
    ],
-   "suggestions": [
+   "suggestions": [],
+   "queue": "waiting",
+   "queue_reason": "You replied last (2026-11-16T08:11:38+05:30); no response from them yet.",
+   "cadence_status": null,
+   "acc_actions": [
     {
-     "source": "lead_list",
-     "kind": "new_person",
-     "surfaced_at": "2026-11-13T19:00:00+05:30",
-     "post_url": "https://x.com/AlphaDiallo0/status/2121166187186864316",
-     "found_under": "Hussain Ibarra",
-     "list_file": "daily-x-lead-list-2026-11-13.json",
-     "drafts": [
-      {
-       "n": 1,
-       "situation": null,
-       "style": null,
-       "text": "agree - \"the writing has to be good either way.\"",
-       "intent_url": "https://x.com/intent/post?text=agree%20-%20%22the%20writing%20has%20to%20be%20good%20either%20way.%22&in_reply_to=2121166187186864316",
-       "variation": 1,
-       "label": null,
-       "label_inferred": false,
-       "reply_target": {
-        "tweet_id": "2121166187186864316",
-        "url": "https://x.com/AlphaDiallo0/status/2121166187186864316",
-        "author_handle": "@AlphaDiallo0",
-        "author_name": "Alpha Diallo",
-        "text": "If you want to become a writer people actually read, you shouldn't be worried about how fast you're growing. You have nothing better to do than to keep shipping. Who cares if it takes 40 subscribers or 40,000 when the writing has to be good either way.",
-        "created_at": "2026-11-13T14:30:03+05:30",
-        "parent_post": null
-       }
-      }
-     ]
+     "action": "vb_replied",
+     "at": "2026-11-16T08:11:38+05:30",
+     "post_id": "2121166187186864316",
+     "event_id": "c93e358a-5746-4cb0-9b1c-e692327a9127"
     }
    ],
-   "queue": null,
-   "queue_reason": null,
-   "cadence_status": null,
-   "acc_actions": [],
    "cadence": {
     "stage": null,
     "engaged_back_at": null,
@@ -6474,6 +6461,147 @@
    ],
    "queue": "waiting",
    "queue_reason": "You replied last (2026-11-12T09:36:34+05:30); no response from them yet.",
+   "cadence_status": null,
+   "acc_actions": [],
+   "cadence": {
+    "stage": null,
+    "engaged_back_at": null,
+    "dm_sent_at": null,
+    "followup_sent_at": null,
+    "next_due": null
+   },
+   "dm_drafts": {
+    "day1": null,
+    "day4": null
+   }
+  },
+  {
+   "handle": "@CarolRehor",
+   "display_name": "Carol Rehor",
+   "profile_url": "https://x.com/CarolRehor",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-16T08:00:00+05:30",
+     "post_url": "https://x.com/CarolRehor/status/2121980443364843604",
+     "found_under": "Tim Denning",
+     "list_file": "2026-11-16-0800.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "01",
+       "style": "Attention + Perspective",
+       "text": "watching one real user is underrated. you see exactly where they stop in the first minute, and no survey shows you that.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121980443364843604&text=watching%20one%20real%20user%20is%20underrated.%20you%20see%20exactly%20where%20they%20stop%20in%20the%20first%20minute%2C%20and%20no%20survey%20shows%20you%20that",
+       "variation": 1,
+       "label": "V1 · 01 · Attention + Perspective",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121980443364843604",
+        "url": "https://x.com/CarolRehor/status/2121980443364843604",
+        "author_handle": "@CarolRehor",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "06",
+       "style": "Attention + Gamify",
+       "text": "nice test for anyone building: hand it to one person, say nothing, and count the seconds until they do the first useful thing.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121980443364843604&text=nice%20test%20for%20anyone%20building%3A%20hand%20it%20to%20one%20person%2C%20say%20nothing%2C%20and%20count%20the%20seconds%20until%20they%20do%20the%20first%20useful%20thing",
+       "variation": 2,
+       "label": "V2 · 06 · Attention + Gamify",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121980443364843604",
+        "url": "https://x.com/CarolRehor/status/2121980443364843604",
+        "author_handle": "@CarolRehor",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "01",
+       "style": "PPP",
+       "text": "building ACC for my own marketing work right now, and this is a good reminder. if i can't name the one first action, the screen has too much on it.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121980443364843604&text=building%20ACC%20for%20my%20own%20marketing%20work%20right%20now%2C%20and%20this%20is%20a%20good%20reminder.%20if%20i%20can%27t%20name%20the%20one%20first%20action%2C%20the%20screen%20has%20too%20much%20on%20it",
+       "variation": 3,
+       "label": "V3 · 01 · PPP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121980443364843604",
+        "url": "https://x.com/CarolRehor/status/2121980443364843604",
+        "author_handle": "@CarolRehor",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "06",
+       "style": "PP",
+       "text": "people bouncing at step two hurts because they already wanted it. cut to one action, then add steps back only when someone asks for them.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121980443364843604&text=people%20bouncing%20at%20step%20two%20hurts%20because%20they%20already%20wanted%20it.%20cut%20to%20one%20action%2C%20then%20add%20steps%20back%20only%20when%20someone%20asks%20for%20them",
+       "variation": 4,
+       "label": "V4 · 06 · PP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121980443364843604",
+        "url": "https://x.com/CarolRehor/status/2121980443364843604",
+        "author_handle": "@CarolRehor",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "02",
+       "style": "Common mistakes",
+       "text": "easy mistake is explaining everything up front. people pick up the rest once the first action works for them.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121980443364843604&text=easy%20mistake%20is%20explaining%20everything%20up%20front.%20people%20pick%20up%20the%20rest%20once%20the%20first%20action%20works%20for%20them",
+       "variation": 5,
+       "label": "V5 · 02 · Common mistakes",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121980443364843604",
+        "url": "https://x.com/CarolRehor/status/2121980443364843604",
+        "author_handle": "@CarolRehor",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": "new_today",
+   "queue_reason": "Surfaced to you today at 08:00 IST (growth_list); no interaction yet.",
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -17415,6 +17543,147 @@
    }
   },
   {
+   "handle": "@JuanCarlos55761",
+   "display_name": "Juan Carlos Arzola",
+   "profile_url": "https://x.com/JuanCarlos55761",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-16T08:00:00+05:30",
+     "post_url": "https://x.com/JuanCarlos55761/status/2122092112892383428",
+     "found_under": "Dan Koe",
+     "list_file": "2026-11-16-0800.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "07",
+       "style": "Attention + Perspective",
+       "text": "50 plus discovery calls before launch is the part that stands out. that's where the app actually got its shape. congrats on shipping it.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122092112892383428&text=50%20plus%20discovery%20calls%20before%20launch%20is%20the%20part%20that%20stands%20out.%20that%27s%20where%20the%20app%20actually%20got%20its%20shape.%20congrats%20on%20shipping%20it",
+       "variation": 1,
+       "label": "V1 · 07 · Attention + Perspective",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122092112892383428",
+        "url": "https://x.com/JuanCarlos55761/status/2122092112892383428",
+        "author_handle": "@JuanCarlos55761",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "07",
+       "style": "Attention + Gamify",
+       "text": "congrats on shipping. fun thing to track now, how many of those 50 calls turn into your first 10 users. that number tells you a lot.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122092112892383428&text=congrats%20on%20shipping.%20fun%20thing%20to%20track%20now%2C%20how%20many%20of%20those%2050%20calls%20turn%20into%20your%20first%2010%20users.%20that%20number%20tells%20you%20a%20lot",
+       "variation": 2,
+       "label": "V2 · 07 · Attention + Gamify",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122092112892383428",
+        "url": "https://x.com/JuanCarlos55761/status/2122092112892383428",
+        "author_handle": "@JuanCarlos55761",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "07",
+       "style": "PPP",
+       "text": "i spent about three months going in circles building my first tool with AI before it clicked. six weeks with 50 calls behind it is a strong start. congrats Juan.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122092112892383428&text=i%20spent%20about%20three%20months%20going%20in%20circles%20building%20my%20first%20tool%20with%20AI%20before%20it%20clicked.%20six%20weeks%20with%2050%20calls%20behind%20it%20is%20a%20strong%20start.%20congrats%20Juan",
+       "variation": 3,
+       "label": "V3 · 07 · PPP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122092112892383428",
+        "url": "https://x.com/JuanCarlos55761/status/2122092112892383428",
+        "author_handle": "@JuanCarlos55761",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "06",
+       "style": "PP",
+       "text": "the quiet week after launch is the hard part. going back to the people from those calls first is usually the fastest way through it.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122092112892383428&text=the%20quiet%20week%20after%20launch%20is%20the%20hard%20part.%20going%20back%20to%20the%20people%20from%20those%20calls%20first%20is%20usually%20the%20fastest%20way%20through%20it",
+       "variation": 4,
+       "label": "V4 · 06 · PP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122092112892383428",
+        "url": "https://x.com/JuanCarlos55761/status/2122092112892383428",
+        "author_handle": "@JuanCarlos55761",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "02",
+       "style": "Common mistakes",
+       "text": "congrats on going live. one thing to watch, it's easy to go heads down on features now. the landlords from those calls are your first users, keep talking to them.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122092112892383428&text=congrats%20on%20going%20live.%20one%20thing%20to%20watch%2C%20it%27s%20easy%20to%20go%20heads%20down%20on%20features%20now.%20the%20landlords%20from%20those%20calls%20are%20your%20first%20users%2C%20keep%20talking%20to%20them",
+       "variation": 5,
+       "label": "V5 · 02 · Common mistakes",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122092112892383428",
+        "url": "https://x.com/JuanCarlos55761/status/2122092112892383428",
+        "author_handle": "@JuanCarlos55761",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": "new_today",
+   "queue_reason": "Surfaced to you today at 08:00 IST (growth_list); no interaction yet.",
+   "cadence_status": null,
+   "acc_actions": [],
+   "cadence": {
+    "stage": null,
+    "engaged_back_at": null,
+    "dm_sent_at": null,
+    "followup_sent_at": null,
+    "next_due": null
+   },
+   "dm_drafts": {
+    "day1": null,
+    "day4": null
+   }
+  },
+  {
    "handle": "@just_dennie",
    "display_name": "Just Dennis",
    "profile_url": "https://x.com/just_dennie",
@@ -25581,6 +25850,147 @@
    }
   },
   {
+   "handle": "@ragavan_com",
+   "display_name": "Siva Ragavan",
+   "profile_url": "https://x.com/ragavan_com",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-16T08:00:00+05:30",
+     "post_url": "https://x.com/ragavan_com/status/2121675938240860381",
+     "found_under": "Tim Denning",
+     "list_file": "2026-11-16-0800.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "09",
+       "style": "Attention + Perspective",
+       "text": "the suburbs line is the one. someone is already building the boring stuff around it that everyone will use in a few years.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121675938240860381&text=the%20suburbs%20line%20is%20the%20one.%20someone%20is%20already%20building%20the%20boring%20stuff%20around%20it%20that%20everyone%20will%20use%20in%20a%20few%20years",
+       "variation": 1,
+       "label": "V1 · 09 · Attention + Perspective",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121675938240860381",
+        "url": "https://x.com/ragavan_com/status/2121675938240860381",
+        "author_handle": "@ragavan_com",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "09",
+       "style": "Attention + Gamify",
+       "text": "fun one to guess: which ordinary habit changes first once AI is as normal as driving. my bet is how small businesses do their marketing.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121675938240860381&text=fun%20one%20to%20guess%3A%20which%20ordinary%20habit%20changes%20first%20once%20AI%20is%20as%20normal%20as%20driving.%20my%20bet%20is%20how%20small%20businesses%20do%20their%20marketing",
+       "variation": 2,
+       "label": "V2 · 09 · Attention + Gamify",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121675938240860381",
+        "url": "https://x.com/ragavan_com/status/2121675938240860381",
+        "author_handle": "@ragavan_com",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "09",
+       "style": "PPP",
+       "text": "i'm one of the ones steering with a manual, building a tool for my own marketing with AI and figuring out the rules as i go. the early car comparison fits.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121675938240860381&text=i%27m%20one%20of%20the%20ones%20steering%20with%20a%20manual%2C%20building%20a%20tool%20for%20my%20own%20marketing%20with%20AI%20and%20figuring%20out%20the%20rules%20as%20i%20go.%20the%20early%20car%20comparison%20fits",
+       "variation": 3,
+       "label": "V3 · 09 · PPP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121675938240860381",
+        "url": "https://x.com/ragavan_com/status/2121675938240860381",
+        "author_handle": "@ragavan_com",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "09",
+       "style": "PP",
+       "text": "arguing about which model is fastest gets old quick. pick one, use it on a real problem every day, and you learn the road faster.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121675938240860381&text=arguing%20about%20which%20model%20is%20fastest%20gets%20old%20quick.%20pick%20one%2C%20use%20it%20on%20a%20real%20problem%20every%20day%2C%20and%20you%20learn%20the%20road%20faster",
+       "variation": 4,
+       "label": "V4 · 09 · PP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121675938240860381",
+        "url": "https://x.com/ragavan_com/status/2121675938240860381",
+        "author_handle": "@ragavan_com",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "09",
+       "style": "Common mistakes",
+       "text": "the easy mistake right now is waiting for the rules to settle before using it. by then the people who drove early already know the roads.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121675938240860381&text=the%20easy%20mistake%20right%20now%20is%20waiting%20for%20the%20rules%20to%20settle%20before%20using%20it.%20by%20then%20the%20people%20who%20drove%20early%20already%20know%20the%20roads",
+       "variation": 5,
+       "label": "V5 · 09 · Common mistakes",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121675938240860381",
+        "url": "https://x.com/ragavan_com/status/2121675938240860381",
+        "author_handle": "@ragavan_com",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": "new_today",
+   "queue_reason": "Surfaced to you today at 08:00 IST (growth_list); no interaction yet.",
+   "cadence_status": null,
+   "acc_actions": [],
+   "cadence": {
+    "stage": null,
+    "engaged_back_at": null,
+    "dm_sent_at": null,
+    "followup_sent_at": null,
+    "next_due": null
+   },
+   "dm_drafts": {
+    "day1": null,
+    "day4": null
+   }
+  },
+  {
    "handle": "@Rakshaweb3",
    "display_name": "Raksha Devi",
    "profile_url": "https://x.com/Rakshaweb3",
@@ -25985,6 +26395,147 @@
    }
   },
   {
+   "handle": "@raw_ideass",
+   "display_name": "author.",
+   "profile_url": "https://x.com/raw_ideass",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-16T08:00:00+05:30",
+     "post_url": "https://x.com/raw_ideass/status/2122068370094981295",
+     "found_under": "Hussain Ibarra",
+     "list_file": "2026-11-16-0800.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "12",
+       "style": "Attention + Perspective",
+       "text": "one honest choice is a good place to start. it's small enough to actually do today, and the next one gets easier after it.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122068370094981295&text=one%20honest%20choice%20is%20a%20good%20place%20to%20start.%20it%27s%20small%20enough%20to%20actually%20do%20today%2C%20and%20the%20next%20one%20gets%20easier%20after%20it",
+       "variation": 1,
+       "label": "V1 · 12 · Attention + Perspective",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122068370094981295",
+        "url": "https://x.com/raw_ideass/status/2122068370094981295",
+        "author_handle": "@raw_ideass",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "12",
+       "style": "Attention + Gamify",
+       "text": "try it for a week, one choice a day where you go with your gut, write it down at night. by day seven you'll trust it a bit more.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122068370094981295&text=try%20it%20for%20a%20week%2C%20one%20choice%20a%20day%20where%20you%20go%20with%20your%20gut%2C%20write%20it%20down%20at%20night.%20by%20day%20seven%20you%27ll%20trust%20it%20a%20bit%20more",
+       "variation": 2,
+       "label": "V2 · 12 · Attention + Gamify",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122068370094981295",
+        "url": "https://x.com/raw_ideass/status/2122068370094981295",
+        "author_handle": "@raw_ideass",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "12",
+       "style": "PPP",
+       "text": "this one hit. what keeps working for me is acting first and letting clarity show up after. the honest choice rarely feels clear before you make it.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122068370094981295&text=this%20one%20hit.%20what%20keeps%20working%20for%20me%20is%20acting%20first%20and%20letting%20clarity%20show%20up%20after.%20the%20honest%20choice%20rarely%20feels%20clear%20before%20you%20make%20it",
+       "variation": 3,
+       "label": "V3 · 12 · PPP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122068370094981295",
+        "url": "https://x.com/raw_ideass/status/2122068370094981295",
+        "author_handle": "@raw_ideass",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "04",
+       "style": "PP",
+       "text": "the drift feels heavy because it built up quietly over time. coming back works the same way, one honest choice at a time, mostly unseen.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122068370094981295&text=the%20drift%20feels%20heavy%20because%20it%20built%20up%20quietly%20over%20time.%20coming%20back%20works%20the%20same%20way%2C%20one%20honest%20choice%20at%20a%20time%2C%20mostly%20unseen",
+       "variation": 4,
+       "label": "V4 · 04 · PP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122068370094981295",
+        "url": "https://x.com/raw_ideass/status/2122068370094981295",
+        "author_handle": "@raw_ideass",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "05",
+       "style": "Common mistakes",
+       "text": "the trap is waiting to feel ready before making the honest choice. the feeling usually shows up after you make it.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122068370094981295&text=the%20trap%20is%20waiting%20to%20feel%20ready%20before%20making%20the%20honest%20choice.%20the%20feeling%20usually%20shows%20up%20after%20you%20make%20it",
+       "variation": 5,
+       "label": "V5 · 05 · Common mistakes",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122068370094981295",
+        "url": "https://x.com/raw_ideass/status/2122068370094981295",
+        "author_handle": "@raw_ideass",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": "new_today",
+   "queue_reason": "Surfaced to you today at 08:00 IST (growth_list); no interaction yet.",
+   "cadence_status": null,
+   "acc_actions": [],
+   "cadence": {
+    "stage": null,
+    "engaged_back_at": null,
+    "dm_sent_at": null,
+    "followup_sent_at": null,
+    "next_due": null
+   },
+   "dm_drafts": {
+    "day1": null,
+    "day4": null
+   }
+  },
+  {
    "handle": "@realemonhassan",
    "display_name": "Emon Hassan",
    "profile_url": "https://x.com/realemonhassan",
@@ -26134,6 +26685,147 @@
    ],
    "queue": null,
    "queue_reason": null,
+   "cadence_status": null,
+   "acc_actions": [],
+   "cadence": {
+    "stage": null,
+    "engaged_back_at": null,
+    "dm_sent_at": null,
+    "followup_sent_at": null,
+    "next_due": null
+   },
+   "dm_drafts": {
+    "day1": null,
+    "day4": null
+   }
+  },
+  {
+   "handle": "@Revenuewithtrav",
+   "display_name": "Trav",
+   "profile_url": "https://x.com/Revenuewithtrav",
+   "x_user_id": null,
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "growth_list"
+   ],
+   "suggestions": [
+    {
+     "source": "growth_list",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-16T08:00:00+05:30",
+     "post_url": "https://x.com/Revenuewithtrav/status/2122073290747347100",
+     "found_under": "Alex Hormozi",
+     "list_file": "2026-11-16-0800.md",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "01",
+       "style": "Attention + Perspective",
+       "text": "after 9 years in sales and marketing this one rings true. the hardest part is the top closer letting go of the calls they're best at.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122073290747347100&text=after%209%20years%20in%20sales%20and%20marketing%20this%20one%20rings%20true.%20the%20hardest%20part%20is%20the%20top%20closer%20letting%20go%20of%20the%20calls%20they%27re%20best%20at",
+       "variation": 1,
+       "label": "V1 · 01 · Attention + Perspective",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122073290747347100",
+        "url": "https://x.com/Revenuewithtrav/status/2122073290747347100",
+        "author_handle": "@Revenuewithtrav",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "01",
+       "style": "Attention + Gamify",
+       "text": "simple test for this: take a week off and see which deals still close. that list shows you who's ready to lead.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122073290747347100&text=simple%20test%20for%20this%3A%20take%20a%20week%20off%20and%20see%20which%20deals%20still%20close.%20that%20list%20shows%20you%20who%27s%20ready%20to%20lead",
+       "variation": 2,
+       "label": "V2 · 01 · Attention + Gamify",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122073290747347100",
+        "url": "https://x.com/Revenuewithtrav/status/2122073290747347100",
+        "author_handle": "@Revenuewithtrav",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "11",
+       "style": "PPP",
+       "text": "the best closer on the floor usually becomes the manager, and that's exactly when the bottleneck starts. building closers is its own skill and it has to be learned on purpose.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122073290747347100&text=the%20best%20closer%20on%20the%20floor%20usually%20becomes%20the%20manager%2C%20and%20that%27s%20exactly%20when%20the%20bottleneck%20starts.%20building%20closers%20is%20its%20own%20skill%20and%20it%20has%20to%20be%20learned%20on%20purpose",
+       "variation": 3,
+       "label": "V3 · 11 · PPP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122073290747347100",
+        "url": "https://x.com/Revenuewithtrav/status/2122073290747347100",
+        "author_handle": "@Revenuewithtrav",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "11",
+       "style": "PP",
+       "text": "when every deal waits on one person, the team stops learning to close. sit in on their calls, let them lead, and review after.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122073290747347100&text=when%20every%20deal%20waits%20on%20one%20person%2C%20the%20team%20stops%20learning%20to%20close.%20sit%20in%20on%20their%20calls%2C%20let%20them%20lead%2C%20and%20review%20after",
+       "variation": 4,
+       "label": "V4 · 11 · PP",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122073290747347100",
+        "url": "https://x.com/Revenuewithtrav/status/2122073290747347100",
+        "author_handle": "@Revenuewithtrav",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "02",
+       "style": "Common mistakes",
+       "text": "the trap is promoting the top closer and expecting them to coach while their day looks the same. if their calendar is still full of deals, nothing multiplies.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122073290747347100&text=the%20trap%20is%20promoting%20the%20top%20closer%20and%20expecting%20them%20to%20coach%20while%20their%20day%20looks%20the%20same.%20if%20their%20calendar%20is%20still%20full%20of%20deals%2C%20nothing%20multiplies",
+       "variation": 5,
+       "label": "V5 · 02 · Common mistakes",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122073290747347100",
+        "url": "https://x.com/Revenuewithtrav/status/2122073290747347100",
+        "author_handle": "@Revenuewithtrav",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": "new_today",
+   "queue_reason": "Surfaced to you today at 08:00 IST (growth_list); no interaction yet.",
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
