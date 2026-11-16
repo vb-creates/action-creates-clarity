@@ -441,6 +441,8 @@ function migrate(db: DB): void {
   `);
   ensureColumn(db, "tap_events", "tweet_id", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "tap_events", "handle", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "tap_events", "before_json", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "tap_events", "undoes_event_id", "TEXT NOT NULL DEFAULT ''");
   ensureExchangeSideUnique(db);
 }
 

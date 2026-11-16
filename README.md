@@ -95,7 +95,17 @@ Reply guy rewrites `data/import/feed/reply_guy_contacts.json` as a full snapshot
 npm run sync:people
 ```
 
-The laptop also pulls branch `acc-sync` on startup and every 10 minutes. That branch holds `feed/reply_guy_contacts.json`, which is imported through the same path. `data/import/feed/reply_guy_contacts.json` is the fallback. Taps on I replied, They replied, and Opt-out go to `data/sync-outbox.jsonl`, then to `sync/events/` on `acc-sync`. `npm run sync:pull` and `npm run sync:push` run those two directions. Settings shows the last times and the outbox count.
+The laptop also pulls branch `acc-sync` on startup and every 10 minutes. That branch holds `feed/reply_guy_contacts.json`, which is imported through the same path. `data/import/feed/reply_guy_contacts.json` is the fallback. Taps on I replied, They replied, Opt-out, Skip, and the DM buttons go to `data/sync-outbox.jsonl`, then to `sync/events/` on `acc-sync`. `npm run sync:pull` and `npm run sync:push` run those two directions. Settings shows the last times and the outbox count.
+
+The log is append-only. `action` is `vb_replied`, `they_replied`, `opt_out`, `vb_dm`, `they_replied_dm`, `skip`, or `undo`. Undo does not edit or delete an earlier line. If the original tap is still in the outbox, ACC drops that line. If it was already pushed, ACC appends one compensating line:
+
+```json
+{"event_id":"new-id","handle":"someone","x_user_id":"123","action":"undo","undoes_event_id":"original-id","at":"2026-11-16T08:20:00+05:30","acc_commit":"ca8d79c"}
+```
+
+`undoes_event_id` is the `event_id` of the tap that no longer counts. A second undo of the same tap writes nothing. Every ACC reader treats an undone event as if it never happened: the person returns to the queue they were in, and the cadence stage returns to the stage from before the tap. Reply guy should ignore an event once a later line undoes it.
+
+Day 1 and Day 4 cards read `dm_context` (`why_dm`, `what_to_send`, `history`) and `dm_drafts.day1` / `day4` when Reply guy sends them. A draft list item keeps its `label` (`V1 · angle`). A missing label is shown as `V1`. Suggestion drafts accept `url` or `intent_url`; the reply link is built from the numeric tweet id, and a compose link without a numeric `in_reply_to` is not opened.
 
 Pass another path after `--` when needed. People match on `x_user_id` when it is present, otherwise on the lowercased handle. New people stay Engaging until both sides have one exchange. Then Day 1 is the next day. Opt-Out and Dormant people are not put back into the cadence.
 

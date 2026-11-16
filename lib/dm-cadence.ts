@@ -1,15 +1,16 @@
 import { listLocalEvents, type SyncEvent } from "./acc-sync";
 import { istDate } from "./ist";
 import {
+  dmCardContext,
   dmOpenUrl,
+  dmWhyFallback,
   exchangeDay,
-  pickDmDraft,
   placeDmCadence,
   DM_QUEUES,
   type DmExchange,
+  type DmHistoryItem,
   type DmQueue,
   type DmTap,
-  type NamedDmDrafts,
   type ShownDmDraft,
 } from "./cadence";
 import type { DB } from "./db";
@@ -26,6 +27,11 @@ export type CadenceCard = {
   reason: string;
   reasonUrl: string;
   draft: ShownDmDraft | null;
+  variations: ShownDmDraft[];
+  draftNote: string;
+  why: string;
+  whatToSend: string;
+  history: DmHistoryItem[];
   openDm: string;
 };
 
@@ -41,7 +47,8 @@ type FeedDm = {
     followup_sent_at?: string | null;
     next_due?: string | null;
   } | null;
-  dm_drafts?: NamedDmDrafts;
+  dm_drafts?: { day1?: unknown; day4?: unknown } | null;
+  dm_context?: { why_dm?: string | null; what_to_send?: string | null; history?: unknown } | null;
 };
 
 export function cadenceDeck(db: DB, queue: DmQueue, host: LinkHost = "twitter.com", today = "", events?: SyncEvent[]): { cards: CadenceCard[]; counts: Record<DmQueue, number> } {
@@ -75,6 +82,15 @@ export function cadenceDeck(db: DB, queue: DmQueue, host: LinkHost = "twitter.co
     counts[placed.queue] += 1;
     if (placed.queue !== queue) continue;
     const found = loadDmDrafts(db, id);
+    const context = dmCardContext({
+      queue: placed.queue,
+      context: feed.dm_context || null,
+      drafts: placed.queue === "day4_due" ? feed.dm_drafts?.day4 : feed.dm_drafts?.day1,
+      found,
+      whyFallback: dmWhyFallback(placed.queue, placed.engageBackAt, placed.dmSentAt),
+      exchanges: loadExchanges(db, id),
+      taps: local,
+    });
     cards.push({
       id,
       name: str(row.name) || bare(str(row.handle)),
@@ -84,7 +100,12 @@ export function cadenceDeck(db: DB, queue: DmQueue, host: LinkHost = "twitter.co
       dueLabel: placed.dueLabel,
       reason: placed.reason,
       reasonUrl: placed.reasonUrl ? httpsLink(placed.reasonUrl, host) : "",
-      draft: pickDmDraft({ queue: placed.queue, named: feed.dm_drafts || null, found }),
+      draft: context.variations[0] || null,
+      variations: context.variations,
+      draftNote: context.draftNote,
+      why: context.why,
+      whatToSend: context.whatToSend,
+      history: context.history,
       openDm: httpsLink(dmOpenUrl(str(row.handle), str(row.x_user_id)), host),
     });
   }
@@ -112,7 +133,14 @@ function sentTaps(day1: string, day4: string, replied: string, status: string): 
 }
 
 function tapFromEvent(event: SyncEvent): DmTap & { handle: string } {
-  return { action: event.action, at: event.at, stageBefore: event.stage_before, handle: bare(event.handle) };
+  const tweetId = event.draft_used?.reply_to_tweet_id || "";
+  return {
+    action: event.action,
+    at: event.at,
+    stageBefore: event.stage_before,
+    handle: bare(event.handle),
+    link: /^\d+$/.test(tweetId) ? `https://x.com/i/status/${tweetId}` : "",
+  };
 }
 
 function loadExchanges(db: DB, personId: number): DmExchange[] {

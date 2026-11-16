@@ -167,12 +167,6 @@ function placePerson(db: DB, personId: number, row: RawPerson, schemaVersion: nu
 function feedDmJson(person: Record<string, unknown>): string {
   const cadence = person.cadence && typeof person.cadence === "object" && !Array.isArray(person.cadence) ? person.cadence as Record<string, unknown> : null;
   const drafts = person.dm_drafts && typeof person.dm_drafts === "object" && !Array.isArray(person.dm_drafts) ? person.dm_drafts as Record<string, unknown> : null;
-  const one = (value: unknown) => {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-    const row = value as Record<string, unknown>;
-    const body = text(row.text);
-    return body ? { text: body, label: text(row.label) || "DM" } : null;
-  };
   return JSON.stringify({
     stage: text(person.stage),
     cadence_status: person.cadence_status == null ? null : text(person.cadence_status),
@@ -187,9 +181,20 @@ function feedDmJson(person: Record<string, unknown>): string {
           next_due: cadence.next_due == null ? null : text(cadence.next_due),
         }
       : null,
-    dm_drafts: drafts ? { day1: one(drafts.day1), day4: one(drafts.day4) } : null,
+    dm_drafts: drafts ? { day1: drafts.day1 ?? null, day4: drafts.day4 ?? null } : null,
+    dm_context: dmContextJson(person.dm_context),
     to_reply: toReplyRows(person),
   });
+}
+
+function dmContextJson(value: unknown): { why_dm: string; what_to_send: string; history: unknown[] } | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  return {
+    why_dm: text(row.why_dm),
+    what_to_send: text(row.what_to_send),
+    history: Array.isArray(row.history) ? row.history : [],
+  };
 }
 
 function toReplyRows(person: Record<string, unknown>): Array<{ kind: string; surfaced_at: string; tweet_ids: string[] }> {

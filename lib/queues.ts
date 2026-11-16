@@ -46,6 +46,15 @@ export function draftLabel(draft: {
   return `Draft ${num(draft.variation) || num(draft.n) || 1}`;
 }
 
+export function replyDraftNote(count: number): string {
+  return count === 1 ? "Only 1 draft from Reply guy" : "";
+}
+
+export function stepIndex(index: number, total: number, direction: 1 | -1): number {
+  if (!total) return 0;
+  return (index + direction + total) % total;
+}
+
 export type LeadPart = { text: string; href?: string };
 
 export function firstWords(value: string, count = 6): string {

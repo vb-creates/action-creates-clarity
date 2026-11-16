@@ -1,10 +1,12 @@
+"use client";
+
 import React from "react";
 import { DraftLabel } from "@/components/draft-link";
 import { EngageKeys } from "@/components/engage-keys";
 import { TapButton, TapProvider } from "@/components/people-taps";
-import { leadFor, type EngageCard } from "@/lib/networking";
+import type { EngageCard } from "@/lib/networking";
 import { surfacedPhrase } from "@/lib/local-queue";
-import { bareHandle, goHref, httpsLink, istClock, labelTarget, type LinkHost } from "@/lib/queues";
+import { bareHandle, goHref, httpsLink, istClock, labelTarget, replyDraftNote, type LeadPart, type LinkHost } from "@/lib/queues";
 
 export function EngageDeck({
   card,
@@ -13,6 +15,13 @@ export function EngageDeck({
   postIndex,
   queue,
   host,
+  lead,
+  canUndo,
+  live = true,
+  onMove,
+  onAct,
+  onUndo,
+  onPost,
 }: {
   card: EngageCard | null;
   index: number;
@@ -20,24 +29,30 @@ export function EngageDeck({
   postIndex: number;
   queue: string;
   host: LinkHost;
+  lead: LeadPart[];
+  canUndo: boolean;
+  live?: boolean;
+  onMove: (direction: 1 | -1) => void;
+  onAct: (eventId: string, intent: string) => void;
+  onUndo: () => void;
+  onPost: (index: number) => void;
 }) {
-  const next = total ? (index + 1) % total : 0;
-  const nextHref = `/people?queue=${queue}&at=${next}`;
   const group = card?.groups[postIndex] || card?.groups[0] || null;
   const post = group?.dm ? null : group?.target || null;
   const postHref = post?.url ? httpsLink(post.url, host) : "";
-  const lead = card ? leadFor(card, postIndex, host) : [];
   const doneDraft = group?.drafts.find((item) => !item.placeholder);
   const authorHandle = bareHandle(post?.authorHandle || card?.handle || "");
   const showPost = Boolean(post && (post.text || post.authorName || post.createdAt || post.parent));
-  const backHref = `/people?queue=${queue}&at=${index}&post=${postIndex}`;
+  const note = replyDraftNote(group?.drafts.length || 0);
   return (
-    <TapProvider personId={card?.id || 0} nextHref={nextHref} backHref={backHref}>
-    <article className="chat-card">
-      {card ? <EngageKeys nextHref={nextHref} doneId={`done-${card.id}`} /> : null}
+    <TapProvider personId={card?.id || 0} canUndo={canUndo} onMove={onMove} onAct={onAct} onUndo={onUndo}>
+    <article className="chat-card" data-person={card?.handle || ""} data-index={index}>
+      {card && live ? <EngageKeys doneId={`done-${card.id}`} /> : null}
       <div className="chat-tools">
         <span className="pill">{total ? `${index + 1} / ${total}` : "0 / 0"}</span>
         <div className="actions">
+          <TapButton intent="back" label="Back" />
+          <TapButton intent="undo" label="Undo" />
           {card && !card.readOnly ? (
             <TapButton id={`done-${card.id}`} intent="replied" label="I replied" primary fields={{ draftId: String(doneDraft?.id || 0), draftText: doneDraft?.text || "", postUrl: postHref, tweetId: post?.tweetId || doneDraft?.tweetId || "", queue }} />
           ) : null}
@@ -74,10 +89,11 @@ export function EngageDeck({
       {card && card.groups.length > 1 ? (
         <div className="actions chat-pills" aria-label="Posts">
           {card.groups.map((item, itemIndex) => (
-            <a key={item.key} className={itemIndex === postIndex ? "pill" : "btn"} href={`/people?queue=${queue}&at=${index}&post=${itemIndex}`}>{item.label}</a>
+            <button key={item.key} type="button" className={itemIndex === postIndex ? "pill" : "btn"} onClick={() => onPost(itemIndex)}>{item.label}</button>
           ))}
         </div>
       ) : null}
+      {note ? <p className="hint">{note}</p> : null}
       {group?.drafts.length ? (
         <ul className="draft-list">
           {group.drafts.map((draft) => {
@@ -90,7 +106,7 @@ export function EngageDeck({
           })}
         </ul>
       ) : null}
-      <p className="hint">J or N next · S skip · D done</p>
+      <p className="hint">J or N next · B back · U undo · S skip · D done</p>
       {card ? (
         <div className="actions">
           <TapButton intent="they_replied" label="They replied" ghost />

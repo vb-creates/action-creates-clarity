@@ -1,13 +1,12 @@
 import Link from "next/link";
-import { CadenceDeck } from "@/components/cadence-card";
-import { EngageDeck } from "@/components/engage-card";
+import { CadenceBrowser, ReplyBrowser } from "@/components/people-browser";
 import { TapSync } from "@/components/people-taps";
 import { Flash } from "@/components/flash";
 import { DM_QUEUES, type DmQueue } from "@/lib/cadence";
 import { cadenceDeck } from "@/lib/dm-cadence";
 import { getDb } from "@/lib/db";
 import { istDate } from "@/lib/ist";
-import { queueDeck } from "@/lib/networking";
+import { leadFor, queueDeck } from "@/lib/networking";
 import { linkHost, QUEUE_KEYS, type QueueKey } from "@/lib/queues";
 import { getSetting } from "@/lib/sql";
 
@@ -73,9 +72,15 @@ export default async function PeoplePage({
         ))}
       </nav>
       {cadenceKey ? (
-        <CadenceDeck card={cadence.cards[index] || null} index={index} total={total} queue={cadenceKey} host={host} />
+        <CadenceBrowser cards={cadence.cards} initialIndex={index} queue={cadenceKey} host={host} />
       ) : (
-        <EngageDeck card={deck.cards[index] || null} index={index} total={total} postIndex={postIndex} queue={queue} host={host} />
+        <ReplyBrowser
+          items={deck.cards.map((card) => ({ card, leads: card.groups.map((_, groupIndex) => leadFor(card, groupIndex, host)) }))}
+          initialIndex={index}
+          initialPost={postIndex}
+          queue={queue}
+          host={host}
+        />
       )}
     </>
   );

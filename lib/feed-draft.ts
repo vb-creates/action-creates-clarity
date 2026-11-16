@@ -283,7 +283,7 @@ function incomingNextDraft(raw: unknown, themLink: string): IncomingDraft | null
   if (!body) return null;
   const target = readTarget(row, "");
   const kind = row.kind === "dm" ? "dm" : "public_reply";
-  const given = str(row.intent_url);
+  const given = safeIntent(row);
   return packDraft(kind === "dm" ? "next_draft" : "next_draft", kind, body, given, target.url, target.tweetId, str(row.drafted_at), str(row.drafted_by), str(row.situation), row, num(row.variation) || num(row.n), row.placeholder === true);
 }
 
@@ -293,7 +293,7 @@ function incomingSuggestion(raw: unknown, postUrl: string): IncomingDraft | null
   const body = str(row.text);
   if (!body) return null;
   const target = readTarget(row, postUrl);
-  return packDraft("suggestion", "public_reply", body, str(row.intent_url), target.url || postUrl, target.tweetId, "", "", str(row.situation), row, num(row.variation) || num(row.n), row.placeholder === true);
+  return packDraft("suggestion", "public_reply", body, safeIntent(row), target.url || postUrl, target.tweetId, "", "", str(row.situation), row, num(row.variation) || num(row.n), row.placeholder === true);
 }
 
 function packDraft(origin: "next_draft" | "suggestion", kind: DraftKind, body: string, given: string, postUrl: string, tweetId: string, draftedAt: string, draftedBy: string, situation: string, row: Record<string, unknown>, slot: number, placeholder: boolean): IncomingDraft {
@@ -326,12 +326,37 @@ function packDraft(origin: "next_draft" | "suggestion", kind: DraftKind, body: s
   };
 }
 
+function suppliedLink(row: Record<string, unknown>): string {
+  return str(row.intent_url) || str(row.url);
+}
+
+function inReplyId(value: string): string {
+  try {
+    const id = new URL(value).searchParams.get("in_reply_to") || "";
+    return /^\d+$/.test(id) ? id : "";
+  } catch {
+    return "";
+  }
+}
+
+function safeIntent(row: Record<string, unknown>): string {
+  const link = suppliedLink(row);
+  if (!link) return "";
+  if (/\/compose\b|\/intent\/(?:post|tweet)\b/.test(link)) return inReplyId(link) ? link : "";
+  return link;
+}
+
 function readTarget(row: Record<string, unknown>, fallbackUrl: string): { url: string; tweetId: string } {
   const target = objectRow(row.reply_target);
   const fromTarget = locatePost(str(target?.url), target?.tweet_id);
   if (fromTarget?.id) return { url: fromTarget.url, tweetId: fromTarget.id };
-  const located = locatePost(str(row.reply_to_url) || str(row.post_url) || fallbackUrl, row.reply_to_tweet_id);
-  return { url: located?.url || str(row.reply_to_url) || str(row.post_url) || fallbackUrl, tweetId: located?.id || "" };
+  const candidates = [str(row.reply_to_url), str(row.post_url), str(row.url), str(row.intent_url), fallbackUrl];
+  for (const candidate of candidates) {
+    const located = locatePost(candidate, row.reply_to_tweet_id);
+    if (located?.id) return { url: located.url || fallbackUrl, tweetId: located.id };
+  }
+  const replied = inReplyId(suppliedLink(row));
+  return replied ? { url: fallbackUrl, tweetId: replied } : { url: fallbackUrl, tweetId: "" };
 }
 
 function objectRow(value: unknown): Record<string, unknown> | null {

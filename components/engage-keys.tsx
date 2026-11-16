@@ -1,17 +1,28 @@
 "use client";
 
 import { useEffect } from "react";
+import { useTap } from "@/components/people-taps";
 
-export function EngageKeys({ nextHref, doneId }: { nextHref: string; doneId: string }) {
+export function EngageKeys({ doneId }: { doneId: string }) {
+  const tap = useTap();
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || target?.isContentEditable) return;
       const key = event.key.toLowerCase();
-      if (key === "j" || key === "n" || key === "s") {
+      if (key === "j" || key === "n") {
         event.preventDefault();
-        window.location.assign(nextHref);
+        tap?.go("next");
+      } else if (key === "b" || key === "k") {
+        event.preventDefault();
+        tap?.go("back");
+      } else if (key === "s") {
+        event.preventDefault();
+        tap?.go("skip");
+      } else if (key === "u") {
+        event.preventDefault();
+        tap?.go("undo");
       } else if (key === "d") {
         event.preventDefault();
         document.getElementById(doneId)?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -19,6 +30,6 @@ export function EngageKeys({ nextHref, doneId }: { nextHref: string; doneId: str
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [nextHref, doneId]);
+  }, [doneId, tap]);
   return null;
 }

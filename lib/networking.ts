@@ -172,6 +172,7 @@ function localActs(db: DB): Map<string, LocalAct[]> {
   };
   for (const row of all(db, `SELECT tap_events.action, tap_events.created_at, tap_events.tweet_id, tap_events.handle, people.handle AS person_handle
      FROM tap_events LEFT JOIN people ON people.id = tap_events.person_id`)) {
+    if (str(row.action) === "undo") continue;
     add(str(row.handle) || str(row.person_handle), { action: str(row.action), at: str(row.created_at), tweetId: str(row.tweet_id) });
   }
   try {

@@ -1,0 +1,297 @@
+{
+  "schema_version": 2,
+  "generated_at": "2026-11-16T08:28:01+05:30",
+  "source": "reply_guy",
+  "people": [
+    {
+      "handle": "@LucaCaponeX",
+      "display_name": "Luca Capone | Building with AI",
+      "x_user_id": "1936058948429246464",
+      "stage": "regular",
+      "queue": null,
+      "source": [
+        "people_json"
+      ],
+      "exchanges": [
+        {
+          "date": "2026-11-10T07:41:00+05:30",
+          "side": "vb",
+          "type": "reply_by_vb",
+          "link": "https://x.com/VaibhavCreates/status/2119976085203120402",
+          "note": "On his 'AI is the new opium of the people' post: 'I was on call w/ grok bot for about 12 hours yesterday. Absouletely addicting.' (before today's noon outgoing cutoff; logged to complete this thread.)"
+        },
+        {
+          "date": "2026-11-10T12:21:52+05:30",
+          "side": "them",
+          "type": "they_replied",
+          "link": "https://x.com/LucaCaponeX/status/2120046766729076988",
+          "note": null
+        }
+      ],
+      "dm_context": {
+        "stage": "dm_day1_due",
+        "why_dm": "They replied back to VB in public on 10 Nov 2026, 12:21 PM IST: \"That’s crazy 😄\" (https://x.com/LucaCaponeX/status/2120046766729076988). Day 1 DM due 2026-11-11.",
+        "what_to_send": "his distribution post; the 10-people idea or the hook",
+        "history": [
+          {
+            "date": "2026-11-10T07:41:00+05:30",
+            "date_ist": "10 Nov 2026, 7:41 AM IST",
+            "who": "vb",
+            "channel": "public",
+            "type": "reply_by_vb",
+            "text": "I was on call w/ grok bot for about 12 hours yesterday. Absouletely addicting.",
+            "note": null,
+            "post_url": "https://x.com/VaibhavCreates/status/2119976085203120402"
+          },
+          {
+            "date": "2026-11-10T12:21:52+05:30",
+            "date_ist": "10 Nov 2026, 12:21 PM IST",
+            "who": "them",
+            "channel": "public",
+            "type": "they_replied",
+            "text": "That’s crazy 😄",
+            "note": null,
+            "post_url": "https://x.com/LucaCaponeX/status/2120046766729076988"
+          }
+        ]
+      },
+      "dm_drafts": {
+        "day1": [
+          {
+            "kind": "dm",
+            "v": 1,
+            "angle": "compliment + interest",
+            "text": "hey Luca, four products shipped after work as a dad of two is a lot. which one are you spending time on now?",
+            "source_post_url": null,
+            "drafted_at": "2026-11-16T08:25:00+05:30",
+            "drafted_by": "reply_guy",
+            "label": "V1 · compliment + interest"
+          },
+          {
+            "kind": "dm",
+            "v": 2,
+            "angle": "specific value",
+            "text": "hey Luca, on your distribution post, one thing worth trying: pick 10 people who already talk to the users you want and reply to them every day for a month. it builds the reach the follower count doesn't.",
+            "source_post_url": "https://x.com/LucaCaponeX/status/2119553365130830293",
+            "drafted_at": "2026-11-16T08:25:00+05:30",
+            "drafted_by": "reply_guy",
+            "label": "V2 · specific value"
+          },
+          {
+            "kind": "dm",
+            "v": 3,
+            "angle": "done-for-you: hook",
+            "text": "hey Luca, this is what needs to be done, so i did it for you: a hook for your distribution post, 'i shipped 4 products. distribution is the part i'm learning now.' thought it would help.",
+            "source_post_url": "https://x.com/LucaCaponeX/status/2119553365130830293",
+            "drafted_at": "2026-11-16T08:25:00+05:30",
+            "drafted_by": "reply_guy",
+            "label": "V3 · done-for-you: hook"
+          },
+          {
+            "kind": "dm",
+            "v": 4,
+            "angle": "done-for-you: content ideas",
+            "text": "hey Luca, three posts from your own week: 1) the oldest open thing and why it's still open 2) what you'd do first if you started with content instead of building 3) how you build after work with two kids. this is what needed doing, so i did it. thought it would help.",
+            "source_post_url": "https://x.com/LucaCaponeX/status/2119433405901234351",
+            "drafted_at": "2026-11-16T08:25:00+05:30",
+            "drafted_by": "reply_guy",
+            "label": "V4 · done-for-you: content ideas"
+          },
+          {
+            "kind": "dm",
+            "v": 5,
+            "angle": "worldview: Action Creates Clarity",
+            "text": "hey Luca, your post on maybe starting with content first is where i ended up too. i'm building ACC for my own marketing and posting while it's in use, not finished. are you leaning more into content now?",
+            "source_post_url": "https://x.com/LucaCaponeX/status/2119553365130830293",
+            "drafted_at": "2026-11-16T08:25:00+05:30",
+            "drafted_by": "reply_guy",
+            "label": "V5 · worldview: Action Creates Clarity"
+          }
+        ],
+        "day4": []
+      }
+    },
+    {
+      "handle": "@David_Feinman",
+      "display_name": "David Feinman",
+      "x_user_id": "967381951",
+      "stage": "regular",
+      "queue": "waiting",
+      "source": [
+        "people_json",
+        "relationship_pick"
+      ],
+      "exchanges": [
+        {
+          "date": "2026-11-12T07:18:00+05:30",
+          "side": "vb",
+          "type": "reply_by_vb",
+          "link": "https://x.com/VaibhavCreates/status/2120695072694182027",
+          "note": "On his post https://x.com/David_Feinman/status/2120690400125939895"
+        },
+        {
+          "date": "2026-11-12T07:25:37+05:30",
+          "side": "them",
+          "type": "they_replied_to_vb",
+          "link": "https://x.com/David_Feinman/status/2120696991021744255",
+          "note": "Agreed a hook unrelated to the topic makes people bail; the pancake house works because she ties it back to her business quickly."
+        },
+        {
+          "date": "2026-11-12T07:27:33+05:30",
+          "side": "vb",
+          "type": "reply_by_vb",
+          "link": "https://x.com/VaibhavCreates/status/2120697473987698935",
+          "note": null
+        }
+      ],
+      "dm_drafts": {
+        "day1": [
+          {
+            "kind": "dm",
+            "v": 1,
+            "angle": "compliment + interest",
+            "text": "hey David, your two posts on video editors read well together, the 'editors are dead' one and then the part about taste. how do you build that taste in new editors?",
+            "source_post_url": "https://x.com/David_Feinman/status/2121294783289205114",
+            "drafted_at": "2026-11-16T08:25:00+05:30",
+            "drafted_by": "reply_guy",
+            "label": null
+          }
+        ],
+        "day4": []
+      },
+      "dm_context": {
+        "stage": "dm_day1_due",
+        "why_dm": "They replied back to VB in public on 12 Nov 2026, 7:25 AM IST: \"Yeah that's a good point. If the hook has nothing to do with what you're actually talking about, people bail. The panca…\" (https://x.com/David_Feinman/status/2120696991021744255). Day 1 DM due 2026-11-13.",
+        "what_to_send": "his editors + taste posts; hand him the pinned line",
+        "history": [
+          {
+            "date": "2026-11-12T07:18:00+05:30",
+            "date_ist": "12 Nov 2026, 7:18 AM IST",
+            "who": "vb",
+            "channel": "public",
+            "type": "reply_by_vb",
+            "text": "The hardest part with \"borrowed hooks\" is the promise one gives.. if the hook sets up for a blockbuster movie, and the story is about pancakes then people leave. immediately. And worse... lose trust.",
+            "note": null,
+            "post_url": "https://x.com/VaibhavCreates/status/2120695072694182027"
+          },
+          {
+            "date": "2026-11-12T07:25:37+05:30",
+            "date_ist": "12 Nov 2026, 7:25 AM IST",
+            "who": "them",
+            "channel": "public",
+            "type": "they_replied_to_vb",
+            "text": "Yeah that's a good point. If the hook has nothing to do with what you're actually talking about, people bail. The pancake house works because she ties it back to her business pretty quick.",
+            "note": null,
+            "post_url": "https://x.com/David_Feinman/status/2120696991021744255"
+          },
+          {
+            "date": "2026-11-12T07:27:33+05:30",
+            "date_ist": "12 Nov 2026, 7:27 AM IST",
+            "who": "vb",
+            "channel": "public",
+            "type": "reply_by_vb",
+            "text": "Agree. 🤝",
+            "note": null,
+            "post_url": "https://x.com/VaibhavCreates/status/2120697473987698935"
+          }
+        ]
+      }
+    },
+    {
+      "handle": "@bjoernware",
+      "display_name": "Björn Schreiner",
+      "x_user_id": "",
+      "stage": "suggested",
+      "queue": null,
+      "source": [
+        "lead_list"
+      ],
+      "exchanges": [],
+      "suggestions": [
+        {
+          "source": "lead_list",
+          "kind": "new_person",
+          "surfaced_at": "2026-11-13T19:00:00+05:30",
+          "post_url": "https://x.com/bjoernware/status/2121151087071703456",
+          "drafts": [
+            {
+              "n": 1,
+              "situation": "11",
+              "style": "Hook → body → conclusion",
+              "text": "shipping on plan as the scoreboard makes sense when revenue isn't there yet. it's the one number you fully control, and it's what the revenue ends up following.",
+              "label": "V1 · 11 · Hook → body → conclusion",
+              "variation": 1,
+              "url": "https://x.com/intent/post?in_reply_to=2121151087071703456&text=shipping%20on%20plan%20as%20the%20scoreboard%20makes%20sense%20when%20revenue%20isn%27t%20there%20yet.%20it%27s%20the%20one%20number%20you%20fully%20control%2C%20and%20it%27s%20what%20the%20revenue%20ends%20up%20following.",
+              "reply_target": {
+                "tweet_id": "2121151087071703456",
+                "url": "https://x.com/bjoernware/status/2121151087071703456",
+                "author_handle": "@bjoernware",
+                "text": "My business doesn't pay for itself yet. So I stopped judging it by revenue alone.\n\nRevenue is a lagging indicator. It shows up after everything else.\n\nWhat I watch instead is if I "
+              }
+            },
+            {
+              "n": 2,
+              "situation": "11",
+              "style": "Actionable principles",
+              "text": "one thing i'd add: write the plan down before the week starts. then checking whether you shipped to it is a yes or no, not a feeling.",
+              "label": "V2 · 11 · Actionable principles",
+              "variation": 2,
+              "url": "https://x.com/intent/post?in_reply_to=2121151087071703456&text=one%20thing%20i%27d%20add%3A%20write%20the%20plan%20down%20before%20the%20week%20starts.%20then%20checking%20whether%20you%20shipped%20to%20it%20is%20a%20yes%20or%20no%2C%20not%20a%20feeling.",
+              "reply_target": {
+                "tweet_id": "2121151087071703456",
+                "url": "https://x.com/bjoernware/status/2121151087071703456",
+                "author_handle": "@bjoernware",
+                "text": "My business doesn't pay for itself yet. So I stopped judging it by revenue alone.\n\nRevenue is a lagging indicator. It shows up after everything else.\n\nWhat I watch instead is if I "
+              }
+            },
+            {
+              "n": 3,
+              "situation": "11",
+              "style": "Attention + Perspective",
+              "text": "revenue showing up last is what makes the early stage hard. you're doing the work months before anything confirms it was the right work.",
+              "label": "V3 · 11 · Attention + Perspective",
+              "variation": 3,
+              "url": "https://x.com/intent/post?in_reply_to=2121151087071703456&text=revenue%20showing%20up%20last%20is%20what%20makes%20the%20early%20stage%20hard.%20you%27re%20doing%20the%20work%20months%20before%20anything%20confirms%20it%20was%20the%20right%20work.",
+              "reply_target": {
+                "tweet_id": "2121151087071703456",
+                "url": "https://x.com/bjoernware/status/2121151087071703456",
+                "author_handle": "@bjoernware",
+                "text": "My business doesn't pay for itself yet. So I stopped judging it by revenue alone.\n\nRevenue is a lagging indicator. It shows up after everything else.\n\nWhat I watch instead is if I "
+              }
+            },
+            {
+              "n": 4,
+              "situation": "11",
+              "style": "Why the topic matters",
+              "text": "this matters because judging an early business by revenue alone makes you quit or pivot too soon. shipping is the part that builds up before the money shows.",
+              "label": "V4 · 11 · Why the topic matters",
+              "variation": 4,
+              "url": "https://x.com/intent/post?in_reply_to=2121151087071703456&text=this%20matters%20because%20judging%20an%20early%20business%20by%20revenue%20alone%20makes%20you%20quit%20or%20pivot%20too%20soon.%20shipping%20is%20the%20part%20that%20builds%20up%20before%20the%20money%20shows.",
+              "reply_target": {
+                "tweet_id": "2121151087071703456",
+                "url": "https://x.com/bjoernware/status/2121151087071703456",
+                "author_handle": "@bjoernware",
+                "text": "My business doesn't pay for itself yet. So I stopped judging it by revenue alone.\n\nRevenue is a lagging indicator. It shows up after everything else.\n\nWhat I watch instead is if I "
+              }
+            },
+            {
+              "n": 5,
+              "situation": "11",
+              "style": "Pyramid",
+              "text": "watching shipping over revenue is the right call early on. you control it, it shows up every week, and revenue can't happen without it anyway.",
+              "label": "V5 · 11 · Pyramid",
+              "variation": 5,
+              "url": "https://x.com/intent/post?in_reply_to=2121151087071703456&text=watching%20shipping%20over%20revenue%20is%20the%20right%20call%20early%20on.%20you%20control%20it%2C%20it%20shows%20up%20every%20week%2C%20and%20revenue%20can%27t%20happen%20without%20it%20anyway.",
+              "reply_target": {
+                "tweet_id": "2121151087071703456",
+                "url": "https://x.com/bjoernware/status/2121151087071703456",
+                "author_handle": "@bjoernware",
+                "text": "My business doesn't pay for itself yet. So I stopped judging it by revenue alone.\n\nRevenue is a lagging indicator. It shows up after everything else.\n\nWhat I watch instead is if I "
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

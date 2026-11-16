@@ -1,9 +1,9 @@
-import { enqueueCadenceTap, nextDueOf, stageMark, type SyncAction } from "./acc-sync";
+import { OUTBOX_FILE, appendOutbox, buildUndoEvent, dropOutboxEvent, enqueueCadenceTap, nextDueOf, outboxUndoes, schedulePush, stageMark, type SyncAction } from "./acc-sync";
 import { dmTapPlan, type DmQueue } from "./cadence";
 import { confirmReplied, loadCadence, optOutPerson, recordExchange, replyInCadence } from "./cadence-store";
 import type { DB } from "./db";
 import { istDate, istStamp } from "./ist";
-import { get, run, str } from "./sql";
+import { all, get, run, str } from "./sql";
 
 const TAP_INTENTS = new Set(["replied", "they_replied", "opt_out", "sent_dm", "replied_dm", "skip"]);
 
@@ -18,6 +18,7 @@ export function applyPersonTap(db: DB, fields: Record<string, string>, outbox?: 
   if (!personId || !isPersonTap(intent)) return { ok: false, error: "That action is not a tap." };
   if (eventId && get(db, "SELECT event_id FROM tap_events WHERE event_id = ?", [eventId])) return { ok: true, duplicate: true };
   try {
+    const snap = cadenceSnap(db, personId);
     const before = loadCadence(db, personId);
     const person = get(db, "SELECT handle FROM people WHERE id = ?", [personId]);
     const handle = str(person?.handle).replace(/^@+/, "").toLowerCase();
@@ -78,17 +79,112 @@ export function applyPersonTap(db: DB, fields: Record<string, string>, outbox?: 
       }
     }
     if (eventId) {
-      run(db, "INSERT INTO tap_events (event_id, person_id, action, created_at, tweet_id, handle) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(event_id) DO NOTHING", [
+      const added = exchangeIds(db, personId).filter((id) => !snap.exchangeIds.includes(id));
+      run(db, "INSERT INTO tap_events (event_id, person_id, action, created_at, tweet_id, handle, before_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(event_id) DO NOTHING", [
         eventId,
         personId,
         intent === "replied" ? "vb_replied" : intent,
         istStamp(),
         tweetId,
         handle,
+        JSON.stringify({ ...snap, addedExchangeIds: added, draftId: Number(fields.draftId || 0) }),
       ]);
     }
     return { ok: true };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Could not save that." };
   }
+}
+
+export function applyUndo(db: DB, fields: Record<string, string>, outbox = ""): { ok: true; duplicate?: boolean } | { ok: false; error: string } {
+  const eventId = fields.eventId || "";
+  const undoEventId = fields.undoEventId || "";
+  if (!eventId || !undoEventId) return { ok: false, error: "Missing the action to undo." };
+  const file = outbox || OUTBOX_FILE;
+  if (get(db, "SELECT event_id FROM tap_events WHERE undoes_event_id = ? OR event_id = ?", [eventId, undoEventId])) return { ok: true, duplicate: true };
+  if (outboxUndoes(eventId, file)) return { ok: true, duplicate: true };
+  const tap = get(db, "SELECT person_id, before_json FROM tap_events WHERE event_id = ?", [eventId]);
+  const personId = Number(tap?.person_id || fields.personId || 0);
+  if (!personId) return { ok: true, duplicate: true };
+  restoreCadence(db, personId, str(tap?.before_json));
+  run(db, "DELETE FROM tap_events WHERE event_id = ?", [eventId]);
+  const dropped = dropOutboxEvent(eventId, file);
+  const person = get(db, "SELECT handle, x_user_id FROM people WHERE id = ?", [personId]);
+  if (!dropped) {
+    appendOutbox(buildUndoEvent({
+      handle: str(person?.handle),
+      xUserId: str(person?.x_user_id),
+      undoesEventId: eventId,
+      eventId: undoEventId,
+    }), file);
+    if (file === OUTBOX_FILE) schedulePush(db);
+  }
+  run(db, "INSERT INTO tap_events (event_id, person_id, action, created_at, tweet_id, handle, undoes_event_id) VALUES (?, ?, 'undo', ?, '', ?, ?) ON CONFLICT(event_id) DO NOTHING", [
+    undoEventId,
+    personId,
+    istStamp(),
+    str(person?.handle).replace(/^@+/, "").toLowerCase(),
+    eventId,
+  ]);
+  return { ok: true };
+}
+
+function cadenceSnap(db: DB, personId: number): Record<string, string | number | number[]> {
+  const row = get(db, `SELECT status, stage, public_touches, next_public_on, engaged, day1_due, day1_sent_on, day4_due, day4_sent_on, replied, follow_up_on, dm_sent_on, followup_sent_on, dm_replied_on FROM cadence WHERE person_id = ?`, [personId]);
+  return {
+    status: str(row?.status),
+    stage: str(row?.stage),
+    public_touches: Number(row?.public_touches || 0),
+    next_public_on: str(row?.next_public_on),
+    engaged: Number(row?.engaged || 0),
+    day1_due: str(row?.day1_due),
+    day1_sent_on: str(row?.day1_sent_on),
+    day4_due: str(row?.day4_due),
+    day4_sent_on: str(row?.day4_sent_on),
+    replied: Number(row?.replied || 0),
+    follow_up_on: str(row?.follow_up_on),
+    dm_sent_on: str(row?.dm_sent_on),
+    followup_sent_on: str(row?.followup_sent_on),
+    dm_replied_on: str(row?.dm_replied_on),
+    exchangeIds: exchangeIds(db, personId),
+  };
+}
+
+function exchangeIds(db: DB, personId: number): number[] {
+  return all(db, "SELECT id FROM cadence_exchanges WHERE person_id = ?", [personId]).map((row) => Number(row.id));
+}
+
+function restoreCadence(db: DB, personId: number, raw: string): void {
+  if (!raw) return;
+  let snap: Record<string, unknown> = {};
+  try {
+    snap = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return;
+  }
+  run(db, `UPDATE cadence SET status = ?, stage = ?, public_touches = ?, next_public_on = ?, engaged = ?, day1_due = ?, day1_sent_on = ?, day4_due = ?, day4_sent_on = ?, replied = ?, follow_up_on = ?, dm_sent_on = ?, followup_sent_on = ?, dm_replied_on = ? WHERE person_id = ?`, [
+    str(snap.status) || "active",
+    str(snap.stage) || "engaging",
+    Number(snap.public_touches || 0),
+    str(snap.next_public_on),
+    Number(snap.engaged || 0),
+    str(snap.day1_due),
+    str(snap.day1_sent_on),
+    str(snap.day4_due),
+    str(snap.day4_sent_on),
+    Number(snap.replied || 0),
+    str(snap.follow_up_on),
+    str(snap.dm_sent_on),
+    str(snap.followup_sent_on),
+    str(snap.dm_replied_on),
+    personId,
+  ]);
+  const kept = new Set(Array.isArray(snap.exchangeIds) ? snap.exchangeIds.map(Number) : []);
+  for (const id of exchangeIds(db, personId)) {
+    if (!kept.has(id)) run(db, "DELETE FROM cadence_exchanges WHERE id = ?", [id]);
+  }
+  const added = Array.isArray(snap.addedExchangeIds) ? snap.addedExchangeIds.map(Number) : [];
+  for (const id of added) run(db, "DELETE FROM cadence_exchanges WHERE id = ?", [id]);
+  const draftId = Number(snap.draftId || 0);
+  if (draftId) run(db, "UPDATE cadence_drafts SET used_on = '' WHERE id = ? AND person_id = ?", [draftId, personId]);
 }

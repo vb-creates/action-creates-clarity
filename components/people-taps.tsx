@@ -7,49 +7,67 @@ const STORAGE = "acc-pending-taps";
 
 const TapContext = createContext<{
   disabled: boolean;
+  canUndo: boolean;
   go: (intent: string, fields?: Record<string, string>) => void;
 } | null>(null);
 
+export function useTap() {
+  return useContext(TapContext);
+}
+
 export function TapProvider({
   personId,
-  nextHref,
-  backHref,
+  canUndo = false,
+  onMove,
+  onAct,
+  onUndo,
   children,
 }: {
   personId: number;
-  nextHref: string;
-  backHref: string;
+  canUndo?: boolean;
+  onMove: (direction: 1 | -1) => void;
+  onAct: (eventId: string, intent: string) => void;
+  onUndo: () => void;
   children: ReactNode;
 }) {
-  const [disabled, setDisabled] = useState(false);
+  const [pending, setPending] = useState("");
 
   function go(intent: string, fields: Record<string, string> = {}) {
-    if (disabled) return;
     if (intent === "next") {
-      setDisabled(true);
-      window.location.assign(nextHref);
+      onMove(1);
       return;
     }
+    if (intent === "back") {
+      onMove(-1);
+      return;
+    }
+    if (intent === "undo") {
+      if (!canUndo) return;
+      onUndo();
+      return;
+    }
+    if (pending) return;
     const result = requestTap(readQueue(), {
       personId,
       action: intent,
-      nextHref,
-      backHref,
+      nextHref: "",
+      backHref: "",
       fields: { ...fields, personId: String(personId), intent },
     });
     if (!result.accepted) return;
     writeQueue(result.queue);
-    setDisabled(true);
+    setPending(intent);
     void fetch("/api/tap", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(result.tap),
       keepalive: true,
     });
-    window.location.assign(advanceTap(result.tap).href);
+    advanceTap(result.tap);
+    onAct(result.tap.eventId, intent);
   }
 
-  return <TapContext.Provider value={{ disabled, go }}>{children}</TapContext.Provider>;
+  return <TapContext.Provider value={{ disabled: Boolean(pending), canUndo, go }}>{children}</TapContext.Provider>;
 }
 
 export function TapButton({
@@ -68,8 +86,8 @@ export function TapButton({
   fields?: Record<string, string>;
 }) {
   const tap = useContext(TapContext);
-  const disabled = tap?.disabled || false;
-  const saving = disabled && intent !== "next";
+  const disabled = intent === "undo" ? !tap?.canUndo : (tap?.disabled || false);
+  const saving = Boolean(tap?.disabled) && intent !== "next" && intent !== "back" && intent !== "undo";
   return (
     <button
       id={id}
@@ -105,9 +123,7 @@ export function TapSync() {
   function undo() {
     if (!failed) return;
     writeQueue(dropTap(readQueue(), failed.eventId));
-    const back = failed.backHref;
     setFailed(null);
-    window.location.assign(back);
   }
 
   return (

@@ -281,7 +281,7 @@ export type DmQueue = (typeof DM_QUEUES)[number];
 const PUBLIC_THEM = new Set(["they_replied", "they_commented_on_vb", "they_replied_to_vb"]);
 
 export type DmExchange = { date: string; side: string; type: string; link: string; note: string };
-export type DmTap = { action: string; at: string; stageBefore?: string };
+export type DmTap = { action: string; at: string; stageBefore?: string; link?: string };
 export type FeedCadenceFields = {
   stage?: string | null;
   engaged_back_at?: string | null;
@@ -316,6 +316,14 @@ export type DmPlacement = {
 };
 
 export type ShownDmDraft = { text: string; label: string; href: "" };
+export type DmHistoryItem = { date: string; who: string; text: string; link: string; when: string };
+export type DmCardContext = {
+  why: string;
+  whatToSend: string;
+  history: DmHistoryItem[];
+  variations: ShownDmDraft[];
+  draftNote: string;
+};
 
 export function exchangeDay(value: string): string {
   const raw = value.trim();
@@ -399,6 +407,99 @@ export function placeDmCadence(person: DmPersonInput, today: string): DmPlacemen
   };
 }
 
+export function readDmVariations(value: unknown): Array<{ text: string; label: string }> {
+  const rows: Array<{ text: string; label: string }> = [];
+  const push = (text: string, label: string) => {
+    const body = text.trim();
+    if (!body || rows.length >= 5) return;
+    rows.push({ text: body, label: label || `V${rows.length + 1}` });
+  };
+  if (typeof value === "string") {
+    push(value, "V1");
+    return rows;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => {
+      if (typeof item === "string") push(item, `V${index + 1}`);
+      else if (item && typeof item === "object") {
+        const row = item as Record<string, unknown>;
+        push(String(row.text || ""), String(row.label || `V${index + 1}`));
+      }
+    });
+    return rows;
+  }
+  if (value && typeof value === "object") {
+    const row = value as Record<string, unknown>;
+    const keys = Object.keys(row).filter((key) => /^v[1-5]$/i.test(key)).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+    if (keys.length) {
+      for (const key of keys) {
+        const item = row[key];
+        const label = key.toUpperCase();
+        if (typeof item === "string") push(item, label);
+        else if (item && typeof item === "object") push(String((item as Record<string, unknown>).text || ""), String((item as Record<string, unknown>).label || label));
+      }
+      return rows;
+    }
+    if (typeof row.text === "string") push(String(row.text), String(row.label || "V1"));
+  }
+  return rows;
+}
+
+export function dmDraftNote(count: number): string {
+  if (count < 1 || count >= 5) return "";
+  return `Only ${count} DM drafts from Reply guy`;
+}
+
+export function dmWhyFallback(queue: DmQueue, engageBackAt: string, dmSentAt: string): string {
+  if (queue === "day4_due") return dmSentAt ? `You sent the Day 1 DM on ${dmSentAt}, Day 4 follow-up due` : "Day 4 follow-up due";
+  return engageBackAt ? `They replied to you on ${engageBackAt}, Day 1 DM due` : "Day 1 DM due";
+}
+
+export function historyFromRecord(exchanges: DmExchange[], taps: DmTap[] = []): DmHistoryItem[] {
+  const items: DmHistoryItem[] = exchanges.map((item) => ({
+    date: item.date,
+    who: item.side === "vb" || item.type === "reply_by_vb" || item.type === "dm_by_vb" ? "You" : "They",
+    text: item.note.trim() || historyPhrase(item.type),
+    link: item.link,
+    when: item.date,
+  }));
+  const covered = new Set(exchanges.map((item) => `${item.type}|${exchangeDay(item.date)}`));
+  for (const tap of taps) {
+    const type = tap.action === "vb_dm" ? "dm_by_vb" : tap.action === "they_replied_dm" ? "they_replied_dm" : tap.action === "vb_replied" ? "reply_by_vb" : tap.action === "they_replied" ? "they_replied" : "";
+    if (!type) continue;
+    const key = `${type}|${exchangeDay(tap.at)}`;
+    if (covered.has(key)) continue;
+    covered.add(key);
+    items.push({
+      date: tap.at,
+      who: tap.action === "vb_dm" || tap.action === "vb_replied" ? "You" : "They",
+      text: historyPhrase(type),
+      link: tap.link || "",
+      when: tap.at,
+    });
+  }
+  return items.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function dmCardContext(input: {
+  queue: DmQueue | null;
+  context?: { why_dm?: string | null; what_to_send?: string | null; history?: unknown } | null;
+  drafts?: unknown;
+  found?: Array<{ text: string; label: string }>;
+  whyFallback?: string;
+  exchanges?: DmExchange[];
+  taps?: DmTap[];
+}): DmCardContext {
+  const why = textOf(input.context?.why_dm) || input.whyFallback || "";
+  const whatToSend = textOf(input.context?.what_to_send);
+  const supplied = readHistory(input.context?.history);
+  const history = supplied.length ? appendTapHistory(supplied, input.taps || []) : historyFromRecord(input.exchanges || [], input.taps || []);
+  const named = readDmVariations(input.drafts);
+  const found = (input.found || []).map((item, index) => ({ text: item.text.trim(), label: item.label && item.label !== "DM" ? item.label : `V${index + 1}` })).filter((item) => item.text).slice(0, 5);
+  const variations = (named.length ? named : found).map((item) => ({ text: item.text, label: item.label || "V1", href: "" as const }));
+  return { why, whatToSend, history, variations, draftNote: dmDraftNote(variations.length) };
+}
+
 export function pickDmDraft(input: {
   queue: DmQueue | null;
   named?: NamedDmDrafts;
@@ -406,9 +507,8 @@ export function pickDmDraft(input: {
 }): ShownDmDraft | null {
   const named = input.named || null;
   const preferred = input.queue === "day4_due" ? named?.day4 : named?.day1;
-  const chosen = draftText(preferred) || (input.found || []).map(draftText).find(Boolean);
-  if (!chosen) return null;
-  return { text: chosen.text, label: chosen.label || "DM", href: "" };
+  const view = dmCardContext({ queue: input.queue, drafts: preferred, found: input.found });
+  return view.variations[0] || null;
 }
 
 export function dmTapPlan(queue: DmQueue, today: string, which: "sent" | "replied"): { action: "vb_dm" | "they_replied_dm"; stageBefore: string; stageAfter: string; nextDue: string } {
@@ -424,10 +524,59 @@ export function dmOpenUrl(handle: string, xUserId: string): string {
   return name ? `https://x.com/${name}` : "";
 }
 
-function draftText(value: { text?: string | null; label?: string | null } | null | undefined): { text: string; label: string } | null {
-  const text = value?.text?.trim() || "";
-  if (!text) return null;
-  return { text, label: value?.label?.trim() || "DM" };
+function textOf(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function readHistory(value: unknown): DmHistoryItem[] {
+  if (!Array.isArray(value)) return [];
+  const items: DmHistoryItem[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const date = textOf(row.date) || textOf(row.at);
+    const when = textOf(row.date_ist) || date;
+    const side = textOf(row.who) || textOf(row.side);
+    const who = side === "vb" || side === "You" ? "You" : side === "them" || side === "They" ? "They" : side || "They";
+    const text = textOf(row.text) || textOf(row.note);
+    const link = textOf(row.post_url) || textOf(row.link) || textOf(row.url);
+    if (!date && !text && !link) continue;
+    items.push({ date, who, text, link, when });
+  }
+  return items;
+}
+
+function appendTapHistory(feed: DmHistoryItem[], taps: DmTap[]): DmHistoryItem[] {
+  const seen = new Set(feed.map((item) => postKey(item.link)).filter(Boolean));
+  const extra: DmHistoryItem[] = [];
+  for (const tap of taps) {
+    const type = tap.action === "vb_dm" ? "dm_by_vb" : tap.action === "they_replied_dm" ? "they_replied_dm" : tap.action === "vb_replied" ? "reply_by_vb" : tap.action === "they_replied" ? "they_replied" : "";
+    if (!type) continue;
+    const key = postKey(tap.link || "");
+    if (key && seen.has(key)) continue;
+    if (key) seen.add(key);
+    extra.push({
+      date: tap.at,
+      who: tap.action === "vb_dm" || tap.action === "vb_replied" ? "You" : "They",
+      text: historyPhrase(type),
+      link: tap.link || "",
+      when: tap.at,
+    });
+  }
+  return [...feed, ...extra];
+}
+
+function postKey(value: string): string {
+  const match = /status\/(\d+)/.exec(value);
+  return match ? match[1] : value.trim();
+}
+
+function historyPhrase(type: string): string {
+  if (type === "dm_by_vb") return "DM";
+  if (type === "they_replied_dm") return "DM reply";
+  if (type === "reply_by_vb") return "Public reply";
+  if (type === "they_commented_on_vb") return "Comment";
+  return "Reply";
 }
 
 function engagementLine(type: string, note: string): string {

@@ -26,7 +26,7 @@ function refuseRealSyncTarget(repoDir: string, outboxFile: string): void {
 }
 export const LOCAL_FEED = path.join("data", "import", "feed", "reply_guy_contacts.json");
 
-export type SyncAction = "vb_replied" | "they_replied" | "opt_out" | "vb_dm" | "they_replied_dm" | "skip";
+export type SyncAction = "vb_replied" | "they_replied" | "opt_out" | "vb_dm" | "they_replied_dm" | "skip" | "undo";
 
 export type DraftUsed = {
   source: "next_draft" | "suggestion";
@@ -48,6 +48,7 @@ export type SyncEvent = {
   stage_after: string;
   next_due: string;
   acc_commit: string;
+  undoes_event_id?: string;
 };
 
 export type GitRunner = {
@@ -95,6 +96,42 @@ export function buildSyncEvent(input: {
     next_due: input.nextDue || "",
     acc_commit: input.accCommit || currentCommit(),
   };
+}
+
+export function activeSyncEvents(events: SyncEvent[]): SyncEvent[] {
+  const undone = new Set(events.filter((event) => event.action === "undo" && event.undoes_event_id).map((event) => event.undoes_event_id as string));
+  return events.filter((event) => event.action !== "undo" && !undone.has(event.event_id));
+}
+
+export function buildUndoEvent(input: { handle: string; xUserId?: string; undoesEventId: string; eventId?: string; at?: string; accCommit?: string }): SyncEvent {
+  return {
+    event_id: input.eventId || randomUUID(),
+    handle: input.handle.replace(/^@+/, ""),
+    x_user_id: input.xUserId || "",
+    action: "undo",
+    side: "",
+    at: input.at || istStamp(),
+    draft_used: null,
+    stage_before: "",
+    stage_after: "",
+    next_due: "",
+    acc_commit: input.accCommit || currentCommit(),
+    undoes_event_id: input.undoesEventId,
+  };
+}
+
+export function outboxUndoes(eventId: string, file = OUTBOX_FILE): boolean {
+  return readJsonl(file).some((event) => event.action === "undo" && event.undoes_event_id === eventId);
+}
+
+export function dropOutboxEvent(eventId: string, file = OUTBOX_FILE): boolean {
+  if (syncTestMode() && samePath(file, OUTBOX_FILE)) throw new Error(TEST_PUSH_REFUSAL);
+  const rows = readJsonl(file);
+  const next = rows.filter((event) => event.event_id !== eventId);
+  if (next.length === rows.length) return false;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, next.map((event) => JSON.stringify(event)).join("\n") + (next.length ? "\n" : ""));
+  return true;
 }
 
 export function appendOutbox(event: SyncEvent, file = OUTBOX_FILE): boolean {
@@ -307,17 +344,18 @@ export function startAccSync(db: DB, options: { runner?: GitRunner; repoDir?: st
 export function listLocalEvents(outboxFile = OUTBOX_FILE, repoDir = SYNC_REPO): SyncEvent[] {
   const events = readJsonl(outboxFile);
   const dir = path.join(repoDir, "sync", "events");
-  if (!fs.existsSync(dir)) return events;
-  const seen = new Set(events.map((event) => event.event_id));
-  for (const name of fs.readdirSync(dir)) {
-    if (!name.endsWith(".jsonl")) continue;
-    for (const event of readJsonl(path.join(dir, name))) {
-      if (event.event_id && seen.has(event.event_id)) continue;
-      seen.add(event.event_id);
-      events.push(event);
+  if (fs.existsSync(dir)) {
+    const seen = new Set(events.map((event) => event.event_id));
+    for (const name of fs.readdirSync(dir)) {
+      if (!name.endsWith(".jsonl")) continue;
+      for (const event of readJsonl(path.join(dir, name))) {
+        if (event.event_id && seen.has(event.event_id)) continue;
+        seen.add(event.event_id);
+        events.push(event);
+      }
     }
   }
-  return events;
+  return activeSyncEvents(events);
 }
 
 export function enqueueCadenceTap(db: DB, input: {
