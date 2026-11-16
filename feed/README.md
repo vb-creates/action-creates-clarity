@@ -81,7 +81,16 @@
 
 `next_review` is `{date, reason}`. Day 4 and Day 7 are review dates. They do not mean send.
 
-`record` is `{history, goals_problems, promises, value_history, ask_history, response_history, newsletter_attribution}`. `history` items are `{date, type, url, note}`.
+`record` is `{history, goals_problems, promises, value_history, ask_history, response_history, newsletter_attribution}`. `history` items are `{date, type, url, note}`. `url` may be null. ACC links the exact URL when it is present.
+
+Optional keys. ACC shows these when they are present and ignores any other key.
+
+- `relationship_reason`: why the relationship level was chosen. Shown with the relationship.
+- `posture_reason`: why the posture was chosen. Shown with the posture.
+- `need_note`: context when there is no stated need, or beside `need_evidence`.
+- `rejected_moves`: an object. Each key is a move and each value is the reason it was rejected. Shown with the why.
+- `identity`: `{name, handle, bio, followers, location, links, profile_url, pinned_post_url}`. Shown on the person record.
+- `recent_posts`: `[{date, url, type, text}]`. Shown on the person record, each `url` left exact.
 
 ## Events the laptop appends
 
