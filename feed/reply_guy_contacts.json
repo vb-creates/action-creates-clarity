@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at": "2026-11-16T13:08:01+05:30",
+ "generated_at": "2026-11-16T15:13:16+05:30",
  "source": "reply_guy",
  "queues": {
   "my_comments": 30,
@@ -693,6 +693,863 @@
       "drafted_by": "reply_guy"
      }
     ]
+   },
+   "dm_brain": {
+    "relationship_level": 3,
+    "state": "public_two_way",
+    "facts": [
+     {
+      "text": "X display name is Waela; handle is @_waela; numeric user id is 2985620024.",
+      "source_url": "https://x.com/_waela"
+     },
+     {
+      "text": "As of the live X profile read on 2026-11-16 at about 2:55 PM IST (Asia/Calcutta), she had 2,215 followers and was following 1,968 accounts. The account is public, X Blue verified, and was created on 2015-01-16 at 12:37:17 UTC (6:07 PM IST that day).",
+      "source_url": "https://x.com/_waela"
+     },
+     {
+      "text": "X location field is Sweden. The live bio is: Building weekwize.com; Marketing || Vibe coding || Professional figure-it-outer || Gifs and memes supremacy || 🇵🇭 ✈️ 🇸🇪.",
+      "source_url": "https://x.com/_waela"
+     },
+     {
+      "text": "X profile website is https://thescrappymarketer.me/. The bio also links http://weekwize.com / https://weekwize.com.",
+      "source_url": "https://x.com/_waela"
+     },
+     {
+      "text": "Pinned post (https://x.com/_waela/status/2119385094141944158, 2026-11-08, 4:32 PM IST) introduces her as Waela, a Filipino living in Sweden who works in marketing and loves building things with AI, and asks to meet builders, marketers, founders, gamers, cat/dog people, and people with a good sense of humor. At the time she said she was 28 people away from 2,000 followers.",
+      "source_url": "https://x.com/_waela/status/2119385094141944158"
+     },
+     {
+      "text": "On her site she names herself Waela Fellnert, The Scrappy Marketer, and writes: \"I'm Waela — the marketing operator behind The Scrappy Marketer.\"",
+      "source_url": "https://thescrappymarketer.me/"
+     },
+     {
+      "text": "thescrappymarketer.me presents her as a marketing operator (SEO/AEO, HubSpot, campaigns, content, community, AI agents, Bolt, Netlify), based in Sweden, originally from the Philippines, working mostly with US clients, async-first. Contact email listed: contact@thescrappysupport.com.",
+      "source_url": "https://thescrappymarketer.me/"
+     },
+     {
+      "text": "The site offers monthly retainer, project sprint, content & community, and ops cleanup engagements. Under content services it lists \"Newsletter writing and nurture flows\" as work she does for clients, not as a subscribe form for a newsletter of her own. No subscribe or newsletter signup of her own was found on that page when it was fetched on 2026-11-16.",
+      "source_url": "https://thescrappymarketer.me/"
+     },
+     {
+      "text": "weekwize.com describes WeekWize as time tracking and task planning for agencies (task planning, time tracking, and reporting).",
+      "source_url": "https://weekwize.com"
+     },
+     {
+      "text": "Her X bio says \"Building weekwize.com\" but does not state her role (founder, employee, marketer, or other).",
+      "source_url": "https://x.com/_waela"
+     },
+     {
+      "text": "In her 2026-11-07, 5:16 AM IST post she wrote that she started over at 33, went from teaching in the Philippines to building a career in marketing, AI, and operations while living in Sweden; someone reached out with a job opportunity; she told her current company; they wanted her to stay; she had never felt this valued professionally before.",
+      "source_url": "https://x.com/_waela/status/2118852509842190431"
+     },
+     {
+      "text": "VB's first public reply to her (2026-11-07, 7:54 AM IST) congratulated that story and said he himself was starting over at 32.",
+      "source_url": "https://x.com/VaibhavCreates/status/2118892401096012018"
+     },
+     {
+      "text": "She replied to that VB reply on 2026-11-08 at 4:45 PM IST: \"Thank you, Vaibhav! I hope your next chapter surprises you in the best way!\"",
+      "source_url": "https://x.com/_waela/status/2119388287999656338"
+     },
+     {
+      "text": "On 2026-11-10 at 8:17 PM IST she replied to VB's marketing-budget comment: \"Exactly! You become your own distribution channel.\"",
+      "source_url": "https://x.com/_waela/status/2120166579908256136"
+     },
+     {
+      "text": "On 2026-11-14 at 6:35 PM IST she posted that she had been giving a lot of time on X to people who had never interacted with her, and that she wants to spend more energy on people who already reply and try her prompts.",
+      "source_url": "https://x.com/_waela/status/2121590402608214510"
+     },
+     {
+      "text": "VB replied to that post on 2026-11-16 at 2:10 PM IST, saying he hadn't been following her long enough to have tried her prompts, that he liked the perspective, and that people can forget to appreciate those who already noticed them. As of this fetch that reply had 0 replies.",
+      "source_url": "https://x.com/VaibhavCreates/status/2122248505486098864"
+     },
+     {
+      "text": "VB also replied on 2026-11-16 at 8:00 AM IST to her 15 Nov 'allowed to change your plans' post: \"try -> fail -> gain info -> adapt -> try again. The growth trajectory of any successful individual.\" As of this fetch that reply had 0 replies.",
+      "source_url": "https://x.com/VaibhavCreates/status/2122155390372823042"
+     },
+     {
+      "text": "She has a cat named Pepsi who appears on her calls and around her desk; she has referred to her audience as \"Pepsi and Waela’s Friends\" when crossing 2,000 followers (post of 2026-11-09, 6:23 PM IST).",
+      "source_url": "https://x.com/_waela/status/2119775273990185032"
+     },
+     {
+      "text": "In a 2026-11-13, 3:47 AM IST quote post she wrote: \"As one of Unfair.so’s creators, I’m excited to see the launch checklists, prompts and AI agents opened up for everyone.\"",
+      "source_url": "https://x.com/_waela/status/2121366839355687156"
+     },
+     {
+      "text": "In a 2026-10-31, 5:27 AM IST life-update post she wrote she had been approved as an Unfair.so creator, had received inbound offers from potential clients, been selected for Netlify's community showcase, and won at Hackyard, and had reached 1,700 followers.",
+      "source_url": "https://x.com/_waela/status/2116681018623029407"
+     },
+     {
+      "text": "In a 2026-11-07, 6:50 PM IST post she said Profound started as a tool she used for marketing work, and that she has since completed their course, built agents, and contributed to their marketplace.",
+      "source_url": "https://x.com/_waela/status/2119199049567924677"
+     },
+     {
+      "text": "On 2026-10-27 at 11:20 PM IST she wrote that she had been invited as one of 4 builders to demo at Netlify's first community showcase that Thursday, and was deciding which project (out of 65+) to show.",
+      "source_url": "https://x.com/_waela/status/2115139096091992562"
+     },
+     {
+      "text": "On 2026-10-26 at 8:18 PM IST she wrote that Grammareaper won Hackyard Yard #5, her second consecutive win.",
+      "source_url": "https://x.com/_waela/status/2114730994167091297"
+     },
+     {
+      "text": "Local follow-watch recorded her as following VB, with followed_back true, first seen 2026-11-12 at 9:00 AM IST. people.json notes also describe a mutual follow. This was not re-confirmed via live connection_status.",
+      "source_url": "https://x.com/_waela"
+     },
+     {
+      "text": "Local ACC/people records say dm_happened is false. No public quote tweets either way were found in the VB–Waela search. No from:_waela to:VaibhavCreates post newer than 2026-11-10 was found in this run.",
+      "source_url": "https://x.com/_waela/status/2120166579908256136"
+     }
+    ],
+    "inferences": [
+     {
+      "text": "She values people who keep showing up in her replies over cold outreach, so steady public engagement counts more with her than a DM.",
+      "confidence": 75
+     },
+     {
+      "text": "A DM sent the same day as two unanswered public replies would read as chasing.",
+      "confidence": 70
+     },
+     {
+      "text": "She may be open to a peer conversation about building in public and distribution once she answers one of VB's replies.",
+      "confidence": 55
+     },
+     {
+      "text": "She is not a likely newsletter reader-to-subscriber soon, since she writes newsletters for clients herself.",
+      "confidence": 50
+     }
+    ],
+    "unknowns": [
+     "Her exact role at WeekWize (founder, employee, marketer, or other) is not stated on her X profile or, in the homepage text fetched, on weekwize.com. The 7 Nov post refers to a 'current company' that wanted her to stay; it is not confirmed whether that company is WeekWize.",
+     "Whether she has a personal newsletter or email list on Substack, Beehiiv, LinkedIn, or any URL other than the two sites fetched. thescrappymarketer.me and weekwize.com showed no subscribe form of her own; newsletter writing appears there as a client service.",
+     "Whether any X DM thread with VB exists. Local record says dm_happened false, but DMs were not opened or listed this run.",
+     "Live follow / followed-by status as of this run (X connection_status was not authorized on the public user lookup).",
+     "The people.json note \"VB: 'she speaks my language.'\" was not found as a public VB post. It is unknown whether VB said this only to the agent, in a now-deleted post, or elsewhere.",
+     "Whether she has replied to VB's two 16 Nov replies after this fetch. Both had reply_count 0 when read, and the mention search had no newer Waela-to-VB post.",
+     "Her LinkedIn profile URL (thescrappymarketer.me has a LinkedIn link, but the fetch did not expose the destination URL).",
+     "Current age is not independently confirmed; she said she 'started over at 33' on 7 Nov 2026.",
+     "weekwize.com was not crawled beyond the homepage, so product details, pricing, and any personal bio of hers on that site are unverified.",
+     "Full public history earlier than the archive searches returned (the from:/to: and mention searches paged to empty after the Nov 7–16 items). Nothing older than 7 Nov 2026 was found, but a missed operator or deleted post cannot be ruled out completely."
+    ],
+    "expertise_relative": {
+     "level": "more_experienced",
+     "confidence": 75,
+     "evidence": "Marketing operator with paid client retainers (SEO/AEO, HubSpot, content, newsletter writing for clients) on thescrappymarketer.me; Unfair.so creator, Netlify community showcase demo, two consecutive Hackyard wins, 65+ projects; Building weekwize.com (time tracking and task planning for agencies)",
+     "note": "More experienced than VB in hands-on marketing ops and shipping AI tools; roughly similar on building an audience on X (2,215 followers)."
+    },
+    "posture": "peer",
+    "need_evidence": null,
+    "best_move": "no_dm",
+    "confidence": 65,
+    "why": "VB's two replies today are still unanswered, and she's more experienced in marketing, so a DM now would either chase her or advise someone more qualified. Keep engaging in public; if she answers, a short peer question becomes the move.",
+    "evidence_urls": [
+     "https://x.com/_waela/status/2118852509842190431",
+     "https://x.com/VaibhavCreates/status/2118892401096012018",
+     "https://x.com/_waela/status/2119388287999656338",
+     "https://x.com/_waela/status/2120166579908256136",
+     "https://x.com/_waela/status/2121590402608214510",
+     "https://x.com/_waela/status/2121770658904645637",
+     "https://x.com/VaibhavCreates/status/2122155390372823042",
+     "https://x.com/VaibhavCreates/status/2122248505486098864",
+     "https://thescrappymarketer.me/",
+     "https://weekwize.com"
+    ],
+    "recommended_dm": null,
+    "alternatives": [],
+    "artifact": null,
+    "quality_check": {
+     "facts_supported": "pass",
+     "no_invented_problem": "pass",
+     "not_advising_more_qualified": "pass",
+     "tied_to_real_exchange": "pass",
+     "makes_sense_without_newsletter": "pass",
+     "no_fake_artifact": "pass",
+     "no_unneeded_link": "pass",
+     "small_ask": "pass",
+     "not_ai_audit_tone": "pass"
+    },
+    "next_review": {
+     "date": "2026-11-18",
+     "reason": "See whether she replied to either 16 Nov VB reply; if yes, re-read for peer_question."
+    },
+    "record": {
+     "history": [
+      {
+       "date": "2026-11-07T05:16:19+05:30",
+       "type": "their_original_post",
+       "url": "https://x.com/_waela/status/2118852509842190431",
+       "note": "\"A few weeks ago, someone reached out with a job opportunity. I explored it, had a few conversations, and eventually told my current company about it. They told me they wanted me to stay. I don't think I've ever felt this valued professionally before. I started over at 33. I went from teaching in the Philippines to building a career in marketing, AI, and operations while living in Sweden. And now I'm having conversations about career opportunities I wouldn't have imagined before. Life is funny sometimes. In a good way. If you're starting over, changing careers, or figuring things out as you go, don't count yourself out. You might be closer to something good than you think.\" | Opens the first public thread with VB. This exchange is missing from people.json and reply_guy_contacts.json, which begin at the 10 Nov marketing-budget thread."
+      },
+      {
+       "date": "2026-11-07T07:54:50+05:30",
+       "type": "reply_by_vb",
+       "url": "https://x.com/VaibhavCreates/status/2118892401096012018",
+       "note": "\"@_waela Starting over at 33 & reaching a point where people genuinely value your work. That's a story worth sharing. Congratulations, Waela! I myself, starting over at 32. :)\" | First public VB-to-Waela reply found. Live fetch returns &amp; as '&'."
+      },
+      {
+       "date": "2026-11-08T16:45:18+05:30",
+       "type": "they_replied",
+       "url": "https://x.com/_waela/status/2119388287999656338",
+       "note": "\"@VaibhavCreates Thank you, Vaibhav! I hope your next chapter surprises you in the best way!\" | Waela's first public reply to VB. Also missing from the local relationship record."
+      },
+      {
+       "date": "2026-11-10T19:11:49+05:30",
+       "type": "their_original_post",
+       "url": "https://x.com/_waela/status/2120149935282704397",
+       "note": "\"The smaller your marketing budget, the more uncomfortable your marketing probably needs to be.\" | Parent of the 10 Nov exchange. Also in reply_target_cache.json."
+      },
+      {
+       "date": "2026-11-10T19:23:48+05:30",
+       "type": "third_party_reply_in_shared_thread",
+       "url": "https://x.com/TonyChanBuilds/status/2120152948282155309",
+       "note": "\"@_waela because of more direct outreach you have to do?\" | Included only because VB later replied in this same thread and mentioned @_waela."
+      },
+      {
+       "date": "2026-11-10T19:39:01+05:30",
+       "type": "reply_by_vb",
+       "url": "https://x.com/VaibhavCreates/status/2120156780919742658",
+       "note": "\"@_waela I see what you mean. Money lets you hide behind ads. And no budge means you have to show up for yourself. Not comfortable indeed.\" | people.json first touch; typo 'budge' is in the live post."
+      },
+      {
+       "date": "2026-11-10T19:39:29+05:30",
+       "type": "vb_reply_mentioning_them",
+       "url": "https://x.com/VaibhavCreates/status/2120156896028213250",
+       "note": "\"@TonyChanBuilds @_waela More outreach is not more comfortable, for sure.\" | VB mention of @_waela in the same thread, not a direct to:_waela reply. Not listed as its own touch in people.json."
+      },
+      {
+       "date": "2026-11-10T19:47:08+05:30",
+       "type": "third_party_reply_in_shared_thread",
+       "url": "https://x.com/TonyChanBuilds/status/2120158823327412674",
+       "note": "\"@VaibhavCreates @_waela for sure, a lot more effort and resources and talking to people\" | Tony's follow-up to VB in the shared thread; Waela is mentioned. Cached locally; not re-fetched as a standalone lookup this run."
+      },
+      {
+       "date": "2026-11-10T20:17:58+05:30",
+       "type": "they_replied",
+       "url": "https://x.com/_waela/status/2120166579908256136",
+       "note": "\"@VaibhavCreates Exactly! You become your own distribution channel.\" | people.json appends: \"VB: 'she speaks my language.'\" That phrase was not found as a public VB post (search from:VaibhavCreates \"speaks my language\" returned 0). Treat it as an internal note, not a tweet."
+      },
+      {
+       "date": "2026-11-11T05:45:00+05:30",
+       "type": "local_draft_shown",
+       "url": "https://x.com/_waela/status/2120288821153812835",
+       "note": "Reply draft with an open-in-X link was shown in the 11 Nov daily list. Not posted by VB."
+      },
+      {
+       "date": "2026-11-11T07:36:00+05:30",
+       "type": "local_skipped",
+       "url": "https://x.com/_waela/status/2120288821153812835",
+       "note": "\"I don't know who needs to see this, but... Check (and audit) your product's mobile experience NOW.\" | VB said no need to reply to her mobile-audit post. Do not resurface this post. Stage unchanged. Post text confirmed live this run."
+      },
+      {
+       "date": "2026-11-12T09:00:00+05:30",
+       "type": "local_follow_record",
+       "url": "https://x.com/_waela",
+       "note": "follow-watch.json first recorded @_waela following VB, and followed_back true, at this timestamp. people.json notes also say mutual follow. Live connection_status could not be read this run (field authorization error)."
+      },
+      {
+       "date": "2026-11-14T18:35:43+05:30",
+       "type": "their_original_post",
+       "url": "https://x.com/_waela/status/2121590402608214510",
+       "note": "\"I've been giving a big chunk of my time on X to the wrong people. Lately a lot of it went to people who had never interacted with me, and I kept hoping one reply would turn into a connection. Most of the time, it didn't. Meanwhile... A group of absolute legends has been under my posts for months. You try every prompt I share, answer every question and always find the best parts of my posts. I want my energy to match that. I'm going to spend more time in your replies, share your work more often and say thank you properly. Good relationships here deserve care, and I'm more mindful to give it. If I've missed you lately, tag me in something you're working on and I'll show my support.\" | VB later replied to this post on 16 Nov at 2:10 PM IST. No Waela reply to that VB reply as of this research fetch."
+      },
+      {
+       "date": "2026-11-15T06:32:00+05:30",
+       "type": "their_original_post",
+       "url": "https://x.com/_waela/status/2121770658904645637",
+       "note": "\"If you have no ad budget, make your free stuff ridiculously useful. Calculator. Template. Checklist. Mini tool. Database. Guide. Give people a reason to discover you before they need the paid product.\" | Surfaced as a follow-up candidate later the same morning. No public VB reply to this post was found."
+      },
+      {
+       "date": "2026-11-15T09:12:03+05:30",
+       "type": "local_followup_surfaced",
+       "url": "https://x.com/_waela/status/2121770658904645637",
+       "note": "people.json followup_last_surfaced_ist / followup_post_url. Drafts were prepared in reply_guy_contacts.json suggestions; no matching public VB reply was found."
+      },
+      {
+       "date": "2026-11-15T22:25:19+05:30",
+       "type": "their_original_post",
+       "url": "https://x.com/_waela/status/2122010568403939502",
+       "note": "\"I want to be the one to remind you today... You’re allowed to change your plans as you learn more about yourself. Maybe the thing you wanted a few years ago doesn’t fit anymore. That doesn’t mean you failed. You’re simply allowing yourself to choose what makes sense for you now. :)\" | VB replied the next morning. No Waela reply to that VB reply as of this research fetch."
+      },
+      {
+       "date": "2026-11-16T08:00:47+05:30",
+       "type": "reply_by_vb",
+       "url": "https://x.com/VaibhavCreates/status/2122155390372823042",
+       "note": "\"@_waela try -> fail -> gain info -> adapt -> try again. The growth trajectory of any successful individual.\" | Live text uses HTML entities -&gt; for arrows; shown here as ->. people.json last_vb_touch. reply_count was 0 at fetch (2026-11-16T14:10 IST range / later confirm)."
+      },
+      {
+       "date": "2026-11-16T14:10:47+05:30",
+       "type": "reply_by_vb",
+       "url": "https://x.com/VaibhavCreates/status/2122248505486098864",
+       "note": "\"@_waela now i haven't been following you long enough to have tried your prompts but - i like this perspective. and honestly, it's a good reminder for everyone. and sometimes we're too busy trying to get noticed that we forget to appreciate the ones who've already noticed us.\" | Posted today after people.json last_vb_touch was written (that file still points at the 8:00 AM IST reply). Not in the local relationship record yet. reply_count was 0 and no from:_waela to:VaibhavCreates post newer than 10 Nov was found."
+      },
+      {
+       "date": "2026-11-16T14:57:00+05:30",
+       "type": "local_dm_record",
+       "url": null,
+       "note": "reply_guy_contacts.json has dm_happened: false. DMs were not listed, opened, or sent this run, so a hidden or newer DM thread was not checked live."
+      }
+     ],
+     "goals_problems": "",
+     "promises": "",
+     "value_history": [],
+     "ask_history": [],
+     "response_history": [],
+     "newsletter_attribution": ""
+    },
+    "identity": {
+     "name": "Waela",
+     "full_name_on_website": "Waela Fellnert",
+     "handle": "@_waela",
+     "username": "_waela",
+     "x_user_id": "2985620024",
+     "profile_url": "https://x.com/_waela",
+     "photo": "https://pbs.twimg.com/profile_images/2086457942149042176/8u6AElah_400x400.jpg",
+     "followers": 2215,
+     "following": 1968,
+     "bio": "Building weekwize.com\n\nMarketing || Vibe coding ||\nProfessional figure-it-outer ||\n\nGifs and memes supremacy ||\n\n🇵🇭 ✈️ 🇸🇪",
+     "location": "Sweden",
+     "account_created_at": "2015-01-16T18:07:17+05:30",
+     "verified": true,
+     "verified_type": "blue",
+     "protected": false,
+     "pinned_post_url": "https://x.com/_waela/status/2119385094141944158",
+     "links": [
+      "https://thescrappymarketer.me/",
+      "https://weekwize.com"
+     ],
+     "followers_as_of": "2026-11-16T14:55:00+05:30"
+    },
+    "recent_posts": [
+     {
+      "date": "2026-11-15T22:25:19+05:30",
+      "url": "https://x.com/_waela/status/2122010568403939502",
+      "type": "original",
+      "text": "I want to be the one to remind you today...\n\nYou’re allowed to change your plans as you learn more about yourself.\n\nMaybe the thing you wanted a few years ago doesn’t fit anymore. That doesn’t mean you failed.\n\nYou’re simply allowing yourself to choose what makes sense for you now. :)"
+     },
+     {
+      "date": "2026-11-15T18:20:00+05:30",
+      "url": "https://x.com/_waela/status/2121948833684799710",
+      "type": "original",
+      "text": "If you’ve ever been on a call with me and my cat Pepsi suddenly appears on camera…\n\nor the camera gets mysteriously blocked…\n\nthis is why.\n\nMy desk is basically surrounded by her beds, her stuff, and her preferred viewing spots.\n\nAt this point I’m not sure this is my office.\n\nI think it’s Pepsi’s place and my desk is just squatting in it."
+     },
+     {
+      "date": "2026-11-15T06:32:00+05:30",
+      "url": "https://x.com/_waela/status/2121770658904645637",
+      "type": "original",
+      "text": "If you have no ad budget, make your free stuff ridiculously useful.\n\nCalculator.\nTemplate.\nChecklist.\nMini tool.\nDatabase.\nGuide.\n\nGive people a reason to discover you before they need the paid product."
+     },
+     {
+      "date": "2026-11-15T03:30:55+05:30",
+      "url": "https://x.com/_waela/status/2121725087556501995",
+      "type": "original",
+      "text": "You're not a vibe coder until you've said \"the backend\" with confidence and hoped nobody asked you to elaborate."
+     },
+     {
+      "date": "2026-11-14T18:35:43+05:30",
+      "url": "https://x.com/_waela/status/2121590402608214510",
+      "type": "original",
+      "text": "I've been giving a big chunk of my time on X to the wrong people.\n\nLately a lot of it went to people who had never interacted with me, and I kept hoping one reply would turn into a connection. Most of the time, it didn't.\n\nMeanwhile...\n\nA group of absolute legends has been under my posts for months. You try every prompt I share, answer every question and always find the best parts of my posts.\n\nI want my energy to match that.\n\nI'm going to spend more time in your replies, share your work more often and say thank you properly.\n\nGood relationships here deserve care, and I'm more mindful to give it. If I've missed you lately, tag me in something you're working on and I'll show my support."
+     },
+     {
+      "date": "2026-11-14T06:46:58+05:30",
+      "url": "https://x.com/_waela/status/2121412037662433692",
+      "type": "original",
+      "text": "2am here, still wide awake and vibing! https://x.com/_waela/status/2121412037662433692/photo/1"
+     },
+     {
+      "date": "2026-11-14T03:47:22+05:30",
+      "url": "https://x.com/_waela/status/2121366839355687156",
+      "type": "quote",
+      "text": "I love when people share the actual machinery behind impressive results.\n\nAs one of https://Unfair.so’s creators, I’m excited to see the launch checklists, prompts and AI agents opened up for everyone.\n\nGo study this. https://twitter.com/notmiramurati/status/2121342633406570980"
+     },
+     {
+      "date": "2026-11-14T01:42:00+05:30",
+      "url": "https://x.com/_waela/status/2121335289637421325",
+      "type": "original",
+      "text": "You guys 😭\n\nSomeone made an AI video of The Office where Jensen Huang joins Dunder Mifflin. https://x.com/_waela/status/2121335289637421325/video/1"
+     },
+     {
+      "date": "2026-11-13T23:52:30+05:30",
+      "url": "https://x.com/_waela/status/2121307733895098720",
+      "type": "original",
+      "text": "Money can't buy happiness, but it can buy AI credits and that's not far off."
+     },
+     {
+      "date": "2026-11-13T21:27:15+05:30",
+      "url": "https://x.com/_waela/status/2121271179759566943",
+      "type": "original",
+      "text": "AI wrappers and vibe coded companies are thriving and looking especially good today I guess 😌"
+     },
+     {
+      "date": "2026-11-13T19:22:15+05:30",
+      "url": "https://x.com/_waela/status/2121239724069097668",
+      "type": "original",
+      "text": "Happy Friday, X fam!\n\nIt's the first snow here in my tiny corner of Sweden ❄️ https://x.com/_waela/status/2121239724069097668/video/1"
+     },
+     {
+      "date": "2026-11-13T06:19:56+05:30",
+      "url": "https://x.com/_waela/status/2121042849223577601",
+      "type": "original",
+      "text": "You're not a vibe coder until you've convinced yourself that another $20 in credits will finally solve everything."
+     },
+     {
+      "date": "2026-11-13T02:10:47+05:30",
+      "url": "https://x.com/_waela/status/2120980147176116361",
+      "type": "original",
+      "text": "Your pricing page shouldn't make people guess what happens after they pay.\n\nExplain setup, billing timing, and what they get first. https://x.com/_waela/status/2120980147176116361/photo/1"
+     },
+     {
+      "date": "2026-11-12T23:04:00+05:30",
+      "url": "https://x.com/_waela/status/2120933139988222265",
+      "type": "original",
+      "text": "Today's productivity report:\n\nMe: trying to finish work.\nPepsi: sleeps all day and still expects a promotion. https://x.com/_waela/status/2120933139988222265/photo/1"
+     },
+     {
+      "date": "2026-11-12T22:32:01+05:30",
+      "url": "https://x.com/_waela/status/2120925093664542996",
+      "type": "quote",
+      "text": "Here's something I think more builders should be paying attention to.\n\nWe spend so much time thinking about how to get more customers. Better marketing, better landing pages, better conversion rates, and all that.\n\nBut what happens when those customers actually start coming in and your tiny team can't keep up? That's a pretty good problem to have, until you're missing calls from people who genuinely want to talk to your business.\n\nFish Audio is launching Fish Agent, which lets you set up an AI voice agent in minutes to help handle those conversations.\n\nI really like where this is going. AI giving small businesses access to capabilities that used to require much bigger teams is something worth getting excited about.\n\nMore of this, please!\n\n#Ad for Fish Audio"
+     },
+     {
+      "date": "2026-11-12T21:43:09+05:30",
+      "url": "https://x.com/_waela/status/2120912793763258504",
+      "type": "original",
+      "text": "Vibe coders, which part takes you longest?\n\nGetting started, fixing bugs, polishing the UI, or figuring out deployment?"
+     },
+     {
+      "date": "2026-11-12T20:05:05+05:30",
+      "url": "https://x.com/_waela/status/2120888115686781393",
+      "type": "original",
+      "text": "Quick practice you can do today:\n\nGive ChatGPT/Claude a screenshot of your own homepage and ask what a confused first-time visitor would notice.\n\nHave it give you a list of recommendations and fixes."
+     },
+     {
+      "date": "2026-11-12T19:39:35+05:30",
+      "url": "https://x.com/_waela/status/2120881696602288507",
+      "type": "quote",
+      "text": "Nothing excites me more these days than a good hackathon.\n\nBUT... Knowing the track record of this brand makes me worry about their real agenda here.\n\n🤷🏽‍♀️ https://twitter.com/zeng_wt/status/2120630159699296702"
+     },
+     {
+      "date": "2026-11-12T05:30:36+05:30",
+      "url": "https://x.com/_waela/status/2120668045953917261",
+      "type": "original",
+      "text": "Zero-budget GTM works better when you're visible.\n\nTell people why you built it.\nReply to customers.\nShow what you’re learning.\nShare screenshots.\nAdmit what still sucks.\n\nPeople are often more willing to root for a person than a logo."
+     },
+     {
+      "date": "2026-11-11T22:34:00+05:30",
+      "url": "https://x.com/_waela/status/2120563202782290399",
+      "type": "original",
+      "text": "Here's one quick thing you can do to improve your product:\n\nRequest a password reset on a test account.\n\n- Open the reset email\n- Follow the link\n- Change the password\n- Check whether the old password stops working\n\nAccount recovery deserves regular testing."
+     },
+     {
+      "date": "2026-11-11T20:44:24+05:30",
+      "url": "https://x.com/_waela/status/2120535623685530059",
+      "type": "original",
+      "text": "What's the smallest thing you've made with Claude Code that you actually use every week?\n\nI'm curious about the boring little wins."
+     },
+     {
+      "date": "2026-11-11T19:25:05+05:30",
+      "url": "https://x.com/_waela/status/2120515660761419801",
+      "type": "quote",
+      "text": "Read this if you want insights on growing here on X https://twitter.com/tomturcottetech/status/2120513432470315505"
+     },
+     {
+      "date": "2026-11-11T17:13:24+05:30",
+      "url": "https://x.com/_waela/status/2120482519921348677",
+      "type": "original",
+      "text": "Ask ChatGPT:\nMake a one color plastic model-kit sprue card based on everything you know about me. Keep people and animals in one piece. Make the background a darker shade of the sprue card.\n\nShare yours below!!\nHere's mine. Pretty accurate, except I don't have mic like that 😆\n\nExcited to see what you get!"
+     },
+     {
+      "date": "2026-11-11T04:23:42+05:30",
+      "url": "https://x.com/_waela/status/2120288821153812835",
+      "type": "original",
+      "text": "I don't know who needs to see this, but...\n\nCheck (and audit) your product's mobile experience NOW."
+     },
+     {
+      "date": "2026-11-11T01:28:07+05:30",
+      "url": "https://x.com/_waela/status/2120244635490533527",
+      "type": "original",
+      "text": "If your headline could describe 100 other companies, it's probably not helping people remember yours. https://x.com/_waela/status/2120244635490533527/photo/1"
+     },
+     {
+      "date": "2026-11-10T19:11:49+05:30",
+      "url": "https://x.com/_waela/status/2120149935282704397",
+      "type": "original",
+      "text": "The smaller your marketing budget, the more uncomfortable your marketing probably needs to be."
+     },
+     {
+      "date": "2026-11-10T17:52:00+05:30",
+      "url": "https://x.com/_waela/status/2120129846647136553",
+      "type": "original",
+      "text": "Dear Builders,\n\nOne tiny request: Please add a \"show password\" option for users when creating an account and logging in. 🥹\n\nSincerely,\nA fellow builder who cares about the little things"
+     },
+     {
+      "date": "2026-11-10T16:13:04+05:30",
+      "url": "https://x.com/_waela/status/2120104952441741508",
+      "type": "quote",
+      "text": "On July 28, I posted about hitting 100 followers.\n\nI’m at 2,100 now.\n\nA lot more people, a lot more conversations, and a lot more internet friends since then.\n\nI know 2,000 new followers in a few months is not some insane overnight growth story.\n\nBut it feels big to me.\n\nVery glad I kept showing up. Thank you to everyone who are still here ✨\n\nPS: shout out to @rashem48 for the fun milestone tool!"
+     },
+     {
+      "date": "2026-11-10T06:31:41+05:30",
+      "url": "https://x.com/_waela/status/2119958642380493009",
+      "type": "original",
+      "text": "Note to self as Monday ends:\n\nIf everything is urgent, nothing is prioritized.\nChoosing what NOT to do is part of the job."
+     },
+     {
+      "date": "2026-11-09T22:49:29+05:30",
+      "url": "https://x.com/_waela/status/2119842322485493929",
+      "type": "original",
+      "text": "Claude keeping us on our toes https://x.com/_waela/status/2119842322485493929/photo/1"
+     },
+     {
+      "date": "2026-11-09T19:39:33+05:30",
+      "url": "https://x.com/_waela/status/2119794526793683115",
+      "type": "original",
+      "text": "Shoutout to @yusukelp for this really helpful tool! :)\n\nMy homepage scored 92 out of 100 on the AI-look check. Free to check yours: https://landingboost.app/ai-check/weekwize.com?ref=x-share&r=mw9c5x6z-92"
+     },
+     {
+      "date": "2026-11-09T18:23:03+05:30",
+      "url": "https://x.com/_waela/status/2119775273990185032",
+      "type": "original",
+      "text": "I was supposed to post this when I hit 2,000.\n\nBut apparently you guys had other plans ✨\n\nSo… 2,000 and some!!!\n\n I’ve genuinely had so much fun getting to know you.\n\nThank you to those who followed for marketing, AI, building, random thoughts, or whatever else I post about.\n\nAnd everyone who stayed because of my girl Pepsi.\n\nPepsi and Waela’s Friends is officially 2,000 strong. 🫶🏽"
+     },
+     {
+      "date": "2026-11-09T04:27:37+05:30",
+      "url": "https://x.com/_waela/status/2119565029565669727",
+      "type": "original",
+      "text": "You're not a vibe coder until you've started a new chat because the current one has lost your trust."
+     },
+     {
+      "date": "2026-11-09T01:24:48+05:30",
+      "url": "https://x.com/_waela/status/2119519021561520234",
+      "type": "original",
+      "text": "ChatGPT: Love that. That's a great idea!\n\nMe: https://x.com/_waela/status/2119519021561520234/photo/1"
+     },
+     {
+      "date": "2026-11-08T19:54:00+05:30",
+      "url": "https://x.com/_waela/status/2119435773271490904",
+      "type": "original",
+      "text": "Quick test you can do for your product today:\nTry breaking it on purpose.\n\nEmpty input. Wrong password. Slow connection. Refresh mid-task.\n\nThat's where the real product starts."
+     },
+     {
+      "date": "2026-11-08T18:38:00+05:30",
+      "url": "https://x.com/_waela/status/2119416647475687624",
+      "type": "original",
+      "text": "I spent years trying to look like I had everything figured out.\n\nNow I'm much happier asking questions and learning in public."
+     },
+     {
+      "date": "2026-11-08T16:32:37+05:30",
+      "url": "https://x.com/_waela/status/2119385094141944158",
+      "type": "original",
+      "text": "I'm 28 people away from 2,000 followers!\nCan we make it happen before the day ends? 👀\n\nI'm Waela, a Filipino living in Sweden who works in marketing and loves building things with AI.\n\nI'd love to meet:\n• Builders\n• Marketers\n• Founders\n• Gamers\n• Cat/Dog people\n• People with a good sense of humor\n\nCome say hi! 👋🏽"
+     },
+     {
+      "date": "2026-11-08T04:13:20+05:30",
+      "url": "https://x.com/_waela/status/2119199049567924677",
+      "type": "original",
+      "text": "The @profound swag collection is growing 😌\n\nProfound started as a tool I used for marketing work. Since then, I’ve completed their course, built agents, and contributed to their marketplace.\n\nThey’ve been so generous and thoughtful throughout the journey. I’m very grateful to be part of their community 💛\n\nThank you, team! This one will be worn proudly."
+     },
+     {
+      "date": "2026-11-07T18:50:39+05:30",
+      "url": "https://x.com/_waela/status/2119057445167263777",
+      "type": "original",
+      "text": "Built a website? Launched a product? Great!\n\nHere's an 8-step XML sitemap audit you can run on your site, with examples for each step, and free tools.\n\nDo this in under an hour even if you're not an SEO expert.👇\n\nBookmark this for your next website audit. https://x.com/i/article/2119053132420284417"
+     },
+     {
+      "date": "2026-11-07T07:33:11+05:30",
+      "url": "https://x.com/_waela/status/2118886954410356967",
+      "type": "original",
+      "text": "No team? No problem. https://x.com/_waela/status/2118886954410356967/photo/1"
+     },
+     {
+      "date": "2026-11-07T05:16:19+05:30",
+      "url": "https://x.com/_waela/status/2118852509842190431",
+      "type": "original",
+      "text": "A few weeks ago, someone reached out with a job opportunity.\n\nI explored it, had a few conversations, and eventually told my current company about it.\n\nThey told me they wanted me to stay.\n\nI don't think I've ever felt this valued professionally before.\n\nI started over at 33. I went from teaching in the Philippines to building a career in marketing, AI, and operations while living in Sweden.\n\nAnd now I'm having conversations about career opportunities I wouldn't have imagined before.\n\nLife is funny sometimes. In a good way.\n\nIf you're starting over, changing careers, or figuring things out as you go, don't count yourself out.\n\nYou might be closer to something good than you think."
+     },
+     {
+      "date": "2026-11-07T03:38:54+05:30",
+      "url": "https://x.com/_waela/status/2118827995968544977",
+      "type": "quote",
+      "text": "Pancake gave AI agents a marketing task with zero company context.\n\nScore: 0%.\n\nNot low. Zero. With nothing to cite, they couldn't back up a single recommendation.\n\nGeneric company info: 48%.\nA GTM Brain: 88%.\n\nIf your agents do GTM work, start with Pancake.\n\n#ad https://x.com/_waela/status/2118827995968544977/photo/1 https://twitter.com/tristan_cte/status/2118784566265545179"
+     },
+     {
+      "date": "2026-11-06T17:59:35+05:30",
+      "url": "https://x.com/_waela/status/2118682203404247449",
+      "type": "original",
+      "text": "I literally just posted about hitting 1,800.\n\nAnd now we’re at 1,900!!\n\nAnother 100 people showed up that fast 😭\n\nMy girl Pepsi and I are very happy to have you here. 🫶 https://x.com/_waela/status/2118682203404247449/photo/1"
+     },
+     {
+      "date": "2026-11-06T17:48:25+05:30",
+      "url": "https://x.com/_waela/status/2118679396383121472",
+      "type": "quote",
+      "text": "Tried @treg_ai today: one connection, thousands of APIs, no keys to juggle. \n\nPulled live X trends for Sweden two ways. One cost $0.01, the other about $0.0005, and the cheaper one even came with rankings and search links.\n\nAsk for the job, not the tool.  https://treg.to https://x.com/_waela/status/2118679396383121472/video/1 https://twitter.com/treg_ai/status/2118660249150427243"
+     },
+     {
+      "date": "2026-11-06T04:21:30+05:30",
+      "url": "https://x.com/_waela/status/2118476328890482902",
+      "type": "original",
+      "text": "Vibe coding has made starting easier.\nIt doesn't make finishing easier."
+     },
+     {
+      "date": "2026-11-06T01:26:59+05:30",
+      "url": "https://x.com/_waela/status/2118432409095991632",
+      "type": "original",
+      "text": "Moving to another country teaches you a language, new routines, and sometimes a new version of yourself.\n\nI'm still figuring it out."
+     },
+     {
+      "date": "2026-11-05T20:10:46+05:30",
+      "url": "https://x.com/_waela/status/2118352829530206676",
+      "type": "original",
+      "text": "If your homepage says you help businesses unlock growth, I still don't know what you sell.\n\nName the buyer, problem, and outcome. https://x.com/_waela/status/2118352829530206676/photo/1"
+     },
+     {
+      "date": "2026-11-05T17:26:36+05:30",
+      "url": "https://x.com/_waela/status/2118311515681849807",
+      "type": "original",
+      "text": "Pepsi's schedule: breakfast, nap, judging my meetings, another nap.\n\nWhat does your pet do for a living? https://x.com/_waela/status/2118311515681849807/video/1"
+     },
+     {
+      "date": "2026-11-05T16:20:15+05:30",
+      "url": "https://x.com/_waela/status/2118294820838129985",
+      "type": "quote",
+      "text": "This is why I keep telling people to actually talk to each other here! Look at the friendships you can make!\n\nX has introduced me to people I might never have met otherwise. Maya is one of those people, and I’m so grateful our connection has grown into a real friendship. https://twitter.com/buildwithmaya/status/2118191621774700719"
+     },
+     {
+      "date": "2026-11-05T15:42:54+05:30",
+      "url": "https://x.com/_waela/status/2118285418961768686",
+      "type": "quote",
+      "text": "Now THIS is the kind of AI application I get excited about! https://twitter.com/NealFrazierTech/status/2118139098468663407"
+     },
+     {
+      "date": "2026-11-05T05:46:11+05:30",
+      "url": "https://x.com/_waela/status/2118135251298079139",
+      "type": "original",
+      "text": "Founders underestimate how much they need to like their customers.\n\nI mean, you don’t have to become best friends.\n\nBut if you hate talking to the people you’re building for, customer research will eventually feel like punishment.\n\nAnd that’s a pretty expensive problem to have."
+     },
+     {
+      "date": "2026-11-05T02:20:04+05:30",
+      "url": "https://x.com/_waela/status/2118083379858145703",
+      "type": "original",
+      "text": "Building in public is much easier when the post starts with something that actually happened.\n\nShare the feature you added, the result that surprised you, the decision you changed, or the problem you’re still working through.\n\nSpecific details give people something real to respond to. They also make the post sound like you."
+     },
+     {
+      "date": "2026-11-04T16:52:43+05:30",
+      "url": "https://x.com/_waela/status/2117940600783654933",
+      "type": "original",
+      "text": "1,800!!!\n\nI was at 1,500 less than two weeks ago.\n\nThe growth doesn’t feel super fast or super slow.\nIt just feels… nice?\n\nI’ve met so many new people lately, had some really fun conversations, and somehow my corner of X keeps getting bigger.\n\nMy replies have been full of new names lately, and I’ve met so many interesting people because of it.\n\nX has been really fun recently. Thank you for being here!!"
+     },
+     {
+      "date": "2026-11-04T03:02:24+05:30",
+      "url": "https://x.com/_waela/status/2117731647046971868",
+      "type": "original",
+      "text": "1 of the many lessons I learned from vibecoding:\nYou learn a lot about your own taste after building dozens of things.\n\nEach build has helped me see what I want to make more of.\n\nA portfolio can show your work while also helping you discover what feels like yours."
+     },
+     {
+      "date": "2026-11-03T20:44:00+05:30",
+      "url": "https://x.com/_waela/status/2117636417677320653",
+      "type": "original",
+      "text": "This might be one of the clearest signs that the open web is dying.\n\nReddit plans to require users to log in just to browse.\n\nFor almost two decades, you could stumble into a Reddit thread from Google, learn something, and leave. That frictionless discovery helped make Reddit what it is.\n\nNow the business incentive is pulling in the opposite direction.\n\nMore logged-in users means better ads, more control and more data protection.\n\nGreat for Reddit.\n\nI'm not convinced it's great for the internet."
+     },
+     {
+      "date": "2026-11-03T16:55:04+05:30",
+      "url": "https://x.com/_waela/status/2117578805036425369",
+      "type": "original",
+      "text": "Pepsi and I are looking for new internet friends.\n\nAbout us:\n\n👩🏽 Me: Marketing, AI, vibe coding, video games, and random projects.\n\n🐈‍⬛ Pepsi: Food, naps, judging people, and being the main character.\n\nWe both appreciate good company.\n\nTell us about yourself and let's connect! https://x.com/_waela/status/2117578805036425369/photo/1"
+     },
+     {
+      "date": "2026-11-03T09:11:00+05:30",
+      "url": "https://x.com/_waela/status/2117462017590071457",
+      "type": "original",
+      "text": "The fastest feedback loop usually wins.\n\nidea → ship → customer reaction → adjustment\n\nEvery round teaches you something.\nThe goal is to keep learning and improving."
+     },
+     {
+      "date": "2026-11-03T08:08:00+05:30",
+      "url": "https://x.com/_waela/status/2117446163108626714",
+      "type": "original",
+      "text": "You're not a vibe coder until you've built 20 apps and started wondering whether any of them actually needed to exist."
+     },
+     {
+      "date": "2026-11-03T07:06:59+05:30",
+      "url": "https://x.com/_waela/status/2117430809988628660",
+      "type": "original",
+      "text": "Some people make it easy to be yourself around them. Keep those people close.\n\nLife feels lighter when you don’t have to overthink every word."
+     },
+     {
+      "date": "2026-11-02T23:30:33+05:30",
+      "url": "https://x.com/_waela/status/2117315943261147591",
+      "type": "original",
+      "text": "I think giving up deserves better PR.\n\nYou can learn enough from a project to decide it’s a terrible use of your next six months.\n\nThose stories are good to hear too."
+     },
+     {
+      "date": "2026-11-02T22:35:06+05:30",
+      "url": "https://x.com/_waela/status/2117301989595881720",
+      "type": "quote",
+      "text": "Don't miss it!!! https://twitter.com/buildwithmaya/status/2117284322734645651"
+     },
+     {
+      "date": "2026-11-02T19:19:29+05:30",
+      "url": "https://x.com/_waela/status/2117252762819793091",
+      "type": "original",
+      "text": "One thing you can do for your product this week:\nMake a press kit page.\n\n1. Write your story in three paragraphs\n2. Add logos, screenshots and photos\n3. List your best numbers\n4. Link it from your footer\n\nYour press kit is basically your “tell people about us” page."
+     },
+     {
+      "date": "2026-11-01T20:19:27+05:30",
+      "url": "https://x.com/_waela/status/2116905463845401062",
+      "type": "original",
+      "text": "Most common take:\nMarketing is 100x harder than building.\n\nHere are 20 marketing tasks you can automate with AI grouped by workflow:\n\n✍️ Content Creation & Repurposing\n\n1. Turn blog posts into social media posts\n2. Repurpose webinars into short-form content\n3. Generate content briefs from keywords\n4. Create first drafts of case studies\n\n🔍 SEO & Content Optimization\n\n5. Find content gaps on your website\n6. Identify outdated website content\n7. Suggest internal linking opportunities\n8. Extract FAQs from sales calls\n\n📑 Research & Monitoring\n\n9. Monitor competitor updates\n10. Research relevant industry news\n11. Monitor brand mentions\n12. Summarize customer interviews\n\n🧲 Lead Generation & Outreach\n\n13. Draft personalized outreach emails\n14. Draft email follow-up sequences\n15. Tag and segment incoming leads\n16. Identify high-intent website inquiries\n\n📊 Analytics & Marketing Operations\n\n17. Generate weekly marketing reports\n18. Analyze campaign performance\n19. Categorize customer feedback\n20. Turn meeting transcripts into action items\n\nStart with the tasks you repeat every week.\n\nAutomate the busywork. Review the output. Spend more time on the work that actually needs your judgment."
+     },
+     {
+      "date": "2026-11-01T05:27:35+05:30",
+      "url": "https://x.com/_waela/status/2116681018623029407",
+      "type": "original",
+      "text": "A little good vibes life update before October ends!\n\n- Reached 1,700 followers on 𝕏! (30+ to reach 1800)\n- Had amazing virtual coffee chats (great convos with great builders) thank you so much @CinderwayInt @Elsalearns @AshwiniNK21 @davidvkimball @buildwithmaya and @TomTurcotteTech \n- Selected for @Netlify's community showcase\n- Won at @HackyardSocial \n- Received inbound offers from potential clients\n- Got approved as an https://unfair.so/ creator\n- Set up collabs for November\n\nI've met so many great people through building and sharing things online.\n\nReminder to keep putting yourself and your work out there. ✨"
+     },
+     {
+      "date": "2026-10-31T19:29:00+05:30",
+      "url": "https://x.com/_waela/status/2116530381633802709",
+      "type": "quote",
+      "text": "I use X Growth Engine every day and I couldn't endorse it enough.\n\nTry the free browser extension then get a taste of its full use cases. https://twitter.com/TomTurcotteTech/status/2116521024573378712"
+     },
+     {
+      "date": "2026-10-31T17:22:00+05:30",
+      "url": "https://x.com/_waela/status/2116498418436874578",
+      "type": "original",
+      "text": "Your first 100 users are out there.\n\nYou just need to know where to find them.\n\nHere are 20 places to start looking:\n\n- Reddit\n- LinkedIn groups\n- Niche Slack communities\n- Discord servers\n- Product Hunt discussions\n- Hacker News\n- Indie Hackers\n- Facebook groups\n- Industry newsletters\n- Local meetups\n- Competitor review pages\n- G2\n- Capterra\n- X search\n- LinkedIn search\n- GitHub communities\n- Substack comments\n- YouTube comments\n- Niche forums\n- Your existing personal network\n\nStop waiting for users to find you.\n\nGo where they already are."
+     },
+     {
+      "date": "2026-10-31T00:09:56+05:30",
+      "url": "https://x.com/_waela/status/2116238691098153413",
+      "type": "original",
+      "text": "I got some interesting feedback today:\n“You’re a little too nice. I wish you could be more of a shark sometimes.”\n\nI get it though.\n\nThe higher my ownership gets, the less useful it is to quietly work around every blocker myself.\n\nI’m moving into a role where I’ll need to be more direct.\n\nStill figuring out what “shark Waela” looks like 😂"
+     },
+     {
+      "date": "2026-10-30T22:20:51+05:30",
+      "url": "https://x.com/_waela/status/2116211241148444976",
+      "type": "original",
+      "text": "A thoughtful reply puts your name in front of an audience you didn't build.\n\nDo that daily and your own circle will start arriving."
+     },
+     {
+      "date": "2026-10-30T02:22:55+05:30",
+      "url": "https://x.com/_waela/status/2115909769374605658",
+      "type": "quote",
+      "text": "Had so much fun!! What an honor to be included.\nThank you so much Netlifam! 🩵 https://twitter.com/NealFrazierTech/status/2115881079827579202"
+     },
+     {
+      "date": "2026-10-30T00:36:35+05:30",
+      "url": "https://x.com/_waela/status/2115883012088816088",
+      "type": "self_reply",
+      "text": "Gave a quick shoutout to @HackyardSocial and @HixonStudio for giving us the space to be creative and build more fun things. :)"
+     },
+     {
+      "date": "2026-10-29T22:48:12+05:30",
+      "url": "https://x.com/_waela/status/2115855736550940679",
+      "type": "quote",
+      "text": "We're live!! 😊 https://twitter.com/Netlify/status/2115851880555528462"
+     },
+     {
+      "date": "2026-10-29T21:40:53+05:30",
+      "url": "https://x.com/_waela/status/2115838795585032553",
+      "type": "quote",
+      "text": "We've been talking a lot about making websites discoverable by AI agents.\n\nBut what happens after an agent finds your business?\n\nCan it actually complete a purchase, make a booking, or submit a request?\n\nAgentWeb is working on that next step, and I think more marketers should be paying attention."
+     },
+     {
+      "date": "2026-10-29T20:02:00+05:30",
+      "url": "https://x.com/_waela/status/2115813908124770600",
+      "type": "original",
+      "text": "What's one metric you stopped caring about?\n\nI'll go first:\nemail open rate."
+     },
+     {
+      "date": "2026-10-29T18:45:32+05:30",
+      "url": "https://x.com/_waela/status/2115794664020226135",
+      "type": "quote",
+      "text": "Join us today at 10am PT! https://twitter.com/davidvkimball/status/2115546488512401456"
+     },
+     {
+      "date": "2026-10-29T16:45:26+05:30",
+      "url": "https://x.com/_waela/status/2115764442109825060",
+      "type": "original",
+      "text": "Watched Opus 5.5 use my app in real time.\n\nStill felt surreal. I don't think I'll get used to this."
+     },
+     {
+      "date": "2026-10-28T20:31:03+05:30",
+      "url": "https://x.com/_waela/status/2115458833724096720",
+      "type": "original",
+      "text": "Want to connect w/ more good people who are into 👇\n\n🤖 AI tools and agents\n⚙️ Marketing automation\n🛠️ Vibe coding and no-code tools\n📦 SaaS and indie projects\n💡 Building in public\n📱 Apps and web tools\n🔎 SEO, AEO and content\n📈 Marketing operations and growth\n\nIf we have any of these interests in common, come say hi 👋"
+     },
+     {
+      "date": "2026-10-28T18:38:00+05:30",
+      "url": "https://x.com/_waela/status/2115430381256089619",
+      "type": "original",
+      "text": "1 quick check you can do for your landing page today:\n\nDisable JavaScript on your browser.\n\nTurning off JavaScript in your browser reveals precisely how bots view your site.\nIf your product pages go blank, you’re invisible to AI."
+     },
+     {
+      "date": "2026-10-28T16:30:15+05:30",
+      "url": "https://x.com/_waela/status/2115398230598951093",
+      "type": "original",
+      "text": "My daily morning feed ✨\n\n@moonfarm_dev @FlowHaa @pelloiafilippo\n\nDid you three meet and agree to start a trend? 🤣\n\nNow I want to get another cup of coffee  ☕️ https://x.com/_waela/status/2115398230598951093/photo/1"
+     },
+     {
+      "date": "2026-10-28T02:37:03+05:30",
+      "url": "https://x.com/_waela/status/2115188549381157110",
+      "type": "original",
+      "text": "Asked ChatGPT to turn what it knows about me into enamel pins and got this really cute pin collection:\n\n\"Based on what you know about me and my interests, create a set of 8 hyper real illustrated enamel pins in a 4x5 image. 1 medium pin is a portrait of me, 1 small pin is a word that describes me, 1 small pin is my name. The style is bold, flat, bright colors, eye catching. If you don’t know enough about me yet, pull cues from the photo.\"\n\nTry the prompt and reply with yours. I want to see what you get!"
+     },
+     {
+      "date": "2026-10-27T23:20:32+05:30",
+      "url": "https://x.com/_waela/status/2115139096091992562",
+      "type": "original",
+      "text": "Some exciting news!!\n\nI've been invited as one of 4 builders to demo at @Netlify's first community showcase this Thursday!\n\nStill deciding which project (out of 65+) to show but I'm so excited to be part of this.\n\nSee you there!! 💙"
+     },
+     {
+      "date": "2026-10-27T19:15:00+05:30",
+      "url": "https://x.com/_waela/status/2115077304351420828",
+      "type": "original",
+      "text": "Energy is the real currency.\n\nSpend yours on purpose before the world takes it."
+     },
+     {
+      "date": "2026-10-27T18:07:07+05:30",
+      "url": "https://x.com/_waela/status/2115060221953634630",
+      "type": "original",
+      "text": "If you could clone one customer, which one would it be?\n\nThe traits you pick are your real positioning. The customers you would skip are your anti-persona.\n\nAsk yourself that question today and get closer to your ICP. :)"
+     },
+     {
+      "date": "2026-10-27T06:35:28+05:30",
+      "url": "https://x.com/_waela/status/2114886161726362076",
+      "type": "original",
+      "text": "Do one thing this week just for the joy of it.\n\nGood night! 🌙"
+     },
+     {
+      "date": "2026-10-26T20:54:36+05:30",
+      "url": "https://x.com/_waela/status/2114739984213454945",
+      "type": "quote",
+      "text": "Thank you so much, Netlifam!! 🚀\n\nYour building challenges got me hooked on making things, and I've been building ever since.\n\nReally grateful for all the support! https://twitter.com/Netlify/status/2114710103702323208"
+     },
+     {
+      "date": "2026-10-26T20:21:54+05:30",
+      "url": "https://x.com/_waela/status/2114731752572760413",
+      "type": "quote",
+      "text": "No worries, I've actually already let Hixon know I won't be joining Yard #6.\n\nI've had so much fun with the last two, and I'm looking forward to supporting everyone else's builds this round! ❤️ https://twitter.com/boardyai/status/2114480673776136235"
+     },
+     {
+      "date": "2026-10-26T20:18:53+05:30",
+      "url": "https://x.com/_waela/status/2114730994167091297",
+      "type": "quote",
+      "text": "Grammareaper just won Hackyard Yard #5, making it my second consecutive win!\n\nYou guys showed up for me again. Thank you to everyone who voted, shared my posts, and encouraged me.\n\nHuge thanks to @HackyardSocial and Hixon for creating these opportunities, and to @Netlify for being part of another building adventure.\n\nI'm so grateful!! 🏆"
+     }
+    ],
+    "relationship_reason": "Repeated two-way public contact: VB replied 7 Nov, she replied 8 Nov; 10 Nov thread where she replied 'Exactly! You become your own distribution channel.'; VB replied twice on 16 Nov (8:00 AM and 2:10 PM IST), both unanswered so far. No DM.",
+    "posture_reason": "She does marketing for a living, so VB should not advise her on positioning, content or distribution. They meet as two people starting over in their 30s who both believe you become your own distribution channel.",
+    "need_note": "No stated problem VB can solve. Her 14 Nov post (https://x.com/_waela/status/2121590402608214510) is a preference, not a need: she wants to spend energy on people who already reply and try her prompts.",
+    "rejected_moves": {
+     "done_for_you": "Rejected. Earlier fit options (bio line, recurring series, free checklist) would mean advising a professional marketer on her own craft; fails not_advising_more_qualified.",
+     "appreciation": "Close second (about 55). Hold until she responds to one of the 16 Nov replies.",
+     "peer_question": "Use once she replies publicly: one question on how she picks which free asset to build for weekwize, tied to https://x.com/_waela/status/2121770658904645637."
+    },
+    "written_by": "Brand Strategist",
+    "written_at": "2026-11-16T15:20:00+05:30",
+    "sources": {
+     "research": "/workspace/acc/dm_brain/research/_waela.json",
+     "judgment": "/workspace/acc/dm_brain/judgment/_waela.json",
+     "quality": "/workspace/acc/dm_brain/quality/_waela.json"
+    }
    },
    "profile": {
     "bio": "Building weekwize.com\n\nMarketing || Vibe coding ||\nProfessional figure-it-outer ||\n\nGifs and memes supremacy ||\n\n🇵🇭 ✈️ 🇸🇪",
