@@ -127,6 +127,7 @@ export function queueDeck(db: DB, queue: QueueKey, host: LinkHost = "x.com", tod
     if (!resolved.queue) continue;
     const shown = resolved.hidden.size ? filterHidden(card, resolved.hidden) : card;
     shown.queue = resolved.queue;
+    shown.readOnly = resolved.queue === "waiting";
     counts[resolved.queue] += 1;
     ids[resolved.queue].push(Number(row.person_id));
     if (resolved.queue === queue) cards.push(shown);

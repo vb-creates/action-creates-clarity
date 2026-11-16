@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 import type { CadenceCard } from "@/lib/dm-cadence";
 import { NO_DM_LINE, day1Copy, day1Url, decideDm, reviewStop } from "@/lib/dm-brain";
 import { useTap } from "@/components/people-taps";

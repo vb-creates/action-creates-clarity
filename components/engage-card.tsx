@@ -46,17 +46,19 @@ export function EngageDeck({
   const authorHandle = bareHandle(post?.authorHandle || card?.handle || "");
   const showPost = Boolean(post && (post.text || post.authorName || post.createdAt || post.parent));
   const note = replyDraftNote(group?.drafts.length || 0);
+  const canReply = Boolean(card && !card.readOnly);
+  const replyFields = { draftId: String(doneDraft?.id || 0), draftText: doneDraft?.text || "", postUrl: postHref, tweetId: post?.tweetId || doneDraft?.tweetId || "", queue };
   return (
     <TapProvider personId={card?.id || 0} canUndo={canUndo} syncToken={syncToken} onMove={onMove} onAct={onAct} onUndo={onUndo}>
     <article className="chat-card" data-person={card?.handle || ""} data-index={index}>
-      {card && live ? <EngageKeys doneId={`done-${card.id}`} /> : null}
+      {card && live ? <EngageKeys mode={canReply ? "reply" : "waiting"} fields={replyFields} /> : null}
       <div className="chat-tools">
         <span className="pill">{total ? `${index + 1} / ${total}` : "0 / 0"}</span>
         <div className="actions">
           <TapButton intent="back" label="Back" />
           <TapButton intent="undo" label="Undo" />
-          {card && !card.readOnly ? (
-            <TapButton id={`done-${card.id}`} intent="replied" label="I replied" primary fields={{ draftId: String(doneDraft?.id || 0), draftText: doneDraft?.text || "", postUrl: postHref, tweetId: post?.tweetId || doneDraft?.tweetId || "", queue }} />
+          {canReply ? (
+            <TapButton id={`done-${card?.id || 0}`} intent="replied" label="I replied" primary fields={replyFields} />
           ) : null}
           <TapButton intent="skip" label="Skip" fields={{ tweetId: post?.tweetId || doneDraft?.tweetId || "", queue }} />
           <TapButton intent="next" label="Next" />
@@ -108,7 +110,7 @@ export function EngageDeck({
           })}
         </ul>
       ) : null}
-      <p className="hint">J or N next · B back · U undo · S skip · D done</p>
+      <p className="hint">J or N next · B back · U undo · S skip{canReply ? " · D I replied" : ""}</p>
       {card ? (
         <div className="actions">
           <TapButton intent="they_replied" label="They replied" ghost />
