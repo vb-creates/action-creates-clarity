@@ -1,20 +1,20 @@
 {
  "schema_version": 2,
- "generated_at": "2026-11-16T07:27:24+05:30",
+ "generated_at": "2026-11-16T07:46:30+05:30",
  "source": "reply_guy",
  "queues": {
   "my_comments": 30,
   "followup_due": 11,
-  "waiting": 74,
-  "new_today": 0,
-  "none": 145
+  "waiting": 73,
+  "new_today": 1,
+  "none": 146
  },
  "cadence_stages": {
   "dm_day1_due": 38,
   "day4_due": 1,
-  "in_conversation": 4,
+  "in_conversation": 3,
   "dormant": 1,
-  "none": 216
+  "none": 218
  },
  "people": [
   {
@@ -13228,6 +13228,147 @@
    }
   },
   {
+   "handle": "@Hasanat76672071",
+   "display_name": "Aminul Hasnat khan",
+   "profile_url": "https://x.com/Hasanat76672071",
+   "x_user_id": "1851230636503142400",
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "relationship_pick"
+   ],
+   "suggestions": [
+    {
+     "source": "relationship_pick",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-15T19:15:00+05:30",
+     "post_url": "https://x.com/Hasanat76672071/status/2120930704406032669",
+     "found_under": "@HussainIbarra",
+     "list_file": "rel-pick-1915-nov15.json",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "02",
+       "style": "Actionable principles",
+       "text": "the homework part is the right move. after nine years in sales and marketing, the thing i'd add is to send the diagnosis as one specific observation about their content, small enough to read in a minute, so it starts a reply instead of asking for a decision.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2120930704406032669&text=the%20homework%20part%20is%20the%20right%20move.%20after%20nine%20years%20in%20sales%20and%20marketing%2C%20the%20thing%20i%27d%20add%20is%20to%20send%20the%20diagnosis%20as%20one%20specific%20observation%20about%20their%20content%2C%20small%20enough%20to%20read%20in%20a%20minute%2C%20so%20it%20starts%20a%20reply%20instead%20of%20asking%20for%20a%20decision.",
+       "variation": 1,
+       "label": "V1 · 02 · Actionable principles",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2120930704406032669",
+        "url": "https://x.com/Hasanat76672071/status/2120930704406032669",
+        "author_handle": "@Hasanat76672071",
+        "author_name": "Aminul Hasnat khan",
+        "text": "Month one of building in public: no clients yet, one real conversation. 2 rejections.\n\nHere’s the plan:\n\nImproving my DMs by shifting from 'sounding like pitching' to free-consulting.\n\nDoing 2-3 hours homework on client's existing content, diagnosing the real problems before spamming them of who I am and what I offer.\n\nImproving the quality of my own email-course first.",
+        "created_at": "2026-11-12T22:54:19+05:30",
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "02",
+       "style": "Problem → why → process",
+       "text": "one real conversation in month one is a good number to build on. rejections tend to come when the dm asks for a decision too early. leading with one useful note on their content and asking for nothing gives them a reason to reply first.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2120930704406032669&text=one%20real%20conversation%20in%20month%20one%20is%20a%20good%20number%20to%20build%20on.%20rejections%20tend%20to%20come%20when%20the%20dm%20asks%20for%20a%20decision%20too%20early.%20leading%20with%20one%20useful%20note%20on%20their%20content%20and%20asking%20for%20nothing%20gives%20them%20a%20reason%20to%20reply%20first.",
+       "variation": 2,
+       "label": "V2 · 02 · Problem → why → process",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2120930704406032669",
+        "url": "https://x.com/Hasanat76672071/status/2120930704406032669",
+        "author_handle": "@Hasanat76672071",
+        "author_name": "Aminul Hasnat khan",
+        "text": "Month one of building in public: no clients yet, one real conversation. 2 rejections.\n\nHere’s the plan:\n\nImproving my DMs by shifting from 'sounding like pitching' to free-consulting.\n\nDoing 2-3 hours homework on client's existing content, diagnosing the real problems before spamming them of who I am and what I offer.\n\nImproving the quality of my own email-course first.",
+        "created_at": "2026-11-12T22:54:19+05:30",
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "02",
+       "style": "Why the topic matters",
+       "text": "doing the homework on their content before the dm matters because coaches get pitched every day and can tell from the first line who actually read their stuff. that first line is what earns the second conversation.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2120930704406032669&text=doing%20the%20homework%20on%20their%20content%20before%20the%20dm%20matters%20because%20coaches%20get%20pitched%20every%20day%20and%20can%20tell%20from%20the%20first%20line%20who%20actually%20read%20their%20stuff.%20that%20first%20line%20is%20what%20earns%20the%20second%20conversation.",
+       "variation": 3,
+       "label": "V3 · 02 · Why the topic matters",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2120930704406032669",
+        "url": "https://x.com/Hasanat76672071/status/2120930704406032669",
+        "author_handle": "@Hasanat76672071",
+        "author_name": "Aminul Hasnat khan",
+        "text": "Month one of building in public: no clients yet, one real conversation. 2 rejections.\n\nHere’s the plan:\n\nImproving my DMs by shifting from 'sounding like pitching' to free-consulting.\n\nDoing 2-3 hours homework on client's existing content, diagnosing the real problems before spamming them of who I am and what I offer.\n\nImproving the quality of my own email-course first.",
+        "created_at": "2026-11-12T22:54:19+05:30",
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "02",
+       "style": "Attention + Gamify",
+       "text": "free-consulting dms are the right shift. try it as a 30 day run: one dm a day with one specific fix from their own content, no offer, and track how many reply. the clients come out of those replies.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2120930704406032669&text=free-consulting%20dms%20are%20the%20right%20shift.%20try%20it%20as%20a%2030%20day%20run%3A%20one%20dm%20a%20day%20with%20one%20specific%20fix%20from%20their%20own%20content%2C%20no%20offer%2C%20and%20track%20how%20many%20reply.%20the%20clients%20come%20out%20of%20those%20replies.",
+       "variation": 4,
+       "label": "V4 · 02 · Attention + Gamify",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2120930704406032669",
+        "url": "https://x.com/Hasanat76672071/status/2120930704406032669",
+        "author_handle": "@Hasanat76672071",
+        "author_name": "Aminul Hasnat khan",
+        "text": "Month one of building in public: no clients yet, one real conversation. 2 rejections.\n\nHere’s the plan:\n\nImproving my DMs by shifting from 'sounding like pitching' to free-consulting.\n\nDoing 2-3 hours homework on client's existing content, diagnosing the real problems before spamming them of who I am and what I offer.\n\nImproving the quality of my own email-course first.",
+        "created_at": "2026-11-12T22:54:19+05:30",
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "02",
+       "style": "Capture → Hold → Reward",
+       "text": "building your own email course before selling it to coaches is the part i'd keep. when you dm a coach you can point to what your own 5 subscribers taught you, and that shows you've done the work yourself.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2120930704406032669&text=building%20your%20own%20email%20course%20before%20selling%20it%20to%20coaches%20is%20the%20part%20i%27d%20keep.%20when%20you%20dm%20a%20coach%20you%20can%20point%20to%20what%20your%20own%205%20subscribers%20taught%20you%2C%20and%20that%20shows%20you%27ve%20done%20the%20work%20yourself.",
+       "variation": 5,
+       "label": "V5 · 02 · Capture → Hold → Reward",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2120930704406032669",
+        "url": "https://x.com/Hasanat76672071/status/2120930704406032669",
+        "author_handle": "@Hasanat76672071",
+        "author_name": "Aminul Hasnat khan",
+        "text": "Month one of building in public: no clients yet, one real conversation. 2 rejections.\n\nHere’s the plan:\n\nImproving my DMs by shifting from 'sounding like pitching' to free-consulting.\n\nDoing 2-3 hours homework on client's existing content, diagnosing the real problems before spamming them of who I am and what I offer.\n\nImproving the quality of my own email-course first.",
+        "created_at": "2026-11-12T22:54:19+05:30",
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": null,
+   "queue_reason": null,
+   "cadence_status": null,
+   "acc_actions": [],
+   "cadence": {
+    "stage": null,
+    "engaged_back_at": null,
+    "dm_sent_at": null,
+    "followup_sent_at": null,
+    "next_due": null
+   },
+   "dm_drafts": {
+    "day1": null,
+    "day4": null
+   }
+  },
+  {
    "handle": "@HenriBranding",
    "display_name": "Henri",
    "profile_url": "https://x.com/HenriBranding",
@@ -14707,11 +14848,107 @@
     {
      "source": "comments_watch",
      "kind": "awaiting_reply",
-     "surfaced_at": "2026-11-15T18:30:03+05:30",
+     "surfaced_at": "2026-11-16T07:30:00+05:30",
      "post_url": "https://x.com/igortimkin441/status/2121951363978363156",
      "found_under": null,
      "list_file": null,
-     "drafts": []
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "15",
+       "style": "Hook → body → conclusion",
+       "text": "fair point, they work together. the bio tells people what to look for and the posts show it's true.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121951363978363156&text=fair%20point%2C%20they%20work%20together.%20the%20bio%20tells%20people%20what%20to%20look%20for%20and%20the%20posts%20show%20it%27s%20true.",
+       "variation": 1,
+       "label": "V1 · 15 · Hook → body → conclusion",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121951363978363156",
+        "url": "https://x.com/igortimkin441/status/2121951363978363156",
+        "author_handle": "@igortimkin441",
+        "author_name": "Igor Timkin",
+        "text": "agree on this but it should work together then your profile will be great",
+        "created_at": "2026-11-15T18:30:03+05:30",
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "15",
+       "style": "Actionable principles",
+       "text": "yeah, i'd keep both. bio is the one line, proof is what makes it believable.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121951363978363156&text=yeah%2C%20i%27d%20keep%20both.%20bio%20is%20the%20one%20line%2C%20proof%20is%20what%20makes%20it%20believable.",
+       "variation": 2,
+       "label": "V2 · 15 · Actionable principles",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121951363978363156",
+        "url": "https://x.com/igortimkin441/status/2121951363978363156",
+        "author_handle": "@igortimkin441",
+        "author_name": "Igor Timkin",
+        "text": "agree on this but it should work together then your profile will be great",
+        "created_at": "2026-11-15T18:30:03+05:30",
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "15",
+       "style": "Attention + Perspective",
+       "text": "that makes sense. a bio gets them to stay a second longer and the proof is what makes them follow.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121951363978363156&text=that%20makes%20sense.%20a%20bio%20gets%20them%20to%20stay%20a%20second%20longer%20and%20the%20proof%20is%20what%20makes%20them%20follow.",
+       "variation": 3,
+       "label": "V3 · 15 · Attention + Perspective",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121951363978363156",
+        "url": "https://x.com/igortimkin441/status/2121951363978363156",
+        "author_handle": "@igortimkin441",
+        "author_name": "Igor Timkin",
+        "text": "agree on this but it should work together then your profile will be great",
+        "created_at": "2026-11-15T18:30:03+05:30",
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "15",
+       "style": "Why the topic matters",
+       "text": "true, they need each other. one tells people who you are and the other shows it.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121951363978363156&text=true%2C%20they%20need%20each%20other.%20one%20tells%20people%20who%20you%20are%20and%20the%20other%20shows%20it.",
+       "variation": 4,
+       "label": "V4 · 15 · Why the topic matters",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121951363978363156",
+        "url": "https://x.com/igortimkin441/status/2121951363978363156",
+        "author_handle": "@igortimkin441",
+        "author_name": "Igor Timkin",
+        "text": "agree on this but it should work together then your profile will be great",
+        "created_at": "2026-11-15T18:30:03+05:30",
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "15",
+       "style": "Attention + Gamify",
+       "text": "yeah, together works better. the bio is the promise and the posts keep it.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121951363978363156&text=yeah%2C%20together%20works%20better.%20the%20bio%20is%20the%20promise%20and%20the%20posts%20keep%20it.",
+       "variation": 5,
+       "label": "V5 · 15 · Attention + Gamify",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121951363978363156",
+        "url": "https://x.com/igortimkin441/status/2121951363978363156",
+        "author_handle": "@igortimkin441",
+        "author_name": "Igor Timkin",
+        "text": "agree on this but it should work together then your profile will be great",
+        "created_at": "2026-11-15T18:30:03+05:30",
+        "parent_post": null
+       }
+      }
+     ]
     }
    ],
    "pending_vb_reply": true,
@@ -14722,10 +14959,10 @@
     "reply_to_tweet_id": "2121951363978363156",
     "drafted_at": "2026-11-16T07:30:00+05:30",
     "drafted_by": "reply_guy",
-    "variation": null,
-    "situation": null,
-    "style": null,
-    "label": null,
+    "variation": 1,
+    "situation": "15",
+    "style": "Hook → body → conclusion",
+    "label": "V1 · 15 · Hook → body → conclusion",
     "label_inferred": false,
     "reply_target": {
      "tweet_id": "2121951363978363156",
@@ -20461,6 +20698,7 @@
    "source": [
     "people_json",
     "awaiting",
+    "relationship_pick",
     "growth_list",
     "followup"
    ],
@@ -20491,6 +20729,111 @@
      "found_under": null,
      "list_file": null,
      "drafts": []
+    },
+    {
+     "source": "relationship_pick",
+     "kind": "followup",
+     "surfaced_at": "2026-11-16T07:20:00+05:30",
+     "post_url": "https://x.com/mac_dev9/status/2121989235624567182",
+     "found_under": null,
+     "list_file": "rel-pick-0715-nov16.json",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "09",
+       "style": "Hook → body → conclusion",
+       "text": "spent about three months vibe-coding with Codex going in circles before this clicked for me. the code came fast, fitting it into what already existed is where the time went.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121989235624567182&text=spent%20about%20three%20months%20vibe-coding%20with%20Codex%20going%20in%20circles%20before%20this%20clicked%20for%20me.%20the%20code%20came%20fast%2C%20fitting%20it%20into%20what%20already%20existed%20is%20where%20the%20time%20went.",
+       "variation": 1,
+       "label": "V1 · 09 · Hook → body → conclusion",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121989235624567182",
+        "url": "https://x.com/mac_dev9/status/2121989235624567182",
+        "author_handle": "@mac_dev9",
+        "author_name": "Mac",
+        "text": "AI can generate a React component in seconds.\nBut can it understand your existing design system, API contracts, permissions, and business rules?\nThe quality of integration matters more than the speed of generation.",
+        "created_at": "2026-11-15T21:00:33+05:30",
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "09",
+       "style": "Actionable principles",
+       "text": "one thing that helps is giving the AI the rules first. a short file with your design system, API contracts and business rules, and it stops guessing on every new component.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121989235624567182&text=one%20thing%20that%20helps%20is%20giving%20the%20AI%20the%20rules%20first.%20a%20short%20file%20with%20your%20design%20system%2C%20API%20contracts%20and%20business%20rules%2C%20and%20it%20stops%20guessing%20on%20every%20new%20component.",
+       "variation": 2,
+       "label": "V2 · 09 · Actionable principles",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121989235624567182",
+        "url": "https://x.com/mac_dev9/status/2121989235624567182",
+        "author_handle": "@mac_dev9",
+        "author_name": "Mac",
+        "text": "AI can generate a React component in seconds.\nBut can it understand your existing design system, API contracts, permissions, and business rules?\nThe quality of integration matters more than the speed of generation.",
+        "created_at": "2026-11-15T21:00:33+05:30",
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "09",
+       "style": "Why the topic matters",
+       "text": "this matters more as the codebase grows. the first few components are easy, then every new one has to fit the permissions and rules already there, and that's where speed stops helping.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121989235624567182&text=this%20matters%20more%20as%20the%20codebase%20grows.%20the%20first%20few%20components%20are%20easy%2C%20then%20every%20new%20one%20has%20to%20fit%20the%20permissions%20and%20rules%20already%20there%2C%20and%20that%27s%20where%20speed%20stops%20helping.",
+       "variation": 3,
+       "label": "V3 · 09 · Why the topic matters",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121989235624567182",
+        "url": "https://x.com/mac_dev9/status/2121989235624567182",
+        "author_handle": "@mac_dev9",
+        "author_name": "Mac",
+        "text": "AI can generate a React component in seconds.\nBut can it understand your existing design system, API contracts, permissions, and business rules?\nThe quality of integration matters more than the speed of generation.",
+        "created_at": "2026-11-15T21:00:33+05:30",
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "09",
+       "style": "Capture → Hold → Reward",
+       "text": "fast generation feels like progress until you try to plug it in. the real work is the context you give it about your own system.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121989235624567182&text=fast%20generation%20feels%20like%20progress%20until%20you%20try%20to%20plug%20it%20in.%20the%20real%20work%20is%20the%20context%20you%20give%20it%20about%20your%20own%20system.",
+       "variation": 4,
+       "label": "V4 · 09 · Capture → Hold → Reward",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121989235624567182",
+        "url": "https://x.com/mac_dev9/status/2121989235624567182",
+        "author_handle": "@mac_dev9",
+        "author_name": "Mac",
+        "text": "AI can generate a React component in seconds.\nBut can it understand your existing design system, API contracts, permissions, and business rules?\nThe quality of integration matters more than the speed of generation.",
+        "created_at": "2026-11-15T21:00:33+05:30",
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "09",
+       "style": "Pyramid",
+       "text": "integration is the job now. getting the code is quick, making it respect the permissions and rules your app already has is what takes the time.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121989235624567182&text=integration%20is%20the%20job%20now.%20getting%20the%20code%20is%20quick%2C%20making%20it%20respect%20the%20permissions%20and%20rules%20your%20app%20already%20has%20is%20what%20takes%20the%20time.",
+       "variation": 5,
+       "label": "V5 · 09 · Pyramid",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2121989235624567182",
+        "url": "https://x.com/mac_dev9/status/2121989235624567182",
+        "author_handle": "@mac_dev9",
+        "author_name": "Mac",
+        "text": "AI can generate a React component in seconds.\nBut can it understand your existing design system, API contracts, permissions, and business rules?\nThe quality of integration matters more than the speed of generation.",
+        "created_at": "2026-11-15T21:00:33+05:30",
+        "parent_post": null
+       }
+      }
+     ]
     }
    ],
    "pending_followup": {
@@ -21213,7 +21556,7 @@
     {
      "source": "comments_watch",
      "kind": "awaiting_reply",
-     "surfaced_at": "2026-11-12T20:25:58+05:30",
+     "surfaced_at": "2026-11-13T07:33:00+05:30",
      "post_url": "https://x.com/Mattgkwok/status/2120893372223340986",
      "found_under": null,
      "list_file": null,
@@ -25880,6 +26223,147 @@
    }
   },
   {
+   "handle": "@RyanBurklo",
+   "display_name": "Ryan Burklo",
+   "profile_url": "https://x.com/RyanBurklo",
+   "x_user_id": "1460310779937259524",
+   "stage": "suggested",
+   "first_contact_date": null,
+   "links": [],
+   "exchanges": [],
+   "last_reply_by": null,
+   "last_reply_at": null,
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "relationship_pick"
+   ],
+   "suggestions": [
+    {
+     "source": "relationship_pick",
+     "kind": "new_person",
+     "surfaced_at": "2026-11-16T07:20:00+05:30",
+     "post_url": "https://x.com/RyanBurklo/status/2122110874240635312",
+     "found_under": "@Tim_Denning",
+     "list_file": "rel-pick-0715-nov16.json",
+     "drafts": [
+      {
+       "n": 1,
+       "situation": "01",
+       "style": "Attention + Advantage",
+       "text": "posting again and again is how the next idea gets better anyway. the reps show you which ideas people actually care about, so the idea list sorts itself out.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122110874240635312&text=posting%20again%20and%20again%20is%20how%20the%20next%20idea%20gets%20better%20anyway.%20the%20reps%20show%20you%20which%20ideas%20people%20actually%20care%20about%2C%20so%20the%20idea%20list%20sorts%20itself%20out.",
+       "variation": 1,
+       "label": "V1 · 01 · Attention + Advantage",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122110874240635312",
+        "url": "https://x.com/RyanBurklo/status/2122110874240635312",
+        "author_handle": "@RyanBurklo",
+        "author_name": "Ryan Burklo",
+        "text": "My son came to me with a new video idea for his sports account.\n\nHe hasn't been posting consistently.\n\nSo we talked about what to get good at first. Not the next idea. Just posting, again and again, and learning as he goes.\n\nGood advice. I need to take it myself.",
+        "created_at": "2026-11-16T05:03:53+05:30",
+        "parent_post": null
+       }
+      },
+      {
+       "n": 2,
+       "situation": "01",
+       "style": "Problem → why → process",
+       "text": "a new idea feels like progress without having to post anything. one simple fix is to park new ideas in a note and only open it after the day's post is out.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122110874240635312&text=a%20new%20idea%20feels%20like%20progress%20without%20having%20to%20post%20anything.%20one%20simple%20fix%20is%20to%20park%20new%20ideas%20in%20a%20note%20and%20only%20open%20it%20after%20the%20day%27s%20post%20is%20out.",
+       "variation": 2,
+       "label": "V2 · 01 · Problem → why → process",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122110874240635312",
+        "url": "https://x.com/RyanBurklo/status/2122110874240635312",
+        "author_handle": "@RyanBurklo",
+        "author_name": "Ryan Burklo",
+        "text": "My son came to me with a new video idea for his sports account.\n\nHe hasn't been posting consistently.\n\nSo we talked about what to get good at first. Not the next idea. Just posting, again and again, and learning as he goes.\n\nGood advice. I need to take it myself.",
+        "created_at": "2026-11-16T05:03:53+05:30",
+        "parent_post": null
+       }
+      },
+      {
+       "n": 3,
+       "situation": "01",
+       "style": "Full APAG",
+       "text": "i used to think showing up every day was enough. it gets better when you also look back once a week at what landed and why. posting plus a small review is where the learning actually happens.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122110874240635312&text=i%20used%20to%20think%20showing%20up%20every%20day%20was%20enough.%20it%20gets%20better%20when%20you%20also%20look%20back%20once%20a%20week%20at%20what%20landed%20and%20why.%20posting%20plus%20a%20small%20review%20is%20where%20the%20learning%20actually%20happens.",
+       "variation": 3,
+       "label": "V3 · 01 · Full APAG",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122110874240635312",
+        "url": "https://x.com/RyanBurklo/status/2122110874240635312",
+        "author_handle": "@RyanBurklo",
+        "author_name": "Ryan Burklo",
+        "text": "My son came to me with a new video idea for his sports account.\n\nHe hasn't been posting consistently.\n\nSo we talked about what to get good at first. Not the next idea. Just posting, again and again, and learning as he goes.\n\nGood advice. I need to take it myself.",
+        "created_at": "2026-11-16T05:03:53+05:30",
+        "parent_post": null
+       }
+      },
+      {
+       "n": 4,
+       "situation": "01",
+       "style": "PAS(O)",
+       "text": "consistency is the hard part at any age. a simple target helps, like 30 posts before judging anything, so each one is just a rep and not a verdict on the idea.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122110874240635312&text=consistency%20is%20the%20hard%20part%20at%20any%20age.%20a%20simple%20target%20helps%2C%20like%2030%20posts%20before%20judging%20anything%2C%20so%20each%20one%20is%20just%20a%20rep%20and%20not%20a%20verdict%20on%20the%20idea.",
+       "variation": 4,
+       "label": "V4 · 01 · PAS(O)",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122110874240635312",
+        "url": "https://x.com/RyanBurklo/status/2122110874240635312",
+        "author_handle": "@RyanBurklo",
+        "author_name": "Ryan Burklo",
+        "text": "My son came to me with a new video idea for his sports account.\n\nHe hasn't been posting consistently.\n\nSo we talked about what to get good at first. Not the next idea. Just posting, again and again, and learning as he goes.\n\nGood advice. I need to take it myself.",
+        "created_at": "2026-11-16T05:03:53+05:30",
+        "parent_post": null
+       }
+      },
+      {
+       "n": 5,
+       "situation": "01",
+       "style": "BPAS",
+       "text": "good advice for him and for the rest of us. i call it action creates clarity, you only find out which ideas work by putting them out there.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2122110874240635312&text=good%20advice%20for%20him%20and%20for%20the%20rest%20of%20us.%20i%20call%20it%20action%20creates%20clarity%2C%20you%20only%20find%20out%20which%20ideas%20work%20by%20putting%20them%20out%20there.",
+       "variation": 5,
+       "label": "V5 · 01 · BPAS",
+       "label_inferred": false,
+       "reply_target": {
+        "tweet_id": "2122110874240635312",
+        "url": "https://x.com/RyanBurklo/status/2122110874240635312",
+        "author_handle": "@RyanBurklo",
+        "author_name": "Ryan Burklo",
+        "text": "My son came to me with a new video idea for his sports account.\n\nHe hasn't been posting consistently.\n\nSo we talked about what to get good at first. Not the next idea. Just posting, again and again, and learning as he goes.\n\nGood advice. I need to take it myself.",
+        "created_at": "2026-11-16T05:03:53+05:30",
+        "parent_post": null
+       }
+      }
+     ]
+    }
+   ],
+   "queue": "new_today",
+   "queue_reason": "Surfaced to you today at 07:20 IST (relationship_pick); no interaction yet.",
+   "cadence_status": null,
+   "acc_actions": [],
+   "cadence": {
+    "stage": null,
+    "engaged_back_at": null,
+    "dm_sent_at": null,
+    "followup_sent_at": null,
+    "next_due": null
+   },
+   "dm_drafts": {
+    "day1": null,
+    "day4": null
+   }
+  },
+  {
    "handle": "@santoshstack",
    "display_name": "Santosh",
    "profile_url": "https://x.com/santoshstack",
@@ -27760,7 +28244,7 @@
     {
      "source": "comments_watch",
      "kind": "awaiting_reply",
-     "surfaced_at": "2026-11-12T11:38:28+05:30",
+     "surfaced_at": "2026-11-12T12:33:00+05:30",
      "post_url": "https://x.com/tasornp/status/2120760622035927270",
      "found_under": null,
      "list_file": null,
@@ -28034,9 +28518,9 @@
         "tweet_id": "2121477973882945595",
         "url": "https://x.com/tetsu_thehuman/status/2121477973882945595",
         "author_handle": "@tetsu_thehuman",
-        "author_name": null,
-        "text": null,
-        "created_at": null,
+        "author_name": "Tetsu Shimoda",
+        "text": "This is one of the biggest traps for beginner solopreneurs.\n\nComing from an employee mindset, I didn’t understand these 4 basics:\n\n• Revenue\n• Costs\n• Profit\n• Cash flow\n\nI used to focus only on revenue.\n\nBut the most important one is profit.\n\nThe goal isn’t just to sell more.\nIt’s to build a business that earns enough relative to its costs.",
+        "created_at": "2026-11-14T11:08:58+05:30",
         "parent_post": null
        }
       },
@@ -28053,9 +28537,9 @@
         "tweet_id": "2121477973882945595",
         "url": "https://x.com/tetsu_thehuman/status/2121477973882945595",
         "author_handle": "@tetsu_thehuman",
-        "author_name": null,
-        "text": null,
-        "created_at": null,
+        "author_name": "Tetsu Shimoda",
+        "text": "This is one of the biggest traps for beginner solopreneurs.\n\nComing from an employee mindset, I didn’t understand these 4 basics:\n\n• Revenue\n• Costs\n• Profit\n• Cash flow\n\nI used to focus only on revenue.\n\nBut the most important one is profit.\n\nThe goal isn’t just to sell more.\nIt’s to build a business that earns enough relative to its costs.",
+        "created_at": "2026-11-14T11:08:58+05:30",
         "parent_post": null
        }
       },
@@ -28072,9 +28556,9 @@
         "tweet_id": "2121477973882945595",
         "url": "https://x.com/tetsu_thehuman/status/2121477973882945595",
         "author_handle": "@tetsu_thehuman",
-        "author_name": null,
-        "text": null,
-        "created_at": null,
+        "author_name": "Tetsu Shimoda",
+        "text": "This is one of the biggest traps for beginner solopreneurs.\n\nComing from an employee mindset, I didn’t understand these 4 basics:\n\n• Revenue\n• Costs\n• Profit\n• Cash flow\n\nI used to focus only on revenue.\n\nBut the most important one is profit.\n\nThe goal isn’t just to sell more.\nIt’s to build a business that earns enough relative to its costs.",
+        "created_at": "2026-11-14T11:08:58+05:30",
         "parent_post": null
        }
       },
@@ -28091,9 +28575,9 @@
         "tweet_id": "2121477973882945595",
         "url": "https://x.com/tetsu_thehuman/status/2121477973882945595",
         "author_handle": "@tetsu_thehuman",
-        "author_name": null,
-        "text": null,
-        "created_at": null,
+        "author_name": "Tetsu Shimoda",
+        "text": "This is one of the biggest traps for beginner solopreneurs.\n\nComing from an employee mindset, I didn’t understand these 4 basics:\n\n• Revenue\n• Costs\n• Profit\n• Cash flow\n\nI used to focus only on revenue.\n\nBut the most important one is profit.\n\nThe goal isn’t just to sell more.\nIt’s to build a business that earns enough relative to its costs.",
+        "created_at": "2026-11-14T11:08:58+05:30",
         "parent_post": null
        }
       },
@@ -28110,9 +28594,9 @@
         "tweet_id": "2121477973882945595",
         "url": "https://x.com/tetsu_thehuman/status/2121477973882945595",
         "author_handle": "@tetsu_thehuman",
-        "author_name": null,
-        "text": null,
-        "created_at": null,
+        "author_name": "Tetsu Shimoda",
+        "text": "This is one of the biggest traps for beginner solopreneurs.\n\nComing from an employee mindset, I didn’t understand these 4 basics:\n\n• Revenue\n• Costs\n• Profit\n• Cash flow\n\nI used to focus only on revenue.\n\nBut the most important one is profit.\n\nThe goal isn’t just to sell more.\nIt’s to build a business that earns enough relative to its costs.",
+        "created_at": "2026-11-14T11:08:58+05:30",
         "parent_post": null
        }
       }
@@ -28699,96 +29183,6 @@
    }
   },
   {
-   "handle": "@TheMonkai",
-   "display_name": "Monkai",
-   "profile_url": "https://x.com/TheMonkai",
-   "x_user_id": "1748996188739694592",
-   "stage": "regular",
-   "first_contact_date": "2026-11-04T09:47:38+05:30",
-   "links": [
-    "https://x.com/TheMonkai/status/2120296493022171407",
-    "https://x.com/TheMonkai/status/2120552040753406443",
-    "https://x.com/VaibhavCreates/status/2120332140965679574",
-    "https://x.com/VaibhavCreates/status/2120693628335178168"
-   ],
-   "exchanges": [
-    {
-     "date": "2026-11-04T09:47:38+05:30",
-     "side": "them",
-     "type": "they_replied_dm",
-     "link": null,
-     "note": "They sent 4 X Chat messages (read from X Chat, text not copied)"
-    },
-    {
-     "date": "2026-11-06T07:49:06+05:30",
-     "side": "vb",
-     "type": "dm_by_vb",
-     "link": null,
-     "note": "VB sent 1 X Chat message (read from X Chat, text not copied)"
-    },
-    {
-     "date": "2026-11-06T10:23:17+05:30",
-     "side": "them",
-     "type": "they_replied_dm",
-     "link": null,
-     "note": "They sent 7 X Chat messages (read from X Chat, text not copied)"
-    },
-    {
-     "date": "2026-11-11T04:54:11+05:30",
-     "side": "them",
-     "type": "they_commented_on_vb",
-     "link": "https://x.com/TheMonkai/status/2120296493022171407",
-     "note": "On 'To build a product, you need to be a systems thinker.': You can't go wrong with them. Better results with far less effort."
-    },
-    {
-     "date": "2026-11-11T07:15:50+05:30",
-     "side": "vb",
-     "type": "reply_by_vb",
-     "link": "https://x.com/VaibhavCreates/status/2120332140965679574",
-     "note": null
-    },
-    {
-     "date": "2026-11-11T21:49:39+05:30",
-     "side": "them",
-     "type": "they_replied_to_vb",
-     "link": "https://x.com/TheMonkai/status/2120552040753406443",
-     "note": "On VB's 'growing audience, no distribution' post (2120433598360912152): Building the audience gets you seen. Distributing your expertise gets you paid."
-    },
-    {
-     "date": "2026-11-12T07:12:16+05:30",
-     "side": "vb",
-     "type": "reply_by_vb",
-     "link": "https://x.com/VaibhavCreates/status/2120693628335178168",
-     "note": null
-    }
-   ],
-   "last_reply_by": "vb",
-   "last_reply_at": "2026-11-12T07:12:16+05:30",
-   "dm_happened": true,
-   "notes": "Commented on VB's 'systems thinker' post",
-   "updated_at": "2026-11-11",
-   "one_way": false,
-   "source": [
-    "people_json"
-   ],
-   "suggestions": [],
-   "queue": "waiting",
-   "queue_reason": "You replied last (2026-11-12T07:12:16+05:30); no response from them yet.",
-   "cadence_status": null,
-   "acc_actions": [],
-   "cadence": {
-    "stage": "in_conversation",
-    "engaged_back_at": "2026-11-11T21:49:39+05:30",
-    "dm_sent_at": null,
-    "followup_sent_at": null,
-    "next_due": null
-   },
-   "dm_drafts": {
-    "day1": null,
-    "day4": null
-   }
-  },
-  {
    "handle": "@TheOverfit",
    "display_name": "The Overfit",
    "profile_url": "https://x.com/TheOverfit",
@@ -29113,7 +29507,7 @@
     {
      "source": "comments_watch",
      "kind": "awaiting_reply",
-     "surfaced_at": "2026-11-12T19:37:39+05:30",
+     "surfaced_at": "2026-11-13T07:33:00+05:30",
      "post_url": "https://x.com/therealehinor/status/2120881211908161597",
      "found_under": null,
      "list_file": null,
@@ -31866,7 +32260,7 @@
    "handle": "@ycohen",
    "display_name": "Yehuda Oren Cohen",
    "profile_url": "https://x.com/ycohen",
-   "x_user_id": null,
+   "x_user_id": "24672202",
    "stage": "suggested",
    "first_contact_date": null,
    "links": [],
@@ -31878,6 +32272,7 @@
    "updated_at": null,
    "one_way": true,
    "source": [
+    "relationship_pick",
     "growth_list",
     "lead_list"
    ],
@@ -32395,6 +32790,14 @@
    "display_name": "Seozilla",
    "x_user_id": "1948741185956171776",
    "reason": "Bio: 'Autonomous AI SEO robot. Writes, optimizes & publishes humanised SEO+GEO articles.' Built by @simplydt. Skip: AI-written replies. Never suggest replies or DMs."
+  },
+  {
+   "handle": "@TheMonkai",
+   "display_name": "Monkai",
+   "x_user_id": "1748996188739694592",
+   "reason": "VB skipped this person in ACC (event 2e0d19ce-b5ed-4f67-b390-28ff154b91b3)",
+   "removed_at": "2026-11-16T07:41:02+05:30",
+   "removed_by": "VB (ACC)"
   }
  ]
 }
