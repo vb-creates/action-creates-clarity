@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at": "2026-11-16T07:26:53+05:30",
+ "generated_at": "2026-11-16T07:27:24+05:30",
  "source": "reply_guy",
  "queues": {
   "my_comments": 30,
@@ -3628,16 +3628,14 @@
    "x_user_id": null,
    "stage": "engaging",
    "first_contact_date": "2026-11-15T18:32:13+05:30",
-   "links": [
-    "https://x.com/i/status/2121888642662891801"
-   ],
+   "links": [],
    "exchanges": [
     {
      "date": "2026-11-15T18:32:13+05:30",
      "side": "vb",
      "type": "reply_by_vb",
-     "link": "https://x.com/i/status/2121888642662891801",
-     "note": "Marked vb_replied in ACC (event ccbe5c1f-ea2d-417e-b408-0cafa56d5edb) on post 2121888642662891801"
+     "link": null,
+     "note": "changing your mind after new information is the whole point of trying things. you act, you learn something, you update."
     }
    ],
    "last_reply_by": "vb",
@@ -3647,6 +3645,7 @@
    "updated_at": null,
    "one_way": true,
    "source": [
+    "pending_touches",
     "growth_list"
    ],
    "suggestions": [],
@@ -22544,16 +22543,14 @@
    "x_user_id": null,
    "stage": "engaging",
    "first_contact_date": "2026-11-15T18:48:44+05:30",
-   "links": [
-    "https://x.com/i/status/2120818963500462339"
-   ],
+   "links": [],
    "exchanges": [
     {
      "date": "2026-11-15T18:48:44+05:30",
      "side": "vb",
      "type": "reply_by_vb",
-     "link": "https://x.com/i/status/2120818963500462339",
-     "note": "Marked vb_replied in ACC (event 8bdf792b-17f3-4199-954c-6698a4ee3350) on post 2120818963500462339"
+     "link": null,
+     "note": "this list is exactly why i'm building ACC. the marketing side of running a one person business eats the time you meant for the actual work."
     }
    ],
    "last_reply_by": "vb",
@@ -22563,6 +22560,7 @@
    "updated_at": null,
    "one_way": true,
    "source": [
+    "pending_touches",
     "growth_list"
    ],
    "suggestions": [],
