@@ -1,16 +1,16 @@
 {
  "schema_version": 2,
- "generated_at": "2026-11-15T19:09:16+05:30",
+ "generated_at": "2026-11-16T07:26:53+05:30",
  "source": "reply_guy",
  "queues": {
-  "my_comments": 28,
+  "my_comments": 30,
   "followup_due": 11,
-  "waiting": 75,
-  "new_today": 47,
-  "none": 98
+  "waiting": 74,
+  "new_today": 0,
+  "none": 145
  },
  "cadence_stages": {
-  "dm_day1_due": 37,
+  "dm_day1_due": 38,
   "day4_due": 1,
   "in_conversation": 4,
   "dormant": 1,
@@ -142,8 +142,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 14:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -742,6 +742,62 @@
    }
   },
   {
+   "handle": "@acadictive",
+   "display_name": "Ehsan",
+   "profile_url": "https://x.com/acadictive",
+   "x_user_id": null,
+   "stage": "awaiting_vb_reply",
+   "first_contact_date": "2026-11-15T18:41:55+05:30",
+   "links": [
+    "https://x.com/acadictive/status/2121954349521744262"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-15T18:41:55+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/acadictive/status/2121954349521744262",
+     "note": "short closer, not surfaced"
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-15T18:41:55+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "awaiting"
+   ],
+   "suggestions": [
+    {
+     "source": "comments_watch",
+     "kind": "awaiting_reply",
+     "surfaced_at": "2026-11-15T18:41:55+05:30",
+     "post_url": "https://x.com/acadictive/status/2121954349521744262",
+     "found_under": null,
+     "list_file": null,
+     "drafts": []
+    }
+   ],
+   "pending_vb_reply": true,
+   "queue": "my_comments",
+   "queue_reason": "They replied to or commented on your post and you owe the reply.",
+   "cadence_status": null,
+   "acc_actions": [],
+   "cadence": {
+    "stage": null,
+    "engaged_back_at": null,
+    "dm_sent_at": null,
+    "followup_sent_at": null,
+    "next_due": null
+   },
+   "dm_drafts": {
+    "day1": null,
+    "day4": null
+   }
+  },
+  {
    "handle": "@adhilbuilds",
    "display_name": "Adhil",
    "profile_url": "https://x.com/adhilbuilds",
@@ -1268,8 +1324,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 18:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -1919,8 +1975,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 17:24 IST (relationship_pick); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -3742,8 +3798,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 14:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -4465,8 +4521,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 17:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -4747,8 +4803,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 10:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -4948,8 +5004,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 11:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -5732,8 +5788,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 08:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -6124,8 +6180,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 19:00 IST (lead_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -8224,8 +8280,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 08:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -10096,8 +10152,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 12:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -10431,8 +10487,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 19:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -11037,41 +11093,41 @@
    "handle": "@felipe_rohde",
    "display_name": "Rohde Builder",
    "profile_url": "https://x.com/felipe_rohde",
-   "x_user_id": null,
-   "stage": "regular",
-   "first_contact_date": "2026-11-13T16:10:00+05:30",
+   "x_user_id": "57429283",
+   "stage": "replied",
+   "first_contact_date": "2026-11-15T21:50:40+05:30",
    "links": [
-    "https://x.com/VaibhavCreates/status/2121409806938554418",
-    "https://x.com/felipe_rohde/status/2121191341325427199"
+    "https://x.com/VaibhavCreates/status/2122135348394491942",
+    "https://x.com/felipe_rohde/status/2122001848663994825"
    ],
    "exchanges": [
     {
-     "date": "2026-11-13T16:10:00+05:30",
+     "date": "2026-11-15T21:50:40+05:30",
      "side": "them",
-     "type": "they_commented_on_vb",
-     "link": "https://x.com/felipe_rohde/status/2121191341325427199",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/felipe_rohde/status/2122001848663994825",
      "note": null
     },
     {
-     "date": "2026-11-14T06:38:06+05:30",
+     "date": "2026-11-16T06:41:09+05:30",
      "side": "vb",
      "type": "reply_by_vb",
-     "link": "https://x.com/VaibhavCreates/status/2121409806938554418",
+     "link": "https://x.com/VaibhavCreates/status/2122135348394491942",
      "note": null
     }
    ],
    "last_reply_by": "vb",
-   "last_reply_at": "2026-11-14T06:38:06+05:30",
+   "last_reply_at": "2026-11-16T06:41:09+05:30",
    "dm_happened": false,
    "notes": null,
-   "updated_at": "2026-11-13",
+   "updated_at": "2026-11-16",
    "one_way": false,
    "source": [
     "people_json"
    ],
    "suggestions": [],
    "queue": "waiting",
-   "queue_reason": "You replied last (2026-11-14T06:38:06+05:30); no response from them yet.",
+   "queue_reason": "You replied last (2026-11-16T06:41:09+05:30); no response from them yet.",
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -12441,8 +12497,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 13:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -12777,8 +12833,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 18:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -13692,8 +13748,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 10:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -13834,8 +13890,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 14:09 IST (relationship_pick); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -13975,8 +14031,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 17:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -14586,8 +14642,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 18:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -14607,10 +14663,11 @@
    "display_name": "Igor Timkin",
    "profile_url": "https://x.com/igortimkin441",
    "x_user_id": "569970519",
-   "stage": "engaging",
+   "stage": "regular",
    "first_contact_date": "2026-11-15T16:57:35+05:30",
    "links": [
-    "https://x.com/VaibhavCreates/status/2121928092327571661"
+    "https://x.com/VaibhavCreates/status/2121928092327571661",
+    "https://x.com/igortimkin441/status/2121951363978363156"
    ],
    "exchanges": [
     {
@@ -14619,21 +14676,70 @@
      "type": "reply_by_vb",
      "link": "https://x.com/VaibhavCreates/status/2121928092327571661",
      "note": "On https://x.com/igortimkin441/status/2121845654129348610: i would say having proof is also easier to write than a \"perfect\" bio. you just share what you did, what you learnt, what you suffered etc. overtime - build enough trust - works better than a bio. what would you say?"
+    },
+    {
+     "date": "2026-11-15T18:30:03+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/igortimkin441/status/2121951363978363156",
+     "note": null
+    },
+    {
+     "date": "2026-11-15T18:30:03+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/igortimkin441/status/2121951363978363156",
+     "note": "surfaced Nov 16 07:30"
     }
    ],
-   "last_reply_by": "vb",
-   "last_reply_at": "2026-11-15T16:57:35+05:30",
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-15T18:30:03+05:30",
    "dm_happened": false,
    "notes": null,
-   "updated_at": null,
-   "one_way": true,
+   "updated_at": "2026-11-16",
+   "one_way": false,
    "source": [
+    "people_json",
     "pending_touches",
+    "awaiting",
     "growth_list"
    ],
-   "suggestions": [],
-   "queue": "waiting",
-   "queue_reason": "You replied last (2026-11-15T16:57:35+05:30); no response from them yet.",
+   "suggestions": [
+    {
+     "source": "comments_watch",
+     "kind": "awaiting_reply",
+     "surfaced_at": "2026-11-15T18:30:03+05:30",
+     "post_url": "https://x.com/igortimkin441/status/2121951363978363156",
+     "found_under": null,
+     "list_file": null,
+     "drafts": []
+    }
+   ],
+   "pending_vb_reply": true,
+   "next_draft": {
+    "kind": "public_reply",
+    "text": "fair point, they work together. the bio tells people what to look for and the posts show it's true.",
+    "reply_to_url": "https://x.com/igortimkin441/status/2121951363978363156",
+    "reply_to_tweet_id": "2121951363978363156",
+    "drafted_at": "2026-11-16T07:30:00+05:30",
+    "drafted_by": "reply_guy",
+    "variation": null,
+    "situation": null,
+    "style": null,
+    "label": null,
+    "label_inferred": false,
+    "reply_target": {
+     "tweet_id": "2121951363978363156",
+     "url": "https://x.com/igortimkin441/status/2121951363978363156",
+     "author_handle": "@igortimkin441",
+     "author_name": "Igor Timkin",
+     "text": "agree on this but it should work together then your profile will be great",
+     "created_at": "2026-11-15T18:30:03+05:30",
+     "parent_post": null
+    }
+   },
+   "queue": "my_comments",
+   "queue_reason": "They replied to or commented on your post and you owe the reply.",
    "cadence_status": null,
    "acc_actions": [
     {
@@ -14644,11 +14750,11 @@
     }
    ],
    "cadence": {
-    "stage": null,
-    "engaged_back_at": null,
+    "stage": "dm_day1_due",
+    "engaged_back_at": "2026-11-15T18:30:03+05:30",
     "dm_sent_at": null,
     "followup_sent_at": null,
-    "next_due": null
+    "next_due": "2026-11-16"
    },
    "dm_drafts": {
     "day1": null,
@@ -15031,8 +15137,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 13:25 IST (relationship_pick); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -15172,8 +15278,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 15:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -15875,8 +15981,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 16:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -16016,8 +16122,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 11:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -16633,8 +16739,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 19:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -17602,8 +17708,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 13:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -18146,8 +18252,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 17:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -18211,8 +18317,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 19:00 IST (lead_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -18679,8 +18785,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 17:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -20030,8 +20136,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 15:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -20216,8 +20322,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 16:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -20356,7 +20462,8 @@
    "source": [
     "people_json",
     "awaiting",
-    "growth_list"
+    "growth_list",
+    "followup"
    ],
    "suggestions": [
     {
@@ -20364,6 +20471,15 @@
      "kind": "awaiting_reply",
      "surfaced_at": "2026-11-11T15:23:27+05:30",
      "post_url": "https://x.com/mac_dev9/status/2120454853424210121",
+     "found_under": null,
+     "list_file": null,
+     "drafts": []
+    },
+    {
+     "source": "followup",
+     "kind": "followup",
+     "surfaced_at": "2026-11-16T07:20:00+05:30",
+     "post_url": "https://x.com/mac_dev9/status/2121989235624567182",
      "found_under": null,
      "list_file": null,
      "drafts": []
@@ -20378,6 +20494,10 @@
      "drafts": []
     }
    ],
+   "pending_followup": {
+    "post_url": "https://x.com/mac_dev9/status/2121989235624567182",
+    "surfaced_at": "2026-11-16T07:20:00+05:30"
+   },
    "pending_vb_reply": true,
    "queue": "my_comments",
    "queue_reason": "They replied to or commented on your post and you owe the reply.",
@@ -20613,8 +20733,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 18:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -20895,8 +21015,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 18:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -22401,8 +22521,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 16:15 IST (relationship_pick); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -22594,8 +22714,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 19:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -23062,10 +23182,13 @@
     "https://x.com/MrResultss/status/2120137372058743088",
     "https://x.com/MrResultss/status/2120324066095600069",
     "https://x.com/MrResultss/status/2121265740993220980",
+    "https://x.com/MrResultss/status/2121964754809889000",
     "https://x.com/VaibhavCreates/status/2120140908951912921",
     "https://x.com/VaibhavCreates/status/2120323975012384901",
     "https://x.com/VaibhavCreates/status/2121409103960629325",
-    "https://x.com/VaibhavCreates/status/2121409307753476120"
+    "https://x.com/VaibhavCreates/status/2121409307753476120",
+    "https://x.com/VaibhavCreates/status/2122135608223318147",
+    "https://x.com/VaibhavCreates/status/2122136047371051073"
    ],
    "exchanges": [
     {
@@ -23123,10 +23246,31 @@
      "type": "reply_by_vb",
      "link": "https://x.com/VaibhavCreates/status/2121409307753476120",
      "note": null
+    },
+    {
+     "date": "2026-11-15T19:23:16+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/MrResultss/status/2121964754809889000",
+     "note": null
+    },
+    {
+     "date": "2026-11-16T06:42:11+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2122135608223318147",
+     "note": null
+    },
+    {
+     "date": "2026-11-16T06:43:55+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2122136047371051073",
+     "note": null
     }
    ],
    "last_reply_by": "vb",
-   "last_reply_at": "2026-11-14T06:36:07+05:30",
+   "last_reply_at": "2026-11-16T06:43:55+05:30",
    "dm_happened": false,
    "notes": "Converts attention into revenue; direct and email marketing specialist. | Email/direct-response marketer who builds systems; mutual engagement over 2-3 days and he commented on VB's systems post first.",
    "updated_at": "2026-11-10",
@@ -23150,7 +23294,7 @@
     "reply_target": null
    },
    "queue": "waiting",
-   "queue_reason": "You replied last (2026-11-14T06:36:07+05:30); no response from them yet.",
+   "queue_reason": "You replied last (2026-11-16T06:43:55+05:30); no response from them yet.",
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -23318,8 +23462,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 14:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -23459,8 +23603,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 19:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -24803,8 +24947,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 10:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -26141,8 +26285,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 16:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -26618,8 +26762,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 11:11 IST (relationship_pick); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -27162,8 +27306,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 15:09 IST (relationship_pick); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -27304,8 +27448,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 13:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -27501,8 +27645,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 15:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -27857,7 +28001,9 @@
    "source": [
     "people_json",
     "awaiting",
-    "growth_list"
+    "relationship_pick",
+    "growth_list",
+    "followup"
    ],
    "suggestions": [
     {
@@ -27870,111 +28016,115 @@
      "drafts": []
     },
     {
-     "source": "growth_list",
-     "kind": "new_person",
-     "surfaced_at": "2026-11-15T12:00:00+05:30",
-     "post_url": "https://x.com/tetsu_thehuman/status/2121841011555250349",
-     "found_under": "Dan Koe",
-     "list_file": "2026-11-15-1200.md",
+     "source": "relationship_pick",
+     "kind": "followup",
+     "surfaced_at": "2026-11-15T19:15:00+05:30",
+     "post_url": "https://x.com/tetsu_thehuman/status/2121477973882945595",
+     "found_under": null,
+     "list_file": "rel-pick-1915-nov15.json",
      "drafts": [
       {
        "n": 1,
-       "situation": "07",
+       "situation": "11",
        "style": "Hook → body → conclusion",
-       "text": "replies up 63% with impressions down 12% is a good week. profile visits going up means the conversations are doing their job.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121841011555250349&text=replies%20up%2063%25%20with%20impressions%20down%2012%25%20is%20a%20good%20week.%20profile%20visits%20going%20up%20means%20the%20conversations%20are%20doing%20their%20job",
+       "text": "cash flow is the one that sneaks up on people coming from a salary. revenue can look fine for months while the money lands late, so tracking when it actually arrives is worth doing from the first sale.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121477973882945595&text=cash%20flow%20is%20the%20one%20that%20sneaks%20up%20on%20people%20coming%20from%20a%20salary.%20revenue%20can%20look%20fine%20for%20months%20while%20the%20money%20lands%20late%2C%20so%20tracking%20when%20it%20actually%20arrives%20is%20worth%20doing%20from%20the%20first%20sale.",
        "variation": 1,
-       "label": "V1 · 07 · Hook → body → conclusion",
+       "label": "V1 · 11 · Hook → body → conclusion",
        "label_inferred": false,
        "reply_target": {
-        "tweet_id": "2121841011555250349",
-        "url": "https://x.com/tetsu_thehuman/status/2121841011555250349",
+        "tweet_id": "2121477973882945595",
+        "url": "https://x.com/tetsu_thehuman/status/2121477973882945595",
         "author_handle": "@tetsu_thehuman",
-        "author_name": "Tetsu Shimoda",
-        "text": "Weekly update: Nov 8–14\n\nAnalytics this week: \n• 26.9K impressions (-12%) \n• 486 engagements (+8%) \n• Engagement rate 1.8% (+23%) \n• 87 profile visits (+17%) \n• 124 replies (+63%)\n\nNet followers still growing steadily.\n\nWhat I did differently: I kept only engaging with solopreneur and build-in-public accounts, but I started testing quote posts more intentionally instead of just pure replies.\n\nEarly result: quote posts seem to bring more of the right people to the profile than random replies did.\n\nBiggest lesson this week: Targeted consistency is still working, but the quality of attention improved more than the raw reach. Higher engagement rate and more profile visits even with slightly fewer impressions.\n\nStill early. Still under 300 followers. Still working the job while documenting everything.\n\nNext week I’m shifting a bit more energy into clearer original posts and tracking whether quote posts actually convert better than replies.",
-        "created_at": "2026-11-15T11:11:33+05:30",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
         "parent_post": null
        }
       },
       {
        "n": 2,
-       "situation": "07",
-       "style": "Attention + Advantage",
-       "text": "the profile visits number is the one i'd watch. it climbs when people want to know who's replying to them, and that's where follows come from.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121841011555250349&text=the%20profile%20visits%20number%20is%20the%20one%20i%27d%20watch.%20it%20climbs%20when%20people%20want%20to%20know%20who%27s%20replying%20to%20them%2C%20and%20that%27s%20where%20follows%20come%20from",
+       "situation": "11",
+       "style": "Common mistakes",
+       "text": "the revenue-only trap is easy to fall into because it's the number that feels like progress. one fix is to write the cost next to every sale from day one, even when it's tiny, so profit is visible before it's big.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121477973882945595&text=the%20revenue-only%20trap%20is%20easy%20to%20fall%20into%20because%20it%27s%20the%20number%20that%20feels%20like%20progress.%20one%20fix%20is%20to%20write%20the%20cost%20next%20to%20every%20sale%20from%20day%20one%2C%20even%20when%20it%27s%20tiny%2C%20so%20profit%20is%20visible%20before%20it%27s%20big.",
        "variation": 2,
-       "label": "V2 · 07 · Attention + Advantage",
+       "label": "V2 · 11 · Common mistakes",
        "label_inferred": false,
        "reply_target": {
-        "tweet_id": "2121841011555250349",
-        "url": "https://x.com/tetsu_thehuman/status/2121841011555250349",
+        "tweet_id": "2121477973882945595",
+        "url": "https://x.com/tetsu_thehuman/status/2121477973882945595",
         "author_handle": "@tetsu_thehuman",
-        "author_name": "Tetsu Shimoda",
-        "text": "Weekly update: Nov 8–14\n\nAnalytics this week: \n• 26.9K impressions (-12%) \n• 486 engagements (+8%) \n• Engagement rate 1.8% (+23%) \n• 87 profile visits (+17%) \n• 124 replies (+63%)\n\nNet followers still growing steadily.\n\nWhat I did differently: I kept only engaging with solopreneur and build-in-public accounts, but I started testing quote posts more intentionally instead of just pure replies.\n\nEarly result: quote posts seem to bring more of the right people to the profile than random replies did.\n\nBiggest lesson this week: Targeted consistency is still working, but the quality of attention improved more than the raw reach. Higher engagement rate and more profile visits even with slightly fewer impressions.\n\nStill early. Still under 300 followers. Still working the job while documenting everything.\n\nNext week I’m shifting a bit more energy into clearer original posts and tracking whether quote posts actually convert better than replies.",
-        "created_at": "2026-11-15T11:11:33+05:30",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
         "parent_post": null
        }
       },
       {
        "n": 3,
-       "situation": "07",
-       "style": "Full APAG",
-       "text": "nice to see the weekly numbers in public. curious which reply brought in the most profile visits. usually it's one thread that got a real back and forth.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121841011555250349&text=nice%20to%20see%20the%20weekly%20numbers%20in%20public.%20curious%20which%20reply%20brought%20in%20the%20most%20profile%20visits.%20usually%20it%27s%20one%20thread%20that%20got%20a%20real%20back%20and%20forth",
+       "situation": "11",
+       "style": "PP",
+       "text": "on a salary, costs and cash flow are someone else's problem, so revenue becomes the only number you learn to watch. a simple monthly sheet with all four numbers fixes that early.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121477973882945595&text=on%20a%20salary%2C%20costs%20and%20cash%20flow%20are%20someone%20else%27s%20problem%2C%20so%20revenue%20becomes%20the%20only%20number%20you%20learn%20to%20watch.%20a%20simple%20monthly%20sheet%20with%20all%20four%20numbers%20fixes%20that%20early.",
        "variation": 3,
-       "label": "V3 · 07 · Full APAG",
+       "label": "V3 · 11 · PP",
        "label_inferred": false,
        "reply_target": {
-        "tweet_id": "2121841011555250349",
-        "url": "https://x.com/tetsu_thehuman/status/2121841011555250349",
+        "tweet_id": "2121477973882945595",
+        "url": "https://x.com/tetsu_thehuman/status/2121477973882945595",
         "author_handle": "@tetsu_thehuman",
-        "author_name": "Tetsu Shimoda",
-        "text": "Weekly update: Nov 8–14\n\nAnalytics this week: \n• 26.9K impressions (-12%) \n• 486 engagements (+8%) \n• Engagement rate 1.8% (+23%) \n• 87 profile visits (+17%) \n• 124 replies (+63%)\n\nNet followers still growing steadily.\n\nWhat I did differently: I kept only engaging with solopreneur and build-in-public accounts, but I started testing quote posts more intentionally instead of just pure replies.\n\nEarly result: quote posts seem to bring more of the right people to the profile than random replies did.\n\nBiggest lesson this week: Targeted consistency is still working, but the quality of attention improved more than the raw reach. Higher engagement rate and more profile visits even with slightly fewer impressions.\n\nStill early. Still under 300 followers. Still working the job while documenting everything.\n\nNext week I’m shifting a bit more energy into clearer original posts and tracking whether quote posts actually convert better than replies.",
-        "created_at": "2026-11-15T11:11:33+05:30",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
         "parent_post": null
        }
       },
       {
        "n": 4,
-       "situation": "02",
-       "style": "PPP",
-       "text": "impressions down and still a good week. replies are where people get to know you, and your profile visits went up with them. keep posting these updates.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121841011555250349&text=impressions%20down%20and%20still%20a%20good%20week.%20replies%20are%20where%20people%20get%20to%20know%20you%2C%20and%20your%20profile%20visits%20went%20up%20with%20them.%20keep%20posting%20these%20updates",
+       "situation": "11",
+       "style": "Attention + Perspective",
+       "text": "profit being the main one holds early on too. a small offer with almost no costs can teach you more about the business than a bigger one that barely breaks even.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121477973882945595&text=profit%20being%20the%20main%20one%20holds%20early%20on%20too.%20a%20small%20offer%20with%20almost%20no%20costs%20can%20teach%20you%20more%20about%20the%20business%20than%20a%20bigger%20one%20that%20barely%20breaks%20even.",
        "variation": 4,
-       "label": "V4 · 02 · PPP",
+       "label": "V4 · 11 · Attention + Perspective",
        "label_inferred": false,
        "reply_target": {
-        "tweet_id": "2121841011555250349",
-        "url": "https://x.com/tetsu_thehuman/status/2121841011555250349",
+        "tweet_id": "2121477973882945595",
+        "url": "https://x.com/tetsu_thehuman/status/2121477973882945595",
         "author_handle": "@tetsu_thehuman",
-        "author_name": "Tetsu Shimoda",
-        "text": "Weekly update: Nov 8–14\n\nAnalytics this week: \n• 26.9K impressions (-12%) \n• 486 engagements (+8%) \n• Engagement rate 1.8% (+23%) \n• 87 profile visits (+17%) \n• 124 replies (+63%)\n\nNet followers still growing steadily.\n\nWhat I did differently: I kept only engaging with solopreneur and build-in-public accounts, but I started testing quote posts more intentionally instead of just pure replies.\n\nEarly result: quote posts seem to bring more of the right people to the profile than random replies did.\n\nBiggest lesson this week: Targeted consistency is still working, but the quality of attention improved more than the raw reach. Higher engagement rate and more profile visits even with slightly fewer impressions.\n\nStill early. Still under 300 followers. Still working the job while documenting everything.\n\nNext week I’m shifting a bit more energy into clearer original posts and tracking whether quote posts actually convert better than replies.",
-        "created_at": "2026-11-15T11:11:33+05:30",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
         "parent_post": null
        }
       },
       {
        "n": 5,
-       "situation": "02",
-       "style": "Actionable principles",
-       "text": "one thing worth adding next week: note which 3 conversations went past one reply. those people are the ones to keep showing up for.",
-       "intent_url": "https://x.com/intent/post?in_reply_to=2121841011555250349&text=one%20thing%20worth%20adding%20next%20week%3A%20note%20which%203%20conversations%20went%20past%20one%20reply.%20those%20people%20are%20the%20ones%20to%20keep%20showing%20up%20for",
+       "situation": "11",
+       "style": "PPP",
+       "text": "the employee mindset bit is the real point here. once you're solo, what's left after costs is what you actually take home, so profit ends up being the number you check every week.",
+       "intent_url": "https://x.com/intent/post?in_reply_to=2121477973882945595&text=the%20employee%20mindset%20bit%20is%20the%20real%20point%20here.%20once%20you%27re%20solo%2C%20what%27s%20left%20after%20costs%20is%20what%20you%20actually%20take%20home%2C%20so%20profit%20ends%20up%20being%20the%20number%20you%20check%20every%20week.",
        "variation": 5,
-       "label": "V5 · 02 · Actionable principles",
+       "label": "V5 · 11 · PPP",
        "label_inferred": false,
        "reply_target": {
-        "tweet_id": "2121841011555250349",
-        "url": "https://x.com/tetsu_thehuman/status/2121841011555250349",
+        "tweet_id": "2121477973882945595",
+        "url": "https://x.com/tetsu_thehuman/status/2121477973882945595",
         "author_handle": "@tetsu_thehuman",
-        "author_name": "Tetsu Shimoda",
-        "text": "Weekly update: Nov 8–14\n\nAnalytics this week: \n• 26.9K impressions (-12%) \n• 486 engagements (+8%) \n• Engagement rate 1.8% (+23%) \n• 87 profile visits (+17%) \n• 124 replies (+63%)\n\nNet followers still growing steadily.\n\nWhat I did differently: I kept only engaging with solopreneur and build-in-public accounts, but I started testing quote posts more intentionally instead of just pure replies.\n\nEarly result: quote posts seem to bring more of the right people to the profile than random replies did.\n\nBiggest lesson this week: Targeted consistency is still working, but the quality of attention improved more than the raw reach. Higher engagement rate and more profile visits even with slightly fewer impressions.\n\nStill early. Still under 300 followers. Still working the job while documenting everything.\n\nNext week I’m shifting a bit more energy into clearer original posts and tracking whether quote posts actually convert better than replies.",
-        "created_at": "2026-11-15T11:11:33+05:30",
+        "author_name": null,
+        "text": null,
+        "created_at": null,
         "parent_post": null
        }
       }
      ]
     }
    ],
+   "pending_followup": {
+    "post_url": "https://x.com/tetsu_thehuman/status/2121477973882945595",
+    "surfaced_at": "2026-11-15T19:15:00+05:30"
+   },
    "pending_vb_reply": true,
    "queue": "my_comments",
    "queue_reason": "They replied to or commented on your post and you owe the reply.",
@@ -28424,8 +28574,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 09:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -28534,8 +28684,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 19:00 IST (lead_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -28765,8 +28915,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 17:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -29659,8 +29809,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 10:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -31541,8 +31691,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 16:00 IST (growth_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -31764,8 +31914,8 @@
      ]
     }
    ],
-   "queue": "new_today",
-   "queue_reason": "Surfaced to you today at 19:00 IST (lead_list); no interaction yet.",
+   "queue": null,
+   "queue_reason": null,
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
