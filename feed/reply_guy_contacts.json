@@ -1,6 +1,6 @@
 {
  "schema_version": 2,
- "generated_at": "2026-11-16T12:25:55+05:30",
+ "generated_at": "2026-11-16T12:27:06+05:30",
  "source": "reply_guy",
  "queues": {
   "my_comments": 30,
@@ -578,7 +578,7 @@
      },
      {
       "v": 2,
-      "text": "hey Waela, did your homepage screenshot test on your X bio instead. a first-time visitor sees marketing, vibe coding, memes and weekwize.com, but not what weekwize does. two lines i'd try: \"helping agencies plan the week and track time with weekwize\" or \"building weekwize, time tracking for agencies who want to see their margins\".",
+      "text": "hey Waela, your homepage screenshot test works on an X bio too. a first-time visitor sees marketing, vibe coding, memes and weekwize.com, but not what weekwize does. two lines i'd try: \"helping agencies plan the week and track time with weekwize\" or \"building weekwize, time tracking for agencies who want to see their margins\".",
       "source_post_url": "https://x.com/_waela/status/2120888115686781393",
       "label": "V2 · positioning: homepage test on the bio",
       "drafted_at": "2026-11-16T12:25:00+05:30",
@@ -636,7 +636,7 @@
      },
      {
       "v": 4,
-      "text": "hey Waela, your \"you're not a vibe coder until\" posts are funny and you've done two now, the backend one and the $20 credits one. that's already a format. i spent about 3 months vibe-coding with Codex going in circles before Cursor, so i have plenty for the list, like \"until you set up the same integration twice\".",
+      "text": "hey Waela, your \"you're not a vibe coder until\" posts are funny and you've done two now, the backend one and the $20 credits one. that's already a format. i spent about 3 months vibe-coding with Codex going in circles before Cursor, so this one lands for me.",
       "source_post_url": "https://x.com/_waela/status/2121042849223577601",
       "label": "V4 · content: the joke format",
       "drafted_at": "2026-11-16T12:25:00+05:30",
@@ -686,7 +686,7 @@
      },
      {
       "v": 5,
-      "text": "hey Waela, your post about spending time on people who never interacted with you hit. a list of your own fixes part of that, the people who already like your stuff come to you. your quick-fix posts would make a good free checklist to start one.",
+      "text": "hey Waela, your post about spending time on people who never interacted with you hit. a list of your own is part of the fix, because then the people who already like your stuff come to you. your quick-fix posts would make a good free checklist to start one.",
       "source_post_url": "https://x.com/_waela/status/2121590402608214510",
       "label": "V5 · distribution: people who already like you",
       "drafted_at": "2026-11-16T12:25:00+05:30",
