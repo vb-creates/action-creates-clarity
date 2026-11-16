@@ -77,59 +77,16 @@ One JSON object per line. The laptop appends a line when VB taps I replied, They
 {"event_id":"8c1b2a3e-0000-4000-8000-000000000001","handle":"someone","x_user_id":"123","action":"vb_replied","side":"vb","at":"2026-11-15T11:20:00+05:30","draft_used":{"source":"suggestion","text":"One specific reply.","n":1,"reply_to_tweet_id":"1","intent_url":"https://x.com/intent/post?in_reply_to=1&text=One%20specific%20reply."},"stage_before":"engaging","stage_after":"dm","next_due":"2026-11-16","acc_commit":"62417b0"}
 ```
 
-`action` is `vb_replied`, `they_replied`, `opt_out`, `vb_dm`, `they_replied_dm`, `skip`, `vb_sent_invite`, or `undo`. `side` is `vb`, `them`, or empty for opt-out. `draft_used` is null when no draft was sent. `stage_after` is `opt_out`, `dormant`, or `in_conversation` when that is the cadence status, otherwise the stage (`engaging`, `dm`, `public`). `next_due` is the next date ACC will surface, or empty when the cadence has stopped. `at` is IST, offset `+05:30`.
+`action` is `vb_replied`, `they_replied`, `opt_out`, `vb_dm`, `they_replied_dm`, `skip`, `vb_sent_invite`, `vb_no_dm`, `vb_remind_later`, `dm_self_rating`, or `undo`. `side` is `vb`, `them`, or empty for opt-out. `draft_used` is null when no draft was sent. `stage_after` is `opt_out`, `dormant`, or `in_conversation` when that is the cadence status, otherwise the stage (`engaging`, `dm`, `public`). `next_due` is the next date ACC will surface, or empty when the cadence has stopped. `at` is IST, offset `+05:30`.
 
 `vb_sent_invite` means VB sent the newsletter invite. `side` is `vb`, `stage_before` is `sell_due`, `stage_after` is `invited`, and `draft_used.intent_url` is empty. A local `vb_sent_invite` keeps that person out of Newsletter invite due even when a later feed still says `sell_due`. `undo` is a new line whose `undoes_event_id` is the event that no longer counts. ACC does not rewrite or delete the original line. A second undo of the same id is not written.
 
 ## Day 1 DM fields
 
-Reply guy writes `profile` once, from a free X read. Brand Strategist writes `fit`. Reply guy writes `dm_drafts_by_option`. ACC reads these and does not fetch X. A missing field stays empty on the card. The same shapes are in `feed/README.md`.
+`dm_brain` replaces `profile`, `fit`, and `dm_drafts_by_option` for Day 1. Those three stay readable so an older snapshot still imports. The full object, the confidence gates, and the record are in `feed/README.md`.
 
-`profile`:
+`vb_no_dm` means VB chose Don't DM. `stage_after` is `no_dm` and `next_due` is empty.
 
-```json
-{
-  "bio": "Builds in public.",
-  "followers": 1200,
-  "pinned": "https://x.com/_waela/status/2120166579908256136",
-  "recent_posts": ["short line from a recent post"],
-  "links": ["https://example.com"],
-  "newsletter": "https://example.com/newsletter",
-  "fetched_at": "2026-11-16T12:00:00+05:30"
-}
-```
+`vb_remind_later` means VB chose Remind me later. `next_due` is the date the card returns.
 
-`followers` is a number or omitted. `newsletter` is a URL, `"none"`, or omitted. `recent_posts` is up to about 20 short lines.
-
-`fit`. `verdict` is `dm` or `skip`. Each `options[].id` is one of `positioning`, `content`, `media`, `distribution`. ACC does not show any other id.
-
-```json
-{
-  "is_audience": true,
-  "growing_newsletter": false,
-  "verdict": "dm",
-  "reasoning": "They replied about distribution.",
-  "options": [
-    {"id": "distribution", "they_have": "an audience", "they_lack": "a subscribe path", "we_can_do": "a short DM about the newsletter"}
-  ],
-  "written_at": "2026-11-16T12:00:00+05:30",
-  "written_by": "brand_strategist"
-}
-```
-
-`dm_drafts_by_option` is keyed by option id. Each list has up to five drafts. `source_post_url` is required. `dm_drafts.day1`, `day4`, and `sell` stay as they are.
-
-```json
-{
-  "distribution": [
-    {
-      "v": 1,
-      "text": "Your line about becoming your own channel.",
-      "source_post_url": "https://x.com/_waela/status/2120166579908256136",
-      "label": "V1 · distribution",
-      "drafted_at": "2026-11-16T12:00:00+05:30",
-      "drafted_by": "reply_guy"
-    }
-  ]
-}
-```
+`dm_self_rating` means VB rated the suggested DM. `stage_after` is `yes`, `yes_after_edit`, or `no`. `draft_used.text` is the text he saw, including an edit. `intent_url` is empty.
