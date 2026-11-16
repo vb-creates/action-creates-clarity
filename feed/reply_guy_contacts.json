@@ -1,11 +1,11 @@
 {
  "schema_version": 2,
- "generated_at": "2026-11-16T08:32:58+05:30",
+ "generated_at": "2026-11-16T08:35:07+05:30",
  "source": "reply_guy",
  "queues": {
   "my_comments": 30,
   "followup_due": 11,
-  "waiting": 76,
+  "waiting": 79,
   "new_today": 6,
   "none": 144
  },
@@ -16,7 +16,7 @@
   "invited": 0,
   "in_conversation": 1,
   "dormant": 1,
-  "none": 224
+  "none": 227
  },
  "people": [
   {
@@ -283,6 +283,7 @@
    "first_contact_date": "2026-11-10T19:39:01+05:30",
    "links": [
     "https://x.com/VaibhavCreates/status/2120156780919742658",
+    "https://x.com/VaibhavCreates/status/2122155390372823042",
     "https://x.com/_waela/status/2120166579908256136"
    ],
    "exchanges": [
@@ -299,10 +300,17 @@
      "type": "they_replied",
      "link": "https://x.com/_waela/status/2120166579908256136",
      "note": "Waela replied to VB: 'Exactly! You become your own distribution channel.' VB: 'she speaks my language.'"
+    },
+    {
+     "date": "2026-11-16T08:00:47+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2122155390372823042",
+     "note": null
     }
    ],
-   "last_reply_by": "them",
-   "last_reply_at": "2026-11-10T20:17:58+05:30",
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-16T08:00:47+05:30",
    "dm_happened": false,
    "notes": "Bio: Building weekwize.com, Marketing, Vibe coding, Professional figure-it-outer. Follows VB; VB follows her. | Marketer building a product; follows VB, mutual follow; in VB's marketing/distribution lane.",
    "updated_at": "2026-11-10",
@@ -514,6 +522,16 @@
       "text": "Exactly! You become your own distribution channel.",
       "note": null,
       "post_url": "https://x.com/_waela/status/2120166579908256136"
+     },
+     {
+      "date": "2026-11-16T08:00:47+05:30",
+      "date_ist": "16 Nov 2026, 8:00 AM IST",
+      "who": "vb",
+      "channel": "public",
+      "type": "reply_by_vb",
+      "text": null,
+      "note": null,
+      "post_url": "https://x.com/VaibhavCreates/status/2122155390372823042"
      }
     ]
    }
@@ -2589,33 +2607,34 @@
    "handle": "@AlphaDiallo0",
    "display_name": "Alpha Diallo",
    "profile_url": "https://x.com/AlphaDiallo0",
-   "x_user_id": null,
+   "x_user_id": "1367033715034095616",
    "stage": "engaging",
-   "first_contact_date": "2026-11-16T08:11:38+05:30",
+   "first_contact_date": "2026-11-16T08:11:24+05:30",
    "links": [
-    "https://x.com/i/status/2121166187186864316"
+    "https://x.com/VaibhavCreates/status/2122158064279400917"
    ],
    "exchanges": [
     {
-     "date": "2026-11-16T08:11:38+05:30",
+     "date": "2026-11-16T08:11:24+05:30",
      "side": "vb",
      "type": "reply_by_vb",
-     "link": "https://x.com/i/status/2121166187186864316",
-     "note": "Marked vb_replied in ACC (event c93e358a-5746-4cb0-9b1c-e692327a9127) on post 2121166187186864316"
+     "link": "https://x.com/VaibhavCreates/status/2122158064279400917",
+     "note": null
     }
    ],
    "last_reply_by": "vb",
-   "last_reply_at": "2026-11-16T08:11:38+05:30",
+   "last_reply_at": "2026-11-16T08:11:24+05:30",
    "dm_happened": false,
    "notes": null,
    "updated_at": null,
    "one_way": true,
    "source": [
+    "pending_touches",
     "lead_list"
    ],
    "suggestions": [],
    "queue": "waiting",
-   "queue_reason": "You replied last (2026-11-16T08:11:38+05:30); no response from them yet.",
+   "queue_reason": "You replied last (2026-11-16T08:11:24+05:30); no response from them yet.",
    "cadence_status": null,
    "acc_actions": [
     {
@@ -8057,6 +8076,7 @@
    "links": [
     "https://x.com/VaibhavCreates/status/2120420200193667464",
     "https://x.com/VaibhavCreates/status/2121862086892663216",
+    "https://x.com/VaibhavCreates/status/2122155767407214676",
     "https://x.com/chitguppi/status/2120414118188630025",
     "https://x.com/chitguppi/status/2121823209129660713"
    ],
@@ -8088,10 +8108,17 @@
      "type": "reply_by_vb",
      "link": "https://x.com/VaibhavCreates/status/2121862086892663216",
      "note": null
+    },
+    {
+     "date": "2026-11-16T08:02:17+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2122155767407214676",
+     "note": null
     }
    ],
    "last_reply_by": "vb",
-   "last_reply_at": "2026-11-15T12:35:18+05:30",
+   "last_reply_at": "2026-11-16T08:02:17+05:30",
    "dm_happened": false,
    "notes": null,
    "updated_at": "2026-11-11",
@@ -8101,7 +8128,7 @@
    ],
    "suggestions": [],
    "queue": "waiting",
-   "queue_reason": "You replied last (2026-11-15T12:35:18+05:30); no response from them yet.",
+   "queue_reason": "You replied last (2026-11-16T08:02:17+05:30); no response from them yet.",
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -8211,6 +8238,16 @@
       "text": "🤝🤝",
       "note": null,
       "post_url": "https://x.com/VaibhavCreates/status/2121862086892663216"
+     },
+     {
+      "date": "2026-11-16T08:02:17+05:30",
+      "date_ist": "16 Nov 2026, 8:02 AM IST",
+      "who": "vb",
+      "channel": "public",
+      "type": "reply_by_vb",
+      "text": null,
+      "note": null,
+      "post_url": "https://x.com/VaibhavCreates/status/2122155767407214676"
      }
     ]
    }
@@ -11486,6 +11523,53 @@
    ],
    "queue": null,
    "queue_reason": null,
+   "cadence_status": null,
+   "acc_actions": [],
+   "cadence": {
+    "stage": null,
+    "engaged_back_at": null,
+    "dm_sent_at": null,
+    "followup_sent_at": null,
+    "next_due": null
+   },
+   "dm_drafts": {
+    "day1": [],
+    "day4": [],
+    "sell": []
+   },
+   "dm_context": null
+  },
+  {
+   "handle": "@elonmusk",
+   "display_name": null,
+   "profile_url": "https://x.com/elonmusk",
+   "x_user_id": "44196397",
+   "stage": "engaging",
+   "first_contact_date": "2026-11-16T07:57:03+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2122154449837961721"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-16T07:57:03+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2122154449837961721",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-16T07:57:03+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "pending_touches"
+   ],
+   "suggestions": [],
+   "queue": "waiting",
+   "queue_reason": "You replied last (2026-11-16T07:57:03+05:30); no response from them yet.",
    "cadence_status": null,
    "acc_actions": [],
    "cadence": {
@@ -16714,6 +16798,53 @@
      }
     ]
    }
+  },
+  {
+   "handle": "@ian_butali",
+   "display_name": null,
+   "profile_url": "https://x.com/ian_butali",
+   "x_user_id": "2052048589241622528",
+   "stage": "engaging",
+   "first_contact_date": "2026-11-16T07:58:14+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2122154748971467195"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-16T07:58:14+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2122154748971467195",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-16T07:58:14+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "pending_touches"
+   ],
+   "suggestions": [],
+   "queue": "waiting",
+   "queue_reason": "You replied last (2026-11-16T07:58:14+05:30); no response from them yet.",
+   "cadence_status": null,
+   "acc_actions": [],
+   "cadence": {
+    "stage": null,
+    "engaged_back_at": null,
+    "dm_sent_at": null,
+    "followup_sent_at": null,
+    "next_due": null
+   },
+   "dm_drafts": {
+    "day1": [],
+    "day4": [],
+    "sell": []
+   },
+   "dm_context": null
   },
   {
    "handle": "@Ibrahimbuildsng",
@@ -22858,16 +22989,14 @@
    "x_user_id": null,
    "stage": "engaging",
    "first_contact_date": "2026-11-16T08:13:31+05:30",
-   "links": [
-    "https://x.com/i/status/2120852641190121696"
-   ],
+   "links": [],
    "exchanges": [
     {
      "date": "2026-11-16T08:13:31+05:30",
      "side": "vb",
      "type": "reply_by_vb",
-     "link": "https://x.com/i/status/2120852641190121696",
-     "note": "Marked vb_replied in ACC (event 7865e777-8ccd-4586-8c1e-91f50b9c1ba0) on post 2120852641190121696"
+     "link": null,
+     "note": "agree - \"staying sane, doing what you need to do.\""
     }
    ],
    "last_reply_by": "vb",
@@ -22877,6 +23006,7 @@
    "updated_at": null,
    "one_way": true,
    "source": [
+    "pending_touches",
     "lead_list"
    ],
    "suggestions": [
@@ -28108,6 +28238,53 @@
    "dm_context": null
   },
   {
+   "handle": "@paulg",
+   "display_name": null,
+   "profile_url": "https://x.com/paulg",
+   "x_user_id": "183749519",
+   "stage": "engaging",
+   "first_contact_date": "2026-11-16T07:54:46+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2122153876610797580"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-16T07:54:46+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2122153876610797580",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-16T07:54:46+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "updated_at": null,
+   "one_way": true,
+   "source": [
+    "pending_touches"
+   ],
+   "suggestions": [],
+   "queue": "waiting",
+   "queue_reason": "You replied last (2026-11-16T07:54:46+05:30); no response from them yet.",
+   "cadence_status": null,
+   "acc_actions": [],
+   "cadence": {
+    "stage": null,
+    "engaged_back_at": null,
+    "dm_sent_at": null,
+    "followup_sent_at": null,
+    "next_due": null
+   },
+   "dm_drafts": {
+    "day1": [],
+    "day4": [],
+    "sell": []
+   },
+   "dm_context": null
+  },
+  {
    "handle": "@PeterAFrazier1",
    "display_name": "Peter A. Frazier",
    "profile_url": "https://x.com/PeterAFrazier1",
@@ -30899,31 +31076,32 @@
    "profile_url": "https://x.com/RyanBurklo",
    "x_user_id": "1460310779937259524",
    "stage": "engaging",
-   "first_contact_date": "2026-11-16T08:07:06+05:30",
+   "first_contact_date": "2026-11-16T08:06:56+05:30",
    "links": [
-    "https://x.com/i/status/2122110874240635312"
+    "https://x.com/VaibhavCreates/status/2122156937567781183"
    ],
    "exchanges": [
     {
-     "date": "2026-11-16T08:07:06+05:30",
+     "date": "2026-11-16T08:06:56+05:30",
      "side": "vb",
      "type": "reply_by_vb",
-     "link": "https://x.com/i/status/2122110874240635312",
-     "note": "Marked vb_replied in ACC (event 54f7217e-defc-4ccf-9e89-99a252d977ce) on post 2122110874240635312"
+     "link": "https://x.com/VaibhavCreates/status/2122156937567781183",
+     "note": null
     }
    ],
    "last_reply_by": "vb",
-   "last_reply_at": "2026-11-16T08:07:06+05:30",
+   "last_reply_at": "2026-11-16T08:06:56+05:30",
    "dm_happened": false,
    "notes": null,
    "updated_at": null,
    "one_way": true,
    "source": [
+    "pending_touches",
     "relationship_pick"
    ],
    "suggestions": [],
    "queue": "waiting",
-   "queue_reason": "You replied last (2026-11-16T08:07:06+05:30); no response from them yet.",
+   "queue_reason": "You replied last (2026-11-16T08:06:56+05:30); no response from them yet.",
    "cadence_status": null,
    "acc_actions": [
     {
