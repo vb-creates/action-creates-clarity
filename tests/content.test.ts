@@ -5,8 +5,11 @@ import { LIBRARY_ROWS } from "../lib/content-library";
 import { applyMyPosts, applyOutliers, bestScores, listOutliers, placeTheme, savedPosts, weekStart } from "../lib/content";
 import { postIntent, replyIntent } from "../lib/xguard";
 import { openDailyBatch, requestMyPosts, requestOutliers } from "../lib/network5";
+import { applyTrending, trendingBoard } from "../lib/content";
+import { requestTrending } from "../lib/network5";
 import { buildMyPosts } from "../scripts/content/my-posts.mjs";
 import { qualifyOutliers } from "../scripts/content/outliers.mjs";
+import { groupTrending } from "../scripts/content/trending.mjs";
 import { tempDb } from "./helpers";
 
 test("best is half reach and half replies, and a blank is not zero", () => {
@@ -128,7 +131,8 @@ test("a new post opens intent/post?text and a reply keeps in_reply_to", () => {
   assert.match(sidebar, /href: "\/content", label: "Content"/);
   assert.equal(sidebar.includes('label: "Posts"'), false);
   const content = fs.readFileSync("app/content/page.tsx", "utf8");
-  assert.equal(content.includes("Trending topics"), false);
+  assert.match(content, /No trending topics yet\. Tap to find/);
+  assert.equal(content.includes("Naming the slow part of the build"), false);
   assert.match(fs.readFileSync("components/x-post-card.tsx", "utf8"), /how measured/);
   assert.match(content, /measured=/);
   assert.equal(content.includes("Get 5 new posts"), false);
@@ -161,8 +165,30 @@ test("first open asks for my posts, and Sync now and Find outliers send their ow
   assert.equal((await openDailyBatch(db, env, fetchImpl, "2026-11-22")).sent, true);
   assert.equal((await requestMyPosts(db, env, fetchImpl)).sent, true);
   assert.equal((await requestOutliers(db, env, fetchImpl)).sent, true);
+  assert.equal((await requestTrending(db, env, fetchImpl)).sent, true);
   assert.equal(calls[0], '{"kind":"network_batch","replies":true,"my_posts":true}');
+  assert.equal(calls[0].includes("trending"), false);
   assert.equal(calls[1], '{"kind":"my_posts"}');
   assert.equal(calls[2], '{"kind":"outliers"}');
+  assert.equal(calls[3], '{"kind":"trending"}');
   assert.equal(JSON.stringify(calls).includes("secret-key"), false);
+});
+
+test("trending keeps a label only when two real posts say that word", () => {
+  const grouped = groupTrending([
+    { id: "11", handle: "ada", text: "My newsletter grew after one useful letter.", views: 10 },
+    { id: "12", handle: "beehiiv", text: "Our newsletter is the product.", views: 90, user: { username: "beehiiv" } },
+    { id: "13", handle: "bea", text: "A weekly newsletter is the commitment.", views: 8 },
+    { id: "14", handle: "cy", text: "One storytelling hook.", views: 3 },
+    { id: "15", handle: "nope", text: "A newsletter.", link: "http://evil.test/newsletter" },
+  ]);
+  assert.deepEqual(grouped.topics.map((topic) => topic.label), ["Newsletters"]);
+  assert.equal(grouped.topics[0].posts.length, 2);
+  assert.match(grouped.topics[0].posts[0].why, /newsletter/i);
+  assert.equal(grouped.topics[0].posts.some((post) => post.handle === "beehiiv"), false);
+  const db = tempDb();
+  assert.equal(trendingBoard(db).status, "");
+  applyTrending(db, { generated_at: "2026-11-22T10:00:00Z", topics: [{ label: "Writing", posts: [{ id: "1", link: "https://x.com/cy/status/14", text: "One hook.", why: "The post says \"hook\"." }] }] });
+  assert.equal(trendingBoard(db).status, "empty");
+  assert.equal(trendingBoard(db).topics.length, 0);
 });

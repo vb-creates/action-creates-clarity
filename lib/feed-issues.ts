@@ -10,6 +10,7 @@ export const FEED_ISSUE_TITLES = [
   "acc-feed/my_post_comments.json",
   "acc-feed/my_posts.json",
   "acc-feed/outliers.json",
+  "acc-feed/trending.json",
   "acc-feed/weekly_theme.json",
 ] as const;
 

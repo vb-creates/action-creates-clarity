@@ -193,9 +193,10 @@ export function lastBatchClock(db: DB): string {
  * Body: {"kind":"comments"} for Refresh comments only.
  * Body: {"kind":"my_posts"} for Study → Sync now.
  * Body: {"kind":"outliers"} for Study → Find outlier posts.
+ * Body: {"kind":"trending"} for Study → Find trending. Not sent on first open.
  * No cron, no timer, no second call while a batch is in flight.
  */
-async function postRoutine(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, kind: "network_batch" | "comments" | "my_posts" | "outliers", replies = false): Promise<{ sent: boolean; note: string }> {
+async function postRoutine(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, kind: "network_batch" | "comments" | "my_posts" | "outliers" | "trending", replies = false): Promise<{ sent: boolean; note: string }> {
   const url = env.ACC_ROUTINE_WEBHOOK_URL?.trim() || "";
   const key = env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
   if (!url || !key) return { sent: false, note: SETUP_NOTE };
@@ -252,6 +253,12 @@ export async function requestMyPosts(db: DB, env: NodeJS.ProcessEnv, fetchImpl: 
 export async function requestOutliers(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string }> {
   const result = await postRoutine(db, env, fetchImpl, "outliers");
   if (result.sent) setSetting(db, "outliers_requested_at", istStamp());
+  return result;
+}
+
+export async function requestTrending(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string }> {
+  const result = await postRoutine(db, env, fetchImpl, "trending");
+  if (result.sent) setSetting(db, "trending_requested_at", istStamp());
   return result;
 }
 

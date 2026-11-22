@@ -164,6 +164,24 @@ export function ensureContent(db: DB): void {
       stop TEXT NOT NULL DEFAULT '',
       review TEXT NOT NULL DEFAULT ''
     );
+    CREATE TABLE IF NOT EXISTS content_trending (
+      post_id TEXT PRIMARY KEY,
+      topic TEXT NOT NULL,
+      why TEXT NOT NULL,
+      link TEXT NOT NULL,
+      name TEXT NOT NULL,
+      handle TEXT NOT NULL,
+      avatar_url TEXT NOT NULL DEFAULT '',
+      text TEXT NOT NULL,
+      posted TEXT NOT NULL DEFAULT '',
+      views INTEGER,
+      replies INTEGER,
+      reposts INTEGER,
+      likes INTEGER,
+      bookmarks INTEGER,
+      images TEXT NOT NULL DEFAULT '',
+      example INTEGER NOT NULL DEFAULT 0
+    );
     CREATE TABLE IF NOT EXISTS content_outline (
       post_id TEXT NOT NULL,
       kind TEXT NOT NULL,
@@ -471,6 +489,64 @@ export function ingestContentFeeds(db: DB, root = process.cwd()): void {
   if (posts && Array.isArray(posts.posts)) applyMyPosts(db, posts as { posts: Array<Record<string, unknown>>; baseline?: number | null });
   const outliers = readJson(path.join(dir, "outliers.json"));
   if (outliers && Array.isArray(outliers.rows)) applyOutliers(db, outliers.rows as Array<Record<string, unknown>>);
+  const trending = readJson(path.join(dir, "trending.json"));
+  if (trending && Array.isArray(trending.topics)) applyTrending(db, trending as { generated_at?: string; topics: Array<{ label?: string; posts?: Array<Record<string, unknown>> }> });
+}
+
+export function applyTrending(db: DB, payload: { generated_at?: string; topics?: Array<{ label?: string; posts?: Array<Record<string, unknown>> }> }, example = false): void {
+  const stamp = String(payload.generated_at || "");
+  const previous = getSetting(db, "trending_generated_at");
+  if (stamp && previous && stamp <= previous) return;
+  run(db, "DELETE FROM content_trending");
+  let kept = 0;
+  for (const topic of payload.topics || []) {
+    const posts = topic.posts || [];
+    if (posts.length < 2) continue;
+    for (const post of posts.slice(0, 3)) {
+      const link = str(post.link);
+      if (!/^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/\d+$/.test(link) || !str(post.text)) continue;
+      run(db, `INSERT INTO content_trending (post_id, topic, why, link, name, handle, avatar_url, text, posted, views, replies, reposts, likes, bookmarks, images, example)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+        str(post.id) || link, str(topic.label), str(post.why), link, str(post.name), str(post.handle), str(post.avatar),
+        str(post.text), str(post.created_at || post.posted), nullable(post.views), nullable(post.replies), nullable(post.reposts),
+        nullable(post.likes), nullable(post.bookmarks), JSON.stringify(mediaList(post.media || post.images)), example ? 1 : 0,
+      ]);
+      kept += 1;
+    }
+  }
+  if (stamp) setSetting(db, "trending_generated_at", stamp);
+  setSetting(db, "trending_status", kept ? "ok" : "empty");
+}
+
+export function trendingBoard(db: DB): { status: string; example: boolean; topics: Array<{ label: string; posts: Array<Record<string, unknown>> }> } {
+  const rows = all(db, "SELECT * FROM content_trending ORDER BY topic, post_id");
+  const topics: Array<{ label: string; posts: Array<Record<string, unknown>> }> = [];
+  for (const row of rows) {
+    const label = str(row.topic);
+    let topic = topics.find((item) => item.label === label);
+    if (!topic) {
+      topic = { label, posts: [] };
+      topics.push(topic);
+    }
+    topic.posts.push({
+      id: str(row.post_id),
+      link: str(row.link),
+      name: str(row.name),
+      handle: str(row.handle),
+      avatar: str(row.avatar_url),
+      text: str(row.text),
+      posted: str(row.posted),
+      views: nullable(row.views),
+      replies: nullable(row.replies),
+      reposts: nullable(row.reposts),
+      likes: nullable(row.likes),
+      bookmarks: nullable(row.bookmarks),
+      images: mediaList(row.images),
+      why: str(row.why),
+      example: Number(row.example || 0) === 1,
+    });
+  }
+  return { status: getSetting(db, "trending_status"), example: rows.some((row) => Number(row.example || 0) === 1), topics: topics.filter((topic) => topic.posts.length >= 2) };
 }
 
 function readJson(file: string): Record<string, unknown> | null {

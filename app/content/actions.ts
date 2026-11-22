@@ -16,7 +16,7 @@ import {
 } from "@/lib/content";
 import { getDb } from "@/lib/db";
 import { istDate } from "@/lib/ist";
-import { requestMyPosts, requestOutliers } from "@/lib/network5";
+import { requestMyPosts, requestOutliers, requestTrending } from "@/lib/network5";
 
 function back(tab: string) {
   revalidatePath("/content");
@@ -64,6 +64,11 @@ export async function syncPostsAction() {
 
 export async function outliersAction() {
   await requestOutliers(getDb(), process.env, fetch);
+  back("study");
+}
+
+export async function trendingAction() {
+  await requestTrending(getDb(), process.env, fetch);
   back("study");
 }
 

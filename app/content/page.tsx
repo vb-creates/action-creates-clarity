@@ -6,6 +6,7 @@ import {
   ideaAction,
   outlineAction,
   outliersAction,
+  trendingAction,
   patternAction,
   removePostAction,
   shareAction,
@@ -21,6 +22,7 @@ import {
   listIdeas,
   listJournal,
   listOutliers,
+  trendingBoard,
   outlineOf,
   placeTheme,
   publishedThisWeek,
@@ -106,7 +108,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       {tab === "home" || tab === "journal" || tab === "write" ? <ThemeBanner theme={theme.home} missing={theme.missing} /> : null}
       {tab === "home" ? <Home posts={posts} draft={draft} compass={compass} journalCount={journal.length} ideas={listIdeas(db).length} /> : null}
       {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} /> : null}
-      {tab === "study" ? <Study posts={posts} outliers={listOutliers(db)} usual={usualReach(db)} last={getSetting(db, "outliers_requested_at")} /> : null}
+      {tab === "study" ? <Study posts={posts} outliers={listOutliers(db)} trending={trendingBoard(db)} usual={usualReach(db)} last={getSetting(db, "outliers_requested_at")} /> : null}
       {tab === "write" ? <Write draft={draft} /> : null}
       {tab === "share" ? <Share draft={draft} share={shareOf(db)} /> : null}
       {tab === "measure" ? <Measure /> : null}
@@ -245,7 +247,7 @@ function Journal({ entry, past, ideas }: { entry?: ReturnType<typeof listJournal
   );
 }
 
-function Study({ posts, outliers, usual, last }: { posts: ReturnType<typeof savedPosts>; outliers: ReturnType<typeof listOutliers>; usual: number | null; last: string }) {
+function Study({ posts, outliers, trending, usual, last }: { posts: ReturnType<typeof savedPosts>; outliers: ReturnType<typeof listOutliers>; trending: ReturnType<typeof trendingBoard>; usual: number | null; last: string }) {
   return (
     <div className="split">
       <div className="stack">
@@ -281,6 +283,7 @@ function Study({ posts, outliers, usual, last }: { posts: ReturnType<typeof save
             </div>
           </XStudyCard>
         ))}
+        <Trending trending={trending} />
         <h2>Outlier library</h2>
         <p className="hint">8 creator posts. The 3 @beehiiv rows are not here.</p>
         {outliers.map((row) => (
@@ -319,6 +322,48 @@ function Study({ posts, outliers, usual, last }: { posts: ReturnType<typeof save
         </section>
       </aside>
     </div>
+  );
+}
+
+function Trending({ trending }: { trending: ReturnType<typeof trendingBoard> }) {
+  return (
+    <section className="stack">
+      <h2>Trending topics</h2>
+      {trending.example ? <p className="tag">Example data</p> : null}
+      {!trending.topics.length && trending.status !== "empty" ? <p>No trending topics yet. Tap to find</p> : null}
+      {trending.status === "empty" && !trending.topics.length ? <p>Nothing was found.</p> : null}
+      <form action={trendingAction}>
+        <button className="btn" type="submit">Find trending</button>
+      </form>
+      <p className="hint">Runs only when you tap. Nothing runs in the background.</p>
+      {trending.topics.map((topic) => (
+        <div key={topic.label} className="stack">
+          <h3>{String(topic.label)}</h3>
+          {topic.posts.map((post) => (
+            <div key={String(post.id)}>
+              <XStudyCard
+                name={String(post.name)}
+                handle={String(post.handle)}
+                avatarUrl={String(post.avatar || "")}
+                text={String(post.text)}
+                media={(post.images as ReturnType<typeof listOutliers>[number]["images"]) || []}
+                posted={String(post.posted)}
+                views={post.views as number | null}
+                replies={post.replies as number | null}
+                reposts={post.reposts as number | null}
+                likes={post.likes as number | null}
+                bookmarks={post.bookmarks as number | null}
+                badge=""
+                pattern=""
+                href={String(post.link)}
+                example={Boolean(post.example)}
+              />
+              <p className="hint">{String(post.why)}</p>
+            </div>
+          ))}
+        </div>
+      ))}
+    </section>
   );
 }
 

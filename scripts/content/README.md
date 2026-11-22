@@ -10,6 +10,7 @@ ACC does not call X. The routine does, on a tap or the first open of the IST day
 | Find 10 more (People only) | `{"kind":"network_batch"}` |
 | Study → Sync now | `{"kind":"my_posts"}` |
 | Study → Find outlier posts | `{"kind":"outliers"}` |
+| Study → Find trending | `{"kind":"trending"}` |
 
 ## Issues the routine writes
 
@@ -17,6 +18,7 @@ ACC does not call X. The routine does, on a tap or the first open of the IST day
 |---|---|
 | `acc-feed/my_posts.json` | The routine, after `my_posts` or the morning `my_posts:true` read |
 | `acc-feed/outliers.json` | The routine, after `outliers` |
+| `acc-feed/trending.json` | The routine, after `trending` |
 | `acc-feed/weekly_theme.json` | Brand Strategist, on Saturday after the issue goes out |
 
 `weekly_theme.json` body:
@@ -59,3 +61,21 @@ node scripts/content/outliers.mjs --in rows.json --out outliers.json
 ```
 
 The same post fields, expansions, media.fields, and user.fields as the my_posts read. Input rows need `views`, `usual`, and `user.username`. A raw bundle (`data` plus `includes.media` and `includes.users`) is shaped first: full text, media, author name, avatar, and the five public_metrics counts. The script then drops a row under 3× and drops brand or company accounts (`beehiiv`, `account_type` of brand or company, or a bio that says it is an official account). Creator accounts only. ACC applies the same bar when it reads `acc-feed/outliers.json`.
+
+## trending
+
+Find trending is its own tap. ACC sends `{"kind":"trending"}` only then. It is not part of the first open and not part of Find outlier posts.
+
+Three searches, each one page of 25, replies excluded. Same post.fields, expansions, media.fields, and user.fields as my_posts:
+
+```
+search_posts_all query: newsletter -is:reply lang:en
+search_posts_all query: ("email list" OR "email lists" OR mailchimp OR "email platform") -is:reply lang:en
+search_posts_all query: (copywriting OR storytelling OR "storytelling hooks") -is:reply lang:en
+```
+
+```bash
+node scripts/content/trending.mjs --in raw.json --out trending.json
+```
+
+The script keeps a topic only when at least two creator posts have a real `https://x.com/<handle>/status/<id>` link and the post text itself contains that topic's word: newsletter, email list, mailchimp, email platform, copywriting, storytelling, or hooks. The label is that word's group (Newsletters, Email lists, or Writing). A group that would need a made-up title is dropped. Each kept post gets `why` from the word that appears in its text. At most 3 posts per topic. ACC reads `acc-feed/trending.json`.
