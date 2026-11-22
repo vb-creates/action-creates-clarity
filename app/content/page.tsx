@@ -21,7 +21,9 @@ import {
   ingestContentFeeds,
   listIdeas,
   listJournal,
+  agoLabel,
   listOutliers,
+  postDay,
   trendingBoard,
   outlineOf,
   placeTheme,
@@ -78,9 +80,11 @@ const OUTLINE_LABELS: Record<string, string[]> = {
   video: ["open", "the story", "the line to say", "close"],
 };
 
-export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string }> }) {
+export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string }> }) {
   const params = await searchParams;
   const tab = TABS.some(([key]) => key === params.tab) ? params.tab || "home" : "home";
+  const view = params.view === "creators" || params.view === "topics" ? params.view : "posts";
+  const sort = params.sort === "recent" || params.sort === "liked" ? params.sort : "breakouts";
   const db = getDb();
   await pullAccFeed({ env: process.env, fetchImpl: fetch });
   ingestContentFeeds(db);
@@ -108,7 +112,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       {tab === "home" || tab === "journal" || tab === "write" ? <ThemeBanner theme={theme.home} missing={theme.missing} /> : null}
       {tab === "home" ? <Home posts={posts} draft={draft} compass={compass} journalCount={journal.length} ideas={listIdeas(db).length} /> : null}
       {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} /> : null}
-      {tab === "study" ? <Study posts={posts} outliers={listOutliers(db)} trending={trendingBoard(db)} usual={usualReach(db)} last={getSetting(db, "outliers_requested_at")} /> : null}
+      {tab === "study" ? <Study posts={posts} outliers={listOutliers(db)} trending={trendingBoard(db)} usual={usualReach(db)} last={getSetting(db, "outliers_requested_at")} today={today} view={view} sort={sort} /> : null}
       {tab === "write" ? <Write draft={draft} /> : null}
       {tab === "share" ? <Share draft={draft} share={shareOf(db)} /> : null}
       {tab === "measure" ? <Measure /> : null}
@@ -247,120 +251,187 @@ function Journal({ entry, past, ideas }: { entry?: ReturnType<typeof listJournal
   );
 }
 
-function Study({ posts, outliers, trending, usual, last }: { posts: ReturnType<typeof savedPosts>; outliers: ReturnType<typeof listOutliers>; trending: ReturnType<typeof trendingBoard>; usual: number | null; last: string }) {
+type StudyCard = {
+  key: string;
+  yours: boolean;
+  name: string;
+  handle: string;
+  avatar: string;
+  text: string;
+  media: ReturnType<typeof listOutliers>[number]["images"];
+  ago: string;
+  day: string;
+  likes: number | null;
+  reposts: number | null;
+  ratio: number | null;
+  badge: string;
+  href: string;
+  quote: string;
+  measured: string;
+  example: boolean;
+  postId: string;
+  link: string;
+  kept: boolean;
+};
+
+function Study({ posts, outliers, trending, usual, last, today, view, sort }: { posts: ReturnType<typeof savedPosts>; outliers: ReturnType<typeof listOutliers>; trending: ReturnType<typeof trendingBoard>; usual: number | null; last: string; today: string; view: string; sort: string }) {
+  const cards: StudyCard[] = [
+    ...posts.map((post) => ({
+      key: `you-${post.id}`,
+      yours: true,
+      name: "Vaibhav",
+      handle: "VaibhavCreates",
+      avatar: post.avatar,
+      text: post.text,
+      media: post.images,
+      ago: agoLabel(post.createdAt, today),
+      day: postDay(post.createdAt),
+      likes: post.likes,
+      reposts: post.reposts,
+      ratio: post.views != null && post.usual ? post.views / post.usual : null,
+      badge: post.views != null && post.usual ? `${(post.views / post.usual).toFixed(1)}×` : "",
+      href: `https://x.com/VaibhavCreates/status/${post.id}`,
+      quote: "",
+      measured: usual == null ? "" : `Usual reach is the median of your recent standalone posts: ${usual.toLocaleString("en-US")} views.`,
+      example: post.example,
+      postId: post.id,
+      link: "",
+      kept: false,
+    })),
+    ...outliers.map((row) => ({
+      key: row.link,
+      yours: false,
+      name: row.name,
+      handle: row.handle,
+      avatar: row.avatar,
+      text: row.excerpt,
+      media: row.images,
+      ago: agoLabel(row.posted, today),
+      day: postDay(row.posted),
+      likes: row.likes,
+      reposts: row.reposts,
+      ratio: row.ratio,
+      badge: `${row.ratio.toFixed(2)}×`,
+      href: row.link,
+      quote: row.quoteHandle,
+      measured: `${row.images.filter((item) => item.type === "photo").length > 1 ? "Carousel post. " : ""}${row.usualNote} Measured as of ${row.measuredAsOf}.`,
+      example: false,
+      postId: "",
+      link: row.link,
+      kept: row.patternKept,
+    })),
+  ];
+  const ordered = [...cards].sort((a, b) => {
+    if (sort === "recent") return b.day.localeCompare(a.day);
+    if (sort === "liked") return (b.likes ?? -1) - (a.likes ?? -1);
+    return (b.ratio ?? -1) - (a.ratio ?? -1);
+  });
+  const creators = new Map<string, StudyCard[]>();
+  for (const card of ordered) {
+    const key = card.handle.toLowerCase();
+    creators.set(key, [...(creators.get(key) || []), card]);
+  }
+  const query = (nextView: string, nextSort = sort) => `/content?tab=study&view=${nextView}&sort=${nextSort}`;
   return (
-    <div className="split">
-      <div className="stack">
-        <form action={syncPostsAction} className="tool-row">
-          <p>Your published posts appear here automatically.</p>
-          <button className="btn" type="submit">Sync now</button>
-        </form>
-        <p className="kicker">Your saved posts ({posts.length}) · sorted by best</p>
-        {posts.map((post) => (
-          <XStudyCard
-            key={post.id}
-            name="Vaibhav"
-            handle="VaibhavCreates"
-            text={post.text}
-            media={post.images}
-            avatarUrl={post.avatar}
-            posted={post.createdAt.slice(0, 10)}
-            views={post.views}
-            replies={post.replies}
-            reposts={post.reposts}
-            likes={post.likes}
-            bookmarks={post.bookmarks}
-            badge={post.views != null && post.usual ? `${(post.views / post.usual).toFixed(1)}× your usual` : ""}
-            pattern={post.pattern}
-            href={`https://x.com/VaibhavCreates/status/${post.id}`}
-            example={post.example}
-            measured={usual == null ? "" : `Usual reach is the median of your recent standalone posts: ${usual.toLocaleString("en-US")} views. This post is not part of that baseline.`}
-          >
-            <div className="tool-row">
-              <form action={patternAction}><input type="hidden" name="postId" value={post.id} /><button className="btn" type="submit">Use this pattern</button></form>
-              <Link className="btn" href={`/content?tab=repurpose&post=${post.id}`}>Repurpose</Link>
-              <form action={removePostAction}><input type="hidden" name="postId" value={post.id} /><button className="text-link" type="submit">Remove</button></form>
-            </div>
-          </XStudyCard>
-        ))}
-        <Trending trending={trending} />
-        <h2>Outlier library</h2>
-        <p className="hint">8 creator posts. The 3 @beehiiv rows are not here.</p>
-        {outliers.map((row) => (
-          <XStudyCard
-            key={row.link}
-            name={row.name}
-            handle={row.handle}
-            text={row.excerpt}
-            media={row.images}
-            avatarUrl={row.avatar}
-            posted={row.posted}
-            views={row.views}
-            replies={row.replies}
-            reposts={row.reposts}
-            likes={row.likes}
-            bookmarks={row.bookmarks}
-            badge={`${row.ratio.toFixed(2)}× their usual`}
-            pattern={row.pattern}
-            quoteHandle={row.quoteHandle}
-            href={row.link}
-            measured={`${row.images.filter((item) => item.type === "photo").length > 1 ? "Carousel post. " : ""}${row.usualNote} Measured as of ${row.measuredAsOf}.`}
-          />
-        ))}
+    <div>
+      <div className="study-toolbar">
+        <nav className="tab-row" aria-label="Study">
+          <Link className="tab-pill" href={query("posts")} aria-current={view === "posts" ? "page" : undefined}>Posts {cards.length}</Link>
+          <Link className="tab-pill" href={query("creators")} aria-current={view === "creators" ? "page" : undefined}>Creators {creators.size}</Link>
+          <Link className="tab-pill" href={query("topics")} aria-current={view === "topics" ? "page" : undefined}>Topics {trending.topics.length}</Link>
+        </nav>
+        <div className="tool-row">
+          {view === "posts" ? (
+            <>
+              <form action={syncPostsAction}><button className="btn" type="submit">Sync now</button></form>
+              <form action={outliersAction}><button className="btn" type="submit">Find outlier posts</button></form>
+              <span className="hint">{last ? `Last outlier run ${last}` : "Outlier search runs only when you tap."}</span>
+            </>
+          ) : null}
+          <span className="hint">Sort</span>
+          <Link className="text-link" href={query(view, "breakouts")} aria-current={sort === "breakouts" ? "page" : undefined}>Biggest breakouts</Link>
+          <Link className="text-link" href={query(view, "recent")} aria-current={sort === "recent" ? "page" : undefined}>Most recent</Link>
+          <Link className="text-link" href={query(view, "liked")} aria-current={sort === "liked" ? "page" : undefined}>Most liked</Link>
+        </div>
       </div>
-      <aside className="stack">
-        <form action={outliersAction} className="card stack">
-          <p className="kicker">Outlier posts from other creators</p>
-          <h2>Find posts that beat their own usual reach</h2>
-          <p className="hint">Runs once, only when you tap. Nothing runs in the background.</p>
-          <button className="btn primary" type="submit">Find outlier posts</button>
-          <p className="hint">Last run: {last || "never"}</p>
-        </form>
-        <section className="card">
-          <h2>How best is picked</h2>
-          <p>Half reach versus your usual ({usual == null ? "baseline not read yet" : `${usual} views`}), half replies. Signups join as an equal third once measured. A blank is not a zero.</p>
+      {view === "topics" ? <Trending trending={trending} today={today} /> : null}
+      {view === "creators" ? [...creators.entries()].map(([handle, group]) => (
+        <section key={handle}>
+          <h2 className="study-person">{group[0].name} @{group[0].handle}</h2>
+          <div className="study-grid">{group.map((card) => <GridCard key={card.key} card={card} />)}</div>
         </section>
-      </aside>
+      )) : null}
+      {view === "posts" ? <div className="study-grid">{ordered.map((card) => <GridCard key={card.key} card={card} />)}</div> : null}
     </div>
   );
 }
 
-function Trending({ trending }: { trending: ReturnType<typeof trendingBoard> }) {
+function GridCard({ card }: { card: StudyCard }) {
+  return (
+    <XStudyCard
+      name={card.name}
+      handle={card.handle}
+      avatarUrl={card.avatar}
+      text={card.text}
+      media={card.media}
+      ago={card.ago}
+      likes={card.likes}
+      reposts={card.reposts}
+      badge={card.badge}
+      href={card.href}
+      measured={card.measured}
+      example={card.example}
+      quoteHandle={card.quote}
+    >
+      <p className="hint">{card.yours ? "Your post" : "Library"}</p>
+      <div className="tool-row">
+        <form action={patternAction}>
+          {card.postId ? <input type="hidden" name="postId" value={card.postId} /> : <input type="hidden" name="link" value={card.link} />}
+          <button className="icon-btn" type="submit" name="next" value="stay" aria-label="Save pattern" aria-pressed={card.kept}>{card.kept ? "Saved" : "Save"}</button>
+        </form>
+        <form action={patternAction}>
+          {card.postId ? <input type="hidden" name="postId" value={card.postId} /> : <input type="hidden" name="link" value={card.link} />}
+          <button className="text-link" type="submit">Use this pattern</button>
+        </form>
+        {card.yours ? <Link className="text-link" href={`/content?tab=repurpose&post=${card.postId}`}>Repurpose</Link> : null}
+        {card.yours ? <form action={removePostAction}><input type="hidden" name="postId" value={card.postId} /><button className="text-link" type="submit">Remove</button></form> : null}
+      </div>
+    </XStudyCard>
+  );
+}
+
+function Trending({ trending, today }: { trending: ReturnType<typeof trendingBoard>; today: string }) {
   return (
     <section className="stack">
-      <h2>Trending topics</h2>
       {trending.example ? <p className="tag">Example data</p> : null}
-      {!trending.topics.length && trending.status !== "empty" ? <p>No trending topics yet. Tap to find</p> : null}
-      {trending.status === "empty" && !trending.topics.length ? <p>Nothing was found.</p> : null}
+      {!trending.topics.length ? <p>{trending.status === "empty" ? "Nothing was found." : "No trending topics yet. Tap to find"}</p> : null}
       <form action={trendingAction}>
         <button className="btn" type="submit">Find trending</button>
       </form>
       <p className="hint">Runs only when you tap. Nothing runs in the background.</p>
       {trending.topics.map((topic) => (
-        <div key={topic.label} className="stack">
-          <h3>{String(topic.label)}</h3>
-          {topic.posts.map((post) => (
-            <div key={String(post.id)}>
-              <XStudyCard
-                name={String(post.name)}
-                handle={String(post.handle)}
-                avatarUrl={String(post.avatar || "")}
-                text={String(post.text)}
-                media={(post.images as ReturnType<typeof listOutliers>[number]["images"]) || []}
-                posted={String(post.posted)}
-                views={post.views as number | null}
-                replies={post.replies as number | null}
-                reposts={post.reposts as number | null}
-                likes={post.likes as number | null}
-                bookmarks={post.bookmarks as number | null}
-                badge=""
-                pattern=""
-                href={String(post.link)}
-                example={Boolean(post.example)}
-              />
-              <p className="hint">{String(post.why)}</p>
-            </div>
-          ))}
+        <div key={topic.label}>
+          <h2 className="study-person">{String(topic.label)}</h2>
+          <div className="study-grid">
+            {topic.posts.map((post) => (
+              <div key={String(post.id)}>
+                <XStudyCard
+                  name={String(post.name)}
+                  handle={String(post.handle)}
+                  avatarUrl={String(post.avatar || "")}
+                  text={String(post.text)}
+                  media={(post.images as ReturnType<typeof listOutliers>[number]["images"]) || []}
+                  ago={agoLabel(String(post.posted), today)}
+                  likes={post.likes as number | null}
+                  reposts={post.reposts as number | null}
+                  badge=""
+                  href={String(post.link)}
+                  example={Boolean(post.example)}
+                />
+                <p className="hint">{String(post.why)}</p>
+              </div>
+            ))}
+          </div>
         </div>
       ))}
     </section>

@@ -8,14 +8,10 @@ export function XStudyCard({
   avatarUrl,
   text,
   media = [],
-  posted,
-  views,
-  replies,
-  reposts,
+  ago,
   likes,
-  bookmarks,
+  reposts,
   badge,
-  pattern,
   href,
   measured,
   example = false,
@@ -27,58 +23,49 @@ export function XStudyCard({
   avatarUrl?: string;
   text: string;
   media?: MediaItem[];
-  posted: string;
-  views: number | null;
-  replies: number | null;
-  reposts: number | null;
+  ago: string;
   likes: number | null;
-  bookmarks: number | null;
+  reposts: number | null;
   badge: string;
-  pattern: string;
   href: string;
   measured?: string;
   example?: boolean;
   quoteHandle?: string;
   children?: ReactNode;
 }) {
-  const counts = [
-    ["replies", replies],
-    ["reposts", reposts],
-    ["likes", likes],
-    ["views", views],
-    ["bookmarks", bookmarks],
-  ] as const;
+  const shot = media[0];
   return (
-    <article className="chat-card x-post" data-person={handle}>
+    <article className="study-card" data-person={handle}>
       <div className="identity">
         <Face src={avatarUrl} name={name} />
         <div>
           <strong>{name}</strong>
-          <p className="hint">@{handle}{posted ? ` · ${posted}` : ""}</p>
+          <p className="hint">@{handle}{ago ? ` · ${ago}` : ""}</p>
         </div>
       </div>
       <PostText text={text} />
       {quoteHandle ? <p className="hint">Quotes a post by @{quoteHandle}</p> : null}
-      {media.length ? (
-        <div className="x-media">
-          {media.map((item) => item.type === "video" ? (
-            <a key={item.preview || item.url} className="x-video" href={href} target="_blank" rel="noopener noreferrer">
-              <img src={item.preview || item.url} alt="" />
+      {shot ? (
+        <div className="study-shot">
+          {shot.type === "video" ? (
+            <a className="x-video" href={href} target="_blank" rel="noopener noreferrer">
+              <img src={shot.preview || shot.url} alt="" />
               <span className="play" aria-hidden="true">▶</span>
             </a>
           ) : (
-            <img key={item.url} src={item.url} alt="" />
-          ))}
+            <div className="x-media">
+              {media.filter((item) => item.type === "photo").map((item) => <img key={item.url} src={item.url} alt="" />)}
+            </div>
+          )}
         </div>
       ) : null}
-      <p className="x-actions">
-        {counts.map(([label, value]) => value == null ? null : (
-          <span key={label}>{value.toLocaleString("en-US")} {label}</span>
-        ))}
-      </p>
-      {badge ? <p><span className="x-badge">{badge}</span>{example ? <span className="tag"> Example data</span> : null}</p> : null}
-      {pattern ? <p>Pattern to borrow: {pattern}</p> : null}
-      {href ? <a className="btn primary" href={href} target="_blank" rel="noopener noreferrer">Open on X</a> : null}
+      <div className="study-foot">
+        {likes == null ? null : <span>{compact(likes)} likes</span>}
+        {reposts == null ? null : <span>{compact(reposts)} reposts</span>}
+        {badge ? <span className="x-badge">{badge}</span> : null}
+        {example ? <span className="tag">Example data</span> : null}
+        {href ? <a className="icon-btn" href={href} target="_blank" rel="noopener noreferrer" aria-label="Open on X">𝕏</a> : null}
+      </div>
       {children}
       {measured ? (
         <details className="how-measured">
@@ -88,4 +75,11 @@ export function XStudyCard({
       ) : null}
     </article>
   );
+}
+
+function compact(value: number): string {
+  if (value < 1000) return String(value);
+  const thousands = value / 1000;
+  const shown = thousands >= 10 ? String(Math.round(thousands)) : String(Math.round(thousands * 10) / 10);
+  return `${shown}K`;
 }

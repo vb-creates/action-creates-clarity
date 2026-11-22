@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { LIBRARY_ROWS } from "../lib/content-library";
-import { applyMyPosts, applyOutliers, bestScores, listOutliers, placeTheme, savedPosts, weekStart } from "../lib/content";
+import { agoLabel, applyMyPosts, applyOutliers, bestScores, listOutliers, placeTheme, savedPosts, weekStart } from "../lib/content";
 import { postIntent, replyIntent } from "../lib/xguard";
 import { openDailyBatch, requestMyPosts, requestOutliers } from "../lib/network5";
 import { applyTrending, trendingBoard } from "../lib/content";
@@ -11,6 +11,12 @@ import { buildMyPosts } from "../scripts/content/my-posts.mjs";
 import { qualifyOutliers } from "../scripts/content/outliers.mjs";
 import { groupTrending } from "../scripts/content/trending.mjs";
 import { tempDb } from "./helpers";
+
+test("a known post date becomes a real age, and a blank date stays blank", () => {
+  assert.equal(agoLabel("Nov 18, 2026, 02:17 IST", "2026-11-22"), "4d");
+  assert.equal(agoLabel("2026-11-22T08:00:00+05:30", "2026-11-22"), "today");
+  assert.equal(agoLabel("not a date", "2026-11-22"), "");
+});
 
 test("best is half reach and half replies, and a blank is not zero", () => {
   const scores = bestScores([

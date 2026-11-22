@@ -4,7 +4,7 @@ import type { DB } from "./db";
 import liveBundle from "../content-engine/library_8_live.json";
 import { LIBRARY_ROWS } from "./content-library";
 import { postsFromBundle } from "../scripts/content/x-read.mjs";
-import { istDate, istStamp, shiftDay } from "./ist";
+import { dayOffset, istDate, istStamp, shiftDay } from "./ist";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
 import { rememberEdit } from "./checkin";
 import { qualifyOutliers } from "../scripts/content/outliers.mjs";
@@ -199,6 +199,7 @@ export function ensureContent(db: DB): void {
   addColumn(db, "content_outliers", "images", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "content_outliers", "avatar_url", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "content_outliers", "quote_handle", "TEXT NOT NULL DEFAULT ''");
+  addColumn(db, "content_outliers", "pattern_kept", "INTEGER NOT NULL DEFAULT 0");
   run(db, "INSERT INTO content_compass (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
   run(db, "INSERT INTO content_draft (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
   run(db, "INSERT INTO content_share (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
@@ -468,7 +469,31 @@ export function listOutliers(db: DB) {
     images: mediaList(row.images),
     avatar: str(row.avatar_url),
     quoteHandle: str(row.quote_handle),
+    patternKept: Number(row.pattern_kept || 0) === 1,
   }));
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function postDay(posted: string): string {
+  if (/^\d{4}-\d{2}-\d{2}/.test(posted)) return posted.slice(0, 10);
+  const match = posted.match(/^([A-Z][a-z]{2}) (\d{1,2}), (\d{4})/);
+  if (!match) return "";
+  const month = MONTHS.indexOf(match[1]) + 1;
+  if (!month) return "";
+  return `${match[3]}-${String(month).padStart(2, "0")}-${String(match[2]).padStart(2, "0")}`;
+}
+
+export function agoLabel(posted: string, today: string): string {
+  const day = postDay(posted);
+  if (!day) return "";
+  const diff = dayOffset(day, today);
+  if (!Number.isFinite(diff) || diff < 0) return "";
+  if (diff === 0) return "today";
+  if (diff < 30) return `${diff}d`;
+  const months = Math.round(diff / 30);
+  if (months < 12) return `${months}mo`;
+  return `${Math.round(months / 12)}y`;
 }
 
 export function readWeeklyTheme(root = process.cwd()): WeeklyTheme | null {
@@ -606,6 +631,15 @@ export function saveDraft(db: DB, input: Record<string, string>, checks: boolean
     input.reader || "", input.thought || "", input.source || "", input.pattern || "", input.opening || "", input.draft || "", input.learn || "", input.cta || "none", JSON.stringify(checks),
   ]);
   if ((input.draft || "") !== previous.draft) rememberEdit(db, "content", 1, previous.draft, input.draft || "", now);
+}
+
+export function saveLibraryPattern(db: DB, link: string): void {
+  const row = get(db, "SELECT pattern, excerpt, posted FROM content_outliers WHERE link = ?", [link]);
+  if (!row) return;
+  run(db, "UPDATE content_draft SET pattern = ?, thought = ?, pattern_from = ?, source = ? WHERE id = 1", [
+    str(row.pattern), "", `library post ${str(row.posted)}`, link,
+  ]);
+  run(db, "UPDATE content_outliers SET pattern_kept = 1 WHERE link = ?", [link]);
 }
 
 export function usePattern(db: DB, postId: string): void {

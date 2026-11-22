@@ -7,6 +7,7 @@ import {
   saveCompass,
   saveDraft,
   saveJournal,
+  saveLibraryPattern,
   saveOutline,
   saveShare,
   saveWeekly,
@@ -73,8 +74,11 @@ export async function trendingAction() {
 }
 
 export async function patternAction(form: FormData) {
-  usePattern(getDb(), String(form.get("postId") || ""));
-  back("write");
+  const db = getDb();
+  const link = String(form.get("link") || "");
+  if (link) saveLibraryPattern(db, link);
+  else usePattern(db, String(form.get("postId") || ""));
+  back(String(form.get("next") || "") === "stay" ? "study" : "write");
 }
 
 export async function removePostAction(form: FormData) {
