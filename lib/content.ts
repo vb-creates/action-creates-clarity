@@ -856,39 +856,101 @@ function snippet(text: string): string {
   return text.replace(/\s+/g, " ").trim().slice(0, 48);
 }
 
-function postOption(post: SavedPost): WeekChoice {
+function postOption(post: SavedPost, id = `post:${post.id}`, note = ""): WeekChoice {
   const parts = [snippet(post.text)];
   if (post.views != null && post.usual != null && post.usual > 0) parts.push(`${times(post.views / post.usual)} usual`);
   if (post.replies != null) parts.push(`${post.replies} replies`);
-  return { id: `post:${post.id}`, label: parts.join(", ") };
+  if (note) parts.push(note);
+  return { id, label: parts.join(", ") };
+}
+
+function postRatio(post: SavedPost): number | null {
+  if (post.views == null || post.usual == null || post.usual <= 0) return null;
+  return post.views / post.usual;
+}
+
+const WEEK_STOP = new Set(["this", "that", "with", "from", "your", "have", "they", "them", "what", "when", "want", "about", "into", "than", "then", "only", "just", "more", "some", "like"]);
+
+function storedWords(text: string): string[] {
+  return [...new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length >= 4 && !WEEK_STOP.has(word)))];
+}
+
+function hasWord(text: string, words: string[]): boolean {
+  const hay = ` ${text.toLowerCase()} `;
+  return words.some((word) => hay.includes(word));
+}
+
+function pushChoice(list: WeekChoice[], choice: WeekChoice): void {
+  if (!list.some((item) => item.id === choice.id)) list.push(choice);
 }
 
 export type WeekQuestion = { id: string; prompt: string; options: WeekChoice[] };
 
-function weekQuestions(published: SavedPost[], gaps: WeekGap[]): WeekQuestion[] {
+function weekQuestions(published: SavedPost[], history: SavedPost[], gaps: WeekGap[], start: string, end: string, compassWords: string[], themeWords: string[]): WeekQuestion[] {
   const above = gaps.filter((gap) => gap.ratio >= 1).sort((a, b) => b.ratio - a.ratio).map((gap) => gap.post);
   const below = gaps.filter((gap) => gap.ratio < 1).sort((a, b) => a.ratio - b.ratio).map((gap) => gap.post);
-  const surprised = [above[0], below[0]].filter((post): post is SavedPost => Boolean(post));
-  const talked = published.filter((post) => post.replies != null && post.replies > 0);
-  const specs: Array<[string, string, SavedPost[]]> = [
-    ["posted", "What I posted", published],
-    ["worked", "What worked", above],
-    ["wrong", "What went wrong", below],
+  const worked: WeekChoice[] = above.map((post) => postOption(post));
+  const wrong: WeekChoice[] = below.map((post) => postOption(post));
+  const surprised: WeekChoice[] = [above[0], below[0]].filter((post): post is SavedPost => Boolean(post)).map((post) => postOption(post));
+  const test: WeekChoice[] = above.map((post) => postOption(post));
+  const stop: WeekChoice[] = below.map((post) => postOption(post));
+  const ranked = history.filter((post) => postRatio(post) != null).sort((a, b) => (postRatio(b) || 0) - (postRatio(a) || 0));
+  if (ranked[0] && (postRatio(ranked[0]) || 0) >= 1) pushChoice(worked, postOption(ranked[0]));
+  const worst = ranked[ranked.length - 1];
+  if (ranked.length > 1 && worst && (postRatio(worst) || 0) < 1) pushChoice(wrong, postOption(worst));
+  const patterns = new Set(history.map((post) => post.pattern).filter(Boolean));
+  for (const pattern of patterns) {
+    const prior = history.filter((post) => post.pattern === pattern && !inWeek(post.createdAt, start, end) && postRatio(post) != null);
+    const mean = prior.length >= 2 ? prior.reduce((sum, post) => sum + (postRatio(post) || 0), 0) / prior.length : null;
+    const weeks = new Set<string>();
+    let best: SavedPost | null = null;
+    for (const post of history) {
+      if (post.pattern !== pattern) continue;
+      const ratio = postRatio(post);
+      if (ratio == null || ratio < 1) continue;
+      const day = onDay(post.createdAt);
+      if (day) weeks.add(weekStart(day));
+      if (!best || ratio > (postRatio(best) || 0)) best = post;
+    }
+    if (weeks.size >= 2 && best) {
+      const streak = postOption(best, `streak:${best.id}`, `${pattern} won in ${weeks.size} weeks`);
+      pushChoice(worked, streak);
+      pushChoice(test, streak);
+    }
+    if (mean == null) continue;
+    for (const post of published) {
+      if (post.pattern !== pattern) continue;
+      const ratio = postRatio(post);
+      if (ratio == null || ratio === mean) continue;
+      const choice = postOption(post, `avg:${post.id}`, `${ratio < mean ? "under" : "above"} the ${times(mean)} average for ${pattern}`);
+      if (ratio < mean) pushChoice(wrong, choice);
+      else pushChoice(worked, choice);
+      pushChoice(surprised, choice);
+    }
+  }
+  for (const post of published) {
+    if (postRatio(post) == null) continue;
+    if (compassWords.length && !hasWord(post.text, compassWords)) {
+      const choice = postOption(post, `compass:${post.id}`, "off Compass");
+      pushChoice(wrong, choice);
+      pushChoice(stop, choice);
+    }
+    if (themeWords.length && !hasWord(post.text, themeWords)) {
+      const choice = postOption(post, `theme:${post.id}`, "off this week's theme");
+      pushChoice(wrong, choice);
+      pushChoice(stop, choice);
+    }
+  }
+  const specs: Array<[string, string, WeekChoice[]]> = [
+    ["posted", "What I posted", published.map((post) => postOption(post))],
+    ["worked", "What worked", worked],
+    ["wrong", "What went wrong", wrong],
     ["surprised", "What surprised me", surprised],
-    ["conversations", "Conversations that came from posts", talked],
-    ["test", "What I'll test next", above],
-    ["stop", "What I'll stop", below],
+    ["conversations", "Conversations that came from posts", published.filter((post) => post.replies != null && post.replies > 0).map((post) => postOption(post))],
+    ["test", "What I'll test next", test],
+    ["stop", "What I'll stop", stop],
   ];
-  return specs.flatMap(([id, prompt, posts]) => {
-    if (!posts.length) return [];
-    const seen = new Set<string>();
-    const options = posts.flatMap((post) => {
-      if (seen.has(post.id)) return [];
-      seen.add(post.id);
-      return [postOption(post)];
-    });
-    return options.length ? [{ id, prompt, options }] : [];
-  });
+  return specs.flatMap(([id, prompt, options]) => (options.length ? [{ id, prompt, options }] : []));
 }
 
 export function weekConversations(db: DB, today = istDate()): WeekPerson[] {
@@ -922,10 +984,14 @@ export function weekConversations(db: DB, today = istDate()): WeekPerson[] {
   return [...found.values()];
 }
 
-export function weeklyFacts(db: DB, today = istDate()) {
+export function weeklyFacts(db: DB, today = istDate(), theme = "") {
   const start = weekStart(today);
   const end = shiftDay(start, 6);
-  const published = savedPosts(db).filter((post) => inWeek(post.createdAt, start, end));
+  const history = savedPosts(db);
+  const published = history.filter((post) => inWeek(post.createdAt, start, end));
+  const compass = compassOf(db);
+  const compassWords = storedWords([compass.reach, compass.struggle, compass.proof].filter(Boolean).join(" "));
+  const themeWords = storedWords(theme);
   const attention = published.filter((post) => post.score != null).slice(0, 3);
   const gaps = published.flatMap((post) => {
     if (post.views == null || post.usual == null || post.usual <= 0) return [];
@@ -944,7 +1010,7 @@ export function weeklyFacts(db: DB, today = istDate()) {
     positive,
     negative,
     best: attention[0] || null,
-    questions: published.length ? weekQuestions(published, gaps) : [],
+    questions: published.length ? weekQuestions(published, history, gaps, start, end, compassWords, themeWords) : [],
   };
 }
 

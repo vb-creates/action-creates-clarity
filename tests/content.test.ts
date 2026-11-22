@@ -4,7 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import test from "node:test";
 import { LIBRARY_ROWS } from "../lib/content-library";
-import { agoLabel, applyMyPosts, applyOutliers, bestScores, draftOf, listOutliers, listSends, patternChoices, placeTheme, recordSent, saveDraft, saveLibraryPattern, saveWeekly, savedPosts, weekConversations, weeklyFacts, weeklyOf, weekStart } from "../lib/content";
+import { agoLabel, applyMyPosts, applyOutliers, bestScores, draftOf, listOutliers, listSends, patternChoices, placeTheme, recordSent, saveCompass, saveDraft, saveLibraryPattern, saveWeekly, savedPosts, weekConversations, weeklyFacts, weeklyOf, weekStart } from "../lib/content";
 import { XStudyCard } from "../components/x-post-card";
 import { postIntent, replyIntent } from "../lib/xguard";
 import { openDailyBatch, requestMyPosts, requestOutliers } from "../lib/network5";
@@ -217,6 +217,35 @@ test("weekly facts use this week's posts and leave a gap when nobody replied", (
   saveWeekly(db, today, { answers: { stop: "other" }, notes: { stop: "one sentence" } });
   assert.equal(weeklyOf(db, today).answers.stop, "other");
   assert.equal(weeklyOf(db, today).notes.stop, "one sentence");
+});
+
+test("weekly rules use stored history, compass, and theme, and skip a voice judgment", () => {
+  const db = tempDb();
+  const today = "2026-11-22";
+  applyMyPosts(db, { posts: [
+    { id: "21", text: "Older show the work.", created_at: "2026-10-01T08:00:00+05:30", views: 300, replies: 1 },
+    { id: "22", text: "Later show the work.", created_at: "2026-10-08T08:00:00+05:30", views: 400, replies: 2 },
+    { id: "11", text: "A post that travelled.", created_at: "2026-11-20T08:00:00+05:30", views: 200, replies: 4 },
+    { id: "12", text: "A quiet note.", created_at: "2026-11-21T08:00:00+05:30", views: 20, replies: 0 },
+  ]});
+  db.prepare("UPDATE content_posts SET usual = 50, pattern = 'Show the work' WHERE id IN ('21', '22', '11')").run();
+  db.prepare("UPDATE content_posts SET usual = 50 WHERE id = '12'").run();
+  const plain = weeklyFacts(db, today, "");
+  assert.equal(plain.questions.some((question) => question.options.some((option) => option.id.startsWith("compass:") || option.id.startsWith("theme:"))), false);
+  saveCompass(db, { reach: "newsletter operators", struggle: "", bring: "", newsletter: "", mine: "my informal grammar", proof: "", page: "", profile: "" });
+  const themed = weeklyFacts(db, today, "learning feels like progress");
+  const wrong = themed.questions.find((question) => question.id === "wrong");
+  assert.match(wrong?.options.find((option) => option.id === "avg:11")?.label || "", /A post that travelled\., 4× usual, 4 replies, under the 7× average for Show the work/);
+  assert.match(wrong?.options.find((option) => option.id === "compass:12")?.label || "", /A quiet note\., 0\.4× usual, 0 replies, off Compass/);
+  assert.match(wrong?.options.find((option) => option.id === "theme:12")?.label || "", /off this week's theme/);
+  const test = themed.questions.find((question) => question.id === "test");
+  assert.match(test?.options.find((option) => option.id === "streak:22")?.label || "", /Later show the work\., 8× usual, 2 replies, Show the work won in 3 weeks/);
+  assert.equal(test?.options.some((option) => /110/.test(option.label)), false);
+  const voice = tempDb();
+  applyMyPosts(voice, { posts: [{ id: "31", text: "A quiet note.", created_at: "2026-11-20T08:00:00+05:30", views: 20, replies: 0 }] });
+  voice.prepare("UPDATE content_posts SET usual = 50 WHERE id = '31'").run();
+  saveCompass(voice, { reach: "", struggle: "", bring: "", newsletter: "", mine: "my informal grammar", proof: "", page: "", profile: "" });
+  assert.equal(weeklyFacts(voice, today, "").questions.some((question) => question.options.some((option) => option.id.startsWith("compass:"))), false);
 });
 
 test("a sent draft stays waiting until sync finds the real post", () => {

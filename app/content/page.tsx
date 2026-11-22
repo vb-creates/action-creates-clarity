@@ -119,7 +119,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       {tab === "write" ? <Write draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} compass={compass} ideas={listIdeas(db)} /> : null}
       {tab === "share" ? <Sent sends={listSends(db)} /> : null}
       {tab === "measure" ? <Measure /> : null}
-      {tab === "weekly" ? <Weekly facts={weeklyFacts(db, today)} saved={weeklyOf(db, today)} next={theme.next} /> : null}
+      {tab === "weekly" ? <Weekly facts={weeklyFacts(db, today, theme.home)} saved={weeklyOf(db, today)} next={theme.next} /> : null}
       {tab === "repurpose" ? <Repurpose post={posts[0]} /> : null}
       <p className="content-foot">ACC never posts, replies, DMs, likes or follows. You write every word and share by hand. Post as often as you like.</p>
     </div>
