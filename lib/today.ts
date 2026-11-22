@@ -97,7 +97,7 @@ export function focusRows(db: DB, now = new Date()): FocusRow[] {
     {
       id: "posts",
       label: `${ready} ready ${ready === 1 ? "post" : "posts"}`,
-      href: "/posts",
+      href: "/content",
       done: false,
       jump: "Posts",
     },

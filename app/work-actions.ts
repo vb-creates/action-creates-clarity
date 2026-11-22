@@ -21,8 +21,10 @@ function bail(path: string, error: unknown): never {
 export async function checkInAction(formData: FormData) {
   const spoke = String(formData.get("mode") || "") === "speak";
   try {
-    await saveCheckIn(getDb(), String(formData.get("transcript") || ""), aiFromEnv());
-    await draftSlots(getDb(), aiFromEnv());
+    const transcript = String(formData.get("transcript") || "");
+    await saveCheckIn(getDb(), transcript, aiFromEnv());
+    const { saveJournal } = await import("@/lib/content");
+    if (transcript.trim()) saveJournal(getDb(), transcript);
   } catch (error) {
     bail("/", error);
   }

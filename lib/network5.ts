@@ -187,13 +187,15 @@ export function lastBatchClock(db: DB): string {
  * ACC calls the routine only when VB opens the app or taps a button.
  * POST ACC_ROUTINE_WEBHOOK_URL
  * Header: ACC_ROUTINE_WEBHOOK_HEADER (default Authorization) = "Bearer <ACC_ROUTINE_WEBHOOK_KEY>"
- * Body: {"kind":"network_batch","replies":true} on the first open of the Asia/Kolkata day.
- *       That one request also pulls VB's replies and replies to him (2 extra X reads).
+ * Body: {"kind":"network_batch","replies":true,"my_posts":true} on the first open of the Asia/Kolkata day.
+ *       That one request also pulls VB's replies, replies to him, and his new standalone posts.
  * Body: {"kind":"network_batch"} for Find 10 more. People only. No reply sync and no extra X reads.
  * Body: {"kind":"comments"} for Refresh comments only.
+ * Body: {"kind":"my_posts"} for Study → Sync now.
+ * Body: {"kind":"outliers"} for Study → Find outlier posts.
  * No cron, no timer, no second call while a batch is in flight.
  */
-async function postRoutine(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, kind: "network_batch" | "comments", replies = false): Promise<{ sent: boolean; note: string }> {
+async function postRoutine(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, kind: "network_batch" | "comments" | "my_posts" | "outliers", replies = false): Promise<{ sent: boolean; note: string }> {
   const url = env.ACC_ROUTINE_WEBHOOK_URL?.trim() || "";
   const key = env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
   if (!url || !key) return { sent: false, note: SETUP_NOTE };
@@ -202,7 +204,7 @@ async function postRoutine(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fet
   }
   setSetting(db, "network_batch_inflight", "1");
   const header = env.ACC_ROUTINE_WEBHOOK_HEADER?.trim() || "Authorization";
-  const body = replies ? { kind, replies: true } : { kind };
+  const body = replies ? { kind, replies: true, my_posts: true } : { kind };
   try {
     await fetchImpl(url, {
       method: "POST",
@@ -241,6 +243,16 @@ export async function findMoreBatch(db: DB, env: NodeJS.ProcessEnv, fetchImpl: t
 export async function maybeDailyWebhook(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, today = istDate()): Promise<{ sent: boolean; note: string }> {
   const result = await openDailyBatch(db, env, fetchImpl, today);
   return { sent: result.sent, note: result.note };
+}
+
+export async function requestMyPosts(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string }> {
+  return postRoutine(db, env, fetchImpl, "my_posts");
+}
+
+export async function requestOutliers(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string }> {
+  const result = await postRoutine(db, env, fetchImpl, "outliers");
+  if (result.sent) setSetting(db, "outliers_requested_at", istStamp());
+  return result;
 }
 
 export async function refreshComments(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, now = new Date()): Promise<{ sent: boolean; note: string }> {

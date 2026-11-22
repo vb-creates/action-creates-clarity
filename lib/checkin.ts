@@ -309,7 +309,7 @@ export function rebuildFocus(db: DB, now = new Date()): FocusItem[] {
     wanted.push({
       kind: "post",
       label: `Post the ${meta?.label || id} draft`,
-      href: `/posts#slot-${id.replace(":", "")}`,
+      href: `/content?tab=journal#slot-${id.replace(":", "")}`,
       ref: `post:${id}`,
       done: status === "opened" || status === "published",
     });

@@ -1,0 +1,556 @@
+import fs from "node:fs";
+import path from "node:path";
+import type { DB } from "./db";
+import { LIBRARY_ROWS } from "./content-library";
+import { istDate, istStamp, shiftDay } from "./ist";
+import { all, get, getSetting, run, setSetting, str } from "./sql";
+import { rememberEdit } from "./checkin";
+import { qualifyOutliers } from "../scripts/content/outliers.mjs";
+
+export type ScoredPost = {
+  id: string;
+  views: number | null;
+  usual: number | null;
+  replies: number | null;
+  signups: number | null;
+};
+
+export type WeeklyTheme = {
+  week_start: string;
+  theme: string;
+  notes?: string;
+  set_by?: string;
+  set_at?: string;
+};
+
+export function weekStart(day: string): string {
+  const [year, month, date] = day.split("-").map(Number);
+  const utc = new Date(Date.UTC(year, month - 1, date));
+  const dow = utc.getUTCDay();
+  const delta = dow === 0 ? -6 : 1 - dow;
+  utc.setUTCDate(utc.getUTCDate() + delta);
+  return utc.toISOString().slice(0, 10);
+}
+
+export function placeTheme(theme: WeeklyTheme | null, today: string): { home: string; next: string; missing: string } {
+  const missing = "No theme set this week";
+  if (!theme?.week_start || !theme.theme) return { home: "", next: "", missing };
+  const current = weekStart(today);
+  const nextWeek = shiftDay(current, 7);
+  if (theme.week_start >= nextWeek) return { home: "", next: theme.theme, missing };
+  return { home: theme.theme, next: "", missing: "" };
+}
+
+function maxOf(values: Array<number | null>): number | null {
+  const present = values.filter((value): value is number => value != null && Number.isFinite(value));
+  if (!present.length) return null;
+  return Math.max(...present);
+}
+
+export function bestScores(posts: ScoredPost[]): Map<string, number | null> {
+  const signupsOn = posts.some((post) => post.signups != null);
+  const reach = posts.map((post) => (post.views != null && post.usual != null && post.usual > 0 ? post.views / post.usual : null));
+  const replies = posts.map((post) => (post.replies != null ? post.replies : null));
+  const signups = posts.map((post) => (signupsOn && post.signups != null ? post.signups : null));
+  const caps = [maxOf(reach), maxOf(replies), maxOf(signups)];
+  const scores = new Map<string, number | null>();
+  posts.forEach((post, index) => {
+    const parts = [reach[index], replies[index], signupsOn ? signups[index] : null];
+    const used = parts.flatMap((value, part) => {
+      if (value == null || caps[part] == null) return [];
+      return [caps[part] === 0 ? 0 : value / (caps[part] as number)];
+    });
+    scores.set(post.id, used.length ? used.reduce((sum, value) => sum + value, 0) / used.length : null);
+  });
+  return scores;
+}
+
+export function ensureContent(db: DB): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS content_journal (
+      id INTEGER PRIMARY KEY,
+      day TEXT NOT NULL,
+      body TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT 'you',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS content_ideas (
+      id INTEGER PRIMARY KEY,
+      text TEXT NOT NULL,
+      source TEXT NOT NULL,
+      source_note TEXT NOT NULL DEFAULT '',
+      reader_problem TEXT NOT NULL DEFAULT '',
+      know TEXT NOT NULL DEFAULT '',
+      pattern TEXT NOT NULL DEFAULT '',
+      next_action TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS content_posts (
+      id TEXT PRIMARY KEY,
+      text TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      views INTEGER,
+      replies INTEGER,
+      reposts INTEGER,
+      likes INTEGER,
+      usual REAL,
+      signups INTEGER,
+      pattern TEXT NOT NULL DEFAULT '',
+      example INTEGER NOT NULL DEFAULT 0,
+      removed INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS content_outliers (
+      link TEXT PRIMARY KEY,
+      handle TEXT NOT NULL,
+      name TEXT NOT NULL,
+      topic TEXT NOT NULL,
+      posted TEXT NOT NULL,
+      views INTEGER NOT NULL,
+      usual REAL NOT NULL,
+      usual_n INTEGER NOT NULL,
+      usual_range TEXT NOT NULL,
+      usual_note TEXT NOT NULL,
+      ratio REAL NOT NULL,
+      format TEXT NOT NULL,
+      hook TEXT NOT NULL,
+      pattern TEXT NOT NULL,
+      hypothesis TEXT NOT NULL,
+      excerpt TEXT NOT NULL,
+      measured_as_of TEXT NOT NULL,
+      flag TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS content_compass (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      reach TEXT NOT NULL DEFAULT '',
+      struggle TEXT NOT NULL DEFAULT '',
+      bring TEXT NOT NULL DEFAULT '',
+      newsletter TEXT NOT NULL DEFAULT '',
+      mine TEXT NOT NULL DEFAULT '',
+      proof TEXT NOT NULL DEFAULT '',
+      page TEXT NOT NULL DEFAULT '',
+      profile TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS content_draft (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      reader TEXT NOT NULL DEFAULT '',
+      thought TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL DEFAULT '',
+      pattern TEXT NOT NULL DEFAULT '',
+      opening TEXT NOT NULL DEFAULT '',
+      draft TEXT NOT NULL DEFAULT '',
+      learn TEXT NOT NULL DEFAULT '',
+      cta TEXT NOT NULL DEFAULT 'none',
+      checks TEXT NOT NULL DEFAULT '',
+      pattern_from TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS content_share (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      url TEXT NOT NULL DEFAULT '',
+      where_link TEXT NOT NULL DEFAULT '',
+      posted INTEGER NOT NULL DEFAULT 0,
+      checks TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS content_weekly (
+      week_start TEXT PRIMARY KEY,
+      attention TEXT NOT NULL DEFAULT '',
+      conversations TEXT NOT NULL DEFAULT '',
+      wrong TEXT NOT NULL DEFAULT '',
+      surprised TEXT NOT NULL DEFAULT '',
+      test_next TEXT NOT NULL DEFAULT '',
+      evidence TEXT NOT NULL DEFAULT '',
+      stop TEXT NOT NULL DEFAULT '',
+      review TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS content_outline (
+      post_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      slots TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (post_id, kind)
+    );
+  `);
+  run(db, "INSERT INTO content_compass (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
+  run(db, "INSERT INTO content_draft (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
+  run(db, "INSERT INTO content_share (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
+  seedLibrary(db);
+  importSlotJournal(db);
+}
+
+function seedLibrary(db: DB): void {
+  for (const row of LIBRARY_ROWS) {
+    run(db, `INSERT INTO content_outliers (
+      link, handle, name, topic, posted, views, usual, usual_n, usual_range, usual_note, ratio, format, hook, pattern, hypothesis, excerpt, measured_as_of, flag
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(link) DO NOTHING`, [
+      row.link, row.handle, row.name, row.topic, row.posted, row.views, row.usual, row.usualN, row.usualRange, row.usualNote,
+      row.ratio, row.format, row.hook, row.pattern, row.hypothesis, row.excerpt, row.measuredAsOf, row.flag,
+    ]);
+  }
+}
+
+function importSlotJournal(db: DB): void {
+  const slots = all(db, "SELECT day, slot, draft, final_text FROM post_slots WHERE draft != '' OR final_text != ''");
+  for (const slot of slots) {
+    const text = str(slot.final_text) || str(slot.draft);
+    if (!text.trim()) continue;
+    const marker = `slot:${str(slot.day)}:${str(slot.slot)}`;
+    if (get(db, "SELECT id FROM content_journal WHERE source = ?", [marker])) continue;
+    const at = `${str(slot.day)}T09:00:00+05:30`;
+    run(db, "INSERT INTO content_journal (day, body, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?)", [
+      str(slot.day), text, marker, at, at,
+    ]);
+  }
+}
+
+export function listJournal(db: DB) {
+  return all(db, "SELECT id, day, body, source, created_at, updated_at FROM content_journal ORDER BY updated_at DESC, id DESC").map((row) => ({
+    id: Number(row.id),
+    day: str(row.day),
+    body: str(row.body),
+    source: str(row.source),
+    createdAt: str(row.created_at),
+    updatedAt: str(row.updated_at),
+  }));
+}
+
+export function saveJournal(db: DB, body: string, id?: number, now = new Date()): number {
+  const text = body;
+  const at = istStamp(now);
+  if (id) {
+    run(db, "UPDATE content_journal SET body = ?, updated_at = ? WHERE id = ?", [text, at, id]);
+    return id;
+  }
+  return run(db, "INSERT INTO content_journal (day, body, source, created_at, updated_at) VALUES (?, ?, 'you', ?, ?)", [
+    istDate(now), text, at, at,
+  ]);
+}
+
+export function addIdea(db: DB, text: string, source: "journal" | "you", note = "", now = new Date()): void {
+  const clean = text.trim();
+  if (!clean) return;
+  if (get(db, "SELECT id FROM content_ideas WHERE text = ?", [clean])) return;
+  run(db, "INSERT INTO content_ideas (text, source, source_note, created_at) VALUES (?, ?, ?, ?)", [
+    clean, source, note, istStamp(now),
+  ]);
+}
+
+export function listIdeas(db: DB) {
+  return all(db, "SELECT * FROM content_ideas ORDER BY id DESC").map((row) => ({
+    id: Number(row.id),
+    text: str(row.text),
+    source: str(row.source),
+    sourceNote: str(row.source_note),
+    readerProblem: str(row.reader_problem),
+    know: str(row.know),
+    pattern: str(row.pattern),
+    nextAction: str(row.next_action),
+  }));
+}
+
+export type SavedPost = {
+  id: string;
+  text: string;
+  createdAt: string;
+  views: number | null;
+  replies: number | null;
+  reposts: number | null;
+  likes: number | null;
+  usual: number | null;
+  signups: number | null;
+  pattern: string;
+  example: boolean;
+  score: number | null;
+};
+
+export function savedPosts(db: DB): SavedPost[] {
+  const rows = all(db, "SELECT * FROM content_posts WHERE removed = 0").map((row) => ({
+    id: str(row.id),
+    text: str(row.text),
+    createdAt: str(row.created_at),
+    views: row.views == null ? null : Number(row.views),
+    replies: row.replies == null ? null : Number(row.replies),
+    reposts: row.reposts == null ? null : Number(row.reposts),
+    likes: row.likes == null ? null : Number(row.likes),
+    usual: row.usual == null ? null : Number(row.usual),
+    signups: row.signups == null ? null : Number(row.signups),
+    pattern: str(row.pattern),
+    example: Number(row.example || 0) === 1,
+    score: null as number | null,
+  }));
+  const scores = bestScores(rows);
+  for (const row of rows) row.score = scores.get(row.id) ?? null;
+  rows.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.createdAt.localeCompare(a.createdAt));
+  return rows;
+}
+
+export function usualReach(db: DB): number | null {
+  const raw = getSetting(db, "content_usual_views");
+  if (!raw) return null;
+  const number = Number(raw);
+  return Number.isFinite(number) ? number : null;
+}
+
+export function applyMyPosts(db: DB, payload: { posts?: Array<Record<string, unknown>>; baseline?: number | null }): { saved: number } {
+  let saved = 0;
+  const usual = payload.baseline == null ? usualReach(db) : Number(payload.baseline);
+  if (payload.baseline != null && Number.isFinite(Number(payload.baseline))) {
+    setSetting(db, "content_usual_views", String(payload.baseline));
+  }
+  for (const post of payload.posts || []) {
+    const id = str(post.id);
+    const text = str(post.text);
+    if (!/^\d+$/.test(id) || !text.trim()) continue;
+    const existing = get(db, "SELECT id FROM content_posts WHERE id = ?", [id]);
+    const views = post.views == null ? null : Number(post.views);
+    const replies = post.replies == null ? null : Number(post.replies);
+    const reposts = post.reposts == null ? null : Number(post.reposts);
+    const likes = post.likes == null ? null : Number(post.likes);
+    if (existing) {
+      run(db, "UPDATE content_posts SET text = ?, created_at = ?, views = ?, replies = ?, reposts = ?, likes = ?, usual = COALESCE(usual, ?) WHERE id = ?", [
+        text, str(post.created_at), views, replies, reposts, likes, usual, id,
+      ]);
+    } else {
+      run(db, "INSERT INTO content_posts (id, text, created_at, views, replies, reposts, likes, usual) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
+        id, text, str(post.created_at), views, replies, reposts, likes, usual,
+      ]);
+      saved += 1;
+    }
+  }
+  return { saved };
+}
+
+export function applyOutliers(db: DB, rows: Array<Record<string, unknown>>): number {
+  const qualified = qualifyOutliers(rows.map((row) => ({
+    ...row,
+    views: Number(row.views),
+    usual: Number(row.usual),
+    user: { username: str(row.handle || (row.user as { username?: string } | undefined)?.username), ...(row.user as object || {}) },
+  })));
+  let added = 0;
+  for (const row of qualified) {
+    const link = str(row.link || "");
+    if (!link || get(db, "SELECT link FROM content_outliers WHERE link = ?", [link])) continue;
+    run(db, `INSERT INTO content_outliers (link, handle, name, topic, posted, views, usual, usual_n, usual_range, usual_note, ratio, format, hook, pattern, hypothesis, excerpt, measured_as_of, flag)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+      link, str(row.handle), str(row.name), str(row.topic), str(row.posted), Number(row.views), Number(row.usual),
+      Number(row.usual_n || row.usualN || 0), str(row.usual_range || row.usualRange), str(row.usual_note || row.usualNote),
+      Number(row.ratio), str(row.format), str(row.hook), str(row.pattern), str(row.hypothesis), str(row.excerpt),
+      str(row.measured_as_of || row.measuredAsOf), str(row.flag),
+    ]);
+    added += 1;
+  }
+  return added;
+}
+
+export function listOutliers(db: DB) {
+  return all(db, "SELECT * FROM content_outliers ORDER BY ratio DESC, handle").map((row) => ({
+    link: str(row.link),
+    handle: str(row.handle),
+    name: str(row.name),
+    topic: str(row.topic),
+    posted: str(row.posted),
+    views: Number(row.views),
+    usual: Number(row.usual),
+    usualN: Number(row.usual_n),
+    usualRange: str(row.usual_range),
+    usualNote: str(row.usual_note),
+    ratio: Number(row.ratio),
+    format: str(row.format),
+    hook: str(row.hook),
+    pattern: str(row.pattern),
+    hypothesis: str(row.hypothesis),
+    excerpt: str(row.excerpt),
+    measuredAsOf: str(row.measured_as_of),
+    flag: str(row.flag),
+  }));
+}
+
+export function readWeeklyTheme(root = process.cwd()): WeeklyTheme | null {
+  const file = path.join(root, "data", "import", "feed", "weekly_theme.json");
+  if (!fs.existsSync(file)) return null;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as WeeklyTheme;
+    if (!parsed.week_start || !parsed.theme) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function ingestContentFeeds(db: DB, root = process.cwd()): void {
+  const dir = path.join(root, "data", "import", "feed");
+  const posts = readJson(path.join(dir, "my_posts.json"));
+  if (posts && Array.isArray(posts.posts)) applyMyPosts(db, posts as { posts: Array<Record<string, unknown>>; baseline?: number | null });
+  const outliers = readJson(path.join(dir, "outliers.json"));
+  if (outliers && Array.isArray(outliers.rows)) applyOutliers(db, outliers.rows as Array<Record<string, unknown>>);
+}
+
+function readJson(file: string): Record<string, unknown> | null {
+  if (!fs.existsSync(file)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+export function compassOf(db: DB) {
+  const row = get(db, "SELECT * FROM content_compass WHERE id = 1") || {};
+  return {
+    reach: str(row.reach),
+    struggle: str(row.struggle),
+    bring: str(row.bring),
+    newsletter: str(row.newsletter),
+    mine: str(row.mine),
+    proof: str(row.proof),
+    page: str(row.page),
+    profile: str(row.profile),
+  };
+}
+
+export function saveCompass(db: DB, input: Record<string, string>): void {
+  run(db, `UPDATE content_compass SET reach = ?, struggle = ?, bring = ?, newsletter = ?, mine = ?, proof = ?, page = ?, profile = ? WHERE id = 1`, [
+    input.reach || "", input.struggle || "", input.bring || "", input.newsletter || "", input.mine || "", input.proof || "", input.page || "", input.profile || "",
+  ]);
+}
+
+export function draftOf(db: DB) {
+  const row = get(db, "SELECT * FROM content_draft WHERE id = 1") || {};
+  let checks: boolean[] = [];
+  try {
+    checks = JSON.parse(str(row.checks) || "[]") as boolean[];
+  } catch {
+    checks = [];
+  }
+  return {
+    reader: str(row.reader),
+    thought: str(row.thought),
+    source: str(row.source),
+    pattern: str(row.pattern),
+    opening: str(row.opening),
+    draft: str(row.draft),
+    learn: str(row.learn),
+    cta: str(row.cta) || "none",
+    checks,
+    patternFrom: str(row.pattern_from),
+  };
+}
+
+export function saveDraft(db: DB, input: Record<string, string>, checks: boolean[], now = new Date()): void {
+  const previous = draftOf(db);
+  run(db, `UPDATE content_draft SET reader = ?, thought = ?, source = ?, pattern = ?, opening = ?, draft = ?, learn = ?, cta = ?, checks = ? WHERE id = 1`, [
+    input.reader || "", input.thought || "", input.source || "", input.pattern || "", input.opening || "", input.draft || "", input.learn || "", input.cta || "none", JSON.stringify(checks),
+  ]);
+  if ((input.draft || "") !== previous.draft) rememberEdit(db, "content", 1, previous.draft, input.draft || "", now);
+}
+
+export function usePattern(db: DB, postId: string): void {
+  const post = get(db, "SELECT text, pattern, created_at FROM content_posts WHERE id = ?", [postId]);
+  if (!post) return;
+  run(db, "UPDATE content_draft SET pattern = ?, thought = ?, pattern_from = ?, source = ? WHERE id = 1", [
+    str(post.pattern), "", `saved post ${str(post.created_at)}`, `https://x.com/VaibhavCreates/status/${postId}`,
+  ]);
+}
+
+export function removeSavedPost(db: DB, id: string): void {
+  run(db, "UPDATE content_posts SET removed = 1 WHERE id = ?", [id]);
+}
+
+export function shareOf(db: DB) {
+  const row = get(db, "SELECT * FROM content_share WHERE id = 1") || {};
+  let checks: boolean[] = [];
+  try {
+    checks = JSON.parse(str(row.checks) || "[]") as boolean[];
+  } catch {
+    checks = [];
+  }
+  return { url: str(row.url), whereLink: str(row.where_link), posted: Number(row.posted || 0) === 1, checks };
+}
+
+export function saveShare(db: DB, input: { url?: string; whereLink?: string; posted?: boolean; checks?: boolean[] }): void {
+  const current = shareOf(db);
+  run(db, "UPDATE content_share SET url = ?, where_link = ?, posted = ?, checks = ? WHERE id = 1", [
+    input.url ?? current.url,
+    input.whereLink ?? current.whereLink,
+    input.posted == null ? (current.posted ? 1 : 0) : (input.posted ? 1 : 0),
+    JSON.stringify(input.checks || current.checks),
+  ]);
+}
+
+export function weeklyOf(db: DB, today = istDate()) {
+  const start = weekStart(today);
+  const row = get(db, "SELECT * FROM content_weekly WHERE week_start = ?", [start]);
+  return {
+    weekStart: start,
+    weekEnd: shiftDay(start, 6),
+    attention: str(row?.attention),
+    conversations: str(row?.conversations),
+    wrong: str(row?.wrong),
+    surprised: str(row?.surprised),
+    testNext: str(row?.test_next),
+    evidence: str(row?.evidence),
+    stop: str(row?.stop),
+    review: str(row?.review),
+  };
+}
+
+export function saveWeekly(db: DB, today: string, input: Record<string, string>): void {
+  const start = weekStart(today);
+  run(db, `INSERT INTO content_weekly (week_start, attention, conversations, wrong, surprised, test_next, evidence, stop, review)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(week_start) DO UPDATE SET
+      attention = excluded.attention, conversations = excluded.conversations, wrong = excluded.wrong,
+      surprised = excluded.surprised, test_next = excluded.test_next, evidence = excluded.evidence,
+      stop = excluded.stop, review = excluded.review`, [
+    start, input.attention || "", input.conversations || "", input.wrong || "", input.surprised || "",
+    input.testNext || "", input.evidence || "", input.stop || "", input.review || "",
+  ]);
+}
+
+export function publishedThisWeek(db: DB, today = istDate()): SavedPost[] {
+  const start = weekStart(today);
+  const end = shiftDay(start, 6);
+  return savedPosts(db).filter((post) => {
+    const day = post.createdAt.slice(0, 10);
+    return day >= start && day <= end;
+  });
+}
+
+const OUTLINE_SLOTS: Record<string, string[]> = {
+  x: ["hook", "what happened", "the lesson", "optional invitation"],
+  thread: ["hook", "what happened", "why it mattered", "what changed", "the lesson", "optional invitation"],
+  newsletter: ["the section this belongs in", "the one story", "the line for the issue"],
+  video: ["open", "the story", "the line to say", "close"],
+};
+
+export function outlineOf(db: DB, postId: string, kind: string): string[] {
+  const row = get(db, "SELECT slots FROM content_outline WHERE post_id = ? AND kind = ?", [postId, kind]);
+  const base = OUTLINE_SLOTS[kind] || OUTLINE_SLOTS.thread;
+  if (!row) return base.map(() => "");
+  try {
+    const saved = JSON.parse(str(row.slots)) as string[];
+    return base.map((unused, index) => saved[index] || "");
+  } catch {
+    return base.map(() => "");
+  }
+}
+
+export function saveOutline(db: DB, postId: string, kind: string, slots: string[]): void {
+  run(db, `INSERT INTO content_outline (post_id, kind, slots) VALUES (?, ?, ?)
+    ON CONFLICT(post_id, kind) DO UPDATE SET slots = excluded.slots`, [postId, kind, JSON.stringify(slots)]);
+}
+
+export function sendOutlineToWrite(db: DB, postId: string, kind: string): void {
+  const slots = outlineOf(db, postId, kind);
+  const labels = OUTLINE_SLOTS[kind] || OUTLINE_SLOTS.thread;
+  const outline = labels.map((label, index) => `${label}: ${slots[index] || ""}`).join("\n");
+  run(db, "UPDATE content_draft SET opening = ?, thought = ? WHERE id = 1", [outline, draftOf(db).thought]);
+}
+
+export function slotJournalCount(db: DB): number {
+  return listJournal(db).filter((entry) => entry.source.startsWith("slot:")).length;
+}
+
+export function refreshSlotImport(db: DB): void {
+  importSlotJournal(db);
+}

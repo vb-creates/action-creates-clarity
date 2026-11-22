@@ -1,0 +1,97 @@
+import fs from "node:fs";
+import path from "node:path";
+
+export const VB_USER_ID = "1841650704361881600";
+
+export function standalonePost(post) {
+  if (!post) return false;
+  if (post.in_reply_to_user_id) return false;
+  const refs = post.referenced_posts || post.referenced_tweets || [];
+  if (refs.some((item) => item && (item.type === "replied_to" || item.type === "retweeted"))) return false;
+  if (post.conversation_id && String(post.conversation_id) !== String(post.id)) return false;
+  return Boolean(post.id && String(post.text || "").trim());
+}
+
+export function median(values) {
+  const numbers = values.map(Number).filter((value) => Number.isFinite(value)).sort((a, b) => a - b);
+  if (!numbers.length) return null;
+  const mid = Math.floor(numbers.length / 2);
+  if (numbers.length % 2) return numbers[mid];
+  return (numbers[mid - 1] + numbers[mid]) / 2;
+}
+
+function metricsOf(post) {
+  const metrics = post.public_metrics || {};
+  return {
+    views: numberOrNull(metrics.impression_count ?? post.views),
+    replies: numberOrNull(metrics.reply_count ?? post.replies),
+    reposts: numberOrNull(metrics.retweet_count ?? post.reposts),
+    likes: numberOrNull(metrics.like_count ?? post.likes),
+  };
+}
+
+function numberOrNull(value) {
+  if (value == null || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+export function shapePost(post) {
+  const metrics = metricsOf(post);
+  return {
+    id: String(post.id),
+    text: String(post.text || ""),
+    created_at: String(post.created_at || ""),
+    views: metrics.views,
+    replies: metrics.replies,
+    reposts: metrics.reposts,
+    likes: metrics.likes,
+  };
+}
+
+export function buildMyPosts(postsRaw, baselineRaw = postsRaw) {
+  const posts = [];
+  const seen = new Set();
+  for (const post of postsRaw || []) {
+    if (!standalonePost(post)) continue;
+    const shaped = shapePost(post);
+    if (seen.has(shaped.id)) continue;
+    seen.add(shaped.id);
+    posts.push(shaped);
+  }
+  const baselineViews = (baselineRaw || []).filter(standalonePost).map((post) => metricsOf(post).views).filter((value) => value != null);
+  return {
+    generated_at: new Date().toISOString(),
+    posts,
+    baseline: median(baselineViews),
+    baseline_n: baselineViews.length,
+  };
+}
+
+function read(file) {
+  const body = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (Array.isArray(body)) return body;
+  if (Array.isArray(body.data)) return body.data;
+  if (Array.isArray(body.posts)) return body.posts;
+  return [];
+}
+
+function fileURL(url) {
+  return new URL(url).pathname;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURL(import.meta.url))) {
+  const postsIndex = process.argv.indexOf("--posts");
+  const baseIndex = process.argv.indexOf("--baseline");
+  const outIndex = process.argv.indexOf("--out");
+  if (postsIndex < 0 || outIndex < 0) {
+    console.error("Usage: node scripts/content/my-posts.mjs --posts <raw.json> --baseline <raw.json> --out <my_posts.json>");
+    process.exit(1);
+  }
+  const posts = read(process.argv[postsIndex + 1]);
+  const baseline = baseIndex >= 0 ? read(process.argv[baseIndex + 1]) : posts;
+  const payload = buildMyPosts(posts, baseline);
+  fs.mkdirSync(path.dirname(process.argv[outIndex + 1]), { recursive: true });
+  fs.writeFileSync(process.argv[outIndex + 1], `${JSON.stringify(payload)}\n`);
+  console.log(`my_posts: ${payload.posts.length}, baseline ${payload.baseline}`);
+}

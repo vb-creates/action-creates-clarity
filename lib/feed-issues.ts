@@ -8,6 +8,9 @@ export const FEED_ISSUE_TITLES = [
   "acc-feed/vb_replies_sync.json",
   "acc-feed/suggested_replies.json",
   "acc-feed/my_post_comments.json",
+  "acc-feed/my_posts.json",
+  "acc-feed/outliers.json",
+  "acc-feed/weekly_theme.json",
 ] as const;
 
 const ISSUE_URL = "https://api.github.com/repos/vb-creates/action-creates-clarity/issues?labels=acc-feed&state=open&per_page=20";

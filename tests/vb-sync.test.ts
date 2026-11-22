@@ -113,7 +113,7 @@ test("Find 10 more and a second open the same day do not sync replies or move th
   assert.equal(reopened.sent, false);
   assert.equal(more.sent, true);
   assert.equal(calls.length, 2);
-  assert.equal(calls[0], '{"kind":"network_batch","replies":true}');
+  assert.equal(calls[0], '{"kind":"network_batch","replies":true,"my_posts":true}');
   assert.equal(calls[1], '{"kind":"network_batch"}');
   assert.equal(getSetting(db, "vb_sync_at"), stamp);
 });

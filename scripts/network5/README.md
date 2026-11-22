@@ -25,6 +25,9 @@ acc-feed/network5_pool.json
 acc-feed/vb_replies_sync.json
 acc-feed/suggested_replies.json
 acc-feed/my_post_comments.json
+acc-feed/my_posts.json
+acc-feed/outliers.json
+acc-feed/weekly_theme.json
 ```
 
 The body is the raw JSON only. No code fence and no prose. Create the issue when it is missing, and update the body when it already exists. Keep the body under 60,000 characters. Write compact JSON (no indent). If `vb_replies_sync.json` is still too long, drop the oldest `vb_replies` entries first.

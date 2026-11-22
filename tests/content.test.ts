@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+import { LIBRARY_ROWS } from "../lib/content-library";
+import { applyMyPosts, applyOutliers, bestScores, listOutliers, placeTheme, savedPosts, weekStart } from "../lib/content";
+import { postIntent, replyIntent } from "../lib/xguard";
+import { openDailyBatch, requestMyPosts, requestOutliers } from "../lib/network5";
+import { buildMyPosts } from "../scripts/content/my-posts.mjs";
+import { qualifyOutliers } from "../scripts/content/outliers.mjs";
+import { tempDb } from "./helpers";
+
+test("best is half reach and half replies, and a blank is not zero", () => {
+  const scores = bestScores([
+    { id: "a", views: 200, usual: 100, replies: 10, signups: null },
+    { id: "b", views: 100, usual: 100, replies: 2, signups: null },
+    { id: "c", views: null, usual: 100, replies: 10, signups: null },
+  ]);
+  assert.equal(scores.get("a"), 1);
+  assert.equal(scores.get("b"), 0.35);
+  assert.equal(scores.get("c"), 1);
+  const withSignups = bestScores([
+    { id: "a", views: 100, usual: 100, replies: 0, signups: 4 },
+    { id: "b", views: 100, usual: 100, replies: 0, signups: 2 },
+  ]);
+  assert.ok((withSignups.get("a") || 0) > (withSignups.get("b") || 0));
+});
+
+test("the outlier script keeps creators at 3x and drops brands and short posts", () => {
+  const rows = qualifyOutliers([
+    { handle: "simonowens", views: 1957, usual: 216, user: { username: "simonowens" }, link: "https://x.com/simonowens/status/1" },
+    { handle: "beehiiv", views: 17304, usual: 4098.5, user: { username: "beehiiv" }, link: "https://x.com/beehiiv/status/2" },
+    { handle: "quiet", views: 200, usual: 100, user: { username: "quiet", account_type: "company" }, link: "https://x.com/quiet/status/3" },
+    { handle: "small", views: 20, usual: 10, user: { username: "small" }, link: "https://x.com/small/status/4" },
+  ]);
+  assert.deepEqual(rows.map((row) => row.handle), ["simonowens"]);
+});
+
+test("the seeded library is the 8 creator rows, with Chase flagged and beehiiv gone", () => {
+  const db = tempDb();
+  const rows = listOutliers(db);
+  assert.equal(rows.length, 8);
+  assert.equal(rows.some((row) => row.handle === "beehiiv"), false);
+  const chase = rows.find((row) => row.handle === "ecomchasedimond");
+  const source = LIBRARY_ROWS.find((row) => row.handle === "ecomchasedimond");
+  assert.equal(chase?.link, source?.link);
+  assert.equal(chase?.views, source?.views);
+  assert.equal(chase?.usual, source?.usual);
+  assert.equal(chase?.usualN, source?.usualN);
+  assert.equal(chase?.usualRange, source?.usualRange);
+  assert.equal(chase?.ratio, source?.ratio);
+  assert.equal(chase?.hook, source?.hook);
+  assert.equal(chase?.pattern, source?.pattern);
+  assert.equal(chase?.hypothesis, source?.hypothesis);
+  assert.equal(chase?.excerpt, source?.excerpt);
+  assert.equal(chase?.measuredAsOf, source?.measuredAsOf);
+  assert.equal(chase?.flag, "possible Article/not like-for-like");
+  const simon = rows.find((row) => row.handle === "simonowens");
+  assert.equal(simon?.usualNote, LIBRARY_ROWS[0].usualNote);
+});
+
+test("my_posts dedupes by id and the baseline is a number, not library rows", () => {
+  const raw = [
+    { id: "10", text: "A standalone post.", created_at: "2026-11-22T08:00:00Z", conversation_id: "10", public_metrics: { impression_count: 100, reply_count: 2, retweet_count: 1, like_count: 4 } },
+    { id: "10", text: "A standalone post.", created_at: "2026-11-22T08:00:00Z", conversation_id: "10", public_metrics: { impression_count: 100, reply_count: 2, retweet_count: 1, like_count: 4 } },
+    { id: "11", text: "A reply.", created_at: "2026-11-22T09:00:00Z", conversation_id: "9", in_reply_to_user_id: "5", public_metrics: { impression_count: 5, reply_count: 0, retweet_count: 0, like_count: 0 } },
+  ];
+  const baseline = [
+    { id: "1", text: "Old.", created_at: "2026-11-20T08:00:00Z", conversation_id: "1", public_metrics: { impression_count: 40 } },
+    { id: "2", text: "Older.", created_at: "2026-11-19T08:00:00Z", conversation_id: "2", public_metrics: { impression_count: 80 } },
+  ];
+  const built = buildMyPosts(raw, baseline);
+  assert.equal(built.posts.length, 1);
+  assert.equal(built.posts[0].id, "10");
+  assert.equal(built.posts[0].views, 100);
+  assert.equal(built.posts[0].replies, 2);
+  assert.equal(built.baseline, 60);
+  const db = tempDb();
+  applyMyPosts(db, built);
+  applyMyPosts(db, built);
+  assert.equal(savedPosts(db).length, 1);
+  assert.equal(listOutliers(db).some((row) => /\/status\/(1|2|10)$/.test(row.link)), false);
+  assert.equal(listOutliers(db).length, 8);
+  applyOutliers(db, [{ handle: "beehiiv", views: 100, usual: 10, user: { username: "beehiiv" }, link: "https://x.com/beehiiv/status/9" }]);
+  assert.equal(listOutliers(db).some((row) => row.handle === "beehiiv"), false);
+});
+
+test("a new post opens intent/post?text and a reply keeps in_reply_to", () => {
+  const fresh = postIntent("i kept learning because it felt safe.");
+  assert.match(fresh, /^https:\/\/x\.com\/intent\/post\?text=/);
+  assert.equal(fresh.includes("in_reply_to"), false);
+  const reply = replyIntent("nice post", "2122685678039322942");
+  assert.match(reply, /in_reply_to=2122685678039322942/);
+  const page = fs.readFileSync("app/posts/page.tsx", "utf8");
+  assert.match(page, /redirect\("\/content"\)/);
+  const sidebar = fs.readFileSync("components/sidebar.tsx", "utf8");
+  assert.match(sidebar, /href: "\/content", label: "Content"/);
+  assert.equal(sidebar.includes('label: "Posts"'), false);
+  const content = fs.readFileSync("app/content/page.tsx", "utf8");
+  assert.equal(content.includes("Get 5 new posts"), false);
+  assert.equal(content.includes("5 for today"), false);
+  assert.match(content, /No length limit|no length limit|no quota/);
+});
+
+test("weekly theme shows this week or the most recent one, and next week stays on Weekly", () => {
+  assert.equal(weekStart("2026-11-22"), "2026-11-16");
+  const current = placeTheme({ week_start: "2026-11-16", theme: "testing is progress" }, "2026-11-22");
+  assert.equal(current.home, "testing is progress");
+  assert.equal(current.missing, "");
+  const recent = placeTheme({ week_start: "2026-11-09", theme: "last week" }, "2026-11-22");
+  assert.equal(recent.home, "last week");
+  const upcoming = placeTheme({ week_start: "2026-11-23", theme: "next" }, "2026-11-22");
+  assert.equal(upcoming.home, "");
+  assert.equal(upcoming.next, "next");
+  assert.equal(upcoming.missing, "No theme set this week");
+  assert.equal(placeTheme(null, "2026-11-22").missing, "No theme set this week");
+});
+
+test("first open asks for my posts, and Sync now and Find outliers send their own kinds", async () => {
+  const db = tempDb();
+  const calls: string[] = [];
+  const fetchImpl: typeof fetch = async (_url, init) => {
+    calls.push(String(init?.body || ""));
+    return new Response("ok");
+  };
+  const env = { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" };
+  assert.equal((await openDailyBatch(db, env, fetchImpl, "2026-11-22")).sent, true);
+  assert.equal((await requestMyPosts(db, env, fetchImpl)).sent, true);
+  assert.equal((await requestOutliers(db, env, fetchImpl)).sent, true);
+  assert.equal(calls[0], '{"kind":"network_batch","replies":true,"my_posts":true}');
+  assert.equal(calls[1], '{"kind":"my_posts"}');
+  assert.equal(calls[2], '{"kind":"outliers"}');
+  assert.equal(JSON.stringify(calls).includes("secret-key"), false);
+});
