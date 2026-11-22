@@ -17,6 +17,7 @@ test("real search fixtures stay out of the pool, and an on-topic account in the 
   for (const name of ["search-sample.json", "search-sample-2.json"]) fs.copyFileSync(path.join(root, name), path.join(raw, name));
   const result = run({ kind: "network5", raw, out, now, config: undefined });
   assert.equal(result.pool.some((person) => ["arvidkahl", "packyM", "visakanv"].includes(person.username)), false);
+  assert.equal(result.pool.some((person) => person.username === "kaleighf" && person.followers === 65162), true);
   assert.ok(fs.existsSync(path.join(out, "candidates_for_pass2.json")));
   const onTopic = scoreAuthors([readBundle({
     data: [{ id: "100", text: "I wrote about my newsletter and the email list behind it.", author_id: "7", created_at: "2026-11-21T10:00:00.000Z", public_metrics: { like_count: 20, reply_count: 4, retweet_count: 1, quote_count: 0, impression_count: 2000 } }],
@@ -50,6 +51,22 @@ test("comments keep Mick's real reply and drop VB's own post", () => {
     includes: { users: [{ id: "3", username: "other", name: "Other", public_metrics: { followers_count: 10 } }] },
   }), config, "2026-11-11T13:00:00.000Z");
   assert.equal(aside.length, 0);
+  const withoutVbFile = buildComments({ posts: [], users: new Map() }, readBundle({
+    data: [{
+      id: "2124400000000000001",
+      text: "",
+      author_id: "103235782",
+      created_at: "2026-11-22T04:00:00.000Z",
+      conversation_id: "2124336762365587829",
+      in_reply_to_user_id: "1841650704361881600",
+      referenced_tweets: [{ type: "replied_to", id: "2124336762365587829" }],
+      public_metrics: {},
+    }],
+    includes: { users: [{ id: "103235782", username: "chitguppi", name: "Rajeev Chitguppi", public_metrics: { followers_count: 1000 } }] },
+  }), config, "2026-11-22T10:00:00.000Z");
+  assert.equal(withoutVbFile.length, 1);
+  assert.equal(withoutVbFile[0].author.username, "chitguppi");
+  assert.equal(withoutVbFile[0].on_post.id, "2124336762365587829");
 });
 
 test("the daily five stay fixed, skips carry, and the webhook fires once", async () => {

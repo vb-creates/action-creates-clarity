@@ -132,15 +132,12 @@ export function scoreAuthors(bundles, config, now) {
     const followers = row.user.followers;
     if (followers < config.follower_min || followers > config.follower_max) continue;
     const recent = row.posts
-      .map((post) => ({ post, days: ageDays(post.createdAt, now), terms: hits(`${post.text} ${row.user.bio}`, []) }))
-      .filter((item) => item.days >= 0 && item.days <= config.active_days);
-    const onTopic = row.posts
       .map((post) => ({ post, days: ageDays(post.createdAt, now), terms: hits(post.text, config.niche_terms) }))
-      .filter((item) => item.terms.length && item.days >= 0 && item.days <= config.active_days)
-      .sort((a, b) => a.days - b.days || b.post.id.localeCompare(a.post.id));
-    if (!onTopic.length) continue;
-    const best = onTopic[0];
+      .filter((item) => item.days >= 0 && item.days <= config.active_days)
+      .sort((a, b) => Number(b.terms.length > 0) - Number(a.terms.length > 0) || a.days - b.days || b.post.id.localeCompare(a.post.id));
     const bioTerms = hits(row.user.bio, config.niche_terms);
+    if (!recent.length || (!recent.some((item) => item.terms.length) && !bioTerms.length)) continue;
+    const best = recent[0];
     const audience = hits(row.user.bio, config.audience_terms);
     const active = recent.length > 0 || best.days <= config.active_days;
     const engagement = engagementRate(row.posts, followers);
@@ -155,7 +152,7 @@ export function scoreAuthors(bundles, config, now) {
     };
     const score = Object.values(parts).reduce((sum, value) => sum + value, 0);
     const reasons = [
-      `Posted about ${said(best.terms[0])} ${agoPhrase(best.days)}`,
+      best.terms.length ? `Posted about ${said(best.terms[0])} ${agoPhrase(best.days)}` : `Posted ${agoPhrase(best.days)}`,
       followerPhrase(followers),
     ];
     if (bioTerms.length) reasons.push(`Bio mentions ${bioTerms[0]}`);
@@ -201,28 +198,41 @@ function engagementRate(posts, followers) {
   return rates.reduce((sum, value) => sum + value, 0) / rates.length;
 }
 
+function withinHours(created, now, hours) {
+  const span = (Date.parse(now) - Date.parse(created)) / 3600000;
+  return span >= 0 && span <= hours;
+}
+
+function fromVb(bundle, post, config) {
+  if (post.authorId === config.vb_user_id) return true;
+  const author = userOf(bundle.users, post.authorId);
+  return author.id === config.vb_user_id || author.username.toLowerCase() === config.vb_username.toLowerCase();
+}
+
 export function buildComments(vbBundle, replyBundle, config, now) {
-  const vbPosts = vbBundle.posts.filter((post) => {
-    const days = (Date.parse(now) - Date.parse(post.createdAt)) / 3600000;
-    const reply = post.inReplyTo || post.referenced.some((item) => item.type === "replied_to");
-    return days >= 0 && days <= 48 && !reply;
-  });
-  const roots = new Set(vbPosts.map((post) => post.id));
-  const byId = new Map(vbPosts.map((post) => [post.id, post]));
+  const owned = [];
+  for (const post of vbBundle.posts) {
+    if (withinHours(post.createdAt, now, 48) && fromVb(vbBundle, post, config) && !post.inReplyTo && !post.referenced.some((item) => item.type === "replied_to")) owned.push(post);
+  }
+  for (const post of replyBundle.posts) {
+    if (withinHours(post.createdAt, now, 48) && fromVb(replyBundle, post, config) && !post.inReplyTo && !post.referenced.some((item) => item.type === "replied_to")) owned.push(post);
+  }
+  const roots = new Set(owned.map((post) => post.id));
+  const byId = new Map(owned.map((post) => [post.id, post]));
+  const vbFileMissing = vbBundle.posts.length === 0;
   const comments = [];
   for (const post of replyBundle.posts) {
-    const hours = (Date.parse(now) - Date.parse(post.createdAt)) / 3600000;
-    if (!(hours >= 0 && hours <= 48)) continue;
-    if (!roots.has(post.conversationId)) continue;
+    if (!withinHours(post.createdAt, now, 48)) continue;
+    if (fromVb(replyBundle, post, config)) continue;
     const author = userOf(replyBundle.users, post.authorId);
-    if (!author.username || author.username.toLowerCase() === config.vb_username.toLowerCase() || author.id === config.vb_user_id) continue;
-    const direct = post.inReplyTo === config.vb_user_id || post.referenced.some((item) => roots.has(String(item.id)));
+    if (!author.username) continue;
+    const repliedTo = String(post.referenced.find((item) => item.type === "replied_to")?.id || "");
+    const onKnown = roots.has(post.conversationId) || (repliedTo && roots.has(repliedTo));
     const addressed = post.inReplyTo === config.vb_user_id;
-    if (!direct && !addressed) continue;
-    if (post.inReplyTo && post.inReplyTo !== config.vb_user_id && !roots.has(post.conversationId)) continue;
-    if (post.inReplyTo && post.inReplyTo !== config.vb_user_id) continue;
-    const parent = byId.get(post.conversationId);
-    if (!parent) continue;
+    if (post.inReplyTo && !addressed) continue;
+    if (!onKnown && !(addressed && vbFileMissing)) continue;
+    const parentId = roots.has(post.conversationId) ? post.conversationId : repliedTo || post.conversationId;
+    const parent = byId.get(parentId);
     comments.push({
       id: post.id,
       url: `https://x.com/${author.username}/status/${post.id}`,
@@ -230,9 +240,9 @@ export function buildComments(vbBundle, replyBundle, config, now) {
       created_at: post.createdAt,
       author: { username: author.username, name: author.name, followers: author.followers },
       on_post: {
-        id: parent.id,
-        url: `https://x.com/${config.vb_username}/status/${parent.id}`,
-        text: parent.text,
+        id: parent?.id || parentId,
+        url: `https://x.com/${config.vb_username}/status/${parent?.id || parentId}`,
+        text: parent?.text || "",
       },
     });
   }
