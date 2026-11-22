@@ -11,7 +11,7 @@ ACC does not call X. The routine does, on a tap or the first open of the IST day
 | Study → Sync now | `{"kind":"my_posts"}` |
 | Study → Find outlier posts | `{"kind":"outliers"}` |
 | Study → Find trending | `{"kind":"trending"}` |
-| Write → tap a pattern, or New sample | `{"kind":"write_sample","pattern":"<name>","example":"<status url or empty>","journal_today":false,"journal_id":0}` |
+| Write → tap a pattern, or New sample | `{"kind":"write_sample","request_id":"<id>","pattern":"<name>","example":"<status url or empty>","journal_today":false,"journal_id":0}` |
 
 ## Issues the routine writes
 
@@ -21,6 +21,7 @@ ACC does not call X. The routine does, on a tap or the first open of the IST day
 | `acc-feed/outliers.json` | The routine, after `outliers` |
 | `acc-feed/trending.json` | The routine, after `trending` |
 | `acc-feed/weekly_theme.json` | Brand Strategist, on Saturday after the issue goes out |
+| `acc-feed/write_sample.json` | The routine, after `write_sample`. The webhook response is only an acceptance |
 
 `weekly_theme.json` body:
 
@@ -83,4 +84,16 @@ The script keeps a topic only when at least two creator posts have a real `https
 
 ## write_sample
 
-ACC sends `{"kind":"write_sample","pattern":"<pattern name>","example":"https://x.com/<handle>/status/<id>","journal_today":true,"journal_id":<id>}` only when he taps a pattern card, or the same body with `"again":true` when he taps New sample. It is not sent on first open. One model write per tap. The response JSON is `{ "sample": "<his words, with a visible gap where a fact is missing>" }`. ACC caches that text for the pattern, example post, and journal id. Reopening the page reads the cache and does not call again. If `sample` is missing, ACC leaves the composer empty.
+ACC sends this only when he taps a pattern card, or the same body with `"again":true` when he taps New sample. It is not sent on first open. One model write per tap. The HTTP response is only an acceptance. ACC does not read a sample from it.
+
+```json
+{"kind":"write_sample","request_id":"<random id>","pattern":"<pattern name>","example":"https://x.com/<handle>/status/<id>","journal_today":false,"journal_id":0}
+```
+
+The routine publishes an open issue titled `acc-feed/write_sample.json` with label `acc-feed`. Compact JSON, no fence:
+
+```json
+{"generated_at":"<ISO>","request_id":"<the same id>","pattern":"<name>","sample":"<text>","sources":["journal:<id>","notion:<page title>","compass","post:<url>"]}
+```
+
+ACC reads that issue with the same GitHub token handling as the other acc-feed files, only when Write is opened while a request is pending, and when he taps Load sample. There is no timer. ACC fills the composer only when `request_id` matches the pending request, then caches the text for the pattern, example post, and journal id. A different id stays pending and says "Not ready yet. Tap Load sample again in a minute." Reopening after a match reads the cache and does not call the webhook again.

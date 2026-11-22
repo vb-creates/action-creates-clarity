@@ -200,7 +200,16 @@ export function ensureContent(db: DB): void {
       cache_key TEXT PRIMARY KEY,
       pattern TEXT NOT NULL,
       sample TEXT NOT NULL,
+      sources TEXT NOT NULL DEFAULT '',
+      request_id TEXT NOT NULL DEFAULT '',
       example INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS content_sample_requests (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      request_id TEXT NOT NULL,
+      cache_key TEXT NOT NULL,
+      pattern TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
   `);
@@ -215,6 +224,8 @@ export function ensureContent(db: DB): void {
   addColumn(db, "content_outliers", "avatar_url", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "content_outliers", "quote_handle", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "content_outliers", "pattern_kept", "INTEGER NOT NULL DEFAULT 0");
+  addColumn(db, "content_samples", "sources", "TEXT NOT NULL DEFAULT ''");
+  addColumn(db, "content_samples", "request_id", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "content_weekly", "note", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "content_weekly", "answers", "TEXT NOT NULL DEFAULT ''");
   run(db, "INSERT INTO content_compass (id) VALUES (1) ON CONFLICT(id) DO NOTHING");

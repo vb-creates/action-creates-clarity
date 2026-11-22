@@ -42,11 +42,11 @@ import {
   weeklyOf,
 } from "@/lib/content";
 import { getDb } from "@/lib/db";
-import { pullAccFeed } from "@/lib/feed-issues";
+import { pullAccFeed, pullWriteSample } from "@/lib/feed-issues";
 import { istDate } from "@/lib/ist";
 import { listKnowledge } from "@/lib/knowledge";
 import { noteLines, patternSteps } from "@/lib/pattern-flow";
-import { sampleForDraft } from "@/lib/write-sample";
+import { acceptWriteSample, builtFrom, pendingSample, sampleForDraft, sampleNote } from "@/lib/write-sample";
 import { notionToken } from "@/lib/xguard";
 import { getSetting } from "@/lib/sql";
 
@@ -96,6 +96,10 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   const sort = params.sort === "recent" || params.sort === "liked" ? params.sort : "breakouts";
   const db = getDb();
   await pullAccFeed({ env: process.env, fetchImpl: fetch });
+  if (tab === "write" && pendingSample(db)) {
+    const pulled = await pullWriteSample({ env: process.env, fetchImpl: fetch });
+    acceptWriteSample(db, pulled.issue);
+  }
   ingestContentFeeds(db);
   const today = istDate();
   const theme = placeTheme(readWeeklyTheme(), today);
@@ -127,7 +131,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       {tab === "measure" ? <Measure /> : null}
       {tab === "weekly" ? <Weekly facts={weeklyFacts(db, today, theme.home)} saved={weeklyOf(db, today)} next={theme.next} /> : null}
       {tab === "repurpose" ? <Repurpose post={posts[0]} /> : null}
-      <p className="content-foot">ACC never posts, replies, DMs, likes or follows. You write every word and share by hand. Post as often as you like.</p>
+      <p className="content-foot">ACC never posts, replies, DMs, likes or follows. You edit and post every word yourself. Post as often as you like.</p>
     </div>
   );
 }
@@ -467,6 +471,7 @@ function Write({ draft, choices, avatar, sends, compass, ideas, journal }: { dra
   const sent = sends.find((item) => item.text === draft.draft);
   const exampleHref = picked?.link || (picked?.postId ? `https://x.com/VaibhavCreates/status/${picked.postId}` : "");
   const stored = sampleForDraft(getDb());
+  const waitingSample = pendingSample(getDb());
   const notes = noteLines(
     [...ideas.map((idea) => idea.text), ...journal.map((entry) => entry.body)],
     listKnowledge(getDb()).filter((page) => page.syncedAt).map((page) => ({ title: page.title, url: page.url, body: page.body })),
@@ -475,7 +480,7 @@ function Write({ draft, choices, avatar, sends, compass, ideas, journal }: { dra
     <div className="stack">
       <section className="pattern-picker" aria-label="Patterns">
         <h2>Pick a pattern</h2>
-        <p className="hint">Tap a card. You still write every word.</p>
+        <p className="hint">Tap a card for a sample post you edit.</p>
         {notionToken() ? <form action={syncNotesAction}><button className="btn" type="submit">Sync notes</button></form> : <p className="hint">Notion notes are not connected.</p>}
         {getSetting(getDb(), "notion_notes_status") === "failed" ? <p className="hint">Notion notes were not read.</p> : null}
         <div className="pattern-grid">
@@ -516,8 +521,8 @@ function Write({ draft, choices, avatar, sends, compass, ideas, journal }: { dra
           <span>My draft in my words <span className="tag">you</span></span>
           {steps.length ? (
             <>
-              {!draft.draft && !stored ? <p className="hint">No sample was returned.</p> : null}
-              <PatternDraft steps={steps} lines={notes} initial={draft.draft || stored?.sample || ""} sample={stored?.sample || ""} example={stored?.example || false} avatar={avatar} sentText={sent?.text || ""} waiting={sent?.status === "waiting"} confirmedUrl={sent?.status === "confirmed" ? sent.url : ""} />
+              {!waitingSample && !draft.draft && !stored ? <p className="hint">No sample was returned.</p> : null}
+              <PatternDraft steps={steps} lines={notes} initial={waitingSample ? "" : (draft.draft || stored?.sample || "")} sample={waitingSample ? "" : (stored?.sample || "")} sources={waitingSample ? "" : builtFrom(stored?.sources || [])} example={!waitingSample && (stored?.example || false)} pendingSample={Boolean(waitingSample)} note={waitingSample ? sampleNote(getDb()) : ""} avatar={avatar} sentText={sent?.text || ""} waiting={sent?.status === "waiting"} confirmedUrl={sent?.status === "confirmed" ? sent.url : ""} />
             </>
           ) : (
             <DraftBox initial={draft.draft} avatar={avatar} sentText={sent?.text || ""} waiting={sent?.status === "waiting"} confirmedUrl={sent?.status === "confirmed" ? sent.url : ""} />
@@ -555,7 +560,7 @@ function Write({ draft, choices, avatar, sends, compass, ideas, journal }: { dra
               <label key={label} className="check-row"><input type="checkbox" name={`check${index}`} defaultChecked={draft.checks[index]} /> <span>{label}</span></label>
             ))}
           </div>
-          <p className="hint">You write every word. ACC shows the structure, not a draft.</p>
+          <p className="hint">ACC gives a sample. You edit every line before posting.</p>
         </section>
         <button className="text-link" formAction={discardDraftAction} type="submit">Discard draft</button>
       </aside>

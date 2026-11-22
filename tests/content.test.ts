@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import test from "node:test";
@@ -7,7 +9,8 @@ import { LIBRARY_ROWS } from "../lib/content-library";
 import { linesForStep, noteLines, patternSteps } from "../lib/pattern-flow";
 import { listKnowledge, refreshNotionNotes, saveAllowlist } from "../lib/knowledge";
 import { VOICE_PAGE_ID } from "../lib/seed";
-import { requestWriteSample } from "../lib/write-sample";
+import { acceptWriteSample, builtFrom, pendingSample, requestWriteSample, SAMPLE_NOT_READY, sampleNote } from "../lib/write-sample";
+import { pullWriteSample } from "../lib/feed-issues";
 import { agoLabel, applyMyPosts, applyOutliers, bestScores, draftOf, listOutliers, listSends, patternChoices, placeTheme, recordSent, saveCompass, saveDraft, saveLibraryPattern, saveWeekly, savedPosts, weekConversations, weeklyFacts, weeklyOf, weekStart } from "../lib/content";
 import { XStudyCard } from "../components/x-post-card";
 import { postIntent, replyIntent } from "../lib/xguard";
@@ -174,6 +177,11 @@ test("a new post opens intent/post?text and a reply keeps in_reply_to", () => {
   assert.equal(content.includes("Next review date"), false);
   assert.equal(content.includes('<textarea name="reader"'), false);
   assert.equal(content.includes('<textarea name="thought"'), false);
+  assert.match(content, /Tap a card for a sample post you edit/);
+  assert.match(content, /ACC gives a sample. You edit every line before posting/);
+  assert.match(content, /You edit and post every word yourself/);
+  assert.equal(content.includes("You still write every word"), false);
+  assert.equal(content.includes("You write every word"), false);
   assert.match(content, /open on X/);
   assert.match(content, /className="quote brief"/);
   assert.deepEqual(patternSteps("What I tried → evidence → result or limitation → next step"), ["What I tried", "evidence", "result or limitation", "next step"]);
@@ -275,33 +283,96 @@ test("a write sample is cached, and a new tap is the only second request", async
   const calls: string[] = [];
   const fetchImpl: typeof fetch = async (_url, init) => {
     calls.push(String(init?.body || ""));
-    return new Response(JSON.stringify({ sample: "SAMPLE fixture.\n\n[gap: no result in the notes]" }));
+    return new Response(JSON.stringify({ accepted: true, sample: "SAMPLE fixture.\n\n[gap: no result in the notes]" }));
   };
   const env = { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" } as NodeJS.ProcessEnv;
   const first = await requestWriteSample(db, env, fetchImpl, input);
   assert.equal(first.sent, true);
   assert.equal(first.cached, false);
-  assert.match(first.sample, /SAMPLE fixture/);
-  assert.match(first.sample, /\[gap:/);
-  const body = JSON.parse(calls[0]) as { kind: string; pattern: string; example: string; journal_today: boolean; again?: boolean };
+  assert.equal(first.pending, true);
+  assert.equal(first.sample, "");
+  assert.equal(draftOf(db).draft, "");
+  const body = JSON.parse(calls[0]) as { kind: string; request_id: string; pattern: string; example: string; journal_today: boolean; again?: boolean };
   assert.equal(body.kind, "write_sample");
   assert.equal(body.pattern, pattern);
   assert.equal(body.example, link);
   assert.equal(body.journal_today, false);
   assert.equal(body.again, undefined);
+  assert.equal(body.request_id, pendingSample(db)?.requestId);
   assert.equal(calls[0].includes("secret-key"), false);
+  const early = await requestWriteSample(db, env, fetchImpl, input);
+  assert.equal(early.pending, true);
+  assert.equal(calls.length, 1);
+  const missed = acceptWriteSample(db, { generated_at: "2026-11-22T12:00:00Z", request_id: "other-id", pattern, sample: "WRONG fixture", sources: ["compass"] });
+  assert.equal(missed.matched, false);
+  assert.equal(missed.pending, true);
+  assert.equal(sampleNote(db), SAMPLE_NOT_READY);
+  assert.equal(draftOf(db).draft, "");
+  const sample = "SAMPLE fixture.\n\n[gap: no result in the notes]";
+  const sources = ["journal:4", "notion:Strategy Brain", "compass", `post:${link}`];
+  const ready = acceptWriteSample(db, { generated_at: "2026-11-22T12:05:00Z", request_id: body.request_id, pattern, sample, sources });
+  assert.equal(ready.matched, true);
+  assert.equal(ready.pending, false);
+  assert.equal(pendingSample(db), null);
+  assert.equal(draftOf(db).draft, sample);
+  assert.equal(builtFrom(sources), `Built from: Journal 4, Notion: Strategy Brain, Compass, ${link}`);
   const second = await requestWriteSample(db, env, fetchImpl, input);
   assert.equal(second.cached, true);
+  assert.equal(second.sample, sample);
   assert.equal(calls.length, 1);
   const third = await requestWriteSample(db, env, fetchImpl, input, true);
   assert.equal(third.sent, true);
+  assert.equal(third.pending, true);
   assert.equal(JSON.parse(calls[1]).again, true);
+  assert.notEqual(JSON.parse(calls[1]).request_id, body.request_id);
   const quiet = tempDb();
-  const missed = await requestWriteSample(quiet, {} as NodeJS.ProcessEnv, fetchImpl, input);
-  assert.equal(missed.sent, false);
-  assert.equal(missed.sample, "");
-  const empty = await requestWriteSample(tempDb(), env, async () => new Response("{}"), { ...input, example: "https://x.com/ada/status/1" });
-  assert.equal(empty.sample, "");
+  const none = await requestWriteSample(quiet, {} as NodeJS.ProcessEnv, fetchImpl, input);
+  assert.equal(none.sent, false);
+  assert.equal(none.pending, false);
+  assert.equal(none.sample, "");
+  const accepted = await requestWriteSample(tempDb(), env, async () => new Response("{}"), { ...input, example: "https://x.com/ada/status/1" });
+  assert.equal(accepted.sample, "");
+  assert.equal(accepted.pending, true);
+});
+
+test("a write sample issue is read only through the acc-feed fetch and must match request_id", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "acc-feed-"));
+  const sample = "SAMPLE fixture from the issue.\n\n[gap: no result stored]";
+  let seenAuth = "";
+  const issue = {
+    generated_at: "2026-11-22T12:10:00Z",
+    request_id: "req-fixture",
+    pattern: "Show the work",
+    sample,
+    sources: ["journal:1", "compass"],
+  };
+  const fetchImpl: typeof fetch = async (url, init) => {
+    assert.match(String(url), /labels=acc-feed/);
+    seenAuth = String((init?.headers as { Authorization?: string } | undefined)?.Authorization || "");
+    return new Response(JSON.stringify([{ title: "acc-feed/write_sample.json", body: JSON.stringify(issue) }]));
+  };
+  const pulled = await pullWriteSample({ env: { GITHUB_TOKEN: "fixture-token" } as NodeJS.ProcessEnv, root, fetchImpl, credential: () => "real-credential" });
+  assert.equal(seenAuth, "Bearer fixture-token");
+  assert.equal(seenAuth.includes("real-credential"), false);
+  assert.equal(pulled.issue?.request_id, "req-fixture");
+  assert.match(pulled.issue?.sample || "", /SAMPLE fixture from the issue/);
+  const db = tempDb();
+  saveLibraryPattern(db, listOutliers(db)[0].link);
+  const sent = await requestWriteSample(db, { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" } as NodeJS.ProcessEnv, async () => new Response("{}"), {
+    pattern: "Show the work",
+    example: listOutliers(db)[0].link,
+    journal_today: false,
+    journal_id: 0,
+  });
+  const wrong = acceptWriteSample(db, { ...issue, request_id: "not-the-pending-one" });
+  assert.equal(wrong.pending, true);
+  assert.equal(sampleNote(db), SAMPLE_NOT_READY);
+  const right = acceptWriteSample(db, { ...issue, request_id: sent.requestId });
+  assert.equal(right.matched, true);
+  assert.equal(draftOf(db).draft, sample);
+  const file = fs.readFileSync(path.join(root, "data", "import", "feed", "write_sample.json"), "utf8");
+  assert.match(file, /req-fixture/);
+  assert.equal(file.includes("fixture-token"), false);
 });
 
 test("notion notes refresh once a day and do nothing without a token", async () => {

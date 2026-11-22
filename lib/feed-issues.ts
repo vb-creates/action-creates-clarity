@@ -12,7 +12,18 @@ export const FEED_ISSUE_TITLES = [
   "acc-feed/outliers.json",
   "acc-feed/trending.json",
   "acc-feed/weekly_theme.json",
+  "acc-feed/write_sample.json",
 ] as const;
+
+export const WRITE_SAMPLE_ISSUE = "acc-feed/write_sample.json";
+
+export type WriteSampleBody = {
+  generated_at: string;
+  request_id: string;
+  pattern: string;
+  sample: string;
+  sources: string[];
+};
 
 const ISSUE_URL = "https://api.github.com/repos/vb-creates/action-creates-clarity/issues?labels=acc-feed&state=open&per_page=20";
 const MAX_BODY = 60000;
@@ -124,8 +135,55 @@ export async function pullAccFeed(options: {
     if (!response.ok) return { applied: [], error: "Couldn't check GitHub for results." };
     const rows = await response.json() as FeedIssue[];
     if (!Array.isArray(rows)) return { applied: [], error: "Couldn't check GitHub for results." };
-    return applyFeedIssues(rows, options.root || process.cwd());
+    return applyFeedIssues(rows.filter((row) => row.title !== WRITE_SAMPLE_ISSUE), options.root || process.cwd());
   } catch {
     return { applied: [], error: "Couldn't check GitHub for results." };
+  }
+}
+
+export function parseWriteSample(body: string): WriteSampleBody | null {
+  try {
+    const parsed = JSON.parse(body) as Record<string, unknown>;
+    const sources = Array.isArray(parsed.sources) ? parsed.sources.map((item) => String(item || "").trim()).filter(Boolean) : [];
+    const sample = String(parsed.sample || "").trim();
+    const requestId = String(parsed.request_id || "").trim();
+    if (!sample || !requestId) return null;
+    return {
+      generated_at: String(parsed.generated_at || ""),
+      request_id: requestId,
+      pattern: String(parsed.pattern || ""),
+      sample,
+      sources,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function pullWriteSample(options: {
+  env: NodeJS.ProcessEnv;
+  root?: string;
+  fetchImpl?: typeof fetch;
+  credential?: (input: string) => string;
+}): Promise<{ issue: WriteSampleBody | null; error: string }> {
+  const token = githubToken(options.env, options.credential);
+  if (!token) return { issue: null, error: "GitHub token is not set. Nothing was fetched." };
+  try {
+    const response = await (options.fetchImpl || fetch)(ISSUE_URL, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${token}`,
+        "User-Agent": "acc",
+      },
+    });
+    if (!response.ok) return { issue: null, error: "Couldn't check GitHub for results." };
+    const rows = await response.json() as FeedIssue[];
+    if (!Array.isArray(rows)) return { issue: null, error: "Couldn't check GitHub for results." };
+    const found = rows.find((row) => row.title === WRITE_SAMPLE_ISSUE);
+    if (!found) return { issue: null, error: "" };
+    applyFeedIssues([found], options.root || process.cwd());
+    return { issue: parseWriteSample(String(found.body || "")), error: "" };
+  } catch {
+    return { issue: null, error: "Couldn't check GitHub for results." };
   }
 }

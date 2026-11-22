@@ -14,7 +14,10 @@ export function PatternDraft({
   lines,
   initial,
   sample = "",
+  sources = "",
   example = false,
+  pendingSample = false,
+  note = "",
   avatar,
   sentText = "",
   waiting = false,
@@ -24,7 +27,10 @@ export function PatternDraft({
   lines: NoteLine[];
   initial: string;
   sample?: string;
+  sources?: string;
   example?: boolean;
+  pendingSample?: boolean;
+  note?: string;
   avatar?: string;
   sentText?: string;
   waiting?: boolean;
@@ -64,9 +70,13 @@ export function PatternDraft({
           <p className="hint">@VaibhavCreates</p>
         </div>
       </div>
+      {pendingSample ? <p className="hint">Writing your sample…</p> : null}
       {showingSample ? <p className="tag">Sample, edit before posting</p> : null}
       {example && showingSample ? <p className="tag">Example data</p> : null}
       <textarea name="draft" aria-label="My draft in my words" rows={8} value={shown} onChange={(event) => { setOwned(true); setText(event.target.value); }} />
+      {showingSample && sources ? <p className="hint">{sources}</p> : null}
+      {pendingSample ? <a className="btn" href="/content?tab=write">Load sample</a> : null}
+      {pendingSample && note ? <p className="hint">{note}</p> : null}
       <p className="hint compose-count">{shown.length} characters · no quota</p>
       <button className="btn primary" type="button" onClick={post} disabled={!shown.trim() || pending}>Post on X</button>
       <button className="btn" type="button" onClick={() => start(() => { void newSampleAction(); })} disabled={pending}>New sample</button>
