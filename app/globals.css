@@ -477,6 +477,10 @@ fieldset { min-width: 0; width: 100%; }
 .pattern-mini img.shot { height: 84px; width: 100%; object-fit: cover; border-radius: 8px; }
 .pattern-mini .study-foot { margin-top: 0; }
 .check-list { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 100%; }
+.week-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.week-card { background: var(--cream); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.week-card .post-copy { margin: 0; font-size: 14px; }
+.week-card .avatar { width: 32px; height: 32px; }
 .x-compose { border: 1px solid var(--line); border-radius: 16px; padding: 12px; background: var(--white); display: flex; flex-direction: column; gap: 8px; }
 .x-compose textarea { border: 0; padding: 0; resize: vertical; background: transparent; }
 .compose-count { text-align: right; }

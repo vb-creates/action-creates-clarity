@@ -135,14 +135,9 @@ export async function profileAction(form: FormData) {
 
 export async function weeklyAction(form: FormData) {
   saveWeekly(getDb(), istDate(), {
-    attention: String(form.get("attention") || ""),
-    conversations: String(form.get("conversations") || ""),
-    wrong: String(form.get("wrong") || ""),
-    surprised: String(form.get("surprised") || ""),
     testNext: String(form.get("testNext") || ""),
-    evidence: String(form.get("evidence") || ""),
     stop: String(form.get("stop") || ""),
-    review: String(form.get("review") || ""),
+    note: String(form.get("note") || ""),
   });
   back("weekly");
 }

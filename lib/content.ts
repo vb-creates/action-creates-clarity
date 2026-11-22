@@ -208,6 +208,7 @@ export function ensureContent(db: DB): void {
   addColumn(db, "content_outliers", "avatar_url", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "content_outliers", "quote_handle", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "content_outliers", "pattern_kept", "INTEGER NOT NULL DEFAULT 0");
+  addColumn(db, "content_weekly", "note", "TEXT NOT NULL DEFAULT ''");
   run(db, "INSERT INTO content_compass (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
   run(db, "INSERT INTO content_draft (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
   run(db, "INSERT INTO content_share (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
@@ -819,37 +820,104 @@ export function weeklyOf(db: DB, today = istDate()) {
   return {
     weekStart: start,
     weekEnd: shiftDay(start, 6),
-    attention: str(row?.attention),
-    conversations: str(row?.conversations),
-    wrong: str(row?.wrong),
-    surprised: str(row?.surprised),
     testNext: str(row?.test_next),
-    evidence: str(row?.evidence),
     stop: str(row?.stop),
-    review: str(row?.review),
+    note: str(row?.note),
   };
 }
 
-export function saveWeekly(db: DB, today: string, input: Record<string, string>): void {
+export type WeekChoice = { id: string; label: string };
+export type WeekGap = { post: SavedPost; views: number; usual: number; ratio: number };
+export type WeekPerson = { name: string; handle: string };
+
+function onDay(value: string): string {
+  const parsed = Date.parse(value);
+  if (Number.isFinite(parsed)) return istDate(new Date(parsed));
+  return postDay(value);
+}
+
+function inWeek(value: string, start: string, end: string): boolean {
+  const day = onDay(value);
+  return Boolean(day) && day >= start && day <= end;
+}
+
+function choiceLabel(post: SavedPost): string {
+  const text = post.text.replace(/\s+/g, " ").trim().slice(0, 72);
+  return post.pattern ? `${post.pattern} · ${text}` : text;
+}
+
+export function weekConversations(db: DB, today = istDate()): WeekPerson[] {
   const start = weekStart(today);
-  run(db, `INSERT INTO content_weekly (week_start, attention, conversations, wrong, surprised, test_next, evidence, stop, review)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  const end = shiftDay(start, 6);
+  const found = new Map<string, WeekPerson>();
+  const add = (name: string, handle: string) => {
+    const at = handle.trim();
+    if (!at || at.toLowerCase() === "vaibhavcreates") return;
+    if (!found.has(at.toLowerCase())) found.set(at.toLowerCase(), { name: name.trim() || at, handle: at });
+  };
+  for (const row of all(db, `SELECT people.name, people.handle, people_history.at FROM people_history
+    JOIN people ON people.id = people_history.person_id
+    WHERE people_history.action = 'they_replied'`)) {
+    if (inWeek(str(row.at), start, end)) add(str(row.name), str(row.handle));
+  }
+  for (const row of all(db, `SELECT people.name, people.handle, people_flow.dm_started_at FROM people_flow
+    JOIN people ON people.id = people_flow.person_id
+    WHERE people_flow.queue = 'in_conversation'`)) {
+    if (inWeek(str(row.dm_started_at), start, end)) add(str(row.name), str(row.handle));
+  }
+  for (const row of all(db, "SELECT payload FROM x_chats")) {
+    try {
+      const chat = JSON.parse(str(row.payload)) as { last_message_at?: string; participant?: { name?: string; username?: string } };
+      if (!inWeek(str(chat.last_message_at), start, end)) continue;
+      add(str(chat.participant?.name), str(chat.participant?.username));
+    } catch {
+      continue;
+    }
+  }
+  return [...found.values()];
+}
+
+export function weeklyFacts(db: DB, today = istDate()) {
+  const start = weekStart(today);
+  const end = shiftDay(start, 6);
+  const published = savedPosts(db).filter((post) => inWeek(post.createdAt, start, end));
+  const attention = published.filter((post) => post.score != null).slice(0, 3);
+  const gaps = published.flatMap((post) => {
+    if (post.views == null || post.usual == null || post.usual <= 0) return [];
+    return [{ post, views: post.views, usual: post.usual, ratio: post.views / post.usual }];
+  });
+  const positive = gaps.filter((gap) => gap.ratio >= 1).sort((a, b) => b.ratio - a.ratio)[0] || null;
+  const negative = gaps.filter((gap) => gap.ratio < 1).sort((a, b) => a.ratio - b.ratio)[0] || null;
+  return {
+    weekStart: start,
+    weekEnd: end,
+    empty: published.length === 0,
+    published,
+    attention,
+    conversations: weekConversations(db, today),
+    positive,
+    negative,
+    best: attention[0] || null,
+    testOptions: gaps.filter((gap) => gap.ratio >= 1).sort((a, b) => b.ratio - a.ratio).map((gap) => ({ id: gap.post.id, label: choiceLabel(gap.post) })),
+    stopOptions: gaps.filter((gap) => gap.ratio < 1).sort((a, b) => a.ratio - b.ratio).map((gap) => ({ id: gap.post.id, label: choiceLabel(gap.post) })),
+  };
+}
+
+export function saveWeekly(db: DB, today: string, input: { testNext?: string; stop?: string; note?: string }): void {
+  const start = weekStart(today);
+  const facts = weeklyFacts(db, today);
+  const testNext = facts.testOptions.some((option) => option.id === input.testNext) ? input.testNext || "" : "";
+  const stop = facts.stopOptions.some((option) => option.id === input.stop) ? input.stop || "" : "";
+  run(db, `INSERT INTO content_weekly (week_start, test_next, stop, note)
+    VALUES (?, ?, ?, ?)
     ON CONFLICT(week_start) DO UPDATE SET
-      attention = excluded.attention, conversations = excluded.conversations, wrong = excluded.wrong,
-      surprised = excluded.surprised, test_next = excluded.test_next, evidence = excluded.evidence,
-      stop = excluded.stop, review = excluded.review`, [
-    start, input.attention || "", input.conversations || "", input.wrong || "", input.surprised || "",
-    input.testNext || "", input.evidence || "", input.stop || "", input.review || "",
+      test_next = excluded.test_next, stop = excluded.stop, note = excluded.note`, [
+    start, testNext, stop, input.note || "",
   ]);
 }
 
 export function publishedThisWeek(db: DB, today = istDate()): SavedPost[] {
-  const start = weekStart(today);
-  const end = shiftDay(start, 6);
-  return savedPosts(db).filter((post) => {
-    const day = post.createdAt.slice(0, 10);
-    return day >= start && day <= end;
-  });
+  return weeklyFacts(db, today).published;
 }
 
 const OUTLINE_SLOTS: Record<string, string[]> = {

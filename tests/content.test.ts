@@ -4,7 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import test from "node:test";
 import { LIBRARY_ROWS } from "../lib/content-library";
-import { agoLabel, applyMyPosts, applyOutliers, bestScores, draftOf, listOutliers, listSends, patternChoices, placeTheme, recordSent, saveDraft, saveLibraryPattern, savedPosts, weekStart } from "../lib/content";
+import { agoLabel, applyMyPosts, applyOutliers, bestScores, draftOf, listOutliers, listSends, patternChoices, placeTheme, recordSent, saveDraft, saveLibraryPattern, saveWeekly, savedPosts, weekConversations, weeklyFacts, weeklyOf, weekStart } from "../lib/content";
 import { XStudyCard } from "../components/x-post-card";
 import { postIntent, replyIntent } from "../lib/xguard";
 import { openDailyBatch, requestMyPosts, requestOutliers } from "../lib/network5";
@@ -163,6 +163,46 @@ test("a new post opens intent/post?text and a reply keeps in_reply_to", () => {
   assert.equal(content.includes("I posted it"), false);
   assert.equal(content.includes("Save and go to Share"), false);
   assert.equal(content.includes("nothing to share yet"), false);
+  assert.match(content, /Nothing synced yet this week/);
+  assert.match(content, /No theme set this week/);
+  assert.equal(content.includes("Which assumptions were wrong"), false);
+  assert.equal(content.includes("What will count as evidence"), false);
+  assert.equal(content.includes("Next review date"), false);
+});
+
+test("weekly facts use this week's posts and leave a gap when nobody replied", () => {
+  const db = tempDb();
+  const today = "2026-11-22";
+  assert.equal(weeklyFacts(db, today).empty, true);
+  assert.deepEqual(weekConversations(db, today), []);
+  applyMyPosts(db, { posts: [
+    { id: "11", text: "A post that travelled.", created_at: "2026-11-20T08:00:00+05:30", views: 200, replies: 4, likes: 10 },
+    { id: "12", text: "A post under the usual.", created_at: "2026-11-21T08:00:00+05:30", views: 20, replies: 0, likes: 1 },
+    { id: "13", text: "Last month.", created_at: "2026-10-01T08:00:00+05:30", views: 999 },
+  ]});
+  db.prepare("UPDATE content_posts SET usual = ?, pattern = ? WHERE id = ?").run(50, "Show the work", "11");
+  db.prepare("UPDATE content_posts SET usual = ? WHERE id = ?").run(50, "12");
+  const facts = weeklyFacts(db, today);
+  assert.deepEqual(facts.published.map((post) => post.id), ["11", "12"]);
+  assert.equal(facts.attention[0].id, "11");
+  assert.equal(facts.positive?.post.id, "11");
+  assert.equal(facts.negative?.post.id, "12");
+  assert.equal(facts.best?.id, "11");
+  assert.deepEqual(facts.testOptions.map((option) => option.id), ["11"]);
+  assert.match(facts.testOptions[0].label, /Show the work/);
+  assert.match(facts.testOptions[0].label, /travelled/);
+  assert.deepEqual(facts.stopOptions.map((option) => option.id), ["12"]);
+  assert.equal(facts.conversations.length, 0);
+  const person = db.prepare("INSERT INTO people (name, handle, profile_url, created_at, updated_at) VALUES ('Nia', 'nia', 'https://x.com/nia', '', '')").run();
+  db.prepare("INSERT INTO people_history (person_id, action, text, at) VALUES (?, 'they_replied', '', '2026-11-22T10:00:00+05:30')").run(Number(person.lastInsertRowid));
+  db.prepare("INSERT INTO people (name, handle, profile_url, created_at, updated_at) VALUES ('Old', 'old', 'https://x.com/old', '', '')").run();
+  const old = db.prepare("SELECT id FROM people WHERE handle = 'old'").get() as { id: number };
+  db.prepare("INSERT INTO people_history (person_id, action, text, at) VALUES (?, 'they_replied', '', '2026-10-01T10:00:00+05:30')").run(old.id);
+  assert.deepEqual(weekConversations(db, today).map((item) => item.handle), ["nia"]);
+  saveWeekly(db, today, { testNext: "made-up", stop: "12", note: "one sentence" });
+  assert.equal(weeklyOf(db, today).testNext, "");
+  assert.equal(weeklyOf(db, today).stop, "12");
+  assert.equal(weeklyOf(db, today).note, "one sentence");
 });
 
 test("a sent draft stays waiting until sync finds the real post", () => {

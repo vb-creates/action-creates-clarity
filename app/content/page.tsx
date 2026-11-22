@@ -32,8 +32,8 @@ import {
   trendingBoard,
   outlineOf,
   placeTheme,
-  publishedThisWeek,
   readWeeklyTheme,
+  weeklyFacts,
   savedPosts,
   usualReach,
   weeklyOf,
@@ -118,7 +118,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       {tab === "write" ? <Write draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} /> : null}
       {tab === "share" ? <Sent sends={listSends(db)} /> : null}
       {tab === "measure" ? <Measure /> : null}
-      {tab === "weekly" ? <Weekly week={weeklyOf(db, today)} published={publishedThisWeek(db, today)} next={theme.next} best={posts[0]} /> : null}
+      {tab === "weekly" ? <Weekly facts={weeklyFacts(db, today)} saved={weeklyOf(db, today)} next={theme.next} /> : null}
       {tab === "repurpose" ? <Repurpose post={posts[0]} /> : null}
       <p className="content-foot">ACC never posts, replies, DMs, likes or follows. You write every word and share by hand. Post as often as you like.</p>
     </div>
@@ -562,30 +562,83 @@ function Measure() {
   );
 }
 
-function Weekly({ week, published, next, best }: { week: ReturnType<typeof weeklyOf>; published: ReturnType<typeof savedPosts>; next: string; best?: ReturnType<typeof savedPosts>[number] }) {
+function WeekCard({ post, ratio }: { post: ReturnType<typeof savedPosts>[number]; ratio?: number }) {
+  const badge = ratio != null ? `${ratio.toFixed(2)}×` : "";
+  return (
+    <article className="week-card">
+      <div className="identity">
+        {post.avatar ? <img className="avatar" src={post.avatar} alt="" /> : <span className="avatar">V</span>}
+        <div>
+          <strong>Vaibhav</strong>
+          <p className="hint">@VaibhavCreates</p>
+        </div>
+      </div>
+      <p className="post-copy clamp">{post.text}</p>
+      <div className="study-foot">
+        {post.likes == null ? null : <span>{post.likes} likes</span>}
+        {post.views == null ? null : <span>{post.views.toLocaleString("en-US")} views</span>}
+        {post.usual == null ? null : <span>usual {post.usual.toLocaleString("en-US")}</span>}
+        {badge ? <span className="x-badge">{badge}</span> : null}
+        {post.example ? <span className="tag">Example data</span> : null}
+      </div>
+    </article>
+  );
+}
+
+function Weekly({ facts, saved, next }: { facts: ReturnType<typeof weeklyFacts>; saved: ReturnType<typeof weeklyOf>; next: string }) {
   return (
     <div className="split">
-      <form action={weeklyAction} className="card stack">
-        <p className="kicker">Week of {week.weekStart} to {week.weekEnd}</p>
-        <label className="field">What did I publish? <span className="tag">filled from saved posts</span>
-          <textarea name="published" readOnly defaultValue={published.map((post) => `https://x.com/VaibhavCreates/status/${post.id}`).join("\n")} />
-        </label>
-        <label className="field">What got meaningful attention? <span className="tag">you</span><textarea name="attention" defaultValue={week.attention} /></label>
-        <label className="field">What brought useful conversations or confirmed readers? <span className="tag">you</span><textarea name="conversations" defaultValue={week.conversations} /></label>
-        <label className="field">Which assumptions were wrong? <span className="tag">you</span><input name="wrong" defaultValue={week.wrong} /></label>
-        <label className="field">Which result surprised me? <span className="tag">you</span><input name="surprised" defaultValue={week.surprised} /></label>
-        <label className="field">One thing I'll test next week <span className="tag">you</span><input name="testNext" defaultValue={week.testNext} /></label>
-        <label className="field">What will count as evidence? <span className="tag">you</span><input name="evidence" defaultValue={week.evidence} /></label>
-        <label className="field">What will I stop doing? <span className="tag">you</span><input name="stop" defaultValue={week.stop} /></label>
-        <label className="field">Next review date <span className="tag">you</span><input name="review" defaultValue={week.review} /></label>
-        <button className="btn primary" type="submit">Save this week</button>
-      </form>
+      <div className="stack">
+        <p className="kicker">Week of {facts.weekStart} to {facts.weekEnd}</p>
+        {facts.published.some((post) => post.example) ? <p className="tag">Example data</p> : null}
+        {facts.empty ? <section className="card"><p>Nothing synced yet this week</p></section> : (
+          <>
+            <section className="card stack">
+              <h2>What I published</h2>
+              <div className="week-list">{facts.published.map((post) => <WeekCard key={post.id} post={post} ratio={post.views != null && post.usual ? post.views / post.usual : undefined} />)}</div>
+            </section>
+            <section className="card stack">
+              <h2>What got attention</h2>
+              {facts.attention.length ? <div className="week-list">{facts.attention.map((post) => <WeekCard key={post.id} post={post} ratio={post.views != null && post.usual ? post.views / post.usual : undefined} />)}</div> : <p>No post has views or replies yet.</p>}
+            </section>
+            <section className="card stack">
+              <h2>What brought conversations</h2>
+              {facts.conversations.length ? facts.conversations.map((person) => <p key={person.handle}>{person.name} @{person.handle}</p>) : <p>No conversations recorded this week.</p>}
+            </section>
+            <section className="card stack">
+              <h2>What surprised me</h2>
+              {facts.positive ? <WeekCard post={facts.positive.post} ratio={facts.positive.ratio} /> : <p>No post above his usual.</p>}
+              {facts.negative ? <WeekCard post={facts.negative.post} ratio={facts.negative.ratio} /> : <p>No post under his usual.</p>}
+            </section>
+            <form action={weeklyAction} className="card stack">
+              {facts.testOptions.length ? (
+                <label className="field">One thing I'll test next week
+                  <select name="testNext" defaultValue={saved.testNext}>
+                    <option value="">Choose from this week</option>
+                    {facts.testOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+                  </select>
+                </label>
+              ) : <p>Nothing beat his usual, so there is no test to pick.</p>}
+              {facts.stopOptions.length ? (
+                <label className="field">What I'll stop doing
+                  <select name="stop" defaultValue={saved.stop}>
+                    <option value="">Choose from this week</option>
+                    {facts.stopOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+                  </select>
+                </label>
+              ) : <p>Nothing under his usual to stop.</p>}
+              <label className="field">Note <span className="tag">optional</span><textarea name="note" rows={2} defaultValue={saved.note} /></label>
+              <button className="btn primary" type="submit">Save this week</button>
+            </form>
+          </>
+        )}
+      </div>
       <aside className="card stack">
         <h2>Next week's theme · from Brand Strategist</h2>
-        <p>{next || "not set yet"}</p>
+        <p>{next || "No theme set this week"}</p>
         <h2>Best this week</h2>
-        <p>{best ? best.text.slice(0, 180) : "your top saved post shows here"}</p>
-        {best ? <Link className="btn" href="/content?tab=repurpose">Repurpose</Link> : null}
+        {facts.best ? <WeekCard post={facts.best} ratio={facts.best.views != null && facts.best.usual ? facts.best.views / facts.best.usual : undefined} /> : <p>No best yet.</p>}
+        {facts.best ? <Link className="btn" href="/content?tab=repurpose">Repurpose</Link> : null}
       </aside>
     </div>
   );
