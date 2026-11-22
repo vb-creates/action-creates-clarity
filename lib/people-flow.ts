@@ -5,6 +5,7 @@ import { dayOffset, istDate, istStamp } from "./ist";
 import { isVbAccount } from "./text";
 import { logNetwork, type PoolPerson } from "./network5";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
+import { recordFlowSignal } from "./taste";
 
 export type FlowQueue = "to_reply" | "waiting" | "keep" | "dm_review" | "in_conversation" | "dormant";
 
@@ -101,9 +102,10 @@ export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestio
     if (get(db, "SELECT person_id FROM people_flow WHERE person_id = ?", [record.id])) continue;
     const metrics = { ...(post.metrics || {}) };
     if (metrics.views == null) delete metrics.views;
-    run(db, `INSERT INTO people_flow (person_id, queue, post_id, post_text, post_url, post_created_at, metrics_json, avatar_url, tries, exchanges, entered_on, source)
-      VALUES (?, 'to_reply', ?, ?, ?, ?, ?, ?, 0, 0, ?, 'network')`, [
-      record.id, post.id, post.text, post.url, post.created_at, JSON.stringify(metrics), person.avatar_url || "", today,
+    if (person.user_id) run(db, "UPDATE people SET x_user_id = ? WHERE id = ? AND (x_user_id = '' OR x_user_id IS NULL)", [person.user_id, record.id]);
+    run(db, `INSERT INTO people_flow (person_id, queue, post_id, post_text, post_url, post_created_at, metrics_json, avatar_url, tries, exchanges, entered_on, source, followers)
+      VALUES (?, 'to_reply', ?, ?, ?, ?, ?, ?, 0, 0, ?, 'network', ?)`, [
+      record.id, post.id, post.text, post.url, post.created_at, JSON.stringify(metrics), person.avatar_url || "", today, person.followers || 0,
     ]);
   }
   if (poolStamp) setSetting(db, "people_pool_stamp", poolStamp);
@@ -112,10 +114,11 @@ export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestio
   return { qualified: shown, note };
 }
 
-export function markReplied(db: DB, personId: number, text: string, outbox?: string, now = new Date()): { ok: boolean; toast: string } {
+export function markReplied(db: DB, personId: number, text: string, outbox?: string, now = new Date(), extra: { suggestion?: string } = {}): { ok: boolean; toast: string } {
   const row = get(db, "SELECT queue, post_id FROM people_flow WHERE person_id = ?", [personId]);
   const queue = str(row?.queue);
   if (!row || (queue !== "to_reply" && queue !== "keep")) return { ok: false, toast: "" };
+  recordFlowSignal(db, personId, "replied", { suggestion: extra.suggestion || "", finalText: text });
   const at = istStamp(now);
   run(db, "INSERT INTO people_history (person_id, action, text, at) VALUES (?, 'i_replied', ?, ?)", [personId, text, at]);
   if (queue === "to_reply") {
@@ -156,10 +159,11 @@ export function theyReplied(db: DB, personId: number, now = new Date(), outbox?:
   appendOutbox({ ...event, playbook: "networking", source_post_id: str(row.post_id), date: istDate(now) }, outbox);
 }
 
-export function skipCard(db: DB, personId: number, outbox?: string, today = istDate()): { ok: boolean } {
+export function skipCard(db: DB, personId: number, outbox?: string, today = istDate(), reason = ""): { ok: boolean } {
   const row = get(db, "SELECT queue, post_id FROM people_flow WHERE person_id = ?", [personId]);
   if (!row || str(row.queue) !== "to_reply") return { ok: false };
   const person = get(db, "SELECT handle, x_user_id FROM people WHERE id = ?", [personId]);
+  recordFlowSignal(db, personId, "skip", { reason });
   logNetwork(db, { username: str(person?.handle), userId: str(person?.x_user_id), action: "n5_skip", sourcePostId: str(row.post_id), day: today }, outbox);
   run(db, "DELETE FROM people_flow WHERE person_id = ?", [personId]);
   return { ok: true };

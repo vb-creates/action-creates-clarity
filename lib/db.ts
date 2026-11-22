@@ -487,7 +487,23 @@ function ensurePeopleV2(db: DB): void {
       post_id TEXT PRIMARY KEY
     );
   `);
+  ensureColumn(db, "people_flow", "followers", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "people_flow", "reply_url", "TEXT NOT NULL DEFAULT ''");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS taste_signals (
+      id INTEGER PRIMARY KEY,
+      signal TEXT NOT NULL,
+      handle TEXT NOT NULL,
+      author_id TEXT NOT NULL DEFAULT '',
+      post_id TEXT NOT NULL DEFAULT '',
+      post_text TEXT NOT NULL DEFAULT '',
+      followers INTEGER NOT NULL DEFAULT 0,
+      reason TEXT NOT NULL DEFAULT '',
+      suggestion TEXT NOT NULL DEFAULT '',
+      final_text TEXT NOT NULL DEFAULT '',
+      at TEXT NOT NULL
+    );
+  `);
   ensureColumn(db, "people_flow", "dm_started_at", "TEXT NOT NULL DEFAULT ''");
   resetPeopleV2(db);
   purgeVbSelf(db);

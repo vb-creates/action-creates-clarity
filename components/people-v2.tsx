@@ -6,6 +6,7 @@ import type { FlowCard } from "@/lib/people-flow";
 import type { XChat } from "@/lib/x-chat";
 import type { CommentItem } from "@/lib/network5";
 import { findMoreAction, refreshCommentsAction, startDmAction } from "@/app/people/board-actions";
+import { SKIP_REASONS } from "@/lib/taste-shared";
 
 const tabs = [
   ["new_today", "To reply"],
@@ -29,6 +30,7 @@ export function PeopleV2({
   cards,
   chats,
   comments,
+  learning = { replied: 0, skipped: 0 },
 }: {
   queue: string;
   syncedAt: string;
@@ -41,9 +43,12 @@ export function PeopleV2({
   cards: FlowCard[];
   chats: XChat[];
   comments: CommentItem[];
+  learning?: { replied: number; skipped: number };
 }) {
   const [index, setIndex] = useState(0);
   const [text, setText] = useState("");
+  const [suggestion, setSuggestion] = useState("");
+  const [learned, setLearned] = useState(learning);
   const [toast, setToast] = useState("");
   const [finding, setFinding] = useState(false);
   const [liveCards, setLiveCards] = useState(cards);
@@ -53,7 +58,9 @@ export function PeopleV2({
     setLiveCounts(counts);
     setIndex(0);
     setText("");
-  }, [queue, cards, counts]);
+    setSuggestion("");
+    setLearned(learning);
+  }, [queue, cards, counts, learning]);
   const mixed = queue === "in_conversation" || queue === "dormant";
   const flowRows = liveCards.map((card) => ({ key: String(card.id), label: card.name, handle: card.handle }));
   const chatRows = chats.map((chat) => ({ key: chat.conversation_id, label: chat.participant.name, handle: chat.participant.username }));
@@ -64,18 +71,20 @@ export function PeopleV2({
   const chat = mixed && at >= liveCards.length ? chats[at - liveCards.length] || null : null;
   const active = queue === "new_today" || queue === "waiting" || queue === "keep" || queue === "dm_review" ? card : null;
 
-  async function postFlow(body: { personId: number; text?: string; skip?: boolean }) {
+  async function postFlow(body: { personId: number; text?: string; skip?: boolean; reason?: string; suggestion?: string }) {
     const response = await fetch("/api/people/flow", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    const payload = await response.json() as { toast?: string; counts?: Record<string, number>; cards?: FlowCard[] };
+    const payload = await response.json() as { toast?: string; counts?: Record<string, number>; cards?: FlowCard[]; learning?: { replied: number; skipped: number } };
     if (payload.toast) setToast(payload.toast);
     if (payload.counts) setLiveCounts((current) => ({ ...current, new_today: payload.counts?.new_today ?? current.new_today, waiting: payload.counts?.waiting ?? current.waiting }));
+    if (payload.learning) setLearned(payload.learning);
     if (payload.cards) {
       setLiveCards(payload.cards);
       setText("");
+      setSuggestion("");
       setIndex(Math.min(at, Math.max(payload.cards.length - 1, 0)));
     }
     if (payload.toast) window.setTimeout(() => setToast(""), 2200);
@@ -87,6 +96,7 @@ export function PeopleV2({
         <div>
           <h1>People</h1>
           <p className="lede">One clear next action for each relationship.</p>
+          <p className="hint">ACC is learning: {learned.replied} replied, {learned.skipped} skipped</p>
           {xSync ? <p className="hint">synced from X, last sync {syncClock(xSync)} IST</p> : null}
           {note ? <p className="hint">{note}</p> : null}
           {feedError ? <p className="hint">{feedError}</p> : null}
@@ -113,12 +123,12 @@ export function PeopleV2({
           <h2>People ({shown.length})</h2>
           <ol>
             {shown.map((row, rowIndex) => (
-              <li key={row.key}><button type="button" className={rowIndex === at ? "person-row on" : "person-row"} onClick={() => { setIndex(rowIndex); setText(""); }}><strong>{row.label}</strong><span>@{row.handle}</span></button></li>
+              <li key={row.key}><button type="button" className={rowIndex === at ? "person-row on" : "person-row"} onClick={() => { setIndex(rowIndex); setText(""); setSuggestion(""); }}><strong>{row.label}</strong><span>@{row.handle}</span></button></li>
             ))}
           </ol>
         </aside>
         <section>
-          {active ? <XCard card={active} text={text} setText={setText} onReplied={() => void postFlow({ personId: active.id, text })} onSkip={queue === "new_today" ? () => void postFlow({ personId: active.id, skip: true }) : undefined} /> : null}
+          {active ? <XCard card={active} text={text} setText={setText} onPick={(option) => { setSuggestion(option); setText(option); }} onReplied={() => void postFlow({ personId: active.id, text, suggestion })} onSkip={queue === "new_today" ? (reason) => void postFlow({ personId: active.id, skip: true, reason }) : undefined} /> : null}
           {mixed && card && queue === "dormant" ? <XCard card={card} text="" setText={() => undefined} onReplied={() => undefined} /> : null}
           {mixed && card && queue === "in_conversation" ? <RecordCard card={card} /> : null}
           {mixed && !card ? <ChatCard chat={chat} /> : null}
@@ -149,7 +159,9 @@ function XHead({ name, handle, at, avatarUrl }: { name: string; handle: string; 
   );
 }
 
-function XCard({ card, text, setText, onReplied, onSkip }: { card: FlowCard; text: string; setText: (value: string) => void; onReplied: () => void; onSkip?: () => void }) {
+function XCard({ card, text, setText, onPick, onReplied, onSkip }: { card: FlowCard; text: string; setText: (value: string) => void; onPick?: (option: string) => void; onReplied: () => void; onSkip?: (reason: string) => void }) {
+  const [askSkip, setAskSkip] = useState(false);
+  useEffect(() => { setAskSkip(false); }, [card.id]);
   const href = /^\d+$/.test(card.postId) ? `https://x.com/intent/post?in_reply_to=${card.postId}&text=${encodeURIComponent(text)}` : "";
   return (
     <article className="chat-card x-post" data-person={card.handle}>
@@ -162,14 +174,18 @@ function XCard({ card, text, setText, onReplied, onSkip }: { card: FlowCard; tex
         <>
           <p className="kicker">ACC suggests · edit before sending</p>
           <div className="chips">
-            {(card.queue === "waiting" ? [] : card.suggestions).map((option) => <button key={option} type="button" className="btn" onClick={() => setText(option)}>{option}</button>)}
+            {(card.queue === "waiting" ? [] : card.suggestions).map((option) => <button key={option} type="button" className="btn" onClick={() => (onPick ? onPick(option) : setText(option))}>{option}</button>)}
           </div>
           {card.queue === "waiting" ? null : <textarea aria-label="ACC suggests · edit before sending" value={text} onChange={(event) => setText(event.target.value)} rows={3} />}
         </>
       ) : null}
       {href && card.queue !== "dm_review" && card.queue !== "dormant" ? <a className="btn primary" href={href} target="_blank" rel="noopener noreferrer">Open on X</a> : null}
       {card.queue === "to_reply" || card.queue === "keep" ? <button type="button" className="btn" onClick={onReplied}>I replied</button> : null}
-      {onSkip ? <button type="button" className="text-link" onClick={onSkip}>Skip</button> : null}
+      {onSkip ? (askSkip ? (
+        <div className="chips" aria-label="Why skip">
+          {SKIP_REASONS.map((reason) => <button key={reason} type="button" className="btn" onClick={() => onSkip(reason)}>{reason}</button>)}
+        </div>
+      ) : <button type="button" className="text-link" onClick={() => setAskSkip(true)}>Skip</button>) : null}
       {card.queue === "waiting" ? <form action="/api/people/they" method="post"><input type="hidden" name="personId" value={card.id} /><button className="btn" type="submit">They replied</button></form> : null}
       {card.queue === "dm_review" ? (
         <form action={startDmAction}><input type="hidden" name="personId" value={card.id} /><button className="btn" type="submit">Move to In conversation</button></form>

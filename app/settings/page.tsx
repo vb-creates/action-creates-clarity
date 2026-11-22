@@ -10,6 +10,8 @@ import { getDb } from "@/lib/db";
 import { linkHost } from "@/lib/queues";
 import { getSetting } from "@/lib/sql";
 import { allowlist, listKnowledge } from "@/lib/knowledge";
+import { unblockTasteAction } from "@/app/settings/taste-action";
+import { currentTaste } from "@/lib/taste";
 import { dollars, notionToken, spendCapCents, usageLabel, xConnected, xUsername } from "@/lib/xguard";
 
 export const metadata = { title: "Settings" };
@@ -38,7 +40,13 @@ export default async function SettingsPage({
                 ? "acc-sync pulled and the outbox pushed."
                 : params.saved === "host"
                   ? "Reply links will open on the host you picked."
-                  : undefined;
+                  : params.saved === "taste"
+                    ? "That person can show up again."
+                    : undefined;
+  const taste = currentTaste(db);
+  const weights = Object.entries(taste.token_weights);
+  const liked = weights.filter(([, weight]) => weight > 0).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([word]) => word);
+  const disliked = weights.filter(([, weight]) => weight < 0).sort((a, b) => a[1] - b[1]).slice(0, 8).map(([word]) => word);
 
   return (
     <>
@@ -125,6 +133,20 @@ export default async function SettingsPage({
       <form action={reopenOnboardingAction}>
         <button className="btn" type="submit">Replay onboarding</button>
       </form>
+      <section className="card stack">
+        <h2>Taste</h2>
+        <p className="hint">ACC is learning: {taste.replied} replied, {taste.skipped} skipped</p>
+        <h3>Blocked people</h3>
+        {taste.blocked_handles.length ? taste.blocked_handles.map((handle) => (
+          <form key={handle} action={unblockTasteAction} className="inline">
+            <input type="hidden" name="handle" value={handle} />
+            <span>@{handle}</span>
+            <button className="text-link" type="submit">Unblock</button>
+          </form>
+        )) : <p className="hint">Nobody is blocked.</p>}
+        <p>Liked words: {liked.length ? liked.join(", ") : "none yet"}</p>
+        <p>Disliked words: {disliked.length ? disliked.join(", ") : "none yet"}</p>
+      </section>
       <section className="card stack">
         <h2>X, read only</h2>
         <p className="hint">

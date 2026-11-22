@@ -129,7 +129,7 @@ test("today's raw searches keep the four real fits and drop the spam", () => {
   const bundles = fs.readdirSync(dir).filter((name) => name.endsWith(".json")).map((name) => readBundle(JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"))));
   const names = scoreAuthors(bundles, config, "2026-11-22T07:21:08.575Z").map((person) => person.username);
   for (const handle of ["chhddavid", "heyitsalexP", "launch_llama", "siddharthwv"]) assert.equal(names.includes(handle), true, handle);
-  for (const handle of ["dark_zatanna", "max_lkj", "claytoonz", "ArturNadol7566", "tcumminsap", "SttyK", "cinnamoanrol", "poortardio"]) assert.equal(names.includes(handle), false, handle);
+  for (const handle of ["dark_zatanna", "max_lkj", "claytoonz", "ArturNadol7566", "tcumminsap", "SttyK", "cinnamoanrol", "poortardio", "ConnieGreen"]) assert.equal(names.includes(handle), false, handle);
 });
 
 test("Mark done stores the comment, logs networking, and drops it from the count", () => {

@@ -92,7 +92,12 @@ function hits(text, terms) {
 }
 
 function blockedText(text, terms) {
-  return hits(text, terms).length > 0;
+  const hay = String(text || "").toLowerCase();
+  return (terms || []).some((term) => {
+    const needle = String(term).toLowerCase();
+    if (/[^a-z0-9\s]/i.test(term)) return hay.includes(needle);
+    return hasTerm(hay, term);
+  });
 }
 
 function ageHours(created, now) {
@@ -150,6 +155,8 @@ export function scoreAuthors(bundles, config, now) {
       .filter((item) => item.hours >= 0 && item.hours <= windowHours)
       .sort((a, b) => a.hours - b.hours || b.post.id.localeCompare(a.post.id));
     if (recent.some((item) => blockedText(item.post.text, config.block_terms))) continue;
+    const taste = config.taste || null;
+    if (taste && droppedByTaste(taste, row.user, recent.map((item) => item.post.text).join("\n"))) continue;
     const bioTerms = hits(row.user.bio, config.bio_signals || []);
     const craft = recent.filter((item) => item.terms.length);
     if (!recent.length || (!bioTerms.length && !craft.length)) continue;
@@ -166,6 +173,7 @@ export function scoreAuthors(bundles, config, now) {
       topic_post: Math.min(weights.topic_post, best.terms.length * 12),
       audience: audience.length ? weights.audience : 0,
       engagement: Math.min(weights.engagement, Math.round(engagement * 100 * weights.engagement)),
+      ...(taste ? { taste: tasteScore(taste, best.post.text, followers) } : {}),
     };
     const score = Object.values(parts).reduce((sum, value) => sum + value, 0);
     const reasons = [
@@ -204,6 +212,29 @@ export function scoreAuthors(bundles, config, now) {
   }
   pool.sort((a, b) => b.score - a.score || a.username.localeCompare(b.username));
   return pool.slice(0, config.pool_size);
+}
+
+function droppedByTaste(taste, user, text) {
+  const handle = String(user.username || "").toLowerCase();
+  const id = String(user.id || "");
+  if ((taste.blocked_ids || []).some((item) => String(item) === id)) return true;
+  if ((taste.blocked_handles || []).some((item) => String(item).toLowerCase() === handle)) return true;
+  const hay = `${user.bio || ""}\n${text}`.toLowerCase();
+  return (taste.blocked_phrases || []).some((phrase) => hay.includes(String(phrase).toLowerCase()));
+}
+
+function tasteScore(taste, text, followers) {
+  const tokens = String(text || "").toLowerCase().match(/[a-z][a-z0-9']{2,}/g) || [];
+  const weights = taste.token_weights || {};
+  let score = 0;
+  for (const token of new Set(tokens)) score += Number(weights[token] || 0);
+  score = Math.max(-20, Math.min(20, score));
+  const min = Number(taste.follower_min);
+  const max = Number(taste.follower_max);
+  if (Number.isFinite(min) && Number.isFinite(max) && max >= min && followers) {
+    score += followers >= min && followers <= max ? 8 : -4;
+  }
+  return Math.round(score * 1000) / 1000;
 }
 
 function engagementRate(posts, followers) {
@@ -346,8 +377,20 @@ export function buildVbSync(ownBundle, replyBundle, config, generatedAt) {
   };
 }
 
+function attachTaste(config, options) {
+  if (config.taste) return config;
+  const raw = options.tasteBody
+    || (options.taste && fs.existsSync(options.taste) ? fs.readFileSync(options.taste, "utf8") : "");
+  if (!raw) return config;
+  try {
+    return { ...config, taste: JSON.parse(raw) };
+  } catch {
+    return config;
+  }
+}
+
 export function run(options) {
-  const config = loadConfig(options.config);
+  const config = attachTaste(loadConfig(options.config), options);
   const now = options.now;
   const files = readDir(options.raw);
   const stamp = new Date(now).toISOString();
@@ -410,7 +453,15 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     console.error("Usage: node scripts/network5/build-feed.mjs --kind network5|comments|candidates|vb_sync --raw <dir> --out <dir> --now <iso>");
     process.exit(1);
   }
-  const result = run({ kind, raw: arg("raw"), out: arg("out"), now: arg("now"), config: arg("config") || undefined });
+  const tastePath = arg("taste") || path.join(process.cwd(), "data", "taste.json");
+  const result = run({
+    kind,
+    raw: arg("raw"),
+    out: arg("out"),
+    now: arg("now"),
+    config: arg("config") || undefined,
+    taste: fs.existsSync(tastePath) ? tastePath : undefined,
+  });
   const count = kind === "comments" ? result.comments.length : kind === "vb_sync" ? result.read_count : result.pool.length;
   console.log(`${kind}: ${count}`);
 }

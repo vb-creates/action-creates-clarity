@@ -8,6 +8,7 @@ import { advanceWaiting, peopleBoard, syncPicks } from "@/lib/people-flow";
 import { optionsFor, readSuggestions } from "@/lib/suggested-replies";
 import { getSetting, setSetting } from "@/lib/sql";
 import { ingestMorningReplies, readVbSync } from "@/lib/vb-sync";
+import { signalCounts } from "@/lib/taste";
 import { ingestChats, listChats } from "@/lib/x-chat";
 
 export const metadata = { title: "People" };
@@ -49,6 +50,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       cards={cards}
       chats={queue === "in_conversation" ? conversationChats : queue === "dormant" ? dormantChats : []}
       comments={queue === "comments" ? commentItems : []}
+      learning={signalCounts(db)}
     />
   );
 }
