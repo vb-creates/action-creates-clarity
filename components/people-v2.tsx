@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { FlowCard } from "@/lib/people-flow";
 import type { XChat } from "@/lib/x-chat";
 import type { CommentItem } from "@/lib/network5";
+import { findMoreAction, refreshCommentsAction } from "@/app/people/board-actions";
 
 const tabs = [
   ["new_today", "To reply"],
@@ -21,6 +22,7 @@ export function PeopleV2({
   syncedAt,
   counts,
   note,
+  lastBatch,
   cards,
   chats,
   comments,
@@ -29,6 +31,7 @@ export function PeopleV2({
   syncedAt: string;
   counts: Record<string, number>;
   note: string;
+  lastBatch: string;
   cards: FlowCard[];
   chats: XChat[];
   comments: CommentItem[];
@@ -37,6 +40,7 @@ export function PeopleV2({
   const [index, setIndex] = useState(0);
   const [text, setText] = useState("");
   const [toast, setToast] = useState("");
+  const [finding, setFinding] = useState(false);
   const [liveCards, setLiveCards] = useState(cards);
   const [liveCounts, setLiveCounts] = useState(counts);
   const shown = queue === "comments" || queue === "in_conversation" || queue === "dormant" ? list : liveCards.map((card) => ({ key: String(card.id), label: card.name, handle: card.handle }));
@@ -69,6 +73,12 @@ export function PeopleV2({
           <h1>People</h1>
           <p className="lede">One clear next action for each relationship.</p>
           {note ? <p className="hint">{note}</p> : null}
+          {queue === "new_today" ? (
+            <form action={findMoreAction} onSubmit={() => setFinding(true)}>
+              <button className="btn" type="submit" disabled={finding}>Find 10 more</button>
+              {lastBatch ? <span className="hint"> Last batch {lastBatch} IST</span> : null}
+            </form>
+          ) : null}
         </div>
         <div className="head-tools">{syncedAt ? <span>Last synced {syncedAt} IST</span> : null}<a href="/people/all">All people</a></div>
       </header>
@@ -148,10 +158,12 @@ function ChatCard({ chat }: { chat: XChat | null }) {
 
 function CommentCard({ comment }: { comment: CommentItem | null }) {
   const [text, setText] = useState("");
-  if (!comment) return <p className="chat-card">No comments in the last 48 hours.</p>;
+  const refresh = <form action={refreshCommentsAction}><button className="btn" type="submit">Refresh comments</button></form>;
+  if (!comment) return <article className="chat-card">{refresh}<p>No comments in the last 48 hours.</p></article>;
   const href = /^\d+$/.test(comment.id) ? `https://x.com/intent/post?in_reply_to=${comment.id}&text=${encodeURIComponent(text)}` : "";
   return (
     <article className="chat-card">
+      {refresh}
       <p className="kicker">Your post</p>
       <p>{comment.on_post.text}</p>
       <h2>{comment.author.name} <span className="hint">@{comment.author.username}</span></h2>

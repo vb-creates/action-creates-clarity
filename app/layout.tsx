@@ -9,6 +9,7 @@ import { getDb } from "@/lib/db";
 import { aiConfigured } from "@/lib/env";
 import { getDirection } from "@/lib/onboarding";
 import { getSetting } from "@/lib/sql";
+import { openDailyBatch } from "@/lib/network5";
 import { bootPeopleFeed } from "@/lib/sync-feed";
 import "./globals.css";
 
@@ -21,9 +22,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const db = getDb();
   bootPeopleFeed(db);
+  await openDailyBatch(db, process.env, fetch);
   const direction = getDirection(db);
   return (
     <html lang="en">

@@ -2,7 +2,7 @@ import { PeopleV2 } from "@/components/people-v2";
 import { getDb } from "@/lib/db";
 import { syncedClock } from "@/lib/feed-poll";
 import { istDate } from "@/lib/ist";
-import { readComments, readPool, visibleComments } from "@/lib/network5";
+import { lastBatchClock, openDailyBatch, readComments, readPool, visibleComments } from "@/lib/network5";
 import { advanceWaiting, countsOf, listFlow, syncPicks, type FlowQueue } from "@/lib/people-flow";
 import { optionsFor, readSuggestions } from "@/lib/suggested-replies";
 import { getSetting } from "@/lib/sql";
@@ -23,6 +23,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const params = await searchParams;
   const queue = params.queue || "new_today";
   const db = getDb();
+  const batch = await openDailyBatch(db, process.env, fetch);
   const today = istDate();
   advanceWaiting(db, today);
   const file = readSuggestions();
@@ -48,7 +49,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       queue={queue}
       syncedAt={syncedClock(getSetting(db, "sync_pulled_at"))}
       counts={counts}
-      note={queue === "new_today" ? picked.note : ""}
+      note={queue === "new_today" ? [picked.note, batch.note].filter(Boolean).join(" ") : ""}
+      lastBatch={lastBatchClock(db)}
       cards={cards}
       chats={queue === "in_conversation" || queue === "dormant" ? listChats(db, queue) : []}
       comments={queue === "comments" ? visibleComments(db, readComments()) : []}

@@ -4,7 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { buildComments, loadConfig, readBundle, run, scoreAuthors } from "../scripts/network5/build-feed.mjs";
-import { commentsRefreshAllowed, maybeDailyWebhook, pickFive, refreshComments, todaysFive } from "../lib/network5";
+import { findMoreBatch, maybeDailyWebhook, pickFive, refreshComments, todaysFive } from "../lib/network5";
+import { setSetting } from "../lib/sql";
 import { tempDb } from "./helpers";
 
 const root = path.join("tests", "fixtures", "network5");
@@ -89,8 +90,9 @@ test("the daily five stay fixed, skips carry, and the webhook fires once", async
   const again = todaysFive(db, { ...pool, pool: pool.pool.slice().reverse() }, "2026-11-22", outbox);
   assert.deepEqual(again.people.map((person) => person.username), saved.people.map((person) => person.username));
   const calls: string[] = [];
-  const fetchImpl: typeof fetch = async (url, init) => {
-    calls.push(`${url} ${init?.headers && (init.headers as Record<string, string>).Authorization}`);
+  const fetchImpl: typeof fetch = async (_url, init) => {
+    const headers = init?.headers as Record<string, string>;
+    calls.push(`${headers?.Authorization || ""} ${init?.body || ""}`);
     return new Response("ok");
   };
   const env = { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key", ACC_ROUTINE_WEBHOOK_HEADER: "Authorization" };
@@ -100,12 +102,20 @@ test("the daily five stay fixed, skips carry, and the webhook fires once", async
   assert.equal(repeat.sent, false);
   assert.equal(calls.length, 1);
   assert.match(calls[0], /Bearer secret-key/);
+  assert.match(calls[0], /"kind":"network_batch"/);
   assert.equal(JSON.stringify(sent).includes("secret-key"), false);
+  setSetting(db, "network_batch_inflight", "1");
+  const blocked = await findMoreBatch(db, env, fetchImpl);
+  assert.equal(blocked.sent, false);
+  assert.equal(calls.length, 1);
+  setSetting(db, "network_batch_inflight", "0");
+  const more = await findMoreBatch(db, env, fetchImpl);
+  assert.equal(more.sent, true);
+  assert.match(calls[1], /"kind":"network_batch"/);
   const missing = await maybeDailyWebhook(tempDb(), {}, fetchImpl, "2026-11-23");
   assert.equal(missing.sent, false);
   assert.match(missing.note, /ACC_ROUTINE_WEBHOOK_URL/);
-  const early = new Date("2026-11-22T10:00:00Z");
-  assert.equal((await refreshComments(db, env, fetchImpl, early)).sent, true);
-  assert.equal((await refreshComments(db, env, fetchImpl, new Date(early.getTime() + 30 * 60 * 1000))).sent, false);
-  assert.equal(commentsRefreshAllowed(db, early.getTime() + 61 * 60 * 1000), true);
+  assert.equal((await refreshComments(db, env, fetchImpl, new Date("2026-11-22T10:00:00Z"))).sent, true);
+  assert.match(calls.at(-1) || "", /"kind":"comments"/);
+  assert.equal((await refreshComments(db, env, fetchImpl, new Date("2026-11-22T10:05:00Z"))).sent, true);
 });

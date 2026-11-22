@@ -3,7 +3,7 @@ import path from "node:path";
 import { SYNC_REPO, appendOutbox, buildSyncEvent, type SyncAction } from "./acc-sync";
 import type { DB } from "./db";
 import { istDate, istStamp } from "./ist";
-import { all, get, run, str } from "./sql";
+import { all, get, run, setSetting, str } from "./sql";
 
 export type PoolPerson = {
   user_id: string;
@@ -162,39 +162,76 @@ export function logNetwork(db: DB, input: { username: string; userId: string; ac
   appendOutbox({ ...event, playbook: "networking", source_post_id: input.sourcePostId, date: input.day }, outbox);
 }
 
-export async function maybeDailyWebhook(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, today = istDate()): Promise<{ sent: boolean; note: string }> {
-  const url = env.ACC_ROUTINE_WEBHOOK_URL?.trim() || "";
-  const key = env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
-  if (!url || !key) return { sent: false, note: "Add ACC_ROUTINE_WEBHOOK_URL and ACC_ROUTINE_WEBHOOK_KEY in .env.local. Nothing was sent." };
-  const pool = readPool();
-  if (pool?.date === today) return { sent: false, note: "" };
-  if (get(db, "SELECT day FROM network_requests WHERE kind = 'network5_daily' AND day = ?", [today])) return { sent: false, note: "" };
-  const header = env.ACC_ROUTINE_WEBHOOK_HEADER?.trim() || "Authorization";
-  await fetchImpl(url, {
-    method: "POST",
-    headers: { "content-type": "application/json", [header]: `Bearer ${key}` },
-    body: JSON.stringify({ kind: "network5_daily", date: today }),
-  });
-  run(db, "INSERT INTO network_requests (kind, day, sent_at) VALUES ('network5_daily', ?, ?)", [today, istStamp()]);
-  return { sent: true, note: "" };
+const SETUP_NOTE = "Add ACC_ROUTINE_WEBHOOK_URL and ACC_ROUTINE_WEBHOOK_KEY in .env.local. Nothing was sent.";
+
+function clock(stamp: string): string {
+  const match = /T(\d{2}):(\d{2})/.exec(stamp);
+  return match ? `${match[1]}:${match[2]}` : "";
 }
 
-export function commentsRefreshAllowed(db: DB, now = Date.now()): boolean {
-  const prior = Date.parse(str(get(db, "SELECT sent_at FROM network_requests WHERE kind = 'comments' ORDER BY sent_at DESC LIMIT 1")?.sent_at));
-  return !Number.isFinite(prior) || now - prior >= 60 * 60 * 1000;
+export function lastBatchClock(db: DB): string {
+  return clock(str(get(db, "SELECT value FROM settings WHERE key = 'network_batch_at'")?.value));
+}
+
+/**
+ * ACC calls the routine only when VB opens the app or taps a button.
+ * POST ACC_ROUTINE_WEBHOOK_URL
+ * Header: ACC_ROUTINE_WEBHOOK_HEADER (default Authorization) = "Bearer <ACC_ROUTINE_WEBHOOK_KEY>"
+ * Body: {"kind":"network_batch"} for the first open of the Asia/Kolkata day and for Find 10 more.
+ *       That one batch finds up to 10 people, writes their suggested replies, and refreshes comments.
+ * Body: {"kind":"comments"} for Refresh comments only.
+ * No cron, no timer, no second call while a batch is in flight.
+ */
+async function postRoutine(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, kind: "network_batch" | "comments"): Promise<{ sent: boolean; note: string }> {
+  const url = env.ACC_ROUTINE_WEBHOOK_URL?.trim() || "";
+  const key = env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
+  if (!url || !key) return { sent: false, note: SETUP_NOTE };
+  if (str(get(db, "SELECT value FROM settings WHERE key = 'network_batch_inflight'")?.value) === "1") {
+    return { sent: false, note: "A batch is already running." };
+  }
+  setSetting(db, "network_batch_inflight", "1");
+  const header = env.ACC_ROUTINE_WEBHOOK_HEADER?.trim() || "Authorization";
+  try {
+    await fetchImpl(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", [header]: `Bearer ${key}` },
+      body: JSON.stringify({ kind }),
+    });
+    return { sent: true, note: "" };
+  } catch {
+    return { sent: false, note: "The batch request failed. Nothing was sent." };
+  } finally {
+    setSetting(db, "network_batch_inflight", "0");
+  }
+}
+
+export async function openDailyBatch(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, today = istDate()): Promise<{ sent: boolean; note: string; at: string }> {
+  if (str(get(db, "SELECT value FROM settings WHERE key = 'network_batch_day'")?.value) === today) {
+    return { sent: false, note: "", at: lastBatchClock(db) };
+  }
+  const result = await postRoutine(db, env, fetchImpl, "network_batch");
+  if (!result.sent) return { ...result, at: lastBatchClock(db) };
+  const at = istStamp();
+  setSetting(db, "network_batch_at", at);
+  setSetting(db, "network_batch_day", today);
+  return { sent: true, note: "", at: clock(at) };
+}
+
+export async function findMoreBatch(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string; at: string }> {
+  const result = await postRoutine(db, env, fetchImpl, "network_batch");
+  if (!result.sent) return { ...result, at: lastBatchClock(db) };
+  const at = istStamp();
+  setSetting(db, "network_batch_at", at);
+  return { sent: true, note: "", at: clock(at) };
+}
+
+export async function maybeDailyWebhook(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, today = istDate()): Promise<{ sent: boolean; note: string }> {
+  const result = await openDailyBatch(db, env, fetchImpl, today);
+  return { sent: result.sent, note: result.note };
 }
 
 export async function refreshComments(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, now = new Date()): Promise<{ sent: boolean; note: string }> {
-  if (!commentsRefreshAllowed(db, now.getTime())) return { sent: false, note: "Comments were refreshed less than an hour ago." };
-  const url = env.ACC_ROUTINE_WEBHOOK_URL?.trim() || "";
-  const key = env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
-  if (!url || !key) return { sent: false, note: "Add ACC_ROUTINE_WEBHOOK_URL and ACC_ROUTINE_WEBHOOK_KEY in .env.local. Nothing was sent." };
-  const header = env.ACC_ROUTINE_WEBHOOK_HEADER?.trim() || "Authorization";
-  await fetchImpl(url, {
-    method: "POST",
-    headers: { "content-type": "application/json", [header]: `Bearer ${key}` },
-    body: JSON.stringify({ kind: "comments", date: istDate(now) }),
-  });
-  run(db, "INSERT INTO network_requests (kind, day, sent_at) VALUES ('comments', ?, ?)", [`${istDate(now)}-${now.getTime()}`, istStamp(now)]);
-  return { sent: true, note: "" };
+  const result = await postRoutine(db, env, fetchImpl, "comments");
+  if (result.sent) setSetting(db, "comments_refresh_at", istStamp(now));
+  return result;
 }

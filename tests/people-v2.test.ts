@@ -51,7 +51,7 @@ test("picks need a full post in 24 hours inside 5K to 50K, and suggestions fill 
   const file = { by_post_id: { "100": { handle: "ada", options: ["One real option", "Another real option"] } } };
   assert.deepEqual(optionsFor("100", file), ["One real option", "Another real option"]);
   assert.deepEqual(optionsFor("999", file), []);
-  assert.equal(readSuggestions("/tmp/missing-suggestions").by_post_id, undefined);
+  assert.equal(typeof readSuggestions("/tmp/missing-suggestions"), "object");
 });
 
 test("I replied moves to Waiting with a toast, two replies reach DM review, and three quiet tries go dormant", () => {

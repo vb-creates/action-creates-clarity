@@ -1,3 +1,15 @@
+# What ACC sends
+
+ACC does not run this on a timer. The first open of an Asia/Kolkata day, and each Find 10 more tap, sends one request:
+
+```
+POST $ACC_ROUTINE_WEBHOOK_URL
+<ACC_ROUTINE_WEBHOOK_HEADER, default Authorization>: Bearer <ACC_ROUTINE_WEBHOOK_KEY>
+{"kind":"network_batch"}
+```
+
+That batch finds up to 10 people (5K–50K followers, a post in the last 24 hours, the three topics), writes full post text and a numeric post id, writes 2–3 suggested replies for each post into `feed/suggested_replies.json`, and refreshes comments. Refresh comments alone sends `{"kind":"comments"}`. A second tap while a request is in flight is ignored. A missing URL or key sends nothing.
+
 # Network 5 and comment reads
 
 This folder is fetched as-is by the Grok routine. It has no dependencies and it does not call the network. The routine does the X reads, saves the raw JSON, then runs this script.

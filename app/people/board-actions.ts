@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { addKeep, leaveKeep, markEngaged } from "@/lib/keep";
 import { pullFeed } from "@/lib/feed-poll";
-import { readComments, refreshComments, actOnFive, markCommentDone } from "@/lib/network5";
+import { findMoreBatch, readComments, refreshComments, actOnFive, markCommentDone } from "@/lib/network5";
 import { run } from "@/lib/sql";
 
 export async function addKeepAction(form: FormData) {
@@ -58,4 +58,9 @@ export async function commentDoneAction(form: FormData) {
 export async function refreshCommentsAction() {
   await refreshComments(getDb(), process.env, fetch);
   redirect("/people?queue=comments");
+}
+
+export async function findMoreAction() {
+  await findMoreBatch(getDb(), process.env, fetch);
+  redirect("/people?queue=new_today");
 }

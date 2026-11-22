@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { CadenceDeck } from "@/components/cadence-card";
 import { EngageKeys } from "@/components/engage-keys";
 import { SuggestReply } from "@/components/suggest-reply";
@@ -127,25 +126,12 @@ export function PeopleBoard({
   showDone: boolean;
   evidenceOpen: boolean;
 }) {
-  const router = useRouter();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const [evidence] = useState(evidenceOpen);
   const list = useMemo(() => rowsFor(queue, cards, cadence, keep, network, comments).filter((row) => row.label.toLowerCase().includes(query.trim().toLowerCase())), [queue, cards, cadence, keep, network, comments, query]);
   const at = list.length ? Math.min(index, list.length - 1) : 0;
   const current = list[at] || null;
-  useEffect(() => {
-    if (queue !== "network5" || network.length) return;
-    const started = Date.now();
-    const timer = window.setInterval(() => {
-      if (Date.now() - started > 15 * 60 * 1000) {
-        window.clearInterval(timer);
-        return;
-      }
-      router.refresh();
-    }, 60 * 1000);
-    return () => window.clearInterval(timer);
-  }, [queue, network.length, router]);
 
   function move(direction: 1 | -1) {
     if (!list.length) return;
