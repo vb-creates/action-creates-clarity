@@ -17,6 +17,8 @@ import {
   usePattern,
   removeSavedPost,
 } from "@/lib/content";
+import { refreshNotionNotes } from "@/lib/knowledge";
+import { requestWriteSample, todayJournal } from "@/lib/write-sample";
 import { getDb } from "@/lib/db";
 import { istDate } from "@/lib/ist";
 import { requestMyPosts, requestOutliers, requestTrending } from "@/lib/network5";
@@ -75,12 +77,36 @@ export async function trendingAction() {
   back("study");
 }
 
+async function fillSample(again = false): Promise<void> {
+  const db = getDb();
+  const draft = draftOf(db);
+  if (!draft.pattern) return;
+  const journal = todayJournal(db);
+  await requestWriteSample(db, process.env, fetch, {
+    pattern: draft.pattern,
+    example: draft.source,
+    journal_today: Boolean(journal),
+    journal_id: journal?.id || 0,
+  }, again);
+}
+
 export async function patternAction(form: FormData) {
   const db = getDb();
   const link = String(form.get("link") || "");
   if (link) saveLibraryPattern(db, link);
   else usePattern(db, String(form.get("postId") || ""));
+  if (String(form.get("next") || "") !== "stay") await fillSample(false);
   back(String(form.get("next") || "") === "stay" ? "study" : "write");
+}
+
+export async function newSampleAction() {
+  await fillSample(true);
+  back("write");
+}
+
+export async function syncNotesAction() {
+  await refreshNotionNotes(getDb(), process.env, fetch, istDate(), true);
+  back("write");
 }
 
 export async function removePostAction(form: FormData) {

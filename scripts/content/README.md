@@ -11,6 +11,7 @@ ACC does not call X. The routine does, on a tap or the first open of the IST day
 | Study → Sync now | `{"kind":"my_posts"}` |
 | Study → Find outlier posts | `{"kind":"outliers"}` |
 | Study → Find trending | `{"kind":"trending"}` |
+| Write → tap a pattern, or New sample | `{"kind":"write_sample","pattern":"<name>","example":"<status url or empty>","journal_today":false,"journal_id":0}` |
 
 ## Issues the routine writes
 
@@ -79,3 +80,7 @@ node scripts/content/trending.mjs --in raw.json --out trending.json
 ```
 
 The script keeps a topic only when at least two creator posts have a real `https://x.com/<handle>/status/<id>` link and the post text itself contains that topic's word: newsletter, email list, mailchimp, email platform, copywriting, storytelling, or hooks. The label is that word's group (Newsletters, Email lists, or Writing). A group that would need a made-up title is dropped. Each kept post gets `why` from the word that appears in its text. At most 3 posts per topic. ACC reads `acc-feed/trending.json`.
+
+## write_sample
+
+ACC sends `{"kind":"write_sample","pattern":"<pattern name>","example":"https://x.com/<handle>/status/<id>","journal_today":true,"journal_id":<id>}` only when he taps a pattern card, or the same body with `"again":true` when he taps New sample. It is not sent on first open. One model write per tap. The response JSON is `{ "sample": "<his words, with a visible gap where a fact is missing>" }`. ACC caches that text for the pattern, example post, and journal id. Reopening the page reads the cache and does not call again. If `sample` is missing, ACC leaves the composer empty.

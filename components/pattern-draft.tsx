@@ -1,0 +1,103 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { markSentAction, newSampleAction } from "@/app/content/actions";
+import { linesForStep, type NoteLine } from "@/lib/pattern-flow";
+import { postIntent } from "@/lib/post-link";
+
+function joinSteps(parts: string[]): string {
+  return parts.map((part) => part.trim()).filter(Boolean).join("\n\n");
+}
+
+export function PatternDraft({
+  steps,
+  lines,
+  initial,
+  sample = "",
+  example = false,
+  avatar,
+  sentText = "",
+  waiting = false,
+  confirmedUrl = "",
+}: {
+  steps: string[];
+  lines: NoteLine[];
+  initial: string;
+  sample?: string;
+  example?: boolean;
+  avatar?: string;
+  sentText?: string;
+  waiting?: boolean;
+  confirmedUrl?: string;
+}) {
+  const [parts, setParts] = useState<string[]>(() => steps.map(() => ""));
+  const [text, setText] = useState(initial);
+  const [owned, setOwned] = useState(false);
+  const [sentNow, setSentNow] = useState("");
+  const [pending, start] = useTransition();
+  const shown = owned ? text : (joinSteps(parts) || initial);
+  const same = shown.trim() === sentText.trim() && sentText.trim() !== "";
+  const justSent = sentNow !== "" && shown.trim() === sentNow;
+  const showingSample = Boolean(sample.trim()) && shown.trim() === sample.trim();
+
+  function setPart(index: number, value: string) {
+    const next = parts.slice();
+    next[index] = value;
+    setParts(next);
+    if (!owned) setText(joinSteps(next) || initial);
+  }
+
+  function post() {
+    const body = shown.trim();
+    if (!body) return;
+    window.open(postIntent(body), "_blank", "noopener,noreferrer");
+    setSentNow(body);
+    start(() => { void markSentAction(body); });
+  }
+
+  return (
+    <div className="x-compose">
+      <div className="identity">
+        {avatar ? <img className="avatar" src={avatar} alt="" /> : <span className="avatar">V</span>}
+        <div>
+          <strong>Vaibhav</strong>
+          <p className="hint">@VaibhavCreates</p>
+        </div>
+      </div>
+      {showingSample ? <p className="tag">Sample, edit before posting</p> : null}
+      {example && showingSample ? <p className="tag">Example data</p> : null}
+      <textarea name="draft" aria-label="My draft in my words" rows={8} value={shown} onChange={(event) => { setOwned(true); setText(event.target.value); }} />
+      <p className="hint compose-count">{shown.length} characters · no quota</p>
+      <button className="btn primary" type="button" onClick={post} disabled={!shown.trim() || pending}>Post on X</button>
+      <button className="btn" type="button" onClick={() => start(() => { void newSampleAction(); })} disabled={pending}>New sample</button>
+      {!confirmedUrl && (justSent || (waiting && same)) ? <p className="hint">sent to X, waiting for sync</p> : null}
+      {confirmedUrl && (same || justSent) ? <a href={confirmedUrl} target="_blank" rel="noopener noreferrer">{confirmedUrl}</a> : null}
+      <p className="hint">ACC does not post. This opens X with your words so you can post them.</p>
+      {steps.length ? (
+        <details className="step-optional">
+          <summary>Write by steps</summary>
+          {steps.map((step, index) => {
+            const matches = linesForStep(step, lines);
+            const journal = matches.filter((line) => line.source === "journal");
+            const notion = matches.filter((line) => line.source === "notion");
+            return (
+              <label key={step} className="field">
+                <span className="hint">{step}</span>
+                {journal.length ? <p className="hint">From your Journal</p> : null}
+                {matches.length ? (
+                  <select aria-label={step} value="" onChange={(event) => { if (event.target.value) setPart(index, event.target.value); }}>
+                    <option value="">Choose a line</option>
+                    {journal.map((line) => <option key={`j-${line.text}`} value={line.text}>From your Journal</option>)}
+                    {notion.map((line) => <option key={`n-${line.title}-${line.text}`} value={line.text}>From Notion: {line.title}</option>)}
+                  </select>
+                ) : null}
+                {notion.map((line) => line.url ? <a key={line.url} href={line.url} target="_blank" rel="noopener noreferrer">From Notion: {line.title}</a> : null)}
+                <textarea rows={2} aria-label={step} value={parts[index]} onChange={(event) => setPart(index, event.target.value)} />
+              </label>
+            );
+          })}
+        </details>
+      ) : null}
+    </div>
+  );
+}

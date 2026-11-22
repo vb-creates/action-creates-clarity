@@ -4,6 +4,10 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import test from "node:test";
 import { LIBRARY_ROWS } from "../lib/content-library";
+import { linesForStep, noteLines, patternSteps } from "../lib/pattern-flow";
+import { listKnowledge, refreshNotionNotes, saveAllowlist } from "../lib/knowledge";
+import { VOICE_PAGE_ID } from "../lib/seed";
+import { requestWriteSample } from "../lib/write-sample";
 import { agoLabel, applyMyPosts, applyOutliers, bestScores, draftOf, listOutliers, listSends, patternChoices, placeTheme, recordSent, saveCompass, saveDraft, saveLibraryPattern, saveWeekly, savedPosts, weekConversations, weeklyFacts, weeklyOf, weekStart } from "../lib/content";
 import { XStudyCard } from "../components/x-post-card";
 import { postIntent, replyIntent } from "../lib/xguard";
@@ -170,6 +174,19 @@ test("a new post opens intent/post?text and a reply keeps in_reply_to", () => {
   assert.equal(content.includes("Next review date"), false);
   assert.equal(content.includes('<textarea name="reader"'), false);
   assert.equal(content.includes('<textarea name="thought"'), false);
+  assert.match(content, /open on X/);
+  assert.match(content, /className="quote brief"/);
+  assert.deepEqual(patternSteps("What I tried → evidence → result or limitation → next step"), ["What I tried", "evidence", "result or limitation", "next step"]);
+  assert.deepEqual(patternSteps("Recognisable problem → one specific action → example"), ["Recognisable problem", "one specific action", "example"]);
+  assert.deepEqual(linesForStep("evidence", [
+    { source: "journal", title: "Journal", url: "", text: "I kept the evidence." },
+    { source: "notion", title: "Build notes", url: "https://www.notion.so/build", text: "The evidence was the first paid offer." },
+    { source: "journal", title: "Journal", url: "", text: "Nothing here." },
+  ]).map((line) => line.source + ":" + line.text), [
+    "journal:I kept the evidence.",
+    "notion:The evidence was the first paid offer.",
+  ]);
+  assert.deepEqual(linesForStep("next step", [{ source: "journal", title: "Journal", url: "", text: "A next step in the notes." }]), []);
   assert.match(content, /optional-lines/);
   assert.match(content, /Optional lines/);
   assert.match(content, /No outline saved yet/);
@@ -247,6 +264,75 @@ test("weekly rules use stored history, compass, and theme, and skip a voice judg
   voice.prepare("UPDATE content_posts SET usual = 50 WHERE id = '31'").run();
   saveCompass(voice, { reach: "", struggle: "", bring: "", newsletter: "", mine: "my informal grammar", proof: "", page: "", profile: "" });
   assert.equal(weeklyFacts(voice, today, "").questions.some((question) => question.options.some((option) => option.id.startsWith("compass:"))), false);
+});
+
+test("a write sample is cached, and a new tap is the only second request", async () => {
+  const db = tempDb();
+  const link = listOutliers(db)[0].link;
+  saveLibraryPattern(db, link);
+  const pattern = "Show the work";
+  const input = { pattern, example: link, journal_today: false, journal_id: 0 };
+  const calls: string[] = [];
+  const fetchImpl: typeof fetch = async (_url, init) => {
+    calls.push(String(init?.body || ""));
+    return new Response(JSON.stringify({ sample: "SAMPLE fixture.\n\n[gap: no result in the notes]" }));
+  };
+  const env = { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" } as NodeJS.ProcessEnv;
+  const first = await requestWriteSample(db, env, fetchImpl, input);
+  assert.equal(first.sent, true);
+  assert.equal(first.cached, false);
+  assert.match(first.sample, /SAMPLE fixture/);
+  assert.match(first.sample, /\[gap:/);
+  const body = JSON.parse(calls[0]) as { kind: string; pattern: string; example: string; journal_today: boolean; again?: boolean };
+  assert.equal(body.kind, "write_sample");
+  assert.equal(body.pattern, pattern);
+  assert.equal(body.example, link);
+  assert.equal(body.journal_today, false);
+  assert.equal(body.again, undefined);
+  assert.equal(calls[0].includes("secret-key"), false);
+  const second = await requestWriteSample(db, env, fetchImpl, input);
+  assert.equal(second.cached, true);
+  assert.equal(calls.length, 1);
+  const third = await requestWriteSample(db, env, fetchImpl, input, true);
+  assert.equal(third.sent, true);
+  assert.equal(JSON.parse(calls[1]).again, true);
+  const quiet = tempDb();
+  const missed = await requestWriteSample(quiet, {} as NodeJS.ProcessEnv, fetchImpl, input);
+  assert.equal(missed.sent, false);
+  assert.equal(missed.sample, "");
+  const empty = await requestWriteSample(tempDb(), env, async () => new Response("{}"), { ...input, example: "https://x.com/ada/status/1" });
+  assert.equal(empty.sample, "");
+});
+
+test("notion notes refresh once a day and do nothing without a token", async () => {
+  const db = tempDb();
+  saveAllowlist(db, VOICE_PAGE_ID);
+  let calls = 0;
+  const fetchImpl: typeof fetch = async () => {
+    calls += 1;
+    return new Response(JSON.stringify({
+      properties: { Name: { title: [{ plain_text: "Fixture notes" }] } },
+      url: "https://www.notion.so/fixture",
+      results: [{ type: "paragraph", paragraph: { rich_text: [{ plain_text: "The evidence was a fixture line from Notion." }] } }],
+    }));
+  };
+  const missing = await refreshNotionNotes(db, {} as NodeJS.ProcessEnv, fetchImpl, "2026-11-22");
+  assert.equal(missing.reason, "missing");
+  assert.equal(calls, 0);
+  const env = { ACC_NOTION_TOKEN: "fixture-token" } as NodeJS.ProcessEnv;
+  const first = await refreshNotionNotes(db, env, fetchImpl, "2026-11-22");
+  assert.equal(first.reason, "ok");
+  assert.equal(calls, 2);
+  const page = listKnowledge(db).find((item) => item.notionId === VOICE_PAGE_ID);
+  assert.equal(page?.title, "Fixture notes");
+  assert.ok(page?.syncedAt);
+  const after = calls;
+  const second = await refreshNotionNotes(db, env, fetchImpl, "2026-11-22");
+  assert.equal(second.reason, "cached");
+  assert.equal(calls, after);
+  const lines = noteLines(["I kept the evidence in the journal today."], listKnowledge(db).filter((item) => item.syncedAt).map((item) => ({ title: item.title, url: item.url, body: item.body })));
+  assert.equal(lines.some((line) => line.source === "notion" && line.title === "Fixture notes"), true);
+  assert.equal(lines.some((line) => line.source === "journal"), true);
 });
 
 test("a sent draft stays waiting until sync finds the real post", () => {

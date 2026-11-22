@@ -10,10 +10,12 @@ import {
   patternAction,
   removePostAction,
   profileAction,
+  syncNotesAction,
   syncPostsAction,
   weeklyAction,
 } from "@/app/content/actions";
 import { DraftBox } from "@/components/draft-box";
+import { PatternDraft } from "@/components/pattern-draft";
 import { WeekChoices } from "@/components/week-choices";
 import { JournalPad } from "@/components/journal-pad";
 import { XStudyCard } from "@/components/x-post-card";
@@ -42,6 +44,10 @@ import {
 import { getDb } from "@/lib/db";
 import { pullAccFeed } from "@/lib/feed-issues";
 import { istDate } from "@/lib/ist";
+import { listKnowledge } from "@/lib/knowledge";
+import { noteLines, patternSteps } from "@/lib/pattern-flow";
+import { sampleForDraft } from "@/lib/write-sample";
+import { notionToken } from "@/lib/xguard";
 import { getSetting } from "@/lib/sql";
 
 export const metadata = { title: "Content" };
@@ -457,12 +463,21 @@ function Trending({ trending, today }: { trending: ReturnType<typeof trendingBoa
 function Write({ draft, choices, avatar, sends, compass, ideas, journal }: { draft: ReturnType<typeof draftOf>; choices: ReturnType<typeof patternChoices>; avatar: string; sends: ReturnType<typeof listSends>; compass: ReturnType<typeof compassOf>; ideas: ReturnType<typeof listIdeas>; journal: ReturnType<typeof listJournal> }) {
   const picked = choices.find((choice) => (choice.link && choice.link === draft.source) || (choice.postId && draft.source.endsWith(`/${choice.postId}`)));
   const how = patternHow(draft.pattern);
+  const steps = patternSteps(how);
   const sent = sends.find((item) => item.text === draft.draft);
+  const exampleHref = picked?.link || (picked?.postId ? `https://x.com/VaibhavCreates/status/${picked.postId}` : "");
+  const stored = sampleForDraft(getDb());
+  const notes = noteLines(
+    [...ideas.map((idea) => idea.text), ...journal.map((entry) => entry.body)],
+    listKnowledge(getDb()).filter((page) => page.syncedAt).map((page) => ({ title: page.title, url: page.url, body: page.body })),
+  );
   return (
     <div className="stack">
       <section className="pattern-picker" aria-label="Patterns">
         <h2>Pick a pattern</h2>
         <p className="hint">Tap a card. You still write every word.</p>
+        {notionToken() ? <form action={syncNotesAction}><button className="btn" type="submit">Sync notes</button></form> : <p className="hint">Notion notes are not connected.</p>}
+        {getSetting(getDb(), "notion_notes_status") === "failed" ? <p className="hint">Notion notes were not read.</p> : null}
         <div className="pattern-grid">
           {choices.map((choice) => {
             const on = picked?.key === choice.key;
@@ -492,15 +507,24 @@ function Write({ draft, choices, avatar, sends, compass, ideas, journal }: { dra
       </section>
     <form action={draftAction} className="split">
       <section className="card stack">
-        <BackedField label="Reader this post is for" name="reader" value={draft.reader || compass.reach} options={[compass.reach, compass.struggle, compass.bring, compass.newsletter, compass.mine, compass.proof]} />
         {draft.pattern ? <p className="field">Pattern I chose <span className="tag">from the card you tapped</span><strong>{draft.pattern}</strong></p> : null}
         <input type="hidden" name="pattern" defaultValue={draft.pattern} />
-        <BackedField label="My raw thought" name="thought" value={draft.thought} options={[...ideas.map((idea) => idea.text), ...journal.map((entry) => entry.body)]} />
-        {picked?.example || draft.source ? <p className="field">Source / evidence <span className="tag">from the example post</span>{picked?.example || draft.source}<input type="hidden" name="source" value={draft.source || picked?.link || ""} /></p> : <input type="hidden" name="source" value="" />}
+        {picked && exampleHref ? (
+          <p className="source-line">Example: @{picked.handle}{picked.badge ? ` · ${picked.badge}` : ""} · <a href={exampleHref} target="_blank" rel="noopener noreferrer">open on X</a><input type="hidden" name="source" value={exampleHref} /></p>
+        ) : <input type="hidden" name="source" value={draft.source} />}
         <div className="field">
           <span>My draft in my words <span className="tag">you</span></span>
-          <DraftBox initial={draft.draft} avatar={avatar} sentText={sent?.text || ""} waiting={sent?.status === "waiting"} confirmedUrl={sent?.status === "confirmed" ? sent.url : ""} />
+          {steps.length ? (
+            <>
+              {!draft.draft && !stored ? <p className="hint">No sample was returned.</p> : null}
+              <PatternDraft steps={steps} lines={notes} initial={draft.draft || stored?.sample || ""} sample={stored?.sample || ""} example={stored?.example || false} avatar={avatar} sentText={sent?.text || ""} waiting={sent?.status === "waiting"} confirmedUrl={sent?.status === "confirmed" ? sent.url : ""} />
+            </>
+          ) : (
+            <DraftBox initial={draft.draft} avatar={avatar} sentText={sent?.text || ""} waiting={sent?.status === "waiting"} confirmedUrl={sent?.status === "confirmed" ? sent.url : ""} />
+          )}
         </div>
+        <BackedField label="Reader this post is for" name="reader" value={draft.reader || compass.reach} options={[compass.reach, compass.struggle, compass.bring, compass.newsletter, compass.mine, compass.proof]} />
+        <BackedField label="My raw thought" name="thought" value={draft.thought} options={notes.map((line) => line.text)} />
         <details className="optional-lines">
           <summary>Optional lines</summary>
           <label className="field">Possible opening<textarea name="opening" rows={2} defaultValue={draft.opening} /></label>
@@ -521,7 +545,7 @@ function Write({ draft, choices, avatar, sends, compass, ideas, journal }: { dra
           <h2>The pattern, from your best post</h2>
           {draft.pattern ? <p><strong>{draft.pattern}</strong></p> : <p>Tap a pattern above.</p>}
           {how ? <p>{how}</p> : null}
-          {picked?.example ? <p className="quote clamp">{picked.example}</p> : null}
+          {picked?.example ? <p className="quote brief">{picked.example}</p> : null}
           {draft.patternFrom ? <p className="hint">{draft.patternFrom}</p> : null}
         </section>
         <section className="card">
@@ -570,10 +594,11 @@ function BackedField({ label, name, value, options }: { label: string; name: str
   const choices = [...new Set(options.map((item) => item.trim()).filter(Boolean))];
   if (value.trim() && !choices.includes(value.trim())) choices.unshift(value.trim());
   if (!choices.length) return <input type="hidden" name={name} value="" />;
-  const selected = choices.includes(value.trim()) ? value.trim() : choices[0];
+  const selected = value.trim() && choices.includes(value.trim()) ? value.trim() : "";
   return (
     <label className="field">{label}
       <select name={name} defaultValue={selected}>
+        <option value="">Choose</option>
         {choices.map((item) => <option key={item} value={item}>{item.replace(/\s+/g, " ").slice(0, 80)}</option>)}
       </select>
     </label>

@@ -48,6 +48,26 @@ export function saveAllowlist(db: DB, value: string): void {
   setSetting(db, "notion_allowlist", lines.join("\n"));
 }
 
+export async function refreshNotionNotes(
+  db: DB,
+  env: { ACC_NOTION_TOKEN?: string } | NodeJS.ProcessEnv = process.env,
+  fetchImpl: typeof fetch = fetch,
+  today = istDate(),
+  force = false,
+): Promise<{ ran: boolean; reason: "missing" | "cached" | "ok" | "failed" }> {
+  if (!notionToken(env)) return { ran: false, reason: "missing" };
+  if (!force && getSetting(db, "notion_notes_day") === today) return { ran: false, reason: "cached" };
+  try {
+    await syncAllowlist(db, env, fetchImpl);
+    setSetting(db, "notion_notes_day", today);
+    setSetting(db, "notion_notes_status", "ok");
+    return { ran: true, reason: "ok" };
+  } catch {
+    setSetting(db, "notion_notes_status", "failed");
+    return { ran: false, reason: "failed" };
+  }
+}
+
 export async function syncAllowlist(
   db: DB,
   env: { ACC_NOTION_TOKEN?: string } | NodeJS.ProcessEnv = process.env,
