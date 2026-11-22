@@ -372,8 +372,10 @@ kbd {
 .progress { height: 3px; background: var(--cream-2); border-radius: 99px; margin: 12px 0 22px; }
 .progress span { display: block; height: 100%; background: var(--terra); }
 .pick-grid, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.pick { display: flex; gap: 8px; align-items: center; background: var(--white); border-radius: 12px; padding: 10px 12px; width: max-content; max-width: 100%; }
-.pick span { white-space: nowrap; }
+fieldset { min-width: 0; width: 100%; }
+.pick, .check-row { display: flex; flex-direction: row; align-items: flex-start; justify-content: flex-start; gap: 10px; width: 100%; max-width: 100%; text-align: left; background: transparent; padding: 2px 0; }
+.pick input, .check-row input { width: 16px; height: 16px; margin: 3px 0 0; padding: 0; flex: none; accent-color: var(--terra); }
+.pick span, .check-row span { white-space: normal; text-align: left; min-width: 0; }
 .action-cluster { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .onboard-top, .onboard-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -474,9 +476,7 @@ kbd {
 .pattern-mini .post-copy { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; margin: 0; }
 .pattern-mini img.shot { height: 84px; width: 100%; object-fit: cover; border-radius: 8px; }
 .pattern-mini .study-foot { margin-top: 0; }
-.check-list { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
-.check-row { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 10px; align-items: start; justify-items: start; width: 100%; text-align: left; background: transparent; padding: 0; }
-.check-row input { margin: 3px 0 0; }
+.check-list { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 100%; }
 .x-compose { border: 1px solid var(--line); border-radius: 16px; padding: 12px; background: var(--white); display: flex; flex-direction: column; gap: 8px; }
 .x-compose textarea { border: 0; padding: 0; resize: vertical; background: transparent; }
 .compose-count { text-align: right; }

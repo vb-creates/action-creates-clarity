@@ -8,8 +8,10 @@ import {
   saveDraft,
   saveJournal,
   saveLibraryPattern,
+  draftOf,
+  recordSent,
   saveOutline,
-  saveShare,
+  saveProfileChecks,
   saveWeekly,
   sendOutlineToWrite,
   usePattern,
@@ -98,7 +100,26 @@ export async function draftAction(form: FormData) {
     learn: String(form.get("learn") || ""),
     cta: String(form.get("cta") || "none"),
   }, checks);
-  back(String(form.get("next") || "") === "share" ? "share" : "write");
+  back("write");
+}
+
+export async function markSentAction(text: string) {
+  const db = getDb();
+  const body = text.trim();
+  if (!body) return;
+  const current = draftOf(db);
+  saveDraft(db, {
+    reader: current.reader,
+    thought: current.thought,
+    source: current.source,
+    pattern: current.pattern,
+    opening: current.opening,
+    draft: body,
+    learn: current.learn,
+    cta: current.cta || "none",
+  }, current.checks);
+  recordSent(db, body);
+  revalidatePath("/content");
 }
 
 export async function discardDraftAction() {
@@ -106,15 +127,10 @@ export async function discardDraftAction() {
   back("write");
 }
 
-export async function shareAction(form: FormData) {
-  const checks = [0, 1, 2, 3, 4, 5, 6].map((index) => form.get(`check${index}`) === "on");
-  saveShare(getDb(), {
-    url: String(form.get("url") || ""),
-    whereLink: String(form.get("where") || ""),
-    posted: form.get("posted") === "on",
-    checks,
-  });
-  back("share");
+export async function profileAction(form: FormData) {
+  const checks = [0, 1, 2, 3, 4, 5].map((index) => form.get(`check${index}`) === "on");
+  saveProfileChecks(getDb(), checks);
+  back("home");
 }
 
 export async function weeklyAction(form: FormData) {

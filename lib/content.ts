@@ -188,6 +188,14 @@ export function ensureContent(db: DB): void {
       slots TEXT NOT NULL DEFAULT '',
       PRIMARY KEY (post_id, kind)
     );
+    CREATE TABLE IF NOT EXISTS content_sends (
+      id INTEGER PRIMARY KEY,
+      text TEXT NOT NULL,
+      sent_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'waiting',
+      post_id TEXT NOT NULL DEFAULT '',
+      url TEXT NOT NULL DEFAULT ''
+    );
   `);
   addColumn(db, "content_posts", "bookmarks", "INTEGER");
   addColumn(db, "content_posts", "images", "TEXT NOT NULL DEFAULT ''");
@@ -414,7 +422,81 @@ export function applyMyPosts(db: DB, payload: { posts?: Array<Record<string, unk
       saved += 1;
     }
   }
+  matchSentPosts(db);
   return { saved };
+}
+
+function plainPost(text: string): string {
+  return text.toLowerCase().replace(/https?:\/\/\S+/g, " ").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export function textSimilarity(left: string, right: string): number {
+  const a = plainPost(left);
+  const b = plainPost(right);
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (a.length >= 20 && b.length >= 20 && (a.includes(b) || b.includes(a))) return 0.9;
+  const aw = new Set(a.split(" ").filter((word) => word.length > 2));
+  const bw = new Set(b.split(" ").filter((word) => word.length > 2));
+  if (!aw.size || !bw.size) return 0;
+  let hit = 0;
+  for (const word of aw) if (bw.has(word)) hit += 1;
+  return hit / Math.max(aw.size, bw.size);
+}
+
+function stampMs(value: string): number | null {
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function recordSent(db: DB, text: string, now = new Date()): void {
+  const body = text.trim();
+  if (!body) return;
+  const at = istStamp(now);
+  const existing = get(db, "SELECT id FROM content_sends WHERE status = 'waiting' AND text = ?", [body]);
+  if (existing) {
+    run(db, "UPDATE content_sends SET sent_at = ? WHERE id = ?", [at, existing.id]);
+    return;
+  }
+  run(db, "INSERT INTO content_sends (text, sent_at, status, post_id, url) VALUES (?, ?, 'waiting', '', '')", [body, at]);
+}
+
+export function listSends(db: DB) {
+  return all(db, "SELECT * FROM content_sends ORDER BY sent_at DESC, id DESC").map((row) => ({
+    id: Number(row.id),
+    text: str(row.text),
+    sentAt: str(row.sent_at),
+    status: str(row.status) === "confirmed" ? "confirmed" : "waiting",
+    postId: str(row.post_id),
+    url: /^https:\/\/x\.com\/VaibhavCreates\/status\/\d+$/.test(str(row.url)) ? str(row.url) : "",
+  }));
+}
+
+export function matchSentPosts(db: DB): number {
+  const waiting = all(db, "SELECT * FROM content_sends WHERE status = 'waiting' ORDER BY sent_at, id");
+  const posts = all(db, "SELECT id, text, created_at FROM content_posts WHERE removed = 0");
+  const used = new Set(all(db, "SELECT post_id FROM content_sends WHERE post_id != ''").map((row) => str(row.post_id)));
+  let matched = 0;
+  for (const send of waiting) {
+    const sentMs = stampMs(str(send.sent_at));
+    if (sentMs == null) continue;
+    const candidates = posts.filter((post) => {
+      const id = str(post.id);
+      if (!/^\d+$/.test(id) || used.has(id)) return false;
+      const at = stampMs(str(post.created_at));
+      if (at == null || at < sentMs - 5 * 60 * 1000) return false;
+      return textSimilarity(str(send.text), str(post.text)) >= 0.72;
+    });
+    if (!candidates.length) continue;
+    candidates.sort((a, b) => textSimilarity(str(send.text), str(b.text)) - textSimilarity(str(send.text), str(a.text)) || (stampMs(str(a.created_at)) || 0) - (stampMs(str(b.created_at)) || 0));
+    const id = str(candidates[0].id);
+    run(db, "UPDATE content_sends SET status = 'confirmed', post_id = ?, url = ? WHERE id = ?", [
+      id, `https://x.com/VaibhavCreates/status/${id}`, send.id,
+    ]);
+    used.add(id);
+    matched += 1;
+  }
+  return matched;
 }
 
 export function applyOutliers(db: DB, rows: Array<Record<string, unknown>>): number {
@@ -723,14 +805,12 @@ export function shareOf(db: DB) {
   return { url: str(row.url), whereLink: str(row.where_link), posted: Number(row.posted || 0) === 1, checks };
 }
 
-export function saveShare(db: DB, input: { url?: string; whereLink?: string; posted?: boolean; checks?: boolean[] }): void {
-  const current = shareOf(db);
-  run(db, "UPDATE content_share SET url = ?, where_link = ?, posted = ?, checks = ? WHERE id = 1", [
-    input.url ?? current.url,
-    input.whereLink ?? current.whereLink,
-    input.posted == null ? (current.posted ? 1 : 0) : (input.posted ? 1 : 0),
-    JSON.stringify(input.checks || current.checks),
-  ]);
+export function profileChecks(db: DB): boolean[] {
+  return shareOf(db).checks;
+}
+
+export function saveProfileChecks(db: DB, checks: boolean[]): void {
+  run(db, "UPDATE content_share SET checks = ? WHERE id = 1", [JSON.stringify(checks)]);
 }
 
 export function weeklyOf(db: DB, today = istDate()) {

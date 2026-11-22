@@ -9,7 +9,7 @@ import {
   trendingAction,
   patternAction,
   removePostAction,
-  shareAction,
+  profileAction,
   syncPostsAction,
   weeklyAction,
 } from "@/app/content/actions";
@@ -24,16 +24,17 @@ import {
   listJournal,
   agoLabel,
   listOutliers,
+  listSends,
   patternChoices,
   patternHow,
   postDay,
+  profileChecks,
   trendingBoard,
   outlineOf,
   placeTheme,
   publishedThisWeek,
   readWeeklyTheme,
   savedPosts,
-  shareOf,
   usualReach,
   weeklyOf,
 } from "@/lib/content";
@@ -41,7 +42,6 @@ import { getDb } from "@/lib/db";
 import { pullAccFeed } from "@/lib/feed-issues";
 import { istDate } from "@/lib/ist";
 import { getSetting } from "@/lib/sql";
-import { postIntent } from "@/lib/xguard";
 
 export const metadata = { title: "Content" };
 export const dynamic = "force-dynamic";
@@ -66,11 +66,10 @@ const CHECKS = [
   "Is the reader invitation relevant, and optional?",
 ];
 
-const SHARE_CHECKS = [
+const PROFILE_CHECKS = [
   "My X bio tells a relevant stranger what I write about.",
   "My pinned post helps that person decide whether to explore more.",
   "My newsletter signup page gives one reason to join.",
-  "I have published the post intentionally and saved its original X URL.",
   "I have identified 1–3 relevant discussions where my contribution is useful.",
   "I have not auto-replied, mass-DMed, or manufactured engagement.",
   "I created a tagged link when attribution is possible.",
@@ -113,11 +112,11 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
         ))}
       </nav>
       {tab === "home" || tab === "journal" || tab === "write" ? <ThemeBanner theme={theme.home} missing={theme.missing} /> : null}
-      {tab === "home" ? <Home posts={posts} draft={draft} compass={compass} journalCount={journal.length} ideas={listIdeas(db).length} /> : null}
+      {tab === "home" ? <Home posts={posts} draft={draft} compass={compass} journalCount={journal.length} ideas={listIdeas(db).length} sends={listSends(db)} checks={profileChecks(db)} /> : null}
       {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} /> : null}
       {tab === "study" ? <Study posts={posts} outliers={listOutliers(db)} trending={trendingBoard(db)} usual={usualReach(db)} last={getSetting(db, "outliers_requested_at")} today={today} view={view} sort={sort} /> : null}
-      {tab === "write" ? <Write draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} /> : null}
-      {tab === "share" ? <Share draft={draft} share={shareOf(db)} /> : null}
+      {tab === "write" ? <Write draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} /> : null}
+      {tab === "share" ? <Sent sends={listSends(db)} /> : null}
       {tab === "measure" ? <Measure /> : null}
       {tab === "weekly" ? <Weekly week={weeklyOf(db, today)} published={publishedThisWeek(db, today)} next={theme.next} best={posts[0]} /> : null}
       {tab === "repurpose" ? <Repurpose post={posts[0]} /> : null}
@@ -142,7 +141,7 @@ function lede(tab: string): string {
   if (tab === "journal") return "Dump anything on your mind. Pull the ideas out later.";
   if (tab === "study") return "Your saved posts, and what made the best ones work.";
   if (tab === "write") return "The pattern from your best post, your idea, your words.";
-  if (tab === "share") return "Post it yourself, then join a few real conversations.";
+  if (tab === "share") return "Posts you already sent. Sync confirms them. Nothing to paste.";
   if (tab === "measure") return "Attention is not conversion.";
   if (tab === "weekly") return "Decide the next test.";
   return "Turn a winning post into something new. Structure only.";
@@ -158,8 +157,11 @@ function ThemeBanner({ theme, missing }: { theme: string; missing: string }) {
   );
 }
 
-function Home({ posts, draft, compass, journalCount, ideas }: { posts: ReturnType<typeof savedPosts>; draft: ReturnType<typeof draftOf>; compass: ReturnType<typeof compassOf>; journalCount: number; ideas: number }) {
+function Home({ posts, draft, compass, journalCount, ideas, sends, checks }: { posts: ReturnType<typeof savedPosts>; draft: ReturnType<typeof draftOf>; compass: ReturnType<typeof compassOf>; journalCount: number; ideas: number; sends: ReturnType<typeof listSends>; checks: boolean[] }) {
   const next = draft.draft ? "Finish your draft" : ideas ? "Open an idea" : "Write in your journal";
+  const waiting = sends.filter((send) => send.status === "waiting").length;
+  const confirmed = sends.filter((send) => send.status === "confirmed").length;
+  const posted = waiting ? `${waiting} sent to X, waiting for sync` : confirmed ? `${confirmed} confirmed from sync` : "Post from Write";
   return (
     <>
       <div className="step-grid">
@@ -167,7 +169,7 @@ function Home({ posts, draft, compass, journalCount, ideas }: { posts: ReturnTyp
           ["Step 1", "Journal & ideas", `${journalCount} journal entries · ${ideas} ideas`],
           ["Step 2", "Study patterns", `${posts.length} saved posts`],
           ["Step 3", "Write in your words", draft.draft ? "1 draft open" : "No draft yet"],
-          ["Step 4", "Share by hand", "nothing to share yet"],
+          ["Step 4", "Posted from Write", posted],
           ["Step 5", "Measure", "comes in the measurement step"],
           ["Step 6", "Weekly learning", "next review when you set one"],
         ].map(([step, title, detail]) => (
@@ -202,6 +204,16 @@ function Home({ posts, draft, compass, journalCount, ideas }: { posts: ReturnTyp
           <button className="btn" type="submit">Edit compass</button>
         </form>
       </div>
+      <form action={profileAction} className="card stack">
+        <h2>Profile, once</h2>
+        <p className="hint">Bio, pinned post, and signup. Not part of each post.</p>
+        <div className="check-list">
+          {PROFILE_CHECKS.map((label, index) => (
+            <label key={label} className="check-row"><input type="checkbox" name={`check${index}`} defaultChecked={checks[index]} /> <span>{label}</span></label>
+          ))}
+        </div>
+        <button className="btn" type="submit">Save profile checks</button>
+      </form>
       <section className="card">
         <p className="kicker">Saving your posts</p>
         <p>On: saved automatically on your first ACC open each day, or tap Sync now in Study. No history import. Remove any saved post in Study.</p>
@@ -441,9 +453,10 @@ function Trending({ trending, today }: { trending: ReturnType<typeof trendingBoa
   );
 }
 
-function Write({ draft, choices, avatar }: { draft: ReturnType<typeof draftOf>; choices: ReturnType<typeof patternChoices>; avatar: string }) {
+function Write({ draft, choices, avatar, sends }: { draft: ReturnType<typeof draftOf>; choices: ReturnType<typeof patternChoices>; avatar: string; sends: ReturnType<typeof listSends> }) {
   const picked = choices.find((choice) => (choice.link && choice.link === draft.source) || (choice.postId && draft.source.endsWith(`/${choice.postId}`)));
   const how = patternHow(draft.pattern);
+  const sent = sends.find((item) => item.text === draft.draft);
   return (
     <div className="stack">
       <section className="pattern-picker" aria-label="Patterns">
@@ -486,17 +499,16 @@ function Write({ draft, choices, avatar }: { draft: ReturnType<typeof draftOf>; 
         <label className="field">Possible opening <span className="tag">you</span><textarea name="opening" defaultValue={draft.opening} rows={2} /></label>
         <div className="field">
           <span>My draft in my words <span className="tag">you</span></span>
-          <DraftBox initial={draft.draft} avatar={avatar} />
+          <DraftBox initial={draft.draft} avatar={avatar} sentText={sent?.text || ""} waiting={sent?.status === "waiting"} confirmedUrl={sent?.status === "confirmed" ? sent.url : ""} />
         </div>
         <label className="field">A stranger reading this will learn or be able to try <span className="tag">you</span><input name="learn" defaultValue={draft.learn} /></label>
         <fieldset>
           <legend>Newsletter CTA?</legend>
           {[["none", "None"], ["soft", "Soft relevant invitation"], ["link", "Link to a resource that actually exists"]].map(([value, label]) => (
-            <label key={value} className="pick"><input type="radio" name="cta" value={value} defaultChecked={draft.cta === value} /> {label}</label>
+            <label key={value} className="check-row"><input type="radio" name="cta" value={value} defaultChecked={draft.cta === value} /> <span>{label}</span></label>
           ))}
         </fieldset>
         <div className="tool-row">
-          <button className="btn primary" type="submit" name="next" value="share">Save and go to Share</button>
           <button className="btn" type="submit" name="next" value="write">Save draft</button>
         </div>
       </section>
@@ -524,36 +536,18 @@ function Write({ draft, choices, avatar }: { draft: ReturnType<typeof draftOf>; 
   );
 }
 
-function Share({ draft, share }: { draft: ReturnType<typeof draftOf>; share: ReturnType<typeof shareOf> }) {
-  const href = postIntent(draft.draft || "");
+function Sent({ sends }: { sends: ReturnType<typeof listSends> }) {
   return (
-    <div className="split">
-      <section className="card stack">
-        <p className="kicker">Your post</p>
-        <p>{draft.draft || "Write the post first."}</p>
-        <p className="hint">Post it on X, then come back.</p>
-        {draft.draft ? <a className="btn primary" href={href} target="_blank" rel="noopener noreferrer">Open on X</a> : <button className="btn" type="button" disabled>Open on X</button>}
-        <form action={shareAction} className="stack">
-          <label className="field">Original X post URL <span className="tag">you</span><input name="url" defaultValue={share.url} placeholder="https://x.com/…" /></label>
-          <fieldset>
-            <legend>Where the link appears</legend>
-            {["X bio", "Pinned post", "Actual post", "Other"].map((place) => (
-              <label key={place} className="pick"><input type="radio" name="where" value={place} defaultChecked={share.whereLink === place} /> {place}</label>
-            ))}
-          </fieldset>
-          <label className="pick"><input type="checkbox" name="posted" defaultChecked={share.posted} /> I posted it</label>
-          <p className="hint">ACC saves it with its stats on the next sync from X.</p>
-          {SHARE_CHECKS.map((label, index) => (
-            <label key={label} className="pick"><input type="checkbox" name={`check${index}`} defaultChecked={share.checks[index]} /> {label}</label>
-          ))}
-          <button className="btn" type="submit">Save share notes</button>
-        </form>
-      </section>
-      <aside className="card">
-        <h2>Distribution checklist</h2>
-        <p className="hint">ACC does not post, reply, DM, like or follow. Sharing is always by hand.</p>
-      </aside>
-    </div>
+    <section className="card stack">
+      <h2>Posts you sent</h2>
+      {!sends.length ? <p>Nothing sent yet. Write the post, then tap Post on X.</p> : null}
+      {sends.map((send) => (
+        <article key={send.id} className="stack">
+          <p>{send.text}</p>
+          {send.status === "confirmed" && send.url ? <a href={send.url} target="_blank" rel="noopener noreferrer">{send.url}</a> : <p className="hint">sent to X, waiting for sync</p>}
+        </article>
+      ))}
+    </section>
   );
 }
 

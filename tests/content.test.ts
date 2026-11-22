@@ -4,7 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import test from "node:test";
 import { LIBRARY_ROWS } from "../lib/content-library";
-import { agoLabel, applyMyPosts, applyOutliers, bestScores, draftOf, listOutliers, patternChoices, placeTheme, saveDraft, saveLibraryPattern, savedPosts, weekStart } from "../lib/content";
+import { agoLabel, applyMyPosts, applyOutliers, bestScores, draftOf, listOutliers, listSends, patternChoices, placeTheme, recordSent, saveDraft, saveLibraryPattern, savedPosts, weekStart } from "../lib/content";
 import { XStudyCard } from "../components/x-post-card";
 import { postIntent, replyIntent } from "../lib/xguard";
 import { openDailyBatch, requestMyPosts, requestOutliers } from "../lib/network5";
@@ -154,6 +154,35 @@ test("a new post opens intent/post?text and a reply keeps in_reply_to", () => {
   assert.equal(content.includes('<input name="pattern"'), false);
   assert.match(fs.readFileSync("components/x-post-card.tsx", "utf8"), /className="card-open"/);
   assert.match(fs.readFileSync("components/draft-box.tsx", "utf8"), /@VaibhavCreates/);
+  assert.match(content, /Post on X/);
+  assert.match(content, /sent to X, waiting for sync/);
+  assert.match(content, /Profile, once/);
+  assert.match(fs.readFileSync("components/draft-box.tsx", "utf8"), /postIntent/);
+  assert.equal(content.includes("Original X post URL"), false);
+  assert.equal(content.includes("Where the link appears"), false);
+  assert.equal(content.includes("I posted it"), false);
+  assert.equal(content.includes("Save and go to Share"), false);
+  assert.equal(content.includes("nothing to share yet"), false);
+});
+
+test("a sent draft stays waiting until sync finds the real post", () => {
+  const db = tempDb();
+  recordSent(db, "i kept learning because it felt safe.", new Date("2026-11-22T12:00:00+05:30"));
+  assert.equal(listSends(db)[0].status, "waiting");
+  assert.equal(listSends(db)[0].url, "");
+  applyMyPosts(db, { posts: [
+    { id: "501", text: "A different post about shipping a product.", created_at: "2026-11-22T12:05:00+05:30" },
+    { id: "500", text: "i kept learning because it felt safe.", created_at: "2026-11-21T08:00:00+05:30" },
+  ]});
+  assert.equal(listSends(db)[0].status, "waiting");
+  assert.equal(listSends(db)[0].url, "");
+  applyMyPosts(db, { posts: [
+    { id: "502", text: "i kept learning because it felt safe.", created_at: "2026-11-22T12:04:00+05:30" },
+  ]});
+  const sent = listSends(db)[0];
+  assert.equal(sent.status, "confirmed");
+  assert.equal(sent.postId, "502");
+  assert.equal(sent.url, "https://x.com/VaibhavCreates/status/502");
 });
 
 test("a study card links to the post, and the controls sit outside that link", () => {
