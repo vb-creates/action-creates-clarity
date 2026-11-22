@@ -143,6 +143,12 @@ export function markCommentDone(db: DB, comment: CommentItem, outbox?: string): 
   logNetwork(db, { username: comment.author.username, userId: "", action: "comment_done", sourcePostId: comment.id, day }, outbox);
 }
 
+export function finishComment(db: DB, commentId: string, comments: CommentItem[], outbox?: string, now = new Date()): number {
+  const comment = comments.find((item) => item.id === commentId);
+  if (comment) markCommentDone(db, comment, outbox);
+  return visibleComments(db, comments, now).length;
+}
+
 function actionHistory(db: DB): History[] {
   return all(db, "SELECT username, action, day FROM network_actions").map((row) => ({ username: str(row.username), action: str(row.action), day: str(row.day) }));
 }

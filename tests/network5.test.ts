@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { buildComments, loadConfig, readBundle, run, scoreAuthors } from "../scripts/network5/build-feed.mjs";
-import { findMoreBatch, maybeDailyWebhook, pickFive, refreshComments, todaysFive } from "../lib/network5";
+import { findMoreBatch, finishComment, maybeDailyWebhook, pickFive, refreshComments, todaysFive, type CommentItem } from "../lib/network5";
 import { setSetting } from "../lib/sql";
 import { tempDb } from "./helpers";
 
@@ -121,4 +121,23 @@ test("the daily five stay fixed, skips carry, and the webhook fires once", async
   assert.equal((await refreshComments(db, env, fetchImpl, new Date("2026-11-22T10:00:00Z"))).sent, true);
   assert.match(calls.at(-1) || "", /"kind":"comments"/);
   assert.equal((await refreshComments(db, env, fetchImpl, new Date("2026-11-22T10:05:00Z"))).sent, true);
+});
+
+test("Mark done stores the comment, logs networking, and drops it from the count", () => {
+  const db = tempDb();
+  const outbox = path.join(os.tmpdir(), `acc-comment-${Date.now()}.jsonl`);
+  const when = new Date("2026-11-22T10:00:00+05:30");
+  const comments: CommentItem[] = [
+    { id: "8801", url: "https://x.com/nia/status/8801", text: "Synthetic test comment.", created_at: "2026-11-22T06:00:00+05:30", author: { username: "nia", name: "Nia", followers: 10 }, on_post: { id: "8800", url: "https://x.com/VaibhavCreates/status/8800", text: "Synthetic test post." } },
+    { id: "8802", url: "https://x.com/bea/status/8802", text: "Synthetic test comment two.", created_at: "2026-11-22T07:00:00+05:30", author: { username: "bea", name: "Bea", followers: 12 }, on_post: { id: "8800", url: "https://x.com/VaibhavCreates/status/8800", text: "Synthetic test post." } },
+  ];
+  const left = finishComment(db, "8801", comments, outbox, when);
+  assert.equal(left, 1);
+  const row = db.prepare("SELECT comment_id FROM comment_done").get() as { comment_id: string };
+  assert.equal(row.comment_id, "8801");
+  const event = JSON.parse(fs.readFileSync(outbox, "utf8").trim()) as { action: string; playbook: string; source_post_id: string };
+  assert.equal(event.action, "comment_done");
+  assert.equal(event.playbook, "networking");
+  assert.equal(event.source_post_id, "8801");
+  assert.equal(finishComment(db, "8801", comments, outbox, when), 1);
 });
