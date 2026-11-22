@@ -123,6 +123,15 @@ test("the daily five stay fixed, skips carry, and the webhook fires once", async
   assert.equal((await refreshComments(db, env, fetchImpl, new Date("2026-11-22T10:05:00Z"))).sent, true);
 });
 
+test("today's raw searches keep the four real fits and drop the spam", () => {
+  const config = loadConfig();
+  const dir = path.join(root, "2026-11-22");
+  const bundles = fs.readdirSync(dir).filter((name) => name.endsWith(".json")).map((name) => readBundle(JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"))));
+  const names = scoreAuthors(bundles, config, "2026-11-22T07:21:08.575Z").map((person) => person.username);
+  for (const handle of ["chhddavid", "heyitsalexP", "launch_llama", "siddharthwv"]) assert.equal(names.includes(handle), true, handle);
+  for (const handle of ["dark_zatanna", "max_lkj", "claytoonz", "ArturNadol7566", "tcumminsap", "SttyK", "cinnamoanrol", "poortardio"]) assert.equal(names.includes(handle), false, handle);
+});
+
 test("Mark done stores the comment, logs networking, and drops it from the count", () => {
   const db = tempDb();
   const outbox = path.join(os.tmpdir(), `acc-comment-${Date.now()}.jsonl`);

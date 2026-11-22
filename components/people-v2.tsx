@@ -22,6 +22,8 @@ export function PeopleV2({
   syncedAt,
   counts,
   note,
+  feedError = "",
+  awaiting = false,
   lastBatch,
   xSync = "",
   cards,
@@ -32,6 +34,8 @@ export function PeopleV2({
   syncedAt: string;
   counts: Record<string, number>;
   note: string;
+  feedError?: string;
+  awaiting?: boolean;
   lastBatch: string;
   xSync?: string;
   cards: FlowCard[];
@@ -79,6 +83,8 @@ export function PeopleV2({
           <p className="lede">One clear next action for each relationship.</p>
           {xSync ? <p className="hint">synced from X, last sync {syncClock(xSync)} IST</p> : null}
           {note ? <p className="hint">{note}</p> : null}
+          {feedError ? <p className="hint">{feedError}</p> : null}
+          {awaiting ? <a className="text-link" href={queue === "new_today" ? "/people" : `/people?queue=${queue}`}>Check for results</a> : null}
           {queue === "new_today" ? (
             <form action={findMoreAction} onSubmit={() => setFinding(true)}>
               <button className="btn" type="submit" disabled={finding}>Find 10 more</button>

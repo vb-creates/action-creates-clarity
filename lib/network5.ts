@@ -207,6 +207,7 @@ async function postRoutine(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fet
       headers: { "content-type": "application/json", [header]: `Bearer ${key}` },
       body: JSON.stringify(body),
     });
+    setSetting(db, "feed_awaiting", "1");
     return { sent: true, note: "" };
   } catch {
     return { sent: false, note: "The batch request failed. Nothing was sent." };

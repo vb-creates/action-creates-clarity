@@ -14,7 +14,30 @@ Find 10 more sends the people batch only. It does not sync replies and it does n
 {"kind":"network_batch"}
 ```
 
-A second open the same day sends nothing. The people batch finds up to 10 people (5K–50K followers, a post in the last 24 hours, the three topics), writes full post text and a numeric post id, and writes 2–3 suggested replies for each post into `feed/suggested_replies.json`.
+A second open the same day sends nothing. The people batch finds up to 10 people (5K–50K followers, a post in the last 24 hours, a real topic signal), writes full post text and a numeric post id, and the Content Writer writes 2–3 suggested replies.
+
+## How results get back to ACC
+
+The routine cannot commit files. GitHub's connector here has no file write. It writes each output as the body of one open issue in `vb-creates/action-creates-clarity`, labeled `acc-feed`. The title is exactly one of:
+
+```
+acc-feed/network5_pool.json
+acc-feed/vb_replies_sync.json
+acc-feed/suggested_replies.json
+acc-feed/my_post_comments.json
+```
+
+The body is the raw JSON only. No code fence and no prose. Create the issue when it is missing, and update the body when it already exists. Keep the body under 60,000 characters. Write compact JSON (no indent). If `vb_replies_sync.json` is still too long, drop the oldest `vb_replies` entries first.
+
+ACC does not read `acc-sync` for these four files. On each People page load, and when VB clicks Check for results while a batch is waiting, it calls:
+
+```
+GET /repos/vb-creates/action-creates-clarity/issues?labels=acc-feed&state=open
+```
+
+The token comes from `GITHUB_TOKEN` in `.env.local` when that is set, otherwise from `git credential fill` (`protocol=https`, `host=github.com`). The token is not logged, printed, or saved. A failed fetch shows one line and leaves the previous files in place. A file is applied only when its `generated_at` is newer than the copy already stored. Suggested replies for the same day are merged by post id. The files land in `data/import/feed/` (`suggested_replies.json` lands in `data/suggested_replies.json`). The existing readers are unchanged.
+
+A person still needs a post in the last 24 hours inside 5K–50K followers. A bare "substack", "subscribe", or "newsletter" mention is not enough. The bio needs an operator signal (founder, creator, marketing, writing, building online, newsletter) or the post needs to discuss the craft (list growth, email lists, lead magnets, newsletter ads, deliverability, writing, audience building). Bios and posts that say nsfw, 18+, onlyfans, erotica, bdsm, porn, "model of", "paid heroes", or "subscribers are waiting" are blocked. If fewer than 10 qualify, ACC says how many did.
 
 Only the first open adds two X reads, one page each (25 posts). A full page means one more read. `start_time` is now minus 24 hours. Do not run these on Find 10 more.
 
@@ -73,7 +96,7 @@ For each `user_id` in `candidates_for_pass2.json`, call `get_users_posts` with `
 node scripts/network5/build-feed.mjs --kind candidates --raw ./raw --out ./out --now 2026-11-22T10:00:00+05:30
 ```
 
-That overwrites `out/network5_pool.json`. Commit `feed/network5_pool.json` on `acc-sync`.
+That overwrites `out/network5_pool.json`. The routine posts that JSON as the body of issue `acc-feed/network5_pool.json`.
 
 Weights and excludes live in `config.json`. A person needs a post in the last 24 hours, a follower count from 5,000 to 50,000, and a bio or post about newsletters, solopreneurs, or writing. The post must have full text and a numeric id. Vaibhav and the named accounts he does not pitch are left out. ACC shows up to 10 of them inside To reply. If fewer qualify, it shows that count.
 
@@ -85,7 +108,9 @@ Weights and excludes live in `config.json`. A person needs a post in the last 24
 node scripts/network5/build-feed.mjs --kind comments --raw ./raw --out ./out --now 2026-11-22T10:00:00+05:30
 ```
 
-That writes `out/my_post_comments.json`. Commit it as `feed/my_post_comments.json`. Only replies whose conversation is one of VB's own posts from the last 48 hours are kept. VB's own replies are dropped. A reply deeper in the thread is kept only when it is addressed to VB.
+That writes `out/my_post_comments.json`. The routine posts that JSON as the body of issue `acc-feed/my_post_comments.json`. Only replies whose conversation is one of VB's own posts from the last 48 hours are kept. VB's own replies are dropped. A reply deeper in the thread is kept only when it is addressed to VB.
+
+VB's own-replies read uses expansions `referenced_posts`, `in_reply_to_user_id`, and `author_id`. Do not send `post.fields` `in_reply_to_user_id` or `referenced_tweets`, and do not expand `referenced_tweets.id`. The parent post text is read from `includes`. Without that text, an untracked person is not added to Waiting.
 
 ## Reads in one page
 

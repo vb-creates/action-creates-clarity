@@ -1,11 +1,12 @@
 import { PeopleV2 } from "@/components/people-v2";
+import { pullAccFeed } from "@/lib/feed-issues";
 import { getDb } from "@/lib/db";
 import { syncedClock } from "@/lib/feed-poll";
 import { istDate } from "@/lib/ist";
 import { lastBatchClock, openDailyBatch, readComments, readPool, visibleComments } from "@/lib/network5";
 import { advanceWaiting, listFlow, syncPicks, type FlowQueue } from "@/lib/people-flow";
 import { optionsFor, readSuggestions } from "@/lib/suggested-replies";
-import { getSetting } from "@/lib/sql";
+import { getSetting, setSetting } from "@/lib/sql";
 import { ingestMorningReplies, readVbSync } from "@/lib/vb-sync";
 import { ingestChats, listChats } from "@/lib/x-chat";
 
@@ -25,6 +26,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const queue = params.queue || "new_today";
   const db = getDb();
   const batch = await openDailyBatch(db, process.env, fetch);
+  const pulled = await pullAccFeed({ env: process.env, fetchImpl: fetch });
+  if (pulled.applied.length) setSetting(db, "feed_awaiting", "0");
   const today = istDate();
   advanceWaiting(db, today);
   const file = readSuggestions();
@@ -56,6 +59,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       syncedAt={syncedClock(getSetting(db, "sync_pulled_at"))}
       counts={counts}
       note={queue === "new_today" ? [picked.note, batch.note].filter(Boolean).join(" ") : ""}
+      feedError={pulled.error}
+      awaiting={getSetting(db, "feed_awaiting") === "1"}
       lastBatch={lastBatchClock(db)}
       xSync={getSetting(db, "vb_sync_at")}
       cards={cards}

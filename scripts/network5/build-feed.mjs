@@ -43,10 +43,11 @@ export function readBundle(raw) {
       },
       conversationId: String(post.conversation_id || ""),
       inReplyTo: String(post.in_reply_to_user_id || ""),
-      referenced: Array.isArray(post.referenced_tweets) ? post.referenced_tweets : [],
+      referenced: referencedOf(post),
     });
   }
-  for (const tweet of root?.includes?.tweets || []) {
+  const includedPosts = [...(root?.includes?.tweets || []), ...(root?.includes?.posts || [])];
+  for (const tweet of includedPosts) {
     if (!tweet?.id) continue;
     if (posts.some((post) => post.id === String(tweet.id))) continue;
     posts.push({
@@ -57,10 +58,16 @@ export function readBundle(raw) {
       metrics: tweet.public_metrics || {},
       conversationId: String(tweet.conversation_id || ""),
       inReplyTo: String(tweet.in_reply_to_user_id || ""),
-      referenced: Array.isArray(tweet.referenced_tweets) ? tweet.referenced_tweets : [],
+      referenced: referencedOf(tweet),
     });
   }
   return { posts, users };
+}
+
+function referencedOf(post) {
+  const raw = post.referenced_posts || post.referenced_tweets || [];
+  if (!Array.isArray(raw)) return [];
+  return raw.map((item) => (typeof item === "string" ? { type: "replied_to", id: item } : item));
 }
 
 function userOf(users, authorId) {
@@ -81,7 +88,11 @@ function hasTerm(text, term) {
 }
 
 function hits(text, terms) {
-  return terms.filter((term) => hasTerm(text, term));
+  return (terms || []).filter((term) => hasTerm(text, term));
+}
+
+function blockedText(text, terms) {
+  return hits(text, terms).length > 0;
 }
 
 function ageHours(created, now) {
@@ -130,16 +141,19 @@ export function scoreAuthors(bundles, config, now) {
     const excluded = config.exclude_usernames.some((item) => item.toLowerCase() === name.toLowerCase());
     if (excluded) continue;
     if (hits(row.user.bio, config.brand_terms).length) continue;
+    if (blockedText(row.user.bio, config.block_terms)) continue;
     const followers = row.user.followers;
     if (followers < config.follower_min || followers > config.follower_max) continue;
     const windowHours = Number(config.active_hours || 24);
     const recent = row.posts
-      .map((post) => ({ post, hours: ageHours(post.createdAt, now), terms: hits(post.text, config.niche_terms) }))
+      .map((post) => ({ post, hours: ageHours(post.createdAt, now), terms: hits(post.text, config.craft_terms || []) }))
       .filter((item) => item.hours >= 0 && item.hours <= windowHours)
-      .sort((a, b) => Number(b.terms.length > 0) - Number(a.terms.length > 0) || a.hours - b.hours || b.post.id.localeCompare(a.post.id));
-    const bioTerms = hits(row.user.bio, config.niche_terms);
-    if (!recent.length || (!recent.some((item) => item.terms.length) && !bioTerms.length)) continue;
-    const best = recent[0];
+      .sort((a, b) => a.hours - b.hours || b.post.id.localeCompare(a.post.id));
+    if (recent.some((item) => blockedText(item.post.text, config.block_terms))) continue;
+    const bioTerms = hits(row.user.bio, config.bio_signals || []);
+    const craft = recent.filter((item) => item.terms.length);
+    if (!recent.length || (!bioTerms.length && !craft.length)) continue;
+    const best = craft[0] || recent[0];
     const audience = hits(row.user.bio, config.audience_terms);
     if (!/^\d+$/.test(best.post.id) || !best.post.text.trim()) continue;
     const active = true;
