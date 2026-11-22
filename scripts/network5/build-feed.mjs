@@ -138,7 +138,7 @@ export function scoreAuthors(bundles, config, now) {
   const pool = [];
   for (const row of byUser.values()) {
     const name = row.user.username;
-    const excluded = config.exclude_usernames.some((item) => item.toLowerCase() === name.toLowerCase());
+    const excluded = config.exclude_usernames.some((item) => item.toLowerCase() === name.toLowerCase()) || row.user.id === config.vb_user_id;
     if (excluded) continue;
     if (hits(row.user.bio, config.brand_terms).length) continue;
     if (blockedText(row.user.bio, config.block_terms)) continue;
@@ -300,6 +300,11 @@ export function buildVbSync(ownBundle, replyBundle, config, generatedAt) {
       continue;
     }
     const them = userOf(ownBundle.users, post.inReplyTo || parent.authorId);
+    const selfReply = them.id === config.vb_user_id || them.username.toLowerCase() === config.vb_username.toLowerCase() || parent.authorId === config.vb_user_id || post.inReplyTo === config.vb_user_id;
+    if (selfReply) {
+      skipped.push({ reply_id: post.id, reason: "self-reply" });
+      continue;
+    }
     vbReplies.push({
       reply_id: post.id,
       reply_text: post.text,

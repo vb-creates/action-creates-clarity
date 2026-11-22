@@ -5,12 +5,13 @@ import {
   addDays,
   isPersonStatus,
   localISODate,
+  isVbAccount,
   normalizeHandle,
   parseKeywords,
   profileUrlFor,
   suggestIdea,
 } from "./text";
-import { resetPeopleV2 } from "./people-reset";
+import { purgeVbSelf, resetPeopleV2 } from "./people-reset";
 import type { Conversation, Interaction, Person, PersonStatus, PostIdea, Profile, RankedPost } from "./types";
 
 export type DB = DatabaseSync;
@@ -489,6 +490,7 @@ function ensurePeopleV2(db: DB): void {
   ensureColumn(db, "people_flow", "reply_url", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "people_flow", "dm_started_at", "TEXT NOT NULL DEFAULT ''");
   resetPeopleV2(db);
+  purgeVbSelf(db);
 }
 
 function ensureBrainTables(db: DB): void {
@@ -877,6 +879,7 @@ export function getPersonByHandle(db: DB, handle: string): Person | null {
 
 export function createPerson(db: DB, input: { name: string; handle: string }, now = new Date()): Person {
   const handle = normalizeHandle(input.handle);
+  if (isVbAccount(handle)) throw new Error("VB is not a person in ACC.");
   const name = limit(input.name || handle, 80, "Name") || handle;
   const stamp = now.toISOString();
   try {

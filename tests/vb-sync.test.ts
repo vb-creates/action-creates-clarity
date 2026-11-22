@@ -7,9 +7,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import test from "node:test";
 import { PeopleV2 } from "../components/people-v2";
 import { syncPicks } from "../lib/people-flow";
-import { buildVbSync, loadConfig, readBundle } from "../scripts/network5/build-feed.mjs";
+import { VB_SELF_PURGE, purgeVbSelf } from "../lib/people-reset";
+import { buildComments, buildVbSync, loadConfig, readBundle } from "../scripts/network5/build-feed.mjs";
 import { findMoreBatch, openDailyBatch } from "../lib/network5";
-import { getSetting } from "../lib/sql";
+import { getSetting, setSetting } from "../lib/sql";
 import { applyVbSync, ingestMorningReplies, type VbSyncFile } from "../lib/vb-sync";
 import { tempDb } from "./helpers";
 
@@ -115,4 +116,56 @@ test("Find 10 more and a second open the same day do not sync replies or move th
   assert.equal(calls[0], '{"kind":"network_batch","replies":true}');
   assert.equal(calls[1], '{"kind":"network_batch"}');
   assert.equal(getSetting(db, "vb_sync_at"), stamp);
+});
+
+test("a reply VB made to his own post never becomes a person", () => {
+  const db = tempDb();
+  const outbox = path.join(os.tmpdir(), `acc-self-${Date.now()}.jsonl`);
+  const info = db.prepare("INSERT INTO people (name, handle, profile_url, notes, tags, status, created_at, updated_at, x_user_id) VALUES ('VB (Vaibhav)', 'vaibhavcreates', 'https://x.com/vaibhavcreates', '', '', 'new', '', '', '1841650704361881600')").run();
+  db.prepare("INSERT INTO people_flow (person_id, queue, post_id, post_text, post_url, post_created_at, metrics_json, avatar_url, tries, exchanges, entered_on, source) VALUES (?, 'waiting', '7001', 'Synthetic test post.', 'https://x.com/VaibhavCreates/status/7001', '2026-11-22T08:00:00+05:30', '{}', '', 0, 0, '2026-11-22', 'x_sync')").run(Number(info.lastInsertRowid));
+  const self = {
+    note: "Synthetic test data.",
+    generated_at: "2026-11-22T12:00:00+05:30",
+    vb_replies: [{
+      reply_id: "7101",
+      reply_text: "Synthetic self reply.",
+      reply_created_at: "2026-11-22T11:00:00+05:30",
+      reply_url: "https://x.com/VaibhavCreates/status/7101",
+      in_reply_to_post_id: "7001",
+      in_reply_to_user_id: "1841650704361881600",
+      author: { id: "1841650704361881600", username: "VaibhavCreates", name: "VB (Vaibhav)" },
+      original_post: { id: "7001", text: "Synthetic test post.", url: "https://x.com/VaibhavCreates/status/7001" },
+    }],
+    replies_to_vb: [{
+      post_id: "7101",
+      text: "Synthetic self reply.",
+      created_at: "2026-11-22T11:00:00+05:30",
+      author: { id: "1841650704361881600", username: "VaibhavCreates", name: "VB (Vaibhav)" },
+    }],
+  };
+  const applied = applyVbSync(db, self, outbox);
+  assert.equal(applied.waiting, 0);
+  assert.equal(applied.kept, 0);
+  const row = db.prepare("SELECT queue, exchanges FROM people_flow WHERE person_id = ?").get(Number(info.lastInsertRowid)) as { queue: string; exchanges: number };
+  assert.equal(row.queue, "waiting");
+  assert.equal(Number(row.exchanges), 0);
+  setSetting(db, VB_SELF_PURGE, "");
+  purgeVbSelf(db);
+  assert.equal(db.prepare("SELECT id FROM people WHERE lower(handle) = 'vaibhavcreates'").get(), undefined);
+  assert.equal(db.prepare("SELECT person_id FROM people_flow WHERE person_id = ?").get(Number(info.lastInsertRowid)), undefined);
+  const config = loadConfig();
+  const built = buildVbSync(readBundle({
+    data: [{ id: "7101", text: "Synthetic self reply.", author_id: "1841650704361881600", created_at: "2026-11-22T06:00:00Z", in_reply_to_user_id: "1841650704361881600", referenced_tweets: [{ type: "replied_to", id: "7001" }] }],
+    includes: {
+      users: [{ id: "1841650704361881600", username: "VaibhavCreates", name: "VB" }],
+      tweets: [{ id: "7001", text: "Synthetic test post.", author_id: "1841650704361881600" }],
+    },
+  }), { posts: [], users: new Map() }, config, "2026-11-22T12:00:00+05:30");
+  assert.equal(built.vb_replies.length, 0);
+  assert.equal(built.skipped[0].reason, "self-reply");
+  const comments = buildComments({ posts: [], users: new Map() }, readBundle({
+    data: [{ id: "7102", text: "Synthetic self thread.", author_id: "1841650704361881600", created_at: "2026-11-22T06:00:00Z", in_reply_to_user_id: "1841650704361881600", conversation_id: "7001", referenced_tweets: [{ type: "replied_to", id: "7001" }] }],
+    includes: { users: [{ id: "1841650704361881600", username: "VaibhavCreates", name: "VB" }] },
+  }), config, "2026-11-22T10:00:00Z");
+  assert.equal(comments.length, 0);
 });

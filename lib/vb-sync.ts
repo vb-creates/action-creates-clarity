@@ -4,6 +4,7 @@ import { SYNC_REPO } from "./acc-sync";
 import { createPerson, getPersonByHandle } from "./db";
 import type { DB } from "./db";
 import { istDate } from "./ist";
+import { isVbAccount } from "./text";
 import { markReplied, theyReplied } from "./people-flow";
 import { getSetting, get, run, setSetting, str } from "./sql";
 
@@ -26,7 +27,7 @@ export type VbSyncFile = {
     text?: string;
     created_at?: string;
     url?: string;
-    author?: { username?: string; name?: string };
+    author?: { id?: string; username?: string; name?: string };
   }>;
   skipped?: Array<{ reply_id: string; reason: string }>;
 };
@@ -67,13 +68,18 @@ export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waitin
       result.skipped += 1;
       continue;
     }
+    const handle = reply.author?.username?.replace(/^@/, "") || "";
+    if (isVbAccount(handle, reply.author?.id) || isVbAccount("", reply.in_reply_to_user_id)) {
+      result.skipped += 1;
+      markSeen(db, reply.reply_id);
+      continue;
+    }
     const flow = get(db, "SELECT person_id, queue FROM people_flow WHERE post_id = ?", [postId]);
     if (flow && (str(flow.queue) === "to_reply" || str(flow.queue) === "keep")) {
       markReplied(db, Number(flow.person_id), reply.reply_text, outbox, new Date(reply.reply_created_at));
       run(db, "UPDATE people_flow SET last_reply_at = ?, reply_url = ? WHERE person_id = ?", [reply.reply_created_at, reply.reply_url, Number(flow.person_id)]);
       result.marked += 1;
     } else if (!flow) {
-      const handle = reply.author?.username?.replace(/^@/, "") || "";
       if (!handle || !original) {
         result.skipped += 1;
         markSeen(db, reply.reply_id);
@@ -95,6 +101,10 @@ export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waitin
   for (const reply of file.replies_to_vb || []) {
     if (!/^\d+$/.test(reply.post_id) || seen(db, reply.post_id)) continue;
     const handle = reply.author?.username?.replace(/^@/, "") || "";
+    if (isVbAccount(handle, reply.author?.id)) {
+      markSeen(db, reply.post_id);
+      continue;
+    }
     const person = handle ? getPersonByHandle(db, handle) : undefined;
     const flow = person ? get(db, "SELECT person_id FROM people_flow WHERE person_id = ?", [person.id]) : undefined;
     if (flow) {

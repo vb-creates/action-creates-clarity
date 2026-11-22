@@ -3,6 +3,7 @@ import path from "node:path";
 import { SYNC_REPO, appendOutbox, buildSyncEvent, type SyncAction } from "./acc-sync";
 import type { DB } from "./db";
 import { istDate, istStamp } from "./ist";
+import { isVbAccount } from "./text";
 import { all, get, run, setSetting, str } from "./sql";
 
 export type PoolPerson = {
@@ -134,6 +135,7 @@ export function visibleComments(db: DB, items: CommentItem[], now = new Date(), 
   return items
     .filter((item) => Date.parse(item.created_at) >= cutoff)
     .filter((item) => showDone || !done.has(item.id))
+    .filter((item) => !isVbAccount(item.author?.username))
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 

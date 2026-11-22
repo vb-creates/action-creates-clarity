@@ -2,6 +2,7 @@ import { appendOutbox, buildSyncEvent } from "./acc-sync";
 import { createPerson, getPersonByHandle } from "./db";
 import type { DB } from "./db";
 import { dayOffset, istDate, istStamp } from "./ist";
+import { isVbAccount } from "./text";
 import { logNetwork, type PoolPerson } from "./network5";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
 
@@ -39,7 +40,7 @@ export function countsOf(db: DB): Record<FlowQueue, number> {
 }
 
 export function listFlow(db: DB, queue: FlowQueue, suggestions: Record<string, string[]> = {}): FlowCard[] {
-  return all(db, `SELECT people_flow.*, people.name, people.handle FROM people_flow JOIN people ON people.id = people_flow.person_id WHERE people_flow.queue = ? ORDER BY people_flow.entered_on, people.handle`, [queue])
+  return all(db, `SELECT people_flow.*, people.name, people.handle FROM people_flow JOIN people ON people.id = people_flow.person_id WHERE people_flow.queue = ? AND lower(people.handle) != 'vaibhavcreates' AND people.x_user_id != '1841650704361881600' ORDER BY people_flow.entered_on, people.handle`, [queue])
     .map((row) => cardFrom(row, suggestions))
     .filter((card) => FULL(card.postId, card.postText));
 }
@@ -56,6 +57,7 @@ export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestio
     if (!post || !FULL(post.id, post.text || "")) continue;
     if (person.followers < 5000 || person.followers > 50000) continue;
     const handle = person.username.replace(/^@/, "");
+    if (isVbAccount(handle, person.user_id)) continue;
     if (skippedToday.has(handle.toLowerCase())) continue;
     if (known.has(handle.toLowerCase()) && already.has(handle.toLowerCase())) continue;
     qualified += 1;

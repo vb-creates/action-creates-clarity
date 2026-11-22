@@ -3,6 +3,7 @@ import path from "node:path";
 import { SYNC_REPO } from "./acc-sync";
 import type { DB } from "./db";
 import { dayOffset, istDate } from "./ist";
+import { isVbAccount } from "./text";
 import { all, run, str } from "./sql";
 
 export type ChatMessage = { id: string; sender: "vb" | "them"; text: string; created_at: string };
@@ -35,6 +36,7 @@ export function ingestChats(db: DB, file = readChatFile(), today = istDate()): X
   const chats: XChat[] = [];
   for (const raw of file.conversations || []) {
     if (!raw?.conversation_id || !raw.participant?.username) continue;
+    if (isVbAccount(raw.participant.username, raw.participant.id)) continue;
     const parsed = new Date(raw.last_message_at || "");
     const day = Number.isNaN(parsed.getTime()) ? "" : istDate(parsed);
     const age = /^\d{4}-\d{2}-\d{2}$/.test(day) ? dayOffset(day, today) : 99;
@@ -49,5 +51,5 @@ export function ingestChats(db: DB, file = readChatFile(), today = istDate()): X
 }
 
 export function listChats(db: DB, queue: XChat["queue"]): XChat[] {
-  return all(db, "SELECT payload FROM x_chats WHERE queue = ? ORDER BY conversation_id", [queue]).map((row) => JSON.parse(str(row.payload)) as XChat);
+  return all(db, "SELECT payload FROM x_chats WHERE queue = ? ORDER BY conversation_id", [queue]).map((row) => JSON.parse(str(row.payload)) as XChat).filter((chat) => !isVbAccount(chat.participant?.username, chat.participant?.id));
 }

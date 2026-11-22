@@ -50,6 +50,14 @@ function uniqueParts(text: string, limit: number, maxLength: number): string[] {
   return parts;
 }
 
+export const VB_USER_ID = "1841650704361881600";
+export const VB_HANDLE = "vaibhavcreates";
+
+export function isVbAccount(handle?: string, userId?: string): boolean {
+  const name = (handle || "").trim().replace(/^@/, "").toLowerCase();
+  return name === VB_HANDLE || userId === VB_USER_ID;
+}
+
 export function normalizeHandle(input: string): string {
   const handle = input.trim().replace(/^@/, "");
   if (!/^[A-Za-z0-9_]{1,15}$/.test(handle)) {
