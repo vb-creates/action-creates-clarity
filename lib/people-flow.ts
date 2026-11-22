@@ -5,7 +5,7 @@ import { dayOffset, istDate, istStamp } from "./ist";
 import { isVbAccount } from "./text";
 import { logNetwork, type PoolPerson } from "./network5";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
-import { recordFlowSignal } from "./taste";
+import { blockedAccounts, recordFlowSignal } from "./taste";
 
 export type FlowQueue = "to_reply" | "waiting" | "keep" | "dm_review" | "in_conversation" | "dormant";
 
@@ -85,6 +85,7 @@ export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestio
   const known = new Set(all(db, "SELECT lower(handle) AS handle FROM people").map((row) => str(row.handle)));
   const already = new Set(all(db, "SELECT lower(people.handle) AS handle FROM people_flow JOIN people ON people.id = people_flow.person_id").map((row) => str(row.handle)));
   const skippedToday = new Set(all(db, "SELECT lower(username) AS username FROM network_actions WHERE day = ? AND action = 'n5_skip'", [today]).map((row) => str(row.username)));
+  const blocked = blockedAccounts(db);
   const previous = getSetting(db, "people_pool_stamp");
   const addOnTop = Boolean(poolStamp && previous && previous !== poolStamp);
   let qualified = 0;
@@ -94,6 +95,7 @@ export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestio
     if (person.followers < 5000 || person.followers > 50000) continue;
     const handle = person.username.replace(/^@/, "");
     if (isVbAccount(handle, person.user_id)) continue;
+    if (blocked.handles.has(handle.toLowerCase()) || blocked.ids.has(String(person.user_id || ""))) continue;
     if (skippedToday.has(handle.toLowerCase())) continue;
     if (known.has(handle.toLowerCase()) && already.has(handle.toLowerCase())) continue;
     qualified += 1;

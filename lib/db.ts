@@ -12,6 +12,7 @@ import {
   suggestIdea,
 } from "./text";
 import { purgeVbSelf, resetPeopleV2 } from "./people-reset";
+import { seedConnieTaste } from "./taste";
 import type { Conversation, Interaction, Person, PersonStatus, PostIdea, Profile, RankedPost } from "./types";
 
 export type DB = DatabaseSync;
@@ -505,8 +506,10 @@ function ensurePeopleV2(db: DB): void {
     );
   `);
   ensureColumn(db, "people_flow", "dm_started_at", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "taste_signals", "blocked", "INTEGER NOT NULL DEFAULT 0");
   resetPeopleV2(db);
   purgeVbSelf(db);
+  seedConnieTaste(db);
 }
 
 function ensureBrainTables(db: DB): void {

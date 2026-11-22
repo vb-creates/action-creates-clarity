@@ -4,7 +4,7 @@ import { syncTestMode } from "./acc-sync";
 import type { DB } from "./db";
 import { githubToken } from "./feed-issues";
 import { istStamp } from "./ist";
-import { all, run, str } from "./sql";
+import { all, get, getSetting, run, setSetting, str } from "./sql";
 
 export const TASTE_ISSUE = "acc-feed/taste.json";
 export { SKIP_REASONS } from "./taste-shared";
@@ -23,6 +23,18 @@ export const SEED_SELLER_PHRASES = [
 ];
 
 const MIN_TOKEN = 2;
+const PHRASE_STOP = new Set(["your", "own", "the", "and", "for", "you", "its"]);
+
+export const CONNIE_TASTE_SEED = "taste_seed_connie_2026_11_22";
+export const CONNIE_SEED = {
+  handle: "conniegreen",
+  authorId: "14391111",
+  name: "Connie Ragen Green",
+  postId: "2124198153683656707",
+  followers: 18737,
+  postText: "\"14-Night Sleep Reset\" Your Own Wellness Course On Better Sleep, Ready For Your Name! 12-chapter guide, 12 narrated training videos, 12 MP3 audio lessons, 12 slide decks, checklist, mind map and lead magnet report. Rebrand it and sell it as your own.",
+  at: "2026-11-21T23:18:00+05:30",
+};
 const ISSUE_LIST = "https://api.github.com/repos/vb-creates/action-creates-clarity/issues?labels=acc-feed&state=open&per_page=50";
 
 export type TasteFile = {
@@ -50,7 +62,7 @@ export type TasteSignal = {
   finalText?: string;
 };
 
-type StoredSignal = TasteSignal & { at: string };
+type StoredSignal = TasteSignal & { at: string; blocked?: boolean };
 
 function tokensOf(text: string): string[] {
   return (text.toLowerCase().match(/[a-z][a-z0-9']{2,}/g) || []);
@@ -68,8 +80,9 @@ export function buildTaste(rows: StoredSignal[], now = new Date()): TasteFile {
   const skippedRows = rows.filter((row) => row.signal === "skip");
   const blockedIds = new Set<string>();
   const blockedHandles = new Set<string>();
+  const phraseTokens = new Set<string>();
   for (const row of skippedRows) {
-    if (row.reason !== "Never show this person") continue;
+    if (row.reason !== "Never show this person" && !row.blocked) continue;
     if (row.authorId) blockedIds.add(row.authorId);
     if (row.handle) blockedHandles.add(row.handle.replace(/^@/, "").toLowerCase());
   }
@@ -78,7 +91,12 @@ export function buildTaste(rows: StoredSignal[], now = new Date()): TasteFile {
     if (row.reason !== "Selling something") continue;
     const hay = (row.postText || "").toLowerCase();
     for (const phrase of SEED_SELLER_PHRASES) {
-      if (hay.includes(phrase.toLowerCase())) phrases.add(phrase.toLowerCase());
+      if (!hay.includes(phrase.toLowerCase())) continue;
+      phrases.add(phrase.toLowerCase());
+      for (const token of tokensOf(phrase)) {
+        if (PHRASE_STOP.has(token)) continue;
+        if (token.length >= 4 || token === "plr") phraseTokens.add(token);
+      }
     }
   }
   const replied = new Map<string, number>();
@@ -92,7 +110,7 @@ export function buildTaste(rows: StoredSignal[], now = new Date()): TasteFile {
   for (const token of [...new Set([...replied.keys(), ...skipped.keys()])].sort()) {
     const up = replied.get(token) || 0;
     const down = skipped.get(token) || 0;
-    if (up + down < MIN_TOKEN) continue;
+    if (up + down < MIN_TOKEN && !(phraseTokens.has(token) && down > 0)) continue;
     tokenWeights[token] = Math.round(Math.log((up + 0.5) / (down + 0.5)) * 1000) / 1000;
   }
   const followers = repliedRows.map((row) => Number(row.followers || 0)).filter((count) => count > 0).sort((a, b) => a - b);
@@ -115,7 +133,7 @@ export function buildTaste(rows: StoredSignal[], now = new Date()): TasteFile {
 }
 
 function loadSignals(db: DB): StoredSignal[] {
-  return all(db, "SELECT signal, handle, author_id, post_id, post_text, followers, reason, suggestion, final_text, at FROM taste_signals ORDER BY id").map((row) => ({
+  return all(db, "SELECT signal, handle, author_id, post_id, post_text, followers, reason, suggestion, final_text, at, blocked FROM taste_signals ORDER BY id").map((row) => ({
     signal: str(row.signal) === "replied" ? "replied" : "skip",
     handle: str(row.handle),
     authorId: str(row.author_id),
@@ -126,7 +144,45 @@ function loadSignals(db: DB): StoredSignal[] {
     suggestion: str(row.suggestion),
     finalText: str(row.final_text),
     at: str(row.at),
+    blocked: Number(row.blocked || 0) === 1,
   }));
+}
+
+export function blockedAccounts(db: DB): { handles: Set<string>; ids: Set<string> } {
+  const handles = new Set<string>();
+  const ids = new Set<string>();
+  for (const row of loadSignals(db)) {
+    if (row.reason !== "Never show this person" && !row.blocked) continue;
+    if (row.handle) handles.add(row.handle.replace(/^@/, "").toLowerCase());
+    if (row.authorId) ids.add(row.authorId);
+  }
+  return { handles, ids };
+}
+
+export function seedConnieTaste(db: DB, options: { root?: string; publish?: (taste: TasteFile) => void } = {}): void {
+  const existing = get(db, "SELECT id FROM taste_signals WHERE lower(handle) = ? AND post_id = ? AND reason = ?", [CONNIE_SEED.handle, CONNIE_SEED.postId, "Selling something"]);
+  if (getSetting(db, CONNIE_TASTE_SEED) === "done" && existing) return;
+  if (!existing) {
+    run(db, `INSERT INTO taste_signals (signal, handle, author_id, post_id, post_text, followers, reason, suggestion, final_text, at, blocked)
+      VALUES ('skip', ?, ?, ?, ?, ?, 'Selling something', '', '', ?, 1)`, [
+      CONNIE_SEED.handle,
+      CONNIE_SEED.authorId,
+      CONNIE_SEED.postId,
+      CONNIE_SEED.postText,
+      CONNIE_SEED.followers,
+      CONNIE_SEED.at,
+    ]);
+  }
+  run(db, `DELETE FROM people_flow WHERE queue = 'to_reply' AND person_id IN (
+    SELECT id FROM people WHERE lower(handle) = ? OR x_user_id = ?
+  )`, [CONNIE_SEED.handle, CONNIE_SEED.authorId]);
+  const taste = buildTaste(loadSignals(db));
+  if (options.root || !syncTestMode()) writeTaste(taste, options.root || process.cwd());
+  if (!syncTestMode()) {
+    if (options.publish) options.publish(taste);
+    else void publishTasteIssue(taste);
+  }
+  setSetting(db, CONNIE_TASTE_SEED, "done");
 }
 
 export function writeTaste(taste: TasteFile, root = process.cwd()): string {
@@ -182,7 +238,9 @@ export function captureSignal(db: DB, input: TasteSignal, options: { root?: stri
 }
 
 export function unblockHandle(db: DB, handle: string, options: { root?: string } = {}): TasteFile {
-  run(db, "DELETE FROM taste_signals WHERE signal = 'skip' AND reason = 'Never show this person' AND lower(handle) = ?", [handle.replace(/^@/, "").toLowerCase()]);
+  const key = handle.replace(/^@/, "").toLowerCase();
+  run(db, "DELETE FROM taste_signals WHERE signal = 'skip' AND reason = 'Never show this person' AND lower(handle) = ?", [key]);
+  run(db, "UPDATE taste_signals SET blocked = 0 WHERE lower(handle) = ?", [key]);
   const taste = buildTaste(loadSignals(db));
   if (options.root || !syncTestMode()) writeTaste(taste, options.root || process.cwd());
   if (!syncTestMode()) void publishTasteIssue(taste);

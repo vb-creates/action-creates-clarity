@@ -4,9 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { createPerson } from "../lib/db";
-import { markReplied, skipCard } from "../lib/people-flow";
-import { run } from "../lib/sql";
-import { buildTaste, captureSignal, currentTaste, publishTasteIssue, TASTE_ISSUE, unblockHandle } from "../lib/taste";
+import { listFlow, markReplied, skipCard, syncPicks } from "../lib/people-flow";
+import { run, setSetting } from "../lib/sql";
+import { buildTaste, captureSignal, CONNIE_SEED, CONNIE_TASTE_SEED, currentTaste, publishTasteIssue, seedConnieTaste, TASTE_ISSUE, unblockHandle } from "../lib/taste";
 import { loadConfig, readBundle, run as scoreRun, scoreAuthors } from "../scripts/network5/build-feed.mjs";
 import { tempDb } from "./helpers";
 
@@ -31,19 +31,19 @@ test("I replied stores the suggestion and the edit, and Skip stores the reason",
   flow(db, bea.id, "9002", "Buy my course. Link in bio.", 80000);
   assert.equal(skipCard(db, bea.id, outbox, "2026-11-22", "Selling something").ok, true);
   const rows = db.prepare("SELECT signal, handle, author_id, post_id, post_text, followers, reason, suggestion, final_text, at FROM taste_signals ORDER BY id").all() as Array<Record<string, string | number>>;
-  assert.equal(rows.length, 2);
-  assert.equal(rows[0].signal, "replied");
-  assert.equal(rows[0].handle, "ada");
-  assert.equal(rows[0].author_id, "501");
-  assert.equal(rows[0].post_id, "9001");
-  assert.equal(rows[0].post_text, "A newsletter post about list growth.");
-  assert.equal(rows[0].followers, 12000);
-  assert.equal(rows[0].suggestion, "Nice post.");
-  assert.equal(rows[0].final_text, "The list part is the useful bit.");
-  assert.match(String(rows[0].at), /^\d{4}-\d{2}-\d{2}T/);
-  assert.equal(rows[1].signal, "skip");
-  assert.equal(rows[1].reason, "Selling something");
-  assert.equal(rows[1].handle, "bea");
+  const adaRow = rows.find((row) => row.handle === "ada");
+  const beaRow = rows.find((row) => row.handle === "bea");
+  assert.ok(adaRow);
+  assert.equal(adaRow?.signal, "replied");
+  assert.equal(adaRow?.author_id, "501");
+  assert.equal(adaRow?.post_id, "9001");
+  assert.equal(adaRow?.post_text, "A newsletter post about list growth.");
+  assert.equal(adaRow?.followers, 12000);
+  assert.equal(adaRow?.suggestion, "Nice post.");
+  assert.equal(adaRow?.final_text, "The list part is the useful bit.");
+  assert.match(String(adaRow?.at), /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(beaRow?.signal, "skip");
+  assert.equal(beaRow?.reason, "Selling something");
   assert.equal(fs.readFileSync(outbox, "utf8").includes("sync/events"), false);
 });
 
@@ -88,23 +88,23 @@ test("taste.json is recomputed from signals and an unblock removes the person", 
   }, { root, now });
   const taste = currentTaste(db, root);
   const file = JSON.parse(fs.readFileSync(path.join(root, "data", "taste.json"), "utf8"));
-  assert.deepEqual(file.blocked_ids, ["777"]);
-  assert.deepEqual(file.blocked_handles, ["seller"]);
+  assert.deepEqual(file.blocked_ids, ["14391111", "777"]);
+  assert.deepEqual(file.blocked_handles, ["conniegreen", "seller"]);
   assert.ok(file.blocked_phrases.includes("course"));
   assert.ok(file.blocked_phrases.includes("rebrand it"));
   assert.ok(file.blocked_phrases.includes("sell it as your own"));
   assert.equal(file.replied, 2);
-  assert.equal(file.skipped, 2);
+  assert.equal(file.skipped, 3);
   assert.equal(file.follower_min, 11000);
   assert.equal(file.follower_max, 18000);
   assert.ok(file.token_weights.newsletter > 0);
   assert.ok(file.token_weights.coupon < 0);
   assert.deepEqual(file.style_examples, ["The list part is the useful bit."]);
   assert.equal(JSON.stringify(file).includes("sk-secret"), false);
-  assert.deepEqual(taste.blocked_handles, ["seller"]);
+  assert.deepEqual(taste.blocked_handles, ["conniegreen", "seller"]);
   const opened = unblockHandle(db, "seller", { root });
-  assert.deepEqual(opened.blocked_handles, []);
-  assert.deepEqual(opened.blocked_ids, []);
+  assert.deepEqual(opened.blocked_handles, ["conniegreen"]);
+  assert.deepEqual(opened.blocked_ids, ["14391111"]);
   const again = buildTaste([{
     signal: "replied", handle: "ada", postText: "newsletter newsletter", followers: 1000, finalText: "hello", at: "",
   }, {
@@ -160,6 +160,60 @@ test("scoring drops blocked people and seller posts, and boosts a liked token", 
   assert.equal(fromFile.pool[0].username, "maker");
   const fromBody = scoreRun({ kind: "network5", raw, out, now: when, tasteBody: JSON.stringify({ ...taste, blocked_handles: ["maker"] }) });
   assert.equal(fromBody.pool.length, 0);
+});
+
+test("Connie's 14-Night Sleep Reset skip is seeded once, blocks her, and weights the seller phrases", () => {
+  const db = tempDb();
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "acc-connie-"));
+  const outbox = path.join(os.tmpdir(), `acc-connie-${Date.now()}.jsonl`);
+  fs.writeFileSync(outbox, "");
+  setSetting(db, CONNIE_TASTE_SEED, "");
+  const person = createPerson(db, { name: CONNIE_SEED.name, handle: "ConnieGreen" });
+  run(db, "UPDATE people SET x_user_id = ? WHERE id = ?", [CONNIE_SEED.authorId, person.id]);
+  flow(db, person.id, CONNIE_SEED.postId, CONNIE_SEED.postText, CONNIE_SEED.followers);
+  assert.equal(listFlow(db, "to_reply").some((card) => card.handle === "conniegreen"), true);
+  let published = 0;
+  seedConnieTaste(db, { root, publish: () => { published += 1; } });
+  assert.equal(published, 0);
+  assert.equal(listFlow(db, "to_reply").some((card) => card.handle === "conniegreen"), false);
+  const rows = db.prepare("SELECT signal, handle, author_id, post_id, post_text, followers, reason, blocked FROM taste_signals WHERE lower(handle) = 'conniegreen'").all() as Array<Record<string, string | number>>;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].signal, "skip");
+  assert.equal(rows[0].reason, "Selling something");
+  assert.equal(rows[0].author_id, CONNIE_SEED.authorId);
+  assert.equal(rows[0].post_id, CONNIE_SEED.postId);
+  assert.match(String(rows[0].post_text), /14-Night Sleep Reset/);
+  assert.match(String(rows[0].post_text), /Rebrand it and sell it as your own/);
+  assert.equal(rows[0].followers, CONNIE_SEED.followers);
+  assert.equal(rows[0].blocked, 1);
+  seedConnieTaste(db, { root, publish: () => { published += 1; } });
+  const again = db.prepare("SELECT COUNT(*) AS n FROM taste_signals WHERE lower(handle) = 'conniegreen'").get() as { n: number };
+  assert.equal(again.n, 1);
+  assert.equal(published, 0);
+  const taste = JSON.parse(fs.readFileSync(path.join(root, "data", "taste.json"), "utf8"));
+  assert.ok(taste.blocked_handles.includes("conniegreen"));
+  assert.ok(taste.blocked_ids.includes(CONNIE_SEED.authorId));
+  assert.ok(taste.token_weights.course < 0);
+  assert.ok(taste.token_weights.rebrand < 0);
+  assert.ok(taste.token_weights.sell < 0);
+  assert.equal(taste.token_weights.sleep, undefined);
+  assert.equal(fs.readFileSync(outbox, "utf8"), "");
+  syncPicks(db, [{
+    user_id: CONNIE_SEED.authorId,
+    username: "ConnieGreen",
+    name: CONNIE_SEED.name,
+    followers: CONNIE_SEED.followers,
+    bio: "Online marketing strategist.",
+    score: 1,
+    reasons: [],
+    recent_post: { id: CONNIE_SEED.postId, url: `https://x.com/ConnieGreen/status/${CONNIE_SEED.postId}`, text: CONNIE_SEED.postText, created_at: "2026-11-22T08:00:00+05:30", metrics: { likes: 0 } },
+    matched_terms: ["lead magnet"],
+    last_active: "2026-11-22T08:00:00+05:30",
+  }], "2026-11-22", {}, "after-seed");
+  assert.equal(listFlow(db, "to_reply").some((card) => card.handle === "conniegreen"), false);
+  const opened = unblockHandle(db, "conniegreen", { root });
+  assert.equal(opened.blocked_handles.includes("conniegreen"), false);
+  assert.ok(opened.token_weights.course < 0);
 });
 
 test("publishing taste upserts the acc-feed issue and tests never call GitHub", async () => {
