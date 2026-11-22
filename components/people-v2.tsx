@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import type { FlowCard } from "@/lib/people-flow";
 import type { XChat } from "@/lib/x-chat";
@@ -48,6 +48,12 @@ export function PeopleV2({
   const [finding, setFinding] = useState(false);
   const [liveCards, setLiveCards] = useState(cards);
   const [liveCounts, setLiveCounts] = useState(counts);
+  useEffect(() => {
+    setLiveCards(cards);
+    setLiveCounts(counts);
+    setIndex(0);
+    setText("");
+  }, [queue, cards, counts]);
   const mixed = queue === "in_conversation" || queue === "dormant";
   const flowRows = liveCards.map((card) => ({ key: String(card.id), label: card.name, handle: card.handle }));
   const chatRows = chats.map((chat) => ({ key: chat.conversation_id, label: chat.participant.name, handle: chat.participant.username }));

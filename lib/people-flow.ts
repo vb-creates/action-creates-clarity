@@ -29,20 +29,55 @@ export type FlowCard = {
 };
 
 const FULL = (id: string, text: string) => /^\d+$/.test(id) && text.trim().length > 0;
+const WAITING_FLOOR = "2026-11-22";
 
-export function countsOf(db: DB): Record<FlowQueue, number> {
-  const counts: Record<FlowQueue, number> = { to_reply: 0, waiting: 0, keep: 0, dm_review: 0, in_conversation: 0, dormant: 0 };
-  for (const row of all(db, "SELECT queue, COUNT(*) AS n FROM people_flow GROUP BY queue")) {
-    const queue = str(row.queue) as FlowQueue;
-    if (queue in counts) counts[queue] = Number(row.n);
-  }
-  return counts;
+function shownCard(card: FlowCard): boolean {
+  if (isVbAccount(card.handle)) return false;
+  if (!FULL(card.postId, card.postText)) return false;
+  if (card.queue === "waiting" && card.lastReplyAt.slice(0, 10) < WAITING_FLOOR) return false;
+  return true;
 }
 
 export function listFlow(db: DB, queue: FlowQueue, suggestions: Record<string, string[]> = {}): FlowCard[] {
-  return all(db, `SELECT people_flow.*, people.name, people.handle FROM people_flow JOIN people ON people.id = people_flow.person_id WHERE people_flow.queue = ? AND lower(people.handle) != 'vaibhavcreates' AND people.x_user_id != '1841650704361881600' ORDER BY people_flow.entered_on, people.handle`, [queue])
+  return all(db, `SELECT people_flow.*, people.name, people.handle, people.x_user_id FROM people_flow JOIN people ON people.id = people_flow.person_id WHERE people_flow.queue = ? AND lower(people.handle) != 'vaibhavcreates' AND IFNULL(people.x_user_id, '') != '1841650704361881600' ORDER BY people_flow.entered_on, people.handle`, [queue])
     .map((row) => cardFrom(row, suggestions))
-    .filter((card) => FULL(card.postId, card.postText));
+    .filter(shownCard);
+}
+
+export function peopleBoard(db: DB, suggestions: Record<string, string[]> = {}, extras: { inConversationChats?: number; dormantChats?: number; comments?: number } = {}): {
+  flow: Record<"new_today" | "waiting" | "keep" | "dm_review" | "in_conversation" | "dormant", FlowCard[]>;
+  counts: Record<string, number>;
+} {
+  const flow = {
+    new_today: listFlow(db, "to_reply", suggestions),
+    waiting: listFlow(db, "waiting", suggestions),
+    keep: listFlow(db, "keep", suggestions),
+    dm_review: listFlow(db, "dm_review", suggestions),
+    in_conversation: listFlow(db, "in_conversation", suggestions),
+    dormant: listFlow(db, "dormant", suggestions),
+  };
+  const counts = {
+    new_today: flow.new_today.length,
+    waiting: flow.waiting.length,
+    keep: flow.keep.length,
+    dm_review: flow.dm_review.length,
+    in_conversation: flow.in_conversation.length + (extras.inConversationChats || 0),
+    dormant: flow.dormant.length + (extras.dormantChats || 0),
+    comments: extras.comments || 0,
+  };
+  return { flow, counts };
+}
+
+export function countsOf(db: DB): Record<FlowQueue, number> {
+  const board = peopleBoard(db);
+  return {
+    to_reply: board.counts.new_today,
+    waiting: board.counts.waiting,
+    keep: board.counts.keep,
+    dm_review: board.counts.dm_review,
+    in_conversation: board.counts.in_conversation,
+    dormant: board.counts.dormant,
+  };
 }
 
 export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestions: Record<string, string[]> = {}, poolStamp = ""): { qualified: number; note: string } {
