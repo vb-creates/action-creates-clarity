@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { requiredPersonId } from "./helpers";
 import { openDatabase } from "../lib/db";
 import { syncPeopleJson } from "../lib/import-people";
 import { surfacedPhrase } from "../lib/local-queue";
@@ -70,8 +71,8 @@ test("Skip or I replied removes a person from To reply", () => {
       schema_version: 2,
       people: [person("Cy", "2026-11-15T11:00:00+05:30", "55"), person("Dee", "2026-11-15T12:00:00+05:30", "66")],
     }), now);
-    const cy = Number(db.prepare("SELECT id FROM people WHERE handle = ?").get("cy").id);
-    const dee = Number(db.prepare("SELECT id FROM people WHERE handle = ?").get("dee").id);
+    const cy = requiredPersonId(db, "cy");
+    const dee = requiredPersonId(db, "dee");
     applyPersonTap(db, { personId: String(cy), intent: "skip", eventId: "skip-cy", tweetId: "55", queue: "new_today" }, outbox);
     applyPersonTap(db, { personId: String(dee), intent: "replied", eventId: "reply-dee", tweetId: "66", postUrl: "https://x.com/dee/status/66", draftText: "hi" }, outbox);
     const deck = queueDeck(db, "new_today", "x.com", today);

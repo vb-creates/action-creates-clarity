@@ -388,7 +388,6 @@ export function placeDmCadence(person: DmPersonInput, today: string): DmPlacemen
   if (queue === "dm_day1_due") due = nextDue || (engageBackAt ? shiftDay(engageBackAt, 1) : due);
   if (queue === "day4_due") due = nextDue || (dmSentAt ? shiftDay(dmSentAt, 3) : due);
   if (queue === "dormant" && followupSentAt) due = nextDue || shiftDay(followupSentAt, 3);
-  if (queue === "sell_due") due = nextDue || due;
   if (queue === "invited") due = "";
   if (queue === "in_conversation") due = "";
   const reason = reasonExchange ? engagementLine(reasonExchange.type, reasonExchange.note) : stoppedLine(person, optedOut);

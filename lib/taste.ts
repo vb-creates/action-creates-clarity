@@ -248,7 +248,7 @@ export function unblockHandle(db: DB, handle: string, options: { root?: string }
 }
 
 export async function publishTasteIssue(taste: TasteFile, options: {
-  env?: NodeJS.ProcessEnv;
+  env?: Partial<NodeJS.ProcessEnv>;
   fetchImpl?: typeof fetch;
   credential?: (input: string) => string;
   force?: boolean;

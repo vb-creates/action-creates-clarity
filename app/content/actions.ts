@@ -6,7 +6,6 @@ import {
   addIdea,
   saveCompass,
   saveDraft,
-  saveJournal,
   saveLibraryPattern,
   draftOf,
   recordSent,
@@ -42,19 +41,9 @@ export async function compassAction(form: FormData) {
   back("home");
 }
 
-export async function journalAction(form: FormData) {
-  const db = getDb();
-  const id = Number(form.get("id") || 0);
-  const body = String(form.get("body") || "");
-  const saved = saveJournal(db, body, id || undefined);
-  if (String(form.get("intent") || "") === "pull") {
-    addIdea(db, String(form.get("selected") || ""), "journal", `journal ${istDate()}`);
-  }
-  if (String(form.get("intent") || "") === "new") {
-    saveJournal(db, "");
-  }
+export async function pullJournalIdea(selected: string) {
+  addIdea(getDb(), selected, "journal", `journal ${istDate()}`);
   revalidatePath("/content");
-  redirect(`/content?tab=journal&entry=${saved}`);
 }
 
 export async function ideaAction(form: FormData) {

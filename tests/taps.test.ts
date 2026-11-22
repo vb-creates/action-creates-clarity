@@ -7,7 +7,7 @@ import { applyPersonTap } from "../lib/person-tap";
 import { syncPeopleJson } from "../lib/import-people";
 import { queueDeck } from "../lib/networking";
 import { advanceTap, requestTap } from "../lib/taps";
-import { tempDb } from "./helpers";
+import { requiredPersonId, tempDb } from "./helpers";
 
 test("a second tap while the first is pending is ignored and the advance is immediate", () => {
   const first = requestTap([], {
@@ -42,7 +42,7 @@ test("posting the same event id twice writes one outbox row", () => {
       schema_version: 2,
       people: [{ handle: "@ada", display_name: "Ada", queue: "new_today", exchanges: [], suggestions: [] }],
     }), new Date("2026-11-15T13:40:00+05:30"));
-    const personId = Number(db.prepare("SELECT id FROM people WHERE handle = 'ada'").get().id);
+    const personId = requiredPersonId(db, "ada");
     const fields = { personId: String(personId), intent: "replied", eventId: "evt-same", postUrl: "https://x.com/ada/status/99", draftText: "hi" };
     const first = applyPersonTap(db, fields, outbox);
     const second = applyPersonTap(db, fields, outbox);

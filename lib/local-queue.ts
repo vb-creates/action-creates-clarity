@@ -45,7 +45,7 @@ export function applyLocalQueue(input: {
   const newTweets = (input.draftTweetIds || []).filter((id) => /^\d+$/.test(id) && !hidden.has(id));
   if (themAfter) return { queue: "my_comments", hidden };
   if (input.feedQueue === "followup_due") return { queue: "followup_due", hidden };
-  if (newTweets.length) return { queue: input.feedQueue === "waiting" || input.feedQueue === "my_comments" || input.feedQueue === "followup_due" ? input.feedQueue : "new_today", hidden };
+  if (newTweets.length) return { queue: input.feedQueue === "waiting" || input.feedQueue === "my_comments" ? input.feedQueue : "new_today", hidden };
   if (blocking.some((act) => act.action === "skip")) return { queue: null, hidden };
   if (blocking.some((act) => act.action === "vb_replied")) return { queue: "waiting", hidden };
   if (input.feedQueue === "new_today") return { queue: null, hidden };

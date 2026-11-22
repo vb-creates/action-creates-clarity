@@ -287,7 +287,7 @@ test("a write sample is cached, and a new tap is the only second request", async
     calls.push(String(init?.body || ""));
     return new Response(JSON.stringify({ accepted: true, sample: "SAMPLE fixture.\n\n[gap: no result in the notes]" }));
   };
-  const env = { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" } as NodeJS.ProcessEnv;
+  const env = { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" };
   const first = await requestWriteSample(db, env, fetchImpl, input);
   assert.equal(first.sent, true);
   assert.equal(first.cached, false);
@@ -342,7 +342,7 @@ test("a write sample is cached, and a new tap is the only second request", async
   assert.equal(JSON.parse(calls[1]).again, true);
   assert.notEqual(JSON.parse(calls[1]).request_id, body.request_id);
   const quiet = tempDb();
-  const none = await requestWriteSample(quiet, {} as NodeJS.ProcessEnv, fetchImpl, input);
+  const none = await requestWriteSample(quiet, {}, fetchImpl, input);
   assert.equal(none.sent, false);
   assert.equal(none.pending, false);
   assert.equal(none.sample, "");
@@ -370,14 +370,14 @@ test("a write sample issue is read only through the acc-feed fetch and must matc
     seenAuth = String((init?.headers as { Authorization?: string } | undefined)?.Authorization || "");
     return new Response(JSON.stringify([{ title: "acc-feed/write_sample.json", body: JSON.stringify(issue) }]));
   };
-  const pulled = await pullWriteSample({ env: { GITHUB_TOKEN: "fixture-token" } as NodeJS.ProcessEnv, root, fetchImpl, credential: () => "real-credential" });
+  const pulled = await pullWriteSample({ env: { GITHUB_TOKEN: "fixture-token" }, root, fetchImpl, credential: () => "real-credential" });
   assert.equal(seenAuth, "Bearer fixture-token");
   assert.equal(seenAuth.includes("real-credential"), false);
   assert.equal(pulled.issue?.request_id, "req-fixture");
   assert.match(pulled.issue?.sample || "", /SAMPLE fixture from the issue/);
   const db = tempDb();
   saveLibraryPattern(db, listOutliers(db)[0].link);
-  const sent = await requestWriteSample(db, { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" } as NodeJS.ProcessEnv, async () => new Response("{}"), {
+  const sent = await requestWriteSample(db, { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" }, async () => new Response("{}"), {
     pattern: "Show the work",
     example: listOutliers(db)[0].link,
     journal_today: false,
@@ -407,7 +407,7 @@ test("a write sample webhook carries today's journal, compass, flow, and the exa
   saveCompass(db, { reach: "newsletter operators", struggle: "blank weeks", bring: "unused", newsletter: "", mine: "short and specific", proof: "the first paid offer", page: "", profile: "" });
   const journalId = saveJournal(db, longJournal);
   const calls: string[] = [];
-  await requestWriteSample(db, { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" } as NodeJS.ProcessEnv, async (_url, init) => {
+  await requestWriteSample(db, { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" }, async (_url, init) => {
     calls.push(String(init?.body || ""));
     return new Response("{}");
   }, { pattern: "Show the work", example: link, journal_today: true, journal_id: journalId });
@@ -429,7 +429,7 @@ test("a write sample webhook carries today's journal, compass, flow, and the exa
 });
 
 test("a write sample names a missing webhook, a failed post, and a failed GitHub read", async () => {
-  const env = { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" } as NodeJS.ProcessEnv;
+  const env = { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" };
   const input = { pattern: "Show the work", example: "https://x.com/ada/status/1", journal_today: false, journal_id: 0 };
   let posts = 0;
   const refused = await requestWriteSample(tempDb(), env, async () => {
@@ -459,7 +459,7 @@ test("a write sample names a missing webhook, a failed post, and a failed GitHub
     "req-live", key, pattern, istStamp(new Date(now.getTime() - 12_000)),
   );
   let reads = 0;
-  const missed = await readSampleLive(db, { GITHUB_TOKEN: "fixture-token" } as NodeJS.ProcessEnv, async (url) => {
+  const missed = await readSampleLive(db, { GITHUB_TOKEN: "fixture-token" }, async (url) => {
     reads += 1;
     assert.match(String(url), /labels=acc-feed/);
     assert.equal(String(url).includes("example.test"), false);
@@ -473,7 +473,7 @@ test("a write sample names a missing webhook, a failed post, and a failed GitHub
   assert.equal(reads, 1);
 
   db.prepare("UPDATE content_sample_requests SET created_at = ? WHERE id = 1").run(istStamp(new Date(now.getTime() - 45_000)));
-  const writing = await readSampleLive(db, { GITHUB_TOKEN: "fixture-token" } as NodeJS.ProcessEnv, async () => new Response(JSON.stringify([{
+  const writing = await readSampleLive(db, { GITHUB_TOKEN: "fixture-token" }, async () => new Response(JSON.stringify([{
     title: "acc-feed/write_sample.json",
     body: JSON.stringify({ generated_at: "2026-11-22T08:00:00Z", request_id: "other", pattern, sample: "WRONG", sources: [] }),
   }])), now, root, () => "");
@@ -481,7 +481,7 @@ test("a write sample names a missing webhook, a failed post, and a failed GitHub
   assert.equal(writing.elapsed, 45);
   assert.equal(draftOf(db).draft, "");
 
-  const ready = await readSampleLive(db, { GITHUB_TOKEN: "fixture-token" } as NodeJS.ProcessEnv, async () => new Response(JSON.stringify([{
+  const ready = await readSampleLive(db, { GITHUB_TOKEN: "fixture-token" }, async () => new Response(JSON.stringify([{
     title: "acc-feed/write_sample.json",
     body: JSON.stringify({
       generated_at: "2026-11-22T08:00:00Z",
@@ -503,7 +503,7 @@ test("a write sample names a missing webhook, a failed post, and a failed GitHub
     "req-block", key, pattern, istStamp(new Date(now.getTime() - 30_000)),
   );
   let blockedReads = 0;
-  const failed = await readSampleLive(blocked, {} as NodeJS.ProcessEnv, async () => {
+  const failed = await readSampleLive(blocked, {}, async () => {
     blockedReads += 1;
     return new Response("no", { status: 500 });
   }, now, root, () => "");
@@ -517,7 +517,7 @@ test("a write sample names a missing webhook, a failed post, and a failed GitHub
   github.prepare(`INSERT INTO content_sample_requests (id, request_id, cache_key, pattern, created_at) VALUES (1, ?, ?, ?, ?)`).run(
     "req-github", key, pattern, istStamp(new Date(now.getTime() - 30_000)),
   );
-  const githubFail = await readSampleLive(github, { GITHUB_TOKEN: "fixture-token" } as NodeJS.ProcessEnv, async () => new Response("no", { status: 403 }), now, root, () => "");
+  const githubFail = await readSampleLive(github, { GITHUB_TOKEN: "fixture-token" }, async () => new Response("no", { status: 403 }), now, root, () => "");
   assert.equal(githubFail.note, "Failed: Couldn't check GitHub for results.");
   assert.equal(githubFail.note.includes("fixture-token"), false);
 
@@ -526,7 +526,7 @@ test("a write sample names a missing webhook, a failed post, and a failed GitHub
     "req-slow", key, pattern, istStamp(new Date(now.getTime() - 181_000)),
   );
   let slowReads = 0;
-  const slow = await readSampleLive(slowDb, { GITHUB_TOKEN: "fixture-token" } as NodeJS.ProcessEnv, async () => {
+  const slow = await readSampleLive(slowDb, { GITHUB_TOKEN: "fixture-token" }, async () => {
     slowReads += 1;
     return new Response("[]");
   }, now, root, () => "");
@@ -548,10 +548,10 @@ test("notion notes refresh once a day and do nothing without a token", async () 
       results: [{ type: "paragraph", paragraph: { rich_text: [{ plain_text: "The evidence was a fixture line from Notion." }] } }],
     }));
   };
-  const missing = await refreshNotionNotes(db, {} as NodeJS.ProcessEnv, fetchImpl, "2026-11-22");
+  const missing = await refreshNotionNotes(db, {}, fetchImpl, "2026-11-22");
   assert.equal(missing.reason, "missing");
   assert.equal(calls, 0);
-  const env = { ACC_NOTION_TOKEN: "fixture-token" } as NodeJS.ProcessEnv;
+  const env = { ACC_NOTION_TOKEN: "fixture-token" };
   const first = await refreshNotionNotes(db, env, fetchImpl, "2026-11-22");
   assert.equal(first.reason, "ok");
   assert.equal(calls, 2);

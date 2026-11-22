@@ -44,6 +44,7 @@ test("a labelled fixture gives the Day 1 card a profile, a fit, and five drafts 
   const person = (JSON.parse(raw) as { people: Array<Record<string, unknown>> }).people[0];
   const profile = readProfile(person.profile);
   const fit = readFit(person.fit);
+  assert.ok(profile);
   assert.equal(profile.bio, "Test fixture. Not from X.");
   assert.equal(profile.followers, 840);
   assert.equal(fit?.verdict, "dm");

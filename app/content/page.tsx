@@ -109,7 +109,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   const draft = draftOf(db);
   const compass = compassOf(db);
   const journal = listJournal(db);
-  const entry = journal.find((item) => item.id === Number(params.entry || 0)) || journal[0];
+  const entry = journal.find((item) => item.id === Number(params.entry || 0));
   return (
     <div className="content-page">
       <header className="page-head">
@@ -117,7 +117,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
           <h1>{heading(tab)}</h1>
           <p className="lede">{lede(tab)}</p>
         </div>
-        <p className="hint">{tab === "measure" ? "not built yet" : "Auto-save is on"}</p>
+        <p className="hint">{tab === "measure" ? "not built yet" : tab === "journal" ? "" : "Auto-save is on"}</p>
       </header>
       <nav className="tab-row" aria-label="Content">
         {TABS.map(([key, label]) => (
@@ -151,7 +151,7 @@ function heading(tab: string): string {
 
 function lede(tab: string): string {
   if (tab === "home") return "Your ideas, written by you, shared by hand.";
-  if (tab === "journal") return "Dump anything on your mind. Pull the ideas out later.";
+  if (tab === "journal") return "Dump anything on your mind. No length limit. Pull the ideas out later.";
   if (tab === "study") return "Your saved posts, and what made the best ones work.";
   if (tab === "write") return "The pattern from your best post, your idea, your words.";
   if (tab === "share") return "Posts you already sent. Sync confirms them. Nothing to paste.";
@@ -238,24 +238,10 @@ function Home({ posts, draft, compass, journalCount, ideas, sends, checks }: { p
 function Journal({ entry, past, ideas }: { entry?: ReturnType<typeof listJournal>[number]; past: ReturnType<typeof listJournal>; ideas: ReturnType<typeof listIdeas> }) {
   return (
     <div className="split">
-      <section className="card stack">
-        <p className="kicker">Today's entry · no length limit</p>
-        <h2>What's on your mind?</h2>
-        <JournalPad id={entry?.id || 0} body={entry?.body || ""} />
-        <form action={ideaAction} className="tool-row">
-          <input name="text" aria-label="Add an idea yourself" placeholder="Add an idea yourself" />
-          <button className="btn" type="submit">Add · you</button>
-        </form>
-      </section>
-      <aside className="stack">
-        <section className="card">
-          <h2>Past entries</h2>
-          {past.map((item) => (
-            <p key={item.id}><Link href={`/content?tab=journal&entry=${item.id}`}>{item.day}</Link> · {item.body.slice(0, 90)}</p>
-          ))}
-          {!past.length ? <p className="hint">All entries are kept. Write as much as you want.</p> : null}
-        </section>
-      </aside>
+      <JournalPad past={past} requestedId={entry?.id} ideaForm={<form action={ideaAction} className="tool-row">
+        <input name="text" aria-label="Add an idea yourself" placeholder="Add an idea yourself" />
+        <button className="btn" type="submit">Add · you</button>
+      </form>} />
       <section className="card wide">
         <h2>Idea Bank</h2>
         <p className="hint">Filled from your journal · you finish each row. Tags are from journal or you.</p>

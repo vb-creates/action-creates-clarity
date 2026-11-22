@@ -19,6 +19,7 @@ export type VbSyncFile = {
     reply_created_at: string;
     reply_url: string;
     in_reply_to_post_id: string;
+    in_reply_to_user_id?: string;
     author?: { id?: string; username?: string; name?: string };
     original_post?: { id?: string; text?: string; url?: string } | null;
   }>;

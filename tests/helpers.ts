@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -7,6 +8,13 @@ import type { Ai, ChatMessage } from "../lib/types";
 export function tempDb(): DB {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "acc-"));
   return openDatabase(path.join(dir, "acc.sqlite"));
+}
+
+export function requiredPersonId(db: DB, handle: string): number {
+  const person = db.prepare("SELECT id FROM people WHERE handle = ?").get(handle);
+  assert.ok(person, `Missing fixture person: ${handle}`);
+  assert.ok(typeof person.id === "number" && Number.isSafeInteger(person.id), `Invalid fixture ID for ${handle}`);
+  return person.id;
 }
 
 export function fakeAi(responder: (messages: ChatMessage[]) => string): Ai {

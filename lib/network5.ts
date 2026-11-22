@@ -196,7 +196,7 @@ export function lastBatchClock(db: DB): string {
  * Body: {"kind":"trending"} for Study → Find trending. Not sent on first open.
  * No cron, no timer, no second call while a batch is in flight.
  */
-async function postRoutine(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, kind: "network_batch" | "comments" | "my_posts" | "outliers" | "trending", replies = false): Promise<{ sent: boolean; note: string }> {
+async function postRoutine(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: typeof fetch, kind: "network_batch" | "comments" | "my_posts" | "outliers" | "trending", replies = false): Promise<{ sent: boolean; note: string }> {
   const url = env.ACC_ROUTINE_WEBHOOK_URL?.trim() || "";
   const key = env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
   if (!url || !key) return { sent: false, note: SETUP_NOTE };
@@ -221,7 +221,7 @@ async function postRoutine(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fet
   }
 }
 
-export async function openDailyBatch(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, today = istDate()): Promise<{ sent: boolean; note: string; at: string }> {
+export async function openDailyBatch(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: typeof fetch, today = istDate()): Promise<{ sent: boolean; note: string; at: string }> {
   if (str(get(db, "SELECT value FROM settings WHERE key = 'network_batch_day'")?.value) === today) {
     return { sent: false, note: "", at: lastBatchClock(db) };
   }
@@ -233,7 +233,7 @@ export async function openDailyBatch(db: DB, env: NodeJS.ProcessEnv, fetchImpl: 
   return { sent: true, note: "", at: clock(at) };
 }
 
-export async function findMoreBatch(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string; at: string }> {
+export async function findMoreBatch(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string; at: string }> {
   const result = await postRoutine(db, env, fetchImpl, "network_batch");
   if (!result.sent) return { ...result, at: lastBatchClock(db) };
   const at = istStamp();
@@ -241,28 +241,28 @@ export async function findMoreBatch(db: DB, env: NodeJS.ProcessEnv, fetchImpl: t
   return { sent: true, note: "", at: clock(at) };
 }
 
-export async function maybeDailyWebhook(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, today = istDate()): Promise<{ sent: boolean; note: string }> {
+export async function maybeDailyWebhook(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: typeof fetch, today = istDate()): Promise<{ sent: boolean; note: string }> {
   const result = await openDailyBatch(db, env, fetchImpl, today);
   return { sent: result.sent, note: result.note };
 }
 
-export async function requestMyPosts(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string }> {
+export async function requestMyPosts(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string }> {
   return postRoutine(db, env, fetchImpl, "my_posts");
 }
 
-export async function requestOutliers(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string }> {
+export async function requestOutliers(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string }> {
   const result = await postRoutine(db, env, fetchImpl, "outliers");
   if (result.sent) setSetting(db, "outliers_requested_at", istStamp());
   return result;
 }
 
-export async function requestTrending(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string }> {
+export async function requestTrending(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string }> {
   const result = await postRoutine(db, env, fetchImpl, "trending");
   if (result.sent) setSetting(db, "trending_requested_at", istStamp());
   return result;
 }
 
-export async function refreshComments(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, now = new Date()): Promise<{ sent: boolean; note: string }> {
+export async function refreshComments(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: typeof fetch, now = new Date()): Promise<{ sent: boolean; note: string }> {
   const result = await postRoutine(db, env, fetchImpl, "comments");
   if (result.sent) setSetting(db, "comments_refresh_at", istStamp(now));
   return result;

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { requiredPersonId } from "./helpers";
 import { listLocalEvents, pushOutbox, type GitRunner } from "../lib/acc-sync";
 import { openDatabase } from "../lib/db";
 import { syncPeopleJson } from "../lib/import-people";
@@ -46,7 +47,7 @@ test("an unpushed Skip is dropped and the person returns to To reply", () => {
   const { db, outbox } = dbFile();
   try {
     syncPeopleJson(db, JSON.stringify({ schema_version: 2, people: [person("Ada")] }), now);
-    const personId = Number(db.prepare("SELECT id FROM people WHERE handle = ?").get("ada").id);
+    const personId = requiredPersonId(db, "ada");
     applyPersonTap(db, { personId: String(personId), intent: "skip", eventId: "evt-ada", tweetId: "99", queue: "new_today" }, outbox);
     assert.equal(queueDeck(db, "new_today", "x.com", today).cards.some((card) => card.handle === "ada"), false);
     const first = applyUndo(db, { eventId: "evt-ada", undoEventId: "undo-1", personId: String(personId) }, outbox);
@@ -65,7 +66,7 @@ test("a pushed reply is cancelled by one undo event and the person returns", asy
   const { db, outbox, repo } = dbFile();
   try {
     syncPeopleJson(db, JSON.stringify({ schema_version: 2, people: [person("Bea")] }), now);
-    const personId = Number(db.prepare("SELECT id FROM people WHERE handle = ?").get("bea").id);
+    const personId = requiredPersonId(db, "bea");
     applyPersonTap(db, { personId: String(personId), intent: "replied", eventId: "evt-bea", tweetId: "99", postUrl: "https://x.com/bea/status/99", draftText: "hi" }, outbox);
     assert.equal(queueDeck(db, "new_today", "x.com", today).cards.some((card) => card.handle === "bea"), false);
     const runner: GitRunner = { ensure() {}, commitEvents() {}, push() {}, pullRebase() {} };

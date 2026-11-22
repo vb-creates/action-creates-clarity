@@ -1,0 +1,97 @@
+/* Run against an isolated production build. Uses a fresh Chrome profile and SQLite file. */
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { once } from "node:events";
+import { setTimeout as pause } from "node:timers/promises";
+
+assert(!readdirSync(".").some(n => n.startsWith(".env") && n !== ".env.example"), "Use an isolated source copy without environment files");
+assert(!existsSync("data/acc.sqlite"), "Use a disposable build directory");
+const root = mkdtempSync(path.join(os.tmpdir(), "acc-journal-browser-"));
+const chrome = process.argv[2];
+assert(chrome && existsSync(chrome), "Pass the Chrome or Edge executable path");
+const server = net.createServer().listen(0, "127.0.0.1");
+await once(server, "listening");
+const port = server.address().port;
+await new Promise(resolve => server.close(resolve));
+const origin = `http://127.0.0.1:${port}`;
+async function until(fn, label) {
+  const start = Date.now();
+  while (Date.now() - start < 30000) {
+    try { const value = await fn(); if (value) return value; } catch { /* transition */ }
+    await pause(100);
+  }
+  throw new Error("Timed out: " + label);
+}
+let app, browser, socket;
+async function boot() {
+  const env = { PATH: path.dirname(process.execPath), TEMP: root, TMP: root,
+    SystemRoot: process.env.SystemRoot, ACC_SYNC: "off", ACC_DB_PATH: path.join(root, "test.sqlite"), NEXT_TELEMETRY_DISABLED: "1" };
+  app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)],
+    { env, windowsHide: true, stdio: "ignore" });
+  await until(async () => (await fetch(origin + "/api/journal")).ok, "isolated ACC startup");
+}
+try {
+  await boot();
+  browser = spawn(chrome, ["--headless=new", "--disable-background-networking", "--no-first-run", "--disable-sync",
+    "--remote-debugging-port=0", "--user-data-dir=" + root, "about:blank"], { windowsHide: true, stdio: "ignore" });
+  const devPort = await until(() => readFileSync(path.join(root, "DevToolsActivePort"), "utf8").split(/\r?\n/)[0], "disposable browser startup");
+  const tabs = await (await fetch(`http://127.0.0.1:${devPort}/json/list`)).json();
+  socket = new WebSocket(tabs.find(t => t.type === "page").webSocketDebuggerUrl);
+  await once(socket, "open");
+  let next = 0;
+  const callbacks = new Map();
+  socket.onmessage = ({data}) => {
+    const r = JSON.parse(data);
+    if (callbacks.has(r.id)) { callbacks.get(r.id)(r); callbacks.delete(r.id); }
+  };
+  async function call(method, params) {
+    const id = ++next;
+    const result = new Promise(resolve => callbacks.set(id, resolve));
+    socket.send(JSON.stringify({ id, method, params }));
+    const r = await result;
+    if (r.error) throw new Error(r.error.message);
+    return r.result;
+  }
+  async function js(expression) {
+    const r = await call("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.text);
+    return r.result.value;
+  }
+  const area = 'document.querySelector("textarea[aria-label^=What]")';
+  const ready = () => until(() => js(`${area} && !${area}.disabled`), "Journal editor");
+  const saved = () => until(() => js('document.querySelector("[role=status]")?.textContent === "Saved"'), "SQLite acknowledgement");
+  const type = async value => {
+    await js(`Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(${area},${JSON.stringify(value)}); ${area}.dispatchEvent(new Event("input",{bubbles:true}))`);
+  };
+  const click = text => js(`[...document.querySelectorAll("button,a")].find(el => el.textContent.trim() === ${JSON.stringify(text)}).click()`);
+  const open = async () => { await call("Page.navigate", {url: origin + "/content?tab=journal"}); await ready(); };
+  await open(); await type("First browser entry"); await saved();
+  await type("First browser entry continued"); await click("3 Write");
+  await until(() => js('location.search.includes("tab=write") && !!document.querySelector("h1")'), "Write navigation");
+  await click("1 Journal"); await ready();
+  assert.equal(await js(area + ".value"), "First browser entry continued");
+  await call("Page.reload", {}); await ready();
+  assert.equal(await js(area + ".value"), "First browser entry continued");
+  await click("New entry"); await until(() => js(area + '.value === ""'), "separate entry");
+  await type("Second browser entry"); await saved();
+  const read = () => fetch(origin + "/api/journal").then(r => r.json());
+  assert.equal((await read()).length, 2);
+  await js('[...document.querySelectorAll("aside button")].find(el=>el.textContent.includes("First browser entry")).click()');
+  await type("Edited past entry"); await saved();
+  await js('window.realFetch = window.fetch; window.fetch = (u,i) => u === "/api/journal" && i?.method === "POST" ? Promise.resolve(new Response("",{status:500})) : window.realFetch(u,i)');
+  await type("Retained after failed save");
+  await until(() => js('document.querySelector("[role=status]").textContent === "Save failed"'), "failure status");
+  assert((await read()).some(r => r.body === "Edited past entry"));
+  await js('window.fetch = window.realFetch'); await click("Retry save"); await saved();
+  const exited = once(app, "exit"); app.kill(); await exited; await boot();
+  await open();
+  assert.equal(await js(area + ".value"), "Retained after failed save");
+  assert.deepEqual((await read()).map(r => r.body).sort(), ["Retained after failed save", "Second browser entry"]);
+  console.log("PASS: autosave, rapid navigation, reload, separate entries, past editing, failed save/retry and ACC restart.");
+} finally {
+  socket?.close(); browser?.kill(); app?.kill();
+}

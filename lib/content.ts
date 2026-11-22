@@ -473,7 +473,7 @@ export function recordSent(db: DB, text: string, now = new Date()): void {
   const body = text.trim();
   if (!body) return;
   const at = istStamp(now);
-  const existing = get(db, "SELECT id FROM content_sends WHERE status = 'waiting' AND text = ?", [body]);
+  const existing = db.prepare("SELECT id FROM content_sends WHERE status = 'waiting' AND text = ?").get(body);
   if (existing) {
     run(db, "UPDATE content_sends SET sent_at = ? WHERE id = ?", [at, existing.id]);
     return;
@@ -493,7 +493,7 @@ export function listSends(db: DB) {
 }
 
 export function matchSentPosts(db: DB): number {
-  const waiting = all(db, "SELECT * FROM content_sends WHERE status = 'waiting' ORDER BY sent_at, id");
+  const waiting = db.prepare("SELECT * FROM content_sends WHERE status = 'waiting' ORDER BY sent_at, id").all();
   const posts = all(db, "SELECT id, text, created_at FROM content_posts WHERE removed = 0");
   const used = new Set(all(db, "SELECT post_id FROM content_sends WHERE post_id != ''").map((row) => str(row.post_id)));
   let matched = 0;

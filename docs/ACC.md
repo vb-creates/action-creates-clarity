@@ -1,0 +1,288 @@
+# ACC — development baseline
+
+Last verified on **23 November 2026 (IST), Journal recovery and autosave**. The Session 01 baseline below describes commit `8dced8c1b5ff918788c5675f8c9c77080ebc3afe`. The production build, all 155 suite tests, and the isolated Journal browser regression pass on the working branch.
+
+## Product purpose
+
+Action Creates Clarity is the founder's local workspace for turning daily observations into writing, finding relevant people on X, remembering conversations, and learning what helps the newsletter grow. The founder edits and sends posts, replies, and DMs manually. ACC prepares drafts, opens external links, records actions, and imports results; it does not publish to X automatically.
+
+Evidence: [README](../README.md), [navigation](../components/sidebar.tsx), [Today](../app/page.tsx), [Content](../app/content/page.tsx), and [People](../app/people/page.tsx).
+
+## Repository and verified checkout
+
+| Item | Verified state |
+| --- | --- |
+| Repository | `vb-creates/action-creates-clarity` |
+| Base branch | `cursor/acc-networking-v1-a281` |
+| Live remote base | `8dced8c1b5ff918788c5675f8c9c77080ebc3afe` |
+| Working branch | `codex/acc-stabilisation`, created from that exact fetched base |
+| Initial local HEAD | `4ff64c033f6039ccd7e41fea59b9f8c59daaf7e7` |
+| Initial local change | Three added `"peer": true` fields in `package-lock.json` |
+| PR context | PR #1, supplied by the founder; no PR changes or merge performed |
+
+The first inspection stopped at the unexpected lockfile change. After founder authorization, the change was inspected and preserved as both a full file and a Git patch before restoring the tracked lockfile and creating the branch. The flags concern `@types/react`, `react`, and `react-dom`: they are npm peer-dependency metadata, with no version, integrity, dependency-range, or application-code changes. Their origin was not established.
+
+Remote verification used `git ls-remote --heads` and then an explicit fetch of the base ref. Sandboxed networking failed; the permitted network retry succeeded. This checkout is a linked Git worktree, with Git metadata outside the project directory; branch creation also required the filesystem permission mechanism. No security restriction was bypassed.
+
+## Current architecture
+
+- **Application:** Next.js App Router, React, and TypeScript. Pages and server actions live in `app/`; client interaction components live in `components/`; domain and integration code lives in `lib/`.
+- **Runtime:** Node.js 22 or newer is required by `package.json` and `scripts/check-node.js`. SQLite uses Node's built-in `node:sqlite`, so the application requires the Node runtime rather than an Edge-only host.
+- **Presentation:** Existing CSS in `app/globals.css` and locally installed font packages. This session made no design changes.
+- **Server lifecycle:** `app/layout.tsx` is forced dynamic. It opens the database, starts People feed synchronization, requests the once-per-IST-day routine batch, and refreshes Notion notes when configured. Opening the application can therefore cause writes and external requests.
+- **Storage:** Local SQLite plus ignored JSON/JSONL feeds, an outbox, and a separate Git synchronization checkout under `data/`.
+- **External work:** The routine webhook requests research or writing. Results arrive later as GitHub issue bodies or local feed files; the HTTP acceptance is not the completed result.
+- **Checks:** Node's test runner through `tsx`, with temporary databases, fake AI, stubbed fetches, and injected Git runners. The production build also checks TypeScript.
+
+Evidence: [package scripts](../package.json), [runner](../scripts/run.js), [layout](../app/layout.tsx), [Next configuration](../next.config.ts), [database](../lib/db.ts), and [test helpers](../tests/helpers.ts).
+
+Verified installed versions matched the lockfile for Next.js **15.5.29**, React/React DOM **19.3.1**, TypeScript **5.9.3**, and `@types/react` **19.3.0**. No dependency install or upgrade was performed. The test environment used Node **24.13.0**, npm **11.6.2**, and Python **3.14.2** for the database backup.
+
+## Functionality by section
+
+The following is implemented unless explicitly marked otherwise. Presence in source does not establish that an external account is configured or that a live service is healthy.
+
+| Section / route | Source-verified functionality and boundary |
+| --- | --- |
+| Today `/` | Onboarding redirect, daily greeting and recap, typed/voice check-in UI, journey indicators, cadence actions, Today's focus, and memory chat. Uses saved logs and local state. |
+| Onboarding `/onboarding`, `/welcome`, `/setup` | Existing direction/profile setup and handoff routes; Settings can replay onboarding. |
+| Content Home `/content` | Current draft, saved posts, Compass, ideas, and profile checks. |
+| Content Journal `?tab=journal` | Autosave to SQLite after typing, reopen saved entries, create separate entries, and extract ideas. Today's saved writing supplies Write sample context. |
+| Content Study `?tab=study` | Saved founder posts, usual reach, outlier library, creator/topic views, and explicit requests for post synchronization, outliers, or trends. External reads are delegated to the routine for this workflow. |
+| Content Write `?tab=write` | Pattern selection, structured writing fields, saved draft/Compass, cached samples, asynchronous sample request/status, source labels, and manual posting links. |
+| Content Share `?tab=share` | Sent-post records with synchronization confirmation. No automatic publishing. |
+| Content Measure `?tab=measure` | **Placeholder.** The page explicitly says measurement is not built yet. This is separate from the implemented Ledger. |
+| Content Weekly `?tab=weekly` | Published posts, attention comparisons, recorded conversations, above/below-usual examples, saved learning choices, and next week's externally supplied theme. |
+| Content Repurpose `?tab=repurpose` | Limited structure/outline handoff to Write. The current component fixes `kind` to `thread`; other format labels do not establish a working format selector or automatic copy generation. |
+| Discover `/discover` | One saved/ranked conversation at a time, profile context, reply suggestions, manual X intents, and save/dismiss workflows. Direct X read support remains in the code. |
+| Replies `/replies` | Reply inbox, original-post context, editable draft, manual reply intent, and handled/save actions. |
+| Find `/find` | Import candidate JSON, fetch public post text from a link, edit reply angles, pick/skip people, and upload an engagement screenshot for OCR followed by confirmation. |
+| People `/people` | Active `PeopleV2` interface: To reply, Waiting, Keep engaging, DM review, In conversation, Dormant, and Comments. Imports pool/replies/chats; records manual flow actions and skip/reply learning signals; supports Find 10 more and Refresh comments. |
+| People detail and supporting routes | Person history, notes, cadence/DM review, all/discovered views, and reply log remain implemented alongside the newer main People flow. Older queue/deck components and APIs also remain in the repository. |
+| Ledger `/ledger` | Tracked subscribe-link assets, effort and repeat/change/stop decisions, subscriber snapshots, UTM attribution, weekly subscriber rows, explicit Beehiiv refresh, and an identified historical baseline. Missing metrics can remain unknown. |
+| Settings `/settings` | Notion allowlist/pasted knowledge, estimated X spend cap, newsletter settings, People imports, feed sync/status, link host, onboarding replay, and taste controls. |
+| Handoffs `/handoff/[id]`, `/go` | Prepare a user-required step, open the external destination, and check available evidence when the user returns. |
+
+Evidence: [Today](../app/page.tsx), [Content](../app/content/page.tsx), [content actions](../app/content/actions.ts), [Discover](../app/discover/page.tsx), [Replies](../app/replies/page.tsx), [Find](../app/find/page.tsx), [People page](../app/people/page.tsx), [PeopleV2](../components/people-v2.tsx), [People flow](../lib/people-flow.ts), [Ledger](../app/ledger/page.tsx), [Settings](../app/settings/page.tsx), and [handoffs](../lib/handoff.ts).
+
+## Existing integrations and responsibilities
+
+### Grok / external routines and People finder
+
+ACC's code implements a provider-neutral routine webhook; the actual Grok routine definitions, deployment, prompts, and account configuration are external to this checkout and were not inspected. Preserve that existing external workflow and its contracts.
+
+`lib/network5.ts` sends requests only on an application open or an explicit action:
+
+| Trigger | Request |
+| --- | --- |
+| First open of the IST day | `{"kind":"network_batch","replies":true,"my_posts":true}` |
+| People: Find 10 more | `{"kind":"network_batch"}` |
+| Refresh comments | `{"kind":"comments"}` |
+| Study: Sync now | `{"kind":"my_posts"}` |
+| Study: Find outlier posts | `{"kind":"outliers"}` |
+| Study: Find trending | `{"kind":"trending"}` |
+
+The local day marker and in-flight setting suppress repeat daily/in-flight requests. People finder consumes full post text, numeric post IDs, profile context, and suggested replies; local selection excludes known/blocked/self accounts and requires usable post data. The routine is responsible for the external research and result production. These webhook requests have no scheduled timer in ACC; the separate Git synchronization loop does have a timer.
+
+Evidence: [routine requests and feed readers](../lib/network5.ts), [selection and flow](../lib/people-flow.ts), [People actions](../app/people/board-actions.ts), and [network routine documentation](../scripts/network5/README.md).
+
+### Write sample webhook
+
+`lib/write-sample.ts` sends `kind: write_sample` with a random `request_id`, selected pattern/example, today's journal ID and up to 2,000 characters of journal text, Compass fields, pattern flow, and up to 1,500 characters of stored example text. New sample adds `again: true`.
+
+Acceptance creates a pending request; the sample does not come from the webhook response. `GET /api/write-sample/status` reads a matching local/GitHub result. The client polls every 12 seconds for up to 180 seconds, with sent/writing/ready/failed/slow states. Results must match `request_id` before filling the draft. Cache keys use pattern, example, and journal ID. Preserve this payload, correlation, cache, and manual retry behaviour.
+
+Evidence: [sample service](../lib/write-sample.ts), [status route](../app/api/write-sample/status/route.ts), [polling component](../components/sample-live.tsx), [clock constants](../lib/sample-clock.ts), and [content routine contract](../scripts/content/README.md).
+
+### GitHub issue feed
+
+`lib/feed-issues.ts` reads open issues labeled `acc-feed` from this repository, using existing configured authentication or the existing Git credential helper internally. Credential values were not inspected or changed in this session.
+
+Recognized issue titles are `acc-feed/` followed by:
+
+- `network5_pool.json`, `vb_replies_sync.json`, `suggested_replies.json`, `my_post_comments.json`;
+- `my_posts.json`, `outliers.json`, `trending.json`, `weekly_theme.json`;
+- `write_sample.json`, retrieved separately while a sample is pending or through the fallback action.
+
+Bodies are raw JSON. The issue reader rejects malformed JSON while retaining previous data, and compares `generated_at` before replacing an existing file. Suggestions have a same-day merge path. Most destinations are `data/import/feed/<filename>`; suggested replies use `data/suggested_replies.json`. These files are ignored by Git. Content and People ingest their relevant files into SQLite. Some readers also retain older `data/sync-repo/feed/` lookup paths; do not assume the issue feed has eliminated every older file source.
+
+Evidence: [issue reader](../lib/feed-issues.ts), [content ingestion](../lib/content.ts), [network feed readers](../lib/network5.ts), [reply ingestion](../lib/vb-sync.ts), and [suggested replies](../lib/suggested-replies.ts).
+
+### Other implemented integrations
+
+| Integration | Responsibility / boundary | Evidence |
+| --- | --- | --- |
+| OpenAI-compatible AI endpoint | Check-in extraction, drafts, and memory chat; configurable endpoint/model with manual operation when unavailable. This adapter is distinct from the external routine. | [AI](../lib/ai.ts), [check-in](../lib/checkin.ts), [brain](../lib/brain.ts) |
+| X read API / OAuth | Existing read-only discovery, mentions, user/profile/post context, OAuth handoff, and local estimated spend gating. Posting/replying uses user-opened intents. Code rejects write scopes at OAuth return. | [X guard](../lib/xguard.ts), [OAuth callback](../app/api/x/callback/route.ts), [discovery](../lib/discover.ts), [inbox](../lib/inbox.ts) |
+| Public X post lookup | Public oEmbed followed by syndication lookup for pasted post text; separate from paid/authenticated reads. | [cadence actions](../app/cadence/actions.ts) |
+| Notion | Allowlisted knowledge is cached locally and refreshed at most daily unless forced; pasted pages work without live access. Existing calendar code separately reads/writes publishing calendar rows and falls back to local post slots. | [knowledge](../lib/knowledge.ts), [posts/calendar](../lib/posts.ts), [existing posts page](../app/posts/page.tsx) |
+| Beehiiv | Read subscription data for Ledger snapshots and attribution; health route returns aggregate status rather than subscriber emails or credentials. | [Beehiiv](../lib/beehiiv.ts), [growth](../lib/growth.ts), [health route](../app/api/beehiiv/health/route.ts) |
+| Local OCR | Tesseract reads screenshot text with bundled English language data; the founder confirms extracted fields. | [OCR](../lib/ocr.ts), [confirmation page](../app/find/confirm/[id]/page.tsx) |
+
+Live integration health was not tested, no routines were manually triggered, and credentials were not opened, requested, or modified. The baseline checks do not establish successful live delivery.
+
+## Database and synchronization architecture
+
+### SQLite
+
+`getDb()` uses `ACC_DB_PATH` when set, otherwise `data/acc.sqlite`, and caches the connection globally for the current database path. `openDatabase()` enables foreign keys, a 3,000 ms busy timeout, WAL for disk databases, and inline migrations. There is no separate migration framework in this baseline.
+
+Tables cover profile/settings, daily logs/chat/knowledge, post slots/voice edits, conversations/inbox/people/interactions, candidates/cadence/exchanges/drafts/handoffs, tap events, newer People flow/history/chats, seen reply-sync records, taste signals, DM memory/ratings/reminders, network picks/actions/requests/comments, growth assets/snapshots/subscribers, and the Content journal/ideas/posts/outliers/Compass/draft/weekly/trends/outlines/sends/samples/request cache. The backed-up live database had **60 tables**.
+
+Database opening includes guarded one-time transformations in `lib/people-reset.ts`, notably resetting historical cadence state and removing founder self-records. The backup contains `people_v2_reset_2026_11_22=done` and `vb_self_purge_2026_11_22=done`. This session did not invoke the application's database opener against live data. Future migration work must preserve existing user records and inspect these guards before changing them.
+
+Evidence: [schema/opening/migrations](../lib/db.ts), [Content schema](../lib/content.ts), [reset guards](../lib/people-reset.ts), and [SQL helpers](../lib/sql.ts).
+
+### Two synchronization channels
+
+1. **Issue-based routine results:** GitHub `acc-feed` issues become ignored local JSON files, then are ingested by domain code. Morning reply imports are deduplicated in local state. This is the active routine result contract.
+2. **Existing `acc-sync` branch:** A separate checkout in `data/sync-repo` pulls `feed/reply_guy_contacts.json`, with `data/import/feed/reply_guy_contacts.json` as fallback. Imports match stable X IDs where available and normalized handles otherwise; local action/used-draft state has dedicated preservation logic. Local actions append to `data/sync-outbox.jsonl`, then are committed as event JSONL files under `sync/events/` on `acc-sync`. Successful pushes remove the pushed snapshot from the outbox; failures retain it and retry/rebase. This data synchronization branch is distinct from the application base and development branches.
+
+The existing server sync starts on boot and pulls every 10 minutes. Development also watches the local feed directory. An older `PeopleScreen` component implements five-minute/focus polling through `/api/feed/poll`, but the current `/people` page renders `PeopleV2`, which does not wire that polling effect. Current People includes a manual Check for results link. The README's general claim of five-minute People polling should therefore not be read as verified behaviour of the current main People screen.
+
+Undo preserves event history: it drops an unpushed event from the outbox or appends a compensating undo for an already pushed event. Readers filter undone events. `NODE_ENV=test`/`VITEST` protections refuse real sync writes and real Git runner operations. `ACC_SYNC=off` disables the normal sync loop for a process.
+
+Evidence: [Git synchronization](../lib/acc-sync.ts), [feed startup/watcher](../lib/sync-feed.ts), [People import](../lib/import-people.ts), [feed merge](../lib/feed-merge.ts), [tap undo](../lib/taps.ts), [older polling component](../components/people-screen.tsx), [current People component](../components/people-v2.tsx), and [poll route](../app/api/feed/poll/route.ts).
+
+### Session 01 backup and local preservation
+
+The durable backup is **outside the Git checkout**, at:
+
+`C:\Users\Vaibhav\ACC-backups\session01-20261122T134643Z-d920595e\acc-session01.sqlite`
+
+- Method: Python `sqlite3.Connection.backup`, using SQLite's online backup API with the source opened `mode=ro`; committed WAL content is included consistently. No raw copy of the live SQLite/WAL files was used.
+- Size: **5,529,600 bytes**.
+- `PRAGMA integrity_check`: **ok**.
+- `PRAGMA foreign_key_check`: **0 rows**.
+- SHA-256: `d62f06f09586e09320d9eace6f529a4bcff613efcce4ab2a201124e9df55d878`.
+- A restore drill was not performed against the live database.
+
+The same external directory contains `package-lock.local.json`, `package-lock.local.patch`, `manifest.json`, `database-backup.json`, and test/build logs. Every external copy was verified against its source SHA-256. The preserved lockfile SHA-256 is `52061b33a37a6881ca695f9bb69ae259b013b417784395de7858f27987dc3e96`.
+
+An additional Git-ignored session folder under `data/session-backups/session01-20261122T134643Z-d920595e/` holds the initial copies, check logs, an isolated build source tree, and the test-generated OCR cache. The cache was verified to equal the decompressed tracked language asset before being moved there. No backup or session artifact is staged or tracked. `.gitignore` was not changed.
+
+## Development rules
+
+1. Never push application changes directly to `cursor/acc-networking-v1-a281` or `main`.
+2. Use the separate `codex/acc-stabilisation` branch for this work. Verify its starting base before development.
+3. Never expose, modify, or request credentials; never print environment secrets or database credential values.
+4. Preserve Grok routines, People finder, Write sample webhook, GitHub feeds, and existing integration contracts.
+5. Preserve user data. Take a SQLite-consistent backup before data-affecting work; do not copy a live database file alone while WAL is active.
+6. No interface redesign or new features without founder approval.
+7. Update `docs/ACC.md` at the end of every development session, including evidence, checks, unresolved issues, and next work.
+8. The founder alone approves merges. Do not merge or enable automatic merging.
+9. Session 01 establishes the baseline only: no application bug fixes or behaviour changes.
+10. Stop and report unexpected local changes or conflicts before switching branches. Preserve approved local changes separately before restoring them.
+11. Use the permission mechanism for restricted network/filesystem actions; stop if remote verification remains blocked.
+
+No `AGENTS.md` was found in the checked ancestor locations, the project file scan, or the verified base's tracked tree. Existing documentation reviewed: `README.md`, `docs/feed-fields.md`, `scripts/network5/README.md`, and `scripts/content/README.md`. Source takes precedence when these descriptions differ from the implemented path.
+
+## Verified test and build baseline
+
+| Check | Result |
+| --- | --- |
+| `npm test` at verified base | **PASS: 152 tests, 152 passed; 0 failed, skipped, cancelled, or todo; exit 0.** Reported runner duration: 16,365 ms. |
+| Dependency version comparison | Installed versions matched lockfile for the five packages listed above; no reinstall performed. |
+| `npm run build` in isolated source copy, sandboxed | Filesystem failure: `EPERM` creating a `.next/static/chunks/app/api/beehiiv` directory. Not treated as an application compile diagnosis. |
+| Same build with filesystem permission | **FAIL: exit 1.** Optimized compilation succeeded, then TypeScript validation failed at `app/api/beehiiv/health/route.ts:4:38`: `Type 'ProcessEnv' has no properties in common with type 'BeehiivEnv'.` |
+| Database backup integrity | **PASS:** integrity `ok`; no foreign-key violations. |
+
+Tests used the existing runner and temporary test databases; an additional `ACC_DB_PATH` pointed to an isolated safety path. The build copy contained hash-verified tracked source, excluded local environment files and `data/`, and reused installed dependencies through a directory junction. Only the build process used `ACC_SYNC=off`, an isolated `ACC_DB_PATH`, and disabled Next telemetry. These process settings did not change saved configuration or the running application's process.
+
+The isolated build was used to avoid overwriting the running application's `.next` directory. It emitted a multiple-lockfile/root-inference warning because the copy sits under the checkout. This is a limitation of that verification layout, not evidence that the ordinary app emits the same warning. The first encountered TypeScript error prevents verification of later build stages; additional errors may remain. No type checks were disabled and no source was patched.
+
+## Known limitations and unresolved issues
+
+- **Production build fails** at the Beehiiv health route's environment type boundary described above. Passing tests do not establish a deployable production build.
+- **Content Measure is planned, not implemented.** Ledger functionality must not be conflated with that placeholder.
+- **Repurpose is limited:** thread structure handoff exists; the current UI does not implement a selectable, fully generated multi-format workflow.
+- **Routine execution is external:** source verifies the request/result contracts, not deployed Grok routine configuration, actual delivery, freshness, or live account health.
+- **Documentation drift:** the older network routine README omits some newer issue titles and the morning `my_posts` flag. Its wording about not reading `acc-sync` for routine results coexists with retained legacy feed lookup paths in code. Follow current code/contracts when maintaining integrations.
+- **Polling differs between old and current People screens:** five-minute/focus polling is present in an older component, not wired into the active `PeopleV2` route.
+- **HTTP status handling merits review:** `postRoutine()` awaits fetch but does not inspect `response.ok` before reporting success; the Write sample service does inspect it. This is a source observation, not a live failure reproduced during this session.
+- **Feed assumptions merit review:** the issue query requests one page of 20 open matching issues; replacement relies on valid `generated_at`. No pagination loop exists there. The weekly-theme example in existing routine documentation omits that timestamp. Actual external payload compliance was not checked.
+- **Data migration sensitivity:** database opening includes guarded one-time changes to People/cadence state. The inspected backup marks them completed; they must be considered before future migrations or restoring older databases.
+- **Sample cache sensitivity:** the key is pattern/example/journal ID, not a hash of journal contents or Compass. Cache invalidation after editing existing context has not been changed or independently validated here.
+- **Local assumptions:** writable filesystem, Node SQLite, a server process for timed Git pulls, Git for synchronization, and locally estimated X costs. Those estimates do not verify actual provider billing.
+- **Verification scope:** no browser walkthrough, live integration exercise, full dependency reinstall, PR review, or live restore was performed. No known application issue was fixed in Session 01.
+
+## Session history
+
+### Session 01 — 22 November 2026 — development takeover / baseline
+
+- Inspected branch, HEAD, worktree status, existing documentation, source, and instruction-file presence.
+- Stopped at the unexpected lockfile modification and initial stale local HEAD; founder then authorized inspection, preservation, and continuation.
+- Verified and fetched remote base `8dced8c1b5ff918788c5675f8c9c77080ebc3afe` through permitted network access.
+- Preserved the exact local lockfile and patch, restored the tracked version, and created `codex/acc-stabilisation` from that base.
+- Backed up SQLite using the online backup API, checked integrity, and placed verified copies outside the Git checkout.
+- Ran all 152 tests successfully. Ran the isolated production build; recorded the TypeScript blocker after a permitted retry resolved the initial filesystem failure.
+- Preserved the test-generated OCR cache after verifying its content. Created this development document as the only reviewable project-file addition.
+- No application functionality, credentials, integration definitions, or user records were edited. No commit, push, PR mutation, or merge was performed by this session.
+
+### Session 02 — Beehiiv production build fix
+
+The health route passes `process.env` to `beehiivHealth`. The original `BeehiivEnv` contained two optional named fields. Node's `ProcessEnv` permits environment keys through a string index signature, but declares neither Beehiiv field explicitly. TypeScript therefore rejected the call because the types had no declared property in common.
+
+In `lib/beehiiv.ts`, the shared type now accepts `NodeJS.ProcessEnv` alongside the existing named fields. This change is erased at compile time. The route, configuration lookup, API calls and return values use their existing runtime code.
+
+On `codex/acc-stabilisation`, the full `npm test` run passed all 152 tests in 12.842 seconds (exit 0, zero failures, skips, cancellations or todos). The first isolated run lacked the tracked People import fixture. Restoring that fixture in the test copy allowed the existing suite to run in full.
+
+The isolated `npm run build` compiled in 6.9 seconds and advanced past the Beehiiv error. Type validation then stopped at `app/ledger/page.tsx:21:14` (exit 1). Ledger supplies `message` to `Flash`, which declares `ok` and `error`. The founder requested that subsequent issues be reported separately.
+
+### Session 03 — Ledger success message
+
+On `codex/acc-stabilisation`, Ledger now passes its existing success text to `Flash` as `ok={saved}`. The component displays the original asset, decision, or Beehiiv snapshot confirmation and gives errors precedence.
+
+In the isolated source copy, `npm test` passed all 152 tests with zero failures or skips (exit 0). `npm run build` compiled in 10.7 seconds and passed the Ledger call during type checking. It then exited 1 at `lib/cadence.ts:391:7` because the inferred values of `queue` exclude `"sell_due"` at that comparison. Work stopped at this separate error.
+
+### Session 04 — production build passes
+
+The full TypeScript project includes application and test sources. The working branch now passes strict type validation and the full Next.js production build.
+
+| Files changed this session | Reason |
+| --- | --- |
+| `lib/cadence.ts`, `lib/local-queue.ts` | Removed unreachable comparisons against `sell_due` and `followup_due`, respectively. The latter queue already returns earlier. |
+| `lib/content.ts` | Used the native SQLite statement result types for the two selects whose returned IDs are rebound into updates. The queries and bound values are identical. |
+| `lib/vb-sync.ts` | Declared the optional reply-target user ID already read from the feed. |
+| `lib/network5.ts`, `lib/write-sample.ts`, `lib/feed-issues.ts`, `lib/taste.ts` | Allowed partial environment maps for injected configuration. Feed compaction also accepts the existing generation timestamp. |
+| `tsconfig.json` | Enabled type inference from imported JavaScript modules. Excluded the local session backup directory containing a duplicate build tree from project discovery. |
+| `tests/acc-sync.test.ts`, `tests/content.test.ts` | Typed the test's mutable environment view and removed full-process environment casts from configuration fixtures. |
+| `tests/dm-card.test.ts`, `tests/import-people.test.ts` | Checked that the profile and imported IDs exist and supplied a numeric ID for the selected active person. |
+| `tests/local-queue.test.ts`, `tests/taps.test.ts`, `tests/to-reply.test.ts`, `tests/undo.test.ts` | Accounted for optional rows in SQLite test lookups. The local queue fixture also declares its exchange element shape. |
+| `tests/network5.test.ts`, `tests/taste.test.ts` | Asserted the expected pool result before reading it. The taste test checks that the optional score contribution exists. |
+| `tests/people-buttons.test.ts`, `tests/people-v2.test.ts` | Supplied the required timeline and aligned chat fixtures with the ingestion input type. |
+| `docs/ACC.md` | Recorded these changes and updated the current build status. |
+
+Verification on `codex/acc-stabilisation`: the workspace TypeScript check exited 0. In the isolated source copy, `npm test` passed 152/152 in 11.149 seconds with zero failures, skips or cancellations. `npm run build` completed compilation, type checking, page generation and production output with exit 0. Next.js emitted its workspace-root warning for the nested verification copy. The earlier Ledger and Beehiiv edits remain part of the verified working tree.
+
+### Review preparation — 23 November 2026
+
+Review against `8dced8c1` found a weaker test precondition in the multi-person queue replay. A missing fixture person previously failed immediately. The optional row lookup now yields an invalid ID, and the loop ignores the unsuccessful tap result. Its final assertions check aggregate counts and specific handles rather than each replayed action. Publication stopped before staging. Restore an explicit row-existence assertion for required fixture IDs and rerun verification before publication.
+
+### Fixture assertion repair — 23 November 2026
+
+The queue replay now checks that each fixture person exists before reading the ID and that each tap succeeds before continuing. Failures identify the affected handle. The original queue counts, handle checks and draft exclusions are preserved. Required person lookups in the other local queue, tap, undo and To reply tests use the same test helper. The People import test also asserts the presence of its active cadence fixture and its numeric person ID.
+
+Review of the changed tests against `8dced8c1` found no remaining weakened assertions. An empty in-memory database confirmed the missing-person assertion names the handle. In the isolated source copy, all 152 tests passed in 13.213 seconds with zero failures or skips, and the complete production build exited 0. Only tests and this document changed during the repair.
+
+### Journal incident and repair — 23 November 2026
+
+**Recovery outcome.** The reported opening phrase was absent from text values in all 60 tables in the active database and all 60 in the November 22 backup. Both had zero Journal rows. The ACC workspace and local backup file search also returned no match. Chrome session contents were not inspected. Before reloading, the founder can check other open ACC tabs or go Back from Write in the original tab and immediately copy any text that reappears into a local text file. Recovery from browser history is unverified.
+
+**Cause.** The old Journal textarea held edits in the DOM. Only submitting the form ran the SQLite save action. Switching tabs discarded unsubmitted edits. The header displayed a static autosave claim. New entry also redirected to the preceding entry after creating a blank row.
+
+**Repair.** Journal uses a 350 ms typing debounce, a serialized writer and a SQLite transaction over the existing content_journal schema. Each new entry uses a stable draft key so retrying a lost response finds the original row. Updates check the previously acknowledged text. Conflicting edits stay available to save separately. The editor records a pending snapshot in tab storage when available, flushes on navigation, and displays Saved after the SQLite response. Past entries support reading and continued editing. New entry creates its own row. Write continues using its existing lookup for today's most recently updated nonempty entry. A read-only-source SQLite online backup passed integrity checking before implementation (ignored file data/session-backups/journal-before-20261123-044620.sqlite).
+
+**Verification.** All 155 suite tests passed, including three new Journal persistence and concurrency cases. The complete production build exited 0. A separate disposable Chrome profile exercised the production app on loopback with a temporary SQLite database, covering typing, immediate navigation from Journal to Write and back, reload, new entries, past-entry editing, a simulated failed save followed by retry, and stopping and restarting the ACC process. For reproduction, run tests/journal-browser.mjs with Node and a Chrome/Edge executable path from an isolated production build with no local environment files or live database. Live integrations were not exercised.
+
+**Change scope.** Journal changes are in app/api/journal/route.ts, app/content/actions.ts, app/content/page.tsx, components/journal-pad.tsx, lib/journal-store.ts, lib/journal-writer.ts, tests/journal.test.ts, tests/journal-browser.mjs, package.json and this document. Separately, the earlier queue regression in tests/local-queue.test.ts now reads the failure message only after narrowing the unsuccessful tap result. Its failure expectation is preserved. No commit was made.
+
+### Founder acceptance and draft review — 23 November 2026
+
+The founder confirmed that a Journal entry survived autosave, navigation, reload and an ACC restart on the local development server. Review preparation verified the application and test files against the isolated production build and test run. The build fixes and Journal work are grouped into separate commits for review.
+
+### Original Session 01 recommendation
+
+After founder approval, perform a narrowly scoped production-build stabilization session: diagnose the `ProcessEnv`/`BeehiivEnv` type incompatibility, inspect any subsequent TypeScript errors, and propose the smallest compatible changes that preserve existing integration behaviour. Re-run the full existing test suite and production build, update this document, and leave merging to the founder. Review the other source-observed concerns separately before expanding scope.
+
+Session 01 ends awaiting founder approval; no fixes or merges are authorized by this recommendation itself.

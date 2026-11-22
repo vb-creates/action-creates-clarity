@@ -18,7 +18,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
   const saved = params.saved === "asset" ? "Asset saved." : params.saved === "decision" ? "Decision saved." : params.saved === "beehiiv" ? "Beehiiv snapshot saved." : "";
   return (
     <>
-      <Flash message={saved} error={params.error ? decodeURIComponent(params.error) : ""} />
+      <Flash ok={saved} error={params.error ? decodeURIComponent(params.error) : ""} />
       <header className="page-head">
         <h1>Ledger</h1>
         <p className="hint">Each asset is one tracked subscribe link. Signups come from Beehiiv when the key is set.</p>
