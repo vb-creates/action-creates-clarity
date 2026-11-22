@@ -83,11 +83,11 @@ function hits(text, terms) {
   return terms.filter((term) => hasTerm(text, term));
 }
 
-function ageDays(created, now) {
+function ageHours(created, now) {
   const left = Date.parse(created);
   const right = Date.parse(now);
-  if (!Number.isFinite(left) || !Number.isFinite(right)) return 99;
-  return Math.floor((right - left) / 86400000);
+  if (!Number.isFinite(left) || !Number.isFinite(right)) return 9999;
+  return (right - left) / 3600000;
 }
 
 function followerPhrase(count) {
@@ -99,10 +99,10 @@ function followerPhrase(count) {
   return `${count} followers`;
 }
 
-function agoPhrase(days) {
-  if (days <= 0) return "today";
-  if (days === 1) return "1 day ago";
-  return `${days} days ago`;
+function agoPhrase(hours) {
+  if (hours < 1) return "just now";
+  if (hours < 24) return `${Math.max(1, Math.round(hours))}h ago`;
+  return `${Math.round(hours / 24)} days ago`;
 }
 
 function said(term) {
@@ -131,15 +131,17 @@ export function scoreAuthors(bundles, config, now) {
     if (hits(row.user.bio, config.brand_terms).length) continue;
     const followers = row.user.followers;
     if (followers < config.follower_min || followers > config.follower_max) continue;
+    const windowHours = Number(config.active_hours || 24);
     const recent = row.posts
-      .map((post) => ({ post, days: ageDays(post.createdAt, now), terms: hits(post.text, config.niche_terms) }))
-      .filter((item) => item.days >= 0 && item.days <= config.active_days)
-      .sort((a, b) => Number(b.terms.length > 0) - Number(a.terms.length > 0) || a.days - b.days || b.post.id.localeCompare(a.post.id));
+      .map((post) => ({ post, hours: ageHours(post.createdAt, now), terms: hits(post.text, config.niche_terms) }))
+      .filter((item) => item.hours >= 0 && item.hours <= windowHours)
+      .sort((a, b) => Number(b.terms.length > 0) - Number(a.terms.length > 0) || a.hours - b.hours || b.post.id.localeCompare(a.post.id));
     const bioTerms = hits(row.user.bio, config.niche_terms);
     if (!recent.length || (!recent.some((item) => item.terms.length) && !bioTerms.length)) continue;
     const best = recent[0];
     const audience = hits(row.user.bio, config.audience_terms);
-    const active = recent.length > 0 || best.days <= config.active_days;
+    if (!/^\d+$/.test(best.post.id) || !best.post.text.trim()) continue;
+    const active = true;
     const engagement = engagementRate(row.posts, followers);
     const weights = config.weights;
     const parts = {
@@ -152,7 +154,7 @@ export function scoreAuthors(bundles, config, now) {
     };
     const score = Object.values(parts).reduce((sum, value) => sum + value, 0);
     const reasons = [
-      best.terms.length ? `Posted about ${said(best.terms[0])} ${agoPhrase(best.days)}` : `Posted ${agoPhrase(best.days)}`,
+      best.terms.length ? `Posted about ${said(best.terms[0])} ${agoPhrase(best.hours)}` : `Posted ${agoPhrase(best.hours)}`,
       followerPhrase(followers),
     ];
     if (bioTerms.length) reasons.push(`Bio mentions ${bioTerms[0]}`);

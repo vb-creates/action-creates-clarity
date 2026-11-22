@@ -17,7 +17,7 @@ test("real search fixtures stay out of the pool, and an on-topic account in the 
   for (const name of ["search-sample.json", "search-sample-2.json"]) fs.copyFileSync(path.join(root, name), path.join(raw, name));
   const result = run({ kind: "network5", raw, out, now, config: undefined });
   assert.equal(result.pool.some((person) => ["arvidkahl", "packyM", "visakanv"].includes(person.username)), false);
-  assert.equal(result.pool.some((person) => person.username === "kaleighf" && person.followers === 65162), true);
+  assert.equal(result.pool.some((person) => person.username === "kaleighf"), false);
   assert.ok(fs.existsSync(path.join(out, "candidates_for_pass2.json")));
   const onTopic = scoreAuthors([readBundle({
     data: [{ id: "100", text: "I wrote about my newsletter and the email list behind it.", author_id: "7", created_at: "2026-11-21T10:00:00.000Z", public_metrics: { like_count: 20, reply_count: 4, retweet_count: 1, quote_count: 0, impression_count: 2000 } }],

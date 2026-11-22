@@ -1,7 +1,8 @@
 {
-  "follower_min": 3000,
-  "follower_max": 300000,
-  "active_days": 3,
+  "follower_min": 5000,
+  "follower_max": 50000,
+  "active_hours": 24,
+  "daily_picks": 10,
   "pool_size": 20,
   "pass2_candidates": 15,
   "max_results": 25,
@@ -30,7 +31,12 @@
     "welcome email",
     "grow your list",
     "subscribers",
-    "newsletter"
+    "newsletter",
+    "solopreneur",
+    "building online",
+    "building in public",
+    "writing",
+    "content creation"
   ],
   "audience_terms": ["solopreneur", "creator", "writer", "founder"],
   "weights": {

@@ -10,6 +10,7 @@ import {
   profileUrlFor,
   suggestIdea,
 } from "./text";
+import { resetPeopleV2 } from "./people-reset";
 import type { Conversation, Interaction, Person, PersonStatus, PostIdea, Profile, RankedPost } from "./types";
 
 export type DB = DatabaseSync;
@@ -447,6 +448,42 @@ function migrate(db: DB): void {
   ensureExchangeSideUnique(db);
   ensureGrowthTables(db);
   ensureBrainTables(db);
+  ensurePeopleV2(db);
+}
+
+function ensurePeopleV2(db: DB): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS people_flow (
+      person_id INTEGER PRIMARY KEY,
+      queue TEXT NOT NULL,
+      post_id TEXT NOT NULL,
+      post_text TEXT NOT NULL,
+      post_url TEXT NOT NULL,
+      post_created_at TEXT NOT NULL,
+      metrics_json TEXT NOT NULL DEFAULT '',
+      avatar_url TEXT NOT NULL DEFAULT '',
+      tries INTEGER NOT NULL DEFAULT 0,
+      exchanges INTEGER NOT NULL DEFAULT 0,
+      entered_on TEXT NOT NULL,
+      last_reply_text TEXT NOT NULL DEFAULT '',
+      last_reply_at TEXT NOT NULL DEFAULT '',
+      try_marked_on TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS people_history (
+      id INTEGER PRIMARY KEY,
+      person_id INTEGER NOT NULL,
+      action TEXT NOT NULL,
+      text TEXT NOT NULL DEFAULT '',
+      at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS x_chats (
+      conversation_id TEXT PRIMARY KEY,
+      queue TEXT NOT NULL,
+      payload TEXT NOT NULL
+    );
+  `);
+  resetPeopleV2(db);
 }
 
 function ensureBrainTables(db: DB): void {

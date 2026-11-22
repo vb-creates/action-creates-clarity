@@ -1,5 +1,5 @@
 {
-  "note": "Replace {{start_time}} before each call. Network 5 uses now minus 3 days. Comments use now minus 48 hours. Both are UTC ISO-8601, for example 2026-11-19T04:30:00Z. since: is not valid in the query. max_results is 25.",
+  "note": "Replace {{start_time}} before each call. Network picks use now minus 24 hours. Comments use now minus 48 hours. Both are UTC ISO-8601. since: is not valid in the query. max_results is 25.",
   "network5": [
     {"tool": "search_posts_all", "raw": "search-my-newsletter.json", "args": {"query": "\"my newsletter\" -is:retweet -is:reply lang:en", "max_results": 25, "sort_order": "relevancy", "start_time": "{{start_time}}", "expansions": "author_id", "user.fields": "username,name,description,public_metrics", "post.fields": "created_at,public_metrics,author_id,conversation_id,in_reply_to_user_id,referenced_tweets"}},
     {"tool": "search_posts_all", "raw": "search-email-list.json", "args": {"query": "\"email list\" -is:retweet -is:reply lang:en", "max_results": 25, "sort_order": "relevancy", "start_time": "{{start_time}}", "expansions": "author_id", "user.fields": "username,name,description,public_metrics", "post.fields": "created_at,public_metrics,author_id,conversation_id,in_reply_to_user_id,referenced_tweets"}},

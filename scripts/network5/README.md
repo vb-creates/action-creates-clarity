@@ -4,7 +4,7 @@ This folder is fetched as-is by the Grok routine. It has no dependencies and it 
 
 `since:` is not valid in a query. Put the window in `start_time`. Replace every `{{start_time}}` in `queries.json` before the call.
 
-- Network 5: `start_time` is now minus 3 days, UTC, ISO-8601 (`2026-11-19T04:30:00Z`).
+- Network picks: `start_time` is now minus 24 hours, UTC, ISO-8601.
 - Comments: `start_time` is now minus 48 hours, same format.
 
 Each search asks for at most 25 posts. Expansions are `author_id`. User fields are `username,name,description,public_metrics`. Post fields are `created_at,public_metrics,author_id,conversation_id,in_reply_to_user_id,referenced_tweets`.
@@ -29,7 +29,7 @@ node scripts/network5/build-feed.mjs --kind candidates --raw ./raw --out ./out -
 
 That overwrites `out/network5_pool.json`. Commit `feed/network5_pool.json` on `acc-sync`.
 
-Weights and excludes live in `config.json`. A person needs a post in the last 3 days that matches a niche term, and a follower count inside the band. Vaibhav, the named accounts he does not pitch, brand bios, and accounts with no recent on-topic post are left out.
+Weights and excludes live in `config.json`. A person needs a post in the last 24 hours, a follower count from 5,000 to 50,000, and a bio or post about newsletters, solopreneurs, or writing. The post must have full text and a numeric id. Vaibhav and the named accounts he does not pitch are left out. ACC shows up to 10 of them inside To reply. If fewer qualify, it shows that count.
 
 ## Comments
 

@@ -66,7 +66,7 @@ export function knownHandles(db: DB): Set<string> {
 type History = { username: string; action: string; day: string };
 
 export function pickFive(input: { today: string; pool: PoolPerson[]; known: Set<string>; history: History[]; saved?: PoolPerson[] }): PoolPerson[] {
-  if (input.saved && input.saved.length) return input.saved.slice(0, 5);
+  if (input.saved && input.saved.length) return input.saved.slice(0, 10);
   const history = input.history.map((item) => ({ ...item, username: item.username.toLowerCase() }));
   const carry = input.pool.filter((person) => carries(person.username, history, input.today) && !blocked(person.username, history, input.known, input.today));
   const fresh = input.pool.filter((person) => {
@@ -75,7 +75,7 @@ export function pickFive(input: { today: string; pool: PoolPerson[]; known: Set<
     return !blocked(name, history, input.known, input.today) && !seen(name, history, input.today);
   });
   fresh.sort((a, b) => b.score - a.score || a.username.localeCompare(b.username));
-  return [...carry, ...fresh].slice(0, 5);
+  return [...carry, ...fresh].slice(0, 10);
 }
 
 function carries(username: string, history: History[], today: string): boolean {

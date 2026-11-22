@@ -55,7 +55,7 @@ test("people list is the cadence, and the card has no manual stage control", () 
     assert.doesNotMatch(html, /<details/);
 
     const page = fs.readFileSync("app/people/page.tsx", "utf8");
-    assert.match(page, /queueDeck/);
+    assert.match(page, /listFlow/);
     assert.doesNotMatch(page, /Mark stage|Snooze|Follow on X|listPeople/);
     const personPage = fs.readFileSync("app/people/[id]/page.tsx", "utf8");
     assert.doesNotMatch(personPage, /Mark stage|<select/);

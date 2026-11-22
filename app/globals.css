@@ -119,6 +119,9 @@ p { margin: 0; }
 .timeline { list-style: none; margin: 8px 0; padding: 0 0 0 12px; border-left: 2px solid var(--line); }
 .timeline li { margin: 8px 0; }
 .metrics { color: var(--muted); font-size: 13px; }
+.xchat .mine, .xchat .theirs { max-width: 80%; padding: 8px 10px; border-radius: 12px; margin: 6px 0; }
+.xchat .theirs { background: #f4efe6; }
+.xchat .mine { background: #e7f0ea; margin-left: auto; }
 
 .sample-flag {
   position: absolute;
