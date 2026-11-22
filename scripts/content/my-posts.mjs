@@ -1,12 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
+import { postsFromBundle } from "./x-read.mjs";
 
 export const VB_USER_ID = "1841650704361881600";
 
 export function standalonePost(post) {
   if (!post) return false;
   if (post.in_reply_to_user_id) return false;
-  const refs = post.referenced_posts || post.referenced_tweets || [];
+  const refs = post.referenced_posts || post.referenced_tweets || post.referenced || [];
   if (refs.some((item) => item && (item.type === "replied_to" || item.type === "retweeted"))) return false;
   if (post.conversation_id && String(post.conversation_id) !== String(post.id)) return false;
   return Boolean(post.id && String(post.text || "").trim());
@@ -25,8 +26,9 @@ function metricsOf(post) {
   return {
     views: numberOrNull(metrics.impression_count ?? post.views),
     replies: numberOrNull(metrics.reply_count ?? post.replies),
-    reposts: numberOrNull(metrics.retweet_count ?? post.reposts),
+    reposts: numberOrNull(metrics.repost_count ?? metrics.retweet_count ?? post.reposts),
     likes: numberOrNull(metrics.like_count ?? post.likes),
+    bookmarks: numberOrNull(metrics.bookmark_count ?? post.bookmarks),
   };
 }
 
@@ -42,24 +44,34 @@ export function shapePost(post) {
     id: String(post.id),
     text: String(post.text || ""),
     created_at: String(post.created_at || ""),
-    views: metrics.views,
-    replies: metrics.replies,
-    reposts: metrics.reposts,
-    likes: metrics.likes,
+    views: post.views ?? metrics.views,
+    replies: post.replies ?? metrics.replies,
+    reposts: post.reposts ?? metrics.reposts,
+    likes: post.likes ?? metrics.likes,
+    bookmarks: post.bookmarks ?? metrics.bookmarks,
+    name: String(post.name || ""),
+    handle: String(post.handle || ""),
+    avatar: String(post.avatar || ""),
+    media: Array.isArray(post.media) ? post.media : [],
   };
+}
+
+function asPosts(raw) {
+  if (raw && (raw.data || raw.includes)) return postsFromBundle(raw);
+  return raw || [];
 }
 
 export function buildMyPosts(postsRaw, baselineRaw = postsRaw) {
   const posts = [];
   const seen = new Set();
-  for (const post of postsRaw || []) {
+  for (const post of asPosts(postsRaw)) {
     if (!standalonePost(post)) continue;
     const shaped = shapePost(post);
     if (seen.has(shaped.id)) continue;
     seen.add(shaped.id);
     posts.push(shaped);
   }
-  const baselineViews = (baselineRaw || []).filter(standalonePost).map((post) => metricsOf(post).views).filter((value) => value != null);
+  const baselineViews = asPosts(baselineRaw).filter(standalonePost).map((post) => metricsOf(post).views).filter((value) => value != null);
   return {
     generated_at: new Date().toISOString(),
     posts,

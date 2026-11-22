@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { DB } from "./db";
+import liveBundle from "../content-engine/library_8_live.json";
 import { LIBRARY_ROWS } from "./content-library";
+import { postsFromBundle } from "../scripts/content/x-read.mjs";
 import { istDate, istStamp, shiftDay } from "./ist";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
 import { rememberEdit } from "./checkin";
@@ -171,11 +173,14 @@ export function ensureContent(db: DB): void {
   `);
   addColumn(db, "content_posts", "bookmarks", "INTEGER");
   addColumn(db, "content_posts", "images", "TEXT NOT NULL DEFAULT ''");
+  addColumn(db, "content_posts", "avatar_url", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "content_outliers", "replies", "INTEGER");
   addColumn(db, "content_outliers", "reposts", "INTEGER");
   addColumn(db, "content_outliers", "likes", "INTEGER");
   addColumn(db, "content_outliers", "bookmarks", "INTEGER");
   addColumn(db, "content_outliers", "images", "TEXT NOT NULL DEFAULT ''");
+  addColumn(db, "content_outliers", "avatar_url", "TEXT NOT NULL DEFAULT ''");
+  addColumn(db, "content_outliers", "quote_handle", "TEXT NOT NULL DEFAULT ''");
   run(db, "INSERT INTO content_compass (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
   run(db, "INSERT INTO content_draft (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
   run(db, "INSERT INTO content_share (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
@@ -194,15 +199,33 @@ function nullable(value: unknown): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
-function imageList(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map((item) => str(item)).filter((item) => item.startsWith("https://") || item.startsWith("http://"));
-  if (!str(value)) return [];
-  try {
-    const parsed = JSON.parse(str(value)) as unknown;
-    return Array.isArray(parsed) ? parsed.map((item) => str(item)).filter((item) => item.startsWith("https://") || item.startsWith("http://")) : [];
-  } catch {
-    return [];
-  }
+export type MediaItem = { type: "photo" | "video"; url: string; preview: string };
+
+function mediaUrl(value: string): string {
+  return value.startsWith("https://") || value.startsWith("http://") ? value : "";
+}
+
+export function mediaList(value: unknown): MediaItem[] {
+  const source = Array.isArray(value) ? value : (() => {
+    if (!str(value)) return [];
+    try {
+      const parsed = JSON.parse(str(value)) as unknown;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  })();
+  return source.flatMap((item) => {
+    if (typeof item === "string") {
+      const url = mediaUrl(item);
+      return url ? [{ type: "photo" as const, url, preview: url }] : [];
+    }
+    const record = item as { type?: string; url?: string; preview?: string };
+    const url = mediaUrl(str(record.url));
+    const preview = mediaUrl(str(record.preview)) || url;
+    if (!url && !preview) return [];
+    return [{ type: record.type === "video" ? "video" as const : "photo" as const, url, preview }];
+  });
 }
 
 function seedLibrary(db: DB): void {
@@ -213,6 +236,24 @@ function seedLibrary(db: DB): void {
     ON CONFLICT(link) DO NOTHING`, [
       row.link, row.handle, row.name, row.topic, row.posted, row.views, row.usual, row.usualN, row.usualRange, row.usualNote,
       row.ratio, row.format, row.hook, row.pattern, row.hypothesis, row.excerpt, row.measuredAsOf, row.flag,
+    ]);
+  }
+  for (const post of postsFromBundle(liveBundle)) {
+    const link = `https://x.com/${post.handle}/status/${post.id}`;
+    run(db, `UPDATE content_outliers SET
+      name = ?, excerpt = ?, views = ?, replies = ?, reposts = ?, likes = ?, bookmarks = ?, images = ?, avatar_url = ?, quote_handle = ?, flag = ''
+      WHERE link = ?`, [
+      post.name,
+      post.text,
+      post.views,
+      post.replies,
+      post.reposts,
+      post.likes,
+      post.bookmarks,
+      JSON.stringify(post.media),
+      post.avatar,
+      post.quote_handle || "",
+      link,
     ]);
   }
 }
@@ -289,8 +330,9 @@ export type SavedPost = {
   pattern: string;
   example: boolean;
   score: number | null;
-  bookmarks: number | null;
-  images: string[];
+    bookmarks: number | null;
+    images: MediaItem[];
+    avatar: string;
 };
 
 export function savedPosts(db: DB): SavedPost[] {
@@ -308,7 +350,8 @@ export function savedPosts(db: DB): SavedPost[] {
     example: Number(row.example || 0) === 1,
     score: null as number | null,
     bookmarks: nullable(row.bookmarks),
-    images: imageList(row.images),
+    images: mediaList(row.images),
+    avatar: str(row.avatar_url),
   }));
   const scores = bestScores(rows);
   for (const row of rows) row.score = scores.get(row.id) ?? null;
@@ -339,14 +382,15 @@ export function applyMyPosts(db: DB, payload: { posts?: Array<Record<string, unk
     const reposts = post.reposts == null ? null : Number(post.reposts);
     const likes = post.likes == null ? null : Number(post.likes);
     const bookmarks = nullable(post.bookmarks);
-    const images = JSON.stringify(imageList(post.images));
+    const images = JSON.stringify(mediaList(post.media || post.images));
+    const avatar = str(post.avatar);
     if (existing) {
-      run(db, "UPDATE content_posts SET text = ?, created_at = ?, views = ?, replies = ?, reposts = ?, likes = ?, bookmarks = ?, images = ?, usual = COALESCE(usual, ?) WHERE id = ?", [
-        text, str(post.created_at), views, replies, reposts, likes, bookmarks, images, usual, id,
+      run(db, "UPDATE content_posts SET text = ?, created_at = ?, views = ?, replies = ?, reposts = ?, likes = ?, bookmarks = ?, images = ?, avatar_url = ?, usual = COALESCE(usual, ?) WHERE id = ?", [
+        text, str(post.created_at), views, replies, reposts, likes, bookmarks, images, avatar, usual, id,
       ]);
     } else {
-      run(db, "INSERT INTO content_posts (id, text, created_at, views, replies, reposts, likes, bookmarks, images, usual) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
-        id, text, str(post.created_at), views, replies, reposts, likes, bookmarks, images, usual,
+      run(db, "INSERT INTO content_posts (id, text, created_at, views, replies, reposts, likes, bookmarks, images, avatar_url, usual) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+        id, text, str(post.created_at), views, replies, reposts, likes, bookmarks, images, avatar, usual,
       ]);
       saved += 1;
     }
@@ -372,7 +416,7 @@ export function applyOutliers(db: DB, rows: Array<Record<string, unknown>>): num
       Number(row.usual_n || row.usualN || 0), str(row.usual_range || row.usualRange), str(row.usual_note || row.usualNote),
       Number(row.ratio), str(row.format), str(row.hook), str(row.pattern), str(row.hypothesis), str(row.excerpt),
       str(row.measured_as_of || row.measuredAsOf), str(row.flag),
-      nullable(row.replies), nullable(row.reposts), nullable(row.likes), nullable(row.bookmarks), JSON.stringify(imageList(row.images)),
+      nullable(row.replies), nullable(row.reposts), nullable(row.likes), nullable(row.bookmarks), JSON.stringify(mediaList(row.media || row.images)),
     ]);
     added += 1;
   }
@@ -403,7 +447,9 @@ export function listOutliers(db: DB) {
     reposts: nullable(row.reposts),
     likes: nullable(row.likes),
     bookmarks: nullable(row.bookmarks),
-    images: imageList(row.images),
+    images: mediaList(row.images),
+    avatar: str(row.avatar_url),
+    quoteHandle: str(row.quote_handle),
   }));
 }
 

@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
+import type { MediaItem } from "@/lib/content";
+import { Face, PostText } from "@/components/post-text";
 
 export function XStudyCard({
   name,
   handle,
   avatarUrl,
   text,
-  images = [],
+  media = [],
   posted,
   views,
   replies,
@@ -14,17 +16,17 @@ export function XStudyCard({
   bookmarks,
   badge,
   pattern,
-  flag,
   href,
   measured,
   example = false,
+  quoteHandle = "",
   children,
 }: {
   name: string;
   handle: string;
   avatarUrl?: string;
   text: string;
-  images?: string[];
+  media?: MediaItem[];
   posted: string;
   views: number | null;
   replies: number | null;
@@ -33,39 +35,49 @@ export function XStudyCard({
   bookmarks: number | null;
   badge: string;
   pattern: string;
-  flag?: string;
   href: string;
   measured?: string;
   example?: boolean;
+  quoteHandle?: string;
   children?: ReactNode;
 }) {
-  const initial = name.slice(0, 1) || handle.slice(0, 1) || "?";
   const counts = [
-    replies == null ? "" : `${replies.toLocaleString("en-US")} replies`,
-    reposts == null ? "" : `${reposts.toLocaleString("en-US")} reposts`,
-    likes == null ? "" : `${likes.toLocaleString("en-US")} likes`,
-    bookmarks == null ? "" : `${bookmarks.toLocaleString("en-US")} bookmarks`,
-  ].filter(Boolean);
+    ["replies", replies],
+    ["reposts", reposts],
+    ["likes", likes],
+    ["views", views],
+    ["bookmarks", bookmarks],
+  ] as const;
   return (
     <article className="chat-card x-post" data-person={handle}>
       <div className="identity">
-        {avatarUrl ? <img className="avatar lg" src={avatarUrl} alt="" /> : <span className="avatar lg">{initial}</span>}
+        <Face src={avatarUrl} name={name} />
         <div>
           <strong>{name}</strong>
-          <p className="hint">@{handle}</p>
+          <p className="hint">@{handle}{posted ? ` · ${posted}` : ""}</p>
         </div>
       </div>
-      <p className="post-copy">{text}</p>
-      {images.length ? (
+      <PostText text={text} />
+      {quoteHandle ? <p className="hint">Quotes a post by @{quoteHandle}</p> : null}
+      {media.length ? (
         <div className="x-media">
-          {images.map((src) => <img key={src} src={src} alt="" />)}
+          {media.map((item) => item.type === "video" ? (
+            <a key={item.preview || item.url} className="x-video" href={href} target="_blank" rel="noopener noreferrer">
+              <img src={item.preview || item.url} alt="" />
+              <span className="play" aria-hidden="true">▶</span>
+            </a>
+          ) : (
+            <img key={item.url} src={item.url} alt="" />
+          ))}
         </div>
       ) : null}
-      <p className="hint">{[posted, views == null ? "" : `${views.toLocaleString("en-US")} views`].filter(Boolean).join(" · ")}</p>
-      {counts.length ? <p className="metrics">{counts.join(" · ")}</p> : null}
+      <p className="x-actions">
+        {counts.map(([label, value]) => value == null ? null : (
+          <span key={label}>{value.toLocaleString("en-US")} {label}</span>
+        ))}
+      </p>
       {badge ? <p><span className="x-badge">{badge}</span>{example ? <span className="tag"> Example data</span> : null}</p> : null}
       {pattern ? <p>Pattern to borrow: {pattern}</p> : null}
-      {flag ? <p className="hint">{flag}</p> : null}
       {href ? <a className="btn primary" href={href} target="_blank" rel="noopener noreferrer">Open on X</a> : null}
       {children}
       {measured ? (

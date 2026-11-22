@@ -260,7 +260,8 @@ function Study({ posts, outliers, usual, last }: { posts: ReturnType<typeof save
             name="Vaibhav"
             handle="VaibhavCreates"
             text={post.text}
-            images={post.images}
+            media={post.images}
+            avatarUrl={post.avatar}
             posted={post.createdAt.slice(0, 10)}
             views={post.views}
             replies={post.replies}
@@ -288,7 +289,8 @@ function Study({ posts, outliers, usual, last }: { posts: ReturnType<typeof save
             name={row.name}
             handle={row.handle}
             text={row.excerpt}
-            images={row.images}
+            media={row.images}
+            avatarUrl={row.avatar}
             posted={row.posted}
             views={row.views}
             replies={row.replies}
@@ -297,9 +299,9 @@ function Study({ posts, outliers, usual, last }: { posts: ReturnType<typeof save
             bookmarks={row.bookmarks}
             badge={`${row.ratio.toFixed(2)}× their usual`}
             pattern={row.pattern}
-            flag={row.flag}
+            quoteHandle={row.quoteHandle}
             href={row.link}
-            measured={`${row.usualNote} Measured as of ${row.measuredAsOf}.`}
+            measured={`${row.images.filter((item) => item.type === "photo").length > 1 ? "Carousel post. " : ""}${row.usualNote} Measured as of ${row.measuredAsOf}.`}
           />
         ))}
       </div>

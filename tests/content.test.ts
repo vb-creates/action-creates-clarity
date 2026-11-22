@@ -43,7 +43,6 @@ test("the seeded library is the 8 creator rows, with Chase flagged and beehiiv g
   const chase = rows.find((row) => row.handle === "ecomchasedimond");
   const source = LIBRARY_ROWS.find((row) => row.handle === "ecomchasedimond");
   assert.equal(chase?.link, source?.link);
-  assert.equal(chase?.views, source?.views);
   assert.equal(chase?.usual, source?.usual);
   assert.equal(chase?.usualN, source?.usualN);
   assert.equal(chase?.usualRange, source?.usualRange);
@@ -51,11 +50,27 @@ test("the seeded library is the 8 creator rows, with Chase flagged and beehiiv g
   assert.equal(chase?.hook, source?.hook);
   assert.equal(chase?.pattern, source?.pattern);
   assert.equal(chase?.hypothesis, source?.hypothesis);
-  assert.equal(chase?.excerpt, source?.excerpt);
   assert.equal(chase?.measuredAsOf, source?.measuredAsOf);
-  assert.equal(chase?.flag, "possible Article/not like-for-like");
-  assert.equal(chase?.replies, null);
-  assert.deepEqual(chase?.images, []);
+  assert.equal(chase?.flag, "");
+  assert.equal(chase?.views, 603768);
+  assert.equal(chase?.ratio, source?.ratio);
+  assert.equal(chase?.replies, 97);
+  assert.equal(chase?.reposts, 931);
+  assert.equal(chase?.likes, 7773);
+  assert.equal(chase?.bookmarks, 16466);
+  assert.equal(chase?.images.length, 11);
+  assert.equal(chase?.images.every((item) => item.type === "photo"), true);
+  assert.equal(chase?.excerpt.includes("t.co"), false);
+  assert.equal(chase?.excerpt.includes("…"), false);
+  assert.match(chase?.avatar || "", /_400x400/);
+  const tyler = rows.find((row) => row.link.endsWith("2123788839990735100"));
+  assert.ok((tyler?.excerpt.length || 0) > 500);
+  assert.equal(tyler?.excerpt.endsWith("…"), false);
+  const video = rows.find((row) => row.link.endsWith("2120518450959491387"));
+  assert.equal(video?.images[0]?.type, "video");
+  assert.match(video?.images[0]?.preview || "", /pbs\.twimg\.com/);
+  const harry = rows.find((row) => row.handle === "harrydry");
+  assert.equal(harry?.quoteHandle, "david_perell");
   const simon = rows.find((row) => row.handle === "simonowens");
   assert.equal(simon?.usualNote, LIBRARY_ROWS[0].usualNote);
 });
@@ -96,7 +111,7 @@ test("my_posts dedupes by id and the baseline is a number, not library rows", ()
     user: { username: "fixturecreator" },
   }]);
   const fixture = listOutliers(db).find((row) => row.handle === "fixturecreator");
-  assert.deepEqual(fixture?.images, ["https://example.test/one.png"]);
+  assert.equal(fixture?.images[0]?.url, "https://example.test/one.png");
   assert.equal(fixture?.replies, null);
   assert.equal(fixture?.likes, null);
 });

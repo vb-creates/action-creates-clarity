@@ -160,7 +160,7 @@ export const LIBRARY_ROWS: LibraryRow[] = [
     hypothesis: "Hypothesis: a large, saveable list that solves a common problem (getting people to stop scrolling). 16,463 bookmarks suggest people saved it to use later.",
     excerpt: "80 Storytelling Hooks To Make People Stop Scrolling: https://t.co/YBMbd4seFw",
     measuredAsOf: measured,
-    flag: "possible Article/not like-for-like",
+    flag: "",
   },
   {
     link: "https://x.com/harrydry/status/1813635897956708804",

@@ -1,5 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
+import { postsFromBundle } from "./x-read.mjs";
+
+export function rowsFromBundle(raw) {
+  return postsFromBundle(raw).map((post) => ({
+    ...post,
+    link: post.handle ? `https://x.com/${post.handle}/status/${post.id}` : "",
+    user: { username: post.handle, name: post.name, profile_image_url: post.avatar },
+    images: post.media,
+  }));
+}
 
 const BRAND_HANDLES = new Set(["beehiiv"]);
 

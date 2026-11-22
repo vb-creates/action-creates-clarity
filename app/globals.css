@@ -441,8 +441,12 @@ kbd {
 .measure-hold { text-align: center; padding: 48px 24px; }
 .measure-hold h2 { font-size: 32px; }
 .post-copy { white-space: pre-wrap; margin: 10px 0; }
-.x-media { display: flex; gap: 8px; overflow-x: auto; margin: 8px 0 12px; }
-.x-media img { height: 280px; max-width: 100%; border-radius: 16px; border: 1px solid var(--line); background: white; }
+.post-copy.clamp { max-height: 7.6em; overflow: hidden; }
+.x-media { display: flex; gap: 8px; overflow-x: auto; margin: 8px 0 12px; scroll-snap-type: x mandatory; }
+.x-media img, .x-video { height: 280px; width: auto; max-width: 280px; object-fit: cover; border-radius: 16px; border: 1px solid var(--line); background: white; flex: 0 0 auto; scroll-snap-align: start; }
+.x-video { position: relative; display: block; }
+.x-video .play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 46px; height: 46px; border-radius: 50%; background: rgba(0, 0, 0, 0.62); color: white; display: grid; place-items: center; }
+.x-actions { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: 14px; margin: 8px 0; }
 .x-badge { display: inline-block; background: #f6e7df; color: var(--terra-deep); border-radius: 999px; padding: 3px 10px; font-weight: 600; }
 .how-measured { margin-top: 10px; color: var(--muted); font-size: 13px; }
 .how-measured summary { cursor: pointer; }
