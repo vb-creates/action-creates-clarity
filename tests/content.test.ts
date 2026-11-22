@@ -179,6 +179,7 @@ test("weekly facts use this week's posts and leave a gap when nobody replied", (
   const db = tempDb();
   const today = "2026-11-22";
   assert.equal(weeklyFacts(db, today).empty, true);
+  assert.equal(weeklyFacts(db, today).questions.length, 0);
   assert.deepEqual(weekConversations(db, today), []);
   applyMyPosts(db, { posts: [
     { id: "11", text: "A post that travelled.", created_at: "2026-11-20T08:00:00+05:30", views: 200, replies: 4, likes: 10 },
@@ -193,11 +194,13 @@ test("weekly facts use this week's posts and leave a gap when nobody replied", (
   assert.equal(facts.positive?.post.id, "11");
   assert.equal(facts.negative?.post.id, "12");
   assert.equal(facts.best?.id, "11");
-  assert.equal(facts.testOptions[0].id, "pattern:Show the work");
-  assert.match(facts.testOptions[0].label, /more posts with the pattern from your best post \(Show the work, 4×\)/);
-  assert.ok(facts.testOptions.some((option) => option.id === "time:08:00"));
-  assert.equal(facts.testOptions.some((option) => option.id === "reply"), false);
-  assert.match(facts.stopOptions[0].label, /your lowest post \(A post under the usual\., 0\.4×\)/);
+  assert.deepEqual(facts.questions.map((question) => question.id), ["posted", "worked", "wrong", "surprised", "conversations", "test", "stop"]);
+  const posted = facts.questions.find((question) => question.id === "posted");
+  assert.deepEqual(posted?.options.map((option) => option.id), ["post:11", "post:12"]);
+  assert.match(facts.questions.find((question) => question.id === "worked")?.options[0].label || "", /A post that travelled\., 4× usual, 4 replies/);
+  assert.match(facts.questions.find((question) => question.id === "wrong")?.options[0].label || "", /A post under the usual\., 0\.4× usual, 0 replies/);
+  assert.deepEqual(facts.questions.find((question) => question.id === "conversations")?.options.map((option) => option.id), ["post:11"]);
+  assert.equal(facts.questions.some((question) => /Nia|reply first/.test(question.options.map((option) => option.label).join(" "))), false);
   assert.equal(facts.conversations.length, 0);
   const person = db.prepare("INSERT INTO people (name, handle, profile_url, created_at, updated_at) VALUES ('Nia', 'nia', 'https://x.com/nia', '', '')").run();
   db.prepare("INSERT INTO people_history (person_id, action, text, at) VALUES (?, 'they_replied', '', '2026-11-22T10:00:00+05:30')").run(Number(person.lastInsertRowid));
@@ -206,15 +209,14 @@ test("weekly facts use this week's posts and leave a gap when nobody replied", (
   db.prepare("INSERT INTO people_history (person_id, action, text, at) VALUES (?, 'they_replied', '', '2026-10-01T10:00:00+05:30')").run(old.id);
   assert.deepEqual(weekConversations(db, today).map((item) => item.handle), ["nia"]);
   const again = weeklyFacts(db, today);
-  assert.match(again.testOptions.find((option) => option.id === "reply")?.label || "", /Nia replied/);
-  assert.equal(again.testOptions.some((option) => /Old/.test(option.label)), false);
-  saveWeekly(db, today, { testNext: "made-up", stop: "post:12", note: "one sentence" });
-  assert.equal(weeklyOf(db, today).testNext, "");
-  assert.equal(weeklyOf(db, today).stop, "post:12");
-  assert.equal(weeklyOf(db, today).note, "");
-  saveWeekly(db, today, { testNext: "other", stop: "post:12", note: "one sentence" });
-  assert.equal(weeklyOf(db, today).testNext, "other");
-  assert.equal(weeklyOf(db, today).note, "one sentence");
+  assert.equal(again.questions.some((question) => question.options.some((option) => /Nia|Old/.test(option.label))), false);
+  saveWeekly(db, today, { answers: { wrong: "made-up", stop: "post:12" }, notes: { stop: "one sentence" } });
+  assert.equal(weeklyOf(db, today).answers.wrong, undefined);
+  assert.equal(weeklyOf(db, today).answers.stop, "post:12");
+  assert.equal(weeklyOf(db, today).notes.stop, undefined);
+  saveWeekly(db, today, { answers: { stop: "other" }, notes: { stop: "one sentence" } });
+  assert.equal(weeklyOf(db, today).answers.stop, "other");
+  assert.equal(weeklyOf(db, today).notes.stop, "one sentence");
 });
 
 test("a sent draft stays waiting until sync finds the real post", () => {

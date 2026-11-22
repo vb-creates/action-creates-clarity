@@ -134,11 +134,14 @@ export async function profileAction(form: FormData) {
 }
 
 export async function weeklyAction(form: FormData) {
-  saveWeekly(getDb(), istDate(), {
-    testNext: String(form.get("testNext") || ""),
-    stop: String(form.get("stop") || ""),
-    note: String(form.get("note") || ""),
-  });
+  const answers: Record<string, string> = {};
+  const notes: Record<string, string> = {};
+  for (const [key, value] of form.entries()) {
+    const text = String(value || "");
+    if (key.startsWith("answer_")) answers[key.slice("answer_".length)] = text;
+    if (key.startsWith("note_")) notes[key.slice("note_".length)] = text;
+  }
+  saveWeekly(getDb(), istDate(), { answers, notes });
   back("weekly");
 }
 

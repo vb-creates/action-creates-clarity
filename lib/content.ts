@@ -209,6 +209,7 @@ export function ensureContent(db: DB): void {
   addColumn(db, "content_outliers", "quote_handle", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "content_outliers", "pattern_kept", "INTEGER NOT NULL DEFAULT 0");
   addColumn(db, "content_weekly", "note", "TEXT NOT NULL DEFAULT ''");
+  addColumn(db, "content_weekly", "answers", "TEXT NOT NULL DEFAULT ''");
   run(db, "INSERT INTO content_compass (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
   run(db, "INSERT INTO content_draft (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
   run(db, "INSERT INTO content_share (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
@@ -817,12 +818,17 @@ export function saveProfileChecks(db: DB, checks: boolean[]): void {
 export function weeklyOf(db: DB, today = istDate()) {
   const start = weekStart(today);
   const row = get(db, "SELECT * FROM content_weekly WHERE week_start = ?", [start]);
+  let parsed: { answers?: Record<string, string>; notes?: Record<string, string> } = {};
+  try {
+    parsed = JSON.parse(str(row?.answers) || "{}") as { answers?: Record<string, string>; notes?: Record<string, string> };
+  } catch {
+    parsed = {};
+  }
   return {
     weekStart: start,
     weekEnd: shiftDay(start, 6),
-    testNext: str(row?.test_next),
-    stop: str(row?.stop),
-    note: str(row?.note),
+    answers: parsed.answers || {},
+    notes: parsed.notes || {},
   };
 }
 
@@ -850,61 +856,39 @@ function snippet(text: string): string {
   return text.replace(/\s+/g, " ").trim().slice(0, 48);
 }
 
-function clock(value: string): string {
-  if (!/T\d{2}:\d{2}/.test(value)) return "";
-  const parsed = Date.parse(value);
-  if (!Number.isFinite(parsed)) return "";
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Kolkata",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(parsed));
+function postOption(post: SavedPost): WeekChoice {
+  const parts = [snippet(post.text)];
+  if (post.views != null && post.usual != null && post.usual > 0) parts.push(`${times(post.views / post.usual)} usual`);
+  if (post.replies != null) parts.push(`${post.replies} replies`);
+  return { id: `post:${post.id}`, label: parts.join(", ") };
 }
 
-function learningChoices(gaps: WeekGap[], conversations: WeekPerson[]): { testOptions: WeekChoice[]; stopOptions: WeekChoice[] } {
-  const above = gaps.filter((gap) => gap.ratio >= 1).sort((a, b) => b.ratio - a.ratio);
-  const below = gaps.filter((gap) => gap.ratio < 1).sort((a, b) => a.ratio - b.ratio);
-  const testOptions: WeekChoice[] = [];
-  const stopOptions: WeekChoice[] = [];
-  const seenUp = new Set<string>();
-  above.forEach((gap, index) => {
-    if (gap.post.pattern) {
-      if (seenUp.has(gap.post.pattern)) return;
-      seenUp.add(gap.post.pattern);
-      const which = index === 0 ? "your best post" : "a post that worked";
-      testOptions.push({ id: `pattern:${gap.post.pattern}`, label: `more posts with the pattern from ${which} (${gap.post.pattern}, ${times(gap.ratio)})` });
-      return;
-    }
-    const which = index === 0 ? "your best post" : "this post";
-    testOptions.push({ id: `post:${gap.post.id}`, label: `more like ${which} (${snippet(gap.post.text)}, ${times(gap.ratio)})` });
+export type WeekQuestion = { id: string; prompt: string; options: WeekChoice[] };
+
+function weekQuestions(published: SavedPost[], gaps: WeekGap[]): WeekQuestion[] {
+  const above = gaps.filter((gap) => gap.ratio >= 1).sort((a, b) => b.ratio - a.ratio).map((gap) => gap.post);
+  const below = gaps.filter((gap) => gap.ratio < 1).sort((a, b) => a.ratio - b.ratio).map((gap) => gap.post);
+  const surprised = [above[0], below[0]].filter((post): post is SavedPost => Boolean(post));
+  const talked = published.filter((post) => post.replies != null && post.replies > 0);
+  const specs: Array<[string, string, SavedPost[]]> = [
+    ["posted", "What I posted", published],
+    ["worked", "What worked", above],
+    ["wrong", "What went wrong", below],
+    ["surprised", "What surprised me", surprised],
+    ["conversations", "Conversations that came from posts", talked],
+    ["test", "What I'll test next", above],
+    ["stop", "What I'll stop", below],
+  ];
+  return specs.flatMap(([id, prompt, posts]) => {
+    if (!posts.length) return [];
+    const seen = new Set<string>();
+    const options = posts.flatMap((post) => {
+      if (seen.has(post.id)) return [];
+      seen.add(post.id);
+      return [postOption(post)];
+    });
+    return options.length ? [{ id, prompt, options }] : [];
   });
-  const timed = above.find((gap) => clock(gap.post.createdAt));
-  if (timed) {
-    const slot = clock(timed.post.createdAt);
-    testOptions.push({ id: `time:${slot}`, label: `post at the time slot that did best (${slot}, ${times(timed.ratio)})` });
-  }
-  if (conversations.length) {
-    const names = conversations.map((person) => person.name).join(", ");
-    testOptions.push({ id: "reply", label: `reply first, then post (${names} replied)` });
-  }
-  const seenDown = new Set<string>();
-  below.forEach((gap, index) => {
-    const which = index === 0 ? "your lowest post" : "a post under usual";
-    if (gap.post.pattern) {
-      if (seenDown.has(gap.post.pattern)) return;
-      seenDown.add(gap.post.pattern);
-      stopOptions.push({ id: `pattern:${gap.post.pattern}`, label: `the pattern from ${which} (${gap.post.pattern}, ${times(gap.ratio)})` });
-      return;
-    }
-    stopOptions.push({ id: `post:${gap.post.id}`, label: `${which} (${snippet(gap.post.text)}, ${times(gap.ratio)})` });
-  });
-  const worst = below.find((gap) => clock(gap.post.createdAt));
-  if (worst) {
-    const slot = clock(worst.post.createdAt);
-    stopOptions.push({ id: `time:${slot}`, label: `posting at ${slot} (${times(worst.ratio)})` });
-  }
-  return { testOptions, stopOptions };
 }
 
 export function weekConversations(db: DB, today = istDate()): WeekPerson[] {
@@ -950,7 +934,6 @@ export function weeklyFacts(db: DB, today = istDate()) {
   const positive = gaps.filter((gap) => gap.ratio >= 1).sort((a, b) => b.ratio - a.ratio)[0] || null;
   const negative = gaps.filter((gap) => gap.ratio < 1).sort((a, b) => a.ratio - b.ratio)[0] || null;
   const conversations = weekConversations(db, today);
-  const choices = learningChoices(gaps, conversations);
   return {
     weekStart: start,
     weekEnd: end,
@@ -961,23 +944,25 @@ export function weeklyFacts(db: DB, today = istDate()) {
     positive,
     negative,
     best: attention[0] || null,
-    testOptions: choices.testOptions,
-    stopOptions: choices.stopOptions,
+    questions: published.length ? weekQuestions(published, gaps) : [],
   };
 }
 
-export function saveWeekly(db: DB, today: string, input: { testNext?: string; stop?: string; note?: string }): void {
+export function saveWeekly(db: DB, today: string, input: { answers?: Record<string, string>; notes?: Record<string, string> }): void {
   const start = weekStart(today);
   const facts = weeklyFacts(db, today);
-  const pick = (options: WeekChoice[], value: string) => (options.length && (value === "other" || options.some((option) => option.id === value)) ? value : "");
-  const testNext = pick(facts.testOptions, input.testNext || "");
-  const stop = pick(facts.stopOptions, input.stop || "");
-  const note = testNext === "other" || stop === "other" ? input.note || "" : "";
-  run(db, `INSERT INTO content_weekly (week_start, test_next, stop, note)
-    VALUES (?, ?, ?, ?)
-    ON CONFLICT(week_start) DO UPDATE SET
-      test_next = excluded.test_next, stop = excluded.stop, note = excluded.note`, [
-    start, testNext, stop, note,
+  const answers: Record<string, string> = {};
+  const notes: Record<string, string> = {};
+  for (const question of facts.questions) {
+    const value = input.answers?.[question.id] || "";
+    if (value !== "other" && !question.options.some((option) => option.id === value)) continue;
+    answers[question.id] = value;
+    if (value === "other" && input.notes?.[question.id]) notes[question.id] = input.notes[question.id];
+  }
+  run(db, `INSERT INTO content_weekly (week_start, answers)
+    VALUES (?, ?)
+    ON CONFLICT(week_start) DO UPDATE SET answers = excluded.answers`, [
+    start, JSON.stringify({ answers, notes }),
   ]);
 }
 

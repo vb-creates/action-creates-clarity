@@ -624,10 +624,12 @@ function Weekly({ facts, saved, next }: { facts: ReturnType<typeof weeklyFacts>;
               {facts.positive ? <WeekCard post={facts.positive.post} ratio={facts.positive.ratio} /> : <p>No post above his usual.</p>}
               {facts.negative ? <WeekCard post={facts.negative.post} ratio={facts.negative.ratio} /> : <p>No post under his usual.</p>}
             </section>
-            <form action={weeklyAction} className="card stack">
-              <WeekChoices testOptions={facts.testOptions} stopOptions={facts.stopOptions} testNext={saved.testNext} stop={saved.stop} note={saved.note} />
-              {facts.testOptions.length || facts.stopOptions.length ? <button className="btn primary" type="submit">Save this week</button> : null}
-            </form>
+            {facts.questions.length ? (
+              <form action={weeklyAction} className="card stack">
+                <WeekChoices questions={facts.questions} answers={saved.answers} notes={saved.notes} />
+                <button className="btn primary" type="submit">Save this week</button>
+              </form>
+            ) : null}
           </>
         )}
       </div>
