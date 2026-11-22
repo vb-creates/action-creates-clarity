@@ -168,6 +168,11 @@ test("a new post opens intent/post?text and a reply keeps in_reply_to", () => {
   assert.equal(content.includes("Which assumptions were wrong"), false);
   assert.equal(content.includes("What will count as evidence"), false);
   assert.equal(content.includes("Next review date"), false);
+  assert.equal(content.includes('<textarea name="reader"'), false);
+  assert.equal(content.includes('<textarea name="thought"'), false);
+  assert.equal(content.includes('<textarea name="opening"'), false);
+  assert.match(content, /No outline saved yet/);
+  assert.match(fs.readFileSync("components/week-choices.tsx", "utf8"), /value="other"/);
 });
 
 test("weekly facts use this week's posts and leave a gap when nobody replied", () => {
@@ -188,10 +193,11 @@ test("weekly facts use this week's posts and leave a gap when nobody replied", (
   assert.equal(facts.positive?.post.id, "11");
   assert.equal(facts.negative?.post.id, "12");
   assert.equal(facts.best?.id, "11");
-  assert.deepEqual(facts.testOptions.map((option) => option.id), ["11"]);
-  assert.match(facts.testOptions[0].label, /Show the work/);
-  assert.match(facts.testOptions[0].label, /travelled/);
-  assert.deepEqual(facts.stopOptions.map((option) => option.id), ["12"]);
+  assert.equal(facts.testOptions[0].id, "pattern:Show the work");
+  assert.match(facts.testOptions[0].label, /more posts with the pattern from your best post \(Show the work, 4×\)/);
+  assert.ok(facts.testOptions.some((option) => option.id === "time:08:00"));
+  assert.equal(facts.testOptions.some((option) => option.id === "reply"), false);
+  assert.match(facts.stopOptions[0].label, /your lowest post \(A post under the usual\., 0\.4×\)/);
   assert.equal(facts.conversations.length, 0);
   const person = db.prepare("INSERT INTO people (name, handle, profile_url, created_at, updated_at) VALUES ('Nia', 'nia', 'https://x.com/nia', '', '')").run();
   db.prepare("INSERT INTO people_history (person_id, action, text, at) VALUES (?, 'they_replied', '', '2026-11-22T10:00:00+05:30')").run(Number(person.lastInsertRowid));
@@ -199,9 +205,15 @@ test("weekly facts use this week's posts and leave a gap when nobody replied", (
   const old = db.prepare("SELECT id FROM people WHERE handle = 'old'").get() as { id: number };
   db.prepare("INSERT INTO people_history (person_id, action, text, at) VALUES (?, 'they_replied', '', '2026-10-01T10:00:00+05:30')").run(old.id);
   assert.deepEqual(weekConversations(db, today).map((item) => item.handle), ["nia"]);
-  saveWeekly(db, today, { testNext: "made-up", stop: "12", note: "one sentence" });
+  const again = weeklyFacts(db, today);
+  assert.match(again.testOptions.find((option) => option.id === "reply")?.label || "", /Nia replied/);
+  assert.equal(again.testOptions.some((option) => /Old/.test(option.label)), false);
+  saveWeekly(db, today, { testNext: "made-up", stop: "post:12", note: "one sentence" });
   assert.equal(weeklyOf(db, today).testNext, "");
-  assert.equal(weeklyOf(db, today).stop, "12");
+  assert.equal(weeklyOf(db, today).stop, "post:12");
+  assert.equal(weeklyOf(db, today).note, "");
+  saveWeekly(db, today, { testNext: "other", stop: "post:12", note: "one sentence" });
+  assert.equal(weeklyOf(db, today).testNext, "other");
   assert.equal(weeklyOf(db, today).note, "one sentence");
 });
 

@@ -841,9 +841,70 @@ function inWeek(value: string, start: string, end: string): boolean {
   return Boolean(day) && day >= start && day <= end;
 }
 
-function choiceLabel(post: SavedPost): string {
-  const text = post.text.replace(/\s+/g, " ").trim().slice(0, 72);
-  return post.pattern ? `${post.pattern} · ${text}` : text;
+function times(ratio: number): string {
+  const rounded = Math.round(ratio * 10) / 10;
+  return `${rounded}×`;
+}
+
+function snippet(text: string): string {
+  return text.replace(/\s+/g, " ").trim().slice(0, 48);
+}
+
+function clock(value: string): string {
+  if (!/T\d{2}:\d{2}/.test(value)) return "";
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) return "";
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(parsed));
+}
+
+function learningChoices(gaps: WeekGap[], conversations: WeekPerson[]): { testOptions: WeekChoice[]; stopOptions: WeekChoice[] } {
+  const above = gaps.filter((gap) => gap.ratio >= 1).sort((a, b) => b.ratio - a.ratio);
+  const below = gaps.filter((gap) => gap.ratio < 1).sort((a, b) => a.ratio - b.ratio);
+  const testOptions: WeekChoice[] = [];
+  const stopOptions: WeekChoice[] = [];
+  const seenUp = new Set<string>();
+  above.forEach((gap, index) => {
+    if (gap.post.pattern) {
+      if (seenUp.has(gap.post.pattern)) return;
+      seenUp.add(gap.post.pattern);
+      const which = index === 0 ? "your best post" : "a post that worked";
+      testOptions.push({ id: `pattern:${gap.post.pattern}`, label: `more posts with the pattern from ${which} (${gap.post.pattern}, ${times(gap.ratio)})` });
+      return;
+    }
+    const which = index === 0 ? "your best post" : "this post";
+    testOptions.push({ id: `post:${gap.post.id}`, label: `more like ${which} (${snippet(gap.post.text)}, ${times(gap.ratio)})` });
+  });
+  const timed = above.find((gap) => clock(gap.post.createdAt));
+  if (timed) {
+    const slot = clock(timed.post.createdAt);
+    testOptions.push({ id: `time:${slot}`, label: `post at the time slot that did best (${slot}, ${times(timed.ratio)})` });
+  }
+  if (conversations.length) {
+    const names = conversations.map((person) => person.name).join(", ");
+    testOptions.push({ id: "reply", label: `reply first, then post (${names} replied)` });
+  }
+  const seenDown = new Set<string>();
+  below.forEach((gap, index) => {
+    const which = index === 0 ? "your lowest post" : "a post under usual";
+    if (gap.post.pattern) {
+      if (seenDown.has(gap.post.pattern)) return;
+      seenDown.add(gap.post.pattern);
+      stopOptions.push({ id: `pattern:${gap.post.pattern}`, label: `the pattern from ${which} (${gap.post.pattern}, ${times(gap.ratio)})` });
+      return;
+    }
+    stopOptions.push({ id: `post:${gap.post.id}`, label: `${which} (${snippet(gap.post.text)}, ${times(gap.ratio)})` });
+  });
+  const worst = below.find((gap) => clock(gap.post.createdAt));
+  if (worst) {
+    const slot = clock(worst.post.createdAt);
+    stopOptions.push({ id: `time:${slot}`, label: `posting at ${slot} (${times(worst.ratio)})` });
+  }
+  return { testOptions, stopOptions };
 }
 
 export function weekConversations(db: DB, today = istDate()): WeekPerson[] {
@@ -888,31 +949,35 @@ export function weeklyFacts(db: DB, today = istDate()) {
   });
   const positive = gaps.filter((gap) => gap.ratio >= 1).sort((a, b) => b.ratio - a.ratio)[0] || null;
   const negative = gaps.filter((gap) => gap.ratio < 1).sort((a, b) => a.ratio - b.ratio)[0] || null;
+  const conversations = weekConversations(db, today);
+  const choices = learningChoices(gaps, conversations);
   return {
     weekStart: start,
     weekEnd: end,
     empty: published.length === 0,
     published,
     attention,
-    conversations: weekConversations(db, today),
+    conversations,
     positive,
     negative,
     best: attention[0] || null,
-    testOptions: gaps.filter((gap) => gap.ratio >= 1).sort((a, b) => b.ratio - a.ratio).map((gap) => ({ id: gap.post.id, label: choiceLabel(gap.post) })),
-    stopOptions: gaps.filter((gap) => gap.ratio < 1).sort((a, b) => a.ratio - b.ratio).map((gap) => ({ id: gap.post.id, label: choiceLabel(gap.post) })),
+    testOptions: choices.testOptions,
+    stopOptions: choices.stopOptions,
   };
 }
 
 export function saveWeekly(db: DB, today: string, input: { testNext?: string; stop?: string; note?: string }): void {
   const start = weekStart(today);
   const facts = weeklyFacts(db, today);
-  const testNext = facts.testOptions.some((option) => option.id === input.testNext) ? input.testNext || "" : "";
-  const stop = facts.stopOptions.some((option) => option.id === input.stop) ? input.stop || "" : "";
+  const pick = (options: WeekChoice[], value: string) => (options.length && (value === "other" || options.some((option) => option.id === value)) ? value : "");
+  const testNext = pick(facts.testOptions, input.testNext || "");
+  const stop = pick(facts.stopOptions, input.stop || "");
+  const note = testNext === "other" || stop === "other" ? input.note || "" : "";
   run(db, `INSERT INTO content_weekly (week_start, test_next, stop, note)
     VALUES (?, ?, ?, ?)
     ON CONFLICT(week_start) DO UPDATE SET
       test_next = excluded.test_next, stop = excluded.stop, note = excluded.note`, [
-    start, testNext, stop, input.note || "",
+    start, testNext, stop, note,
   ]);
 }
 

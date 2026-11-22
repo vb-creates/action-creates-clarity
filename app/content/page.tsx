@@ -14,6 +14,7 @@ import {
   weeklyAction,
 } from "@/app/content/actions";
 import { DraftBox } from "@/components/draft-box";
+import { WeekChoices } from "@/components/week-choices";
 import { JournalPad } from "@/components/journal-pad";
 import { XStudyCard } from "@/components/x-post-card";
 import {
@@ -115,7 +116,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       {tab === "home" ? <Home posts={posts} draft={draft} compass={compass} journalCount={journal.length} ideas={listIdeas(db).length} sends={listSends(db)} checks={profileChecks(db)} /> : null}
       {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} /> : null}
       {tab === "study" ? <Study posts={posts} outliers={listOutliers(db)} trending={trendingBoard(db)} usual={usualReach(db)} last={getSetting(db, "outliers_requested_at")} today={today} view={view} sort={sort} /> : null}
-      {tab === "write" ? <Write draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} /> : null}
+      {tab === "write" ? <Write draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} compass={compass} ideas={listIdeas(db)} /> : null}
       {tab === "share" ? <Sent sends={listSends(db)} /> : null}
       {tab === "measure" ? <Measure /> : null}
       {tab === "weekly" ? <Weekly facts={weeklyFacts(db, today)} saved={weeklyOf(db, today)} next={theme.next} /> : null}
@@ -453,7 +454,7 @@ function Trending({ trending, today }: { trending: ReturnType<typeof trendingBoa
   );
 }
 
-function Write({ draft, choices, avatar, sends }: { draft: ReturnType<typeof draftOf>; choices: ReturnType<typeof patternChoices>; avatar: string; sends: ReturnType<typeof listSends> }) {
+function Write({ draft, choices, avatar, sends, compass, ideas }: { draft: ReturnType<typeof draftOf>; choices: ReturnType<typeof patternChoices>; avatar: string; sends: ReturnType<typeof listSends>; compass: ReturnType<typeof compassOf>; ideas: ReturnType<typeof listIdeas> }) {
   const picked = choices.find((choice) => (choice.link && choice.link === draft.source) || (choice.postId && draft.source.endsWith(`/${choice.postId}`)));
   const how = patternHow(draft.pattern);
   const sent = sends.find((item) => item.text === draft.draft);
@@ -491,17 +492,17 @@ function Write({ draft, choices, avatar, sends }: { draft: ReturnType<typeof dra
       </section>
     <form action={draftAction} className="split">
       <section className="card stack">
-        <label className="field">Reader this post is for <span className="tag">you</span><textarea name="reader" defaultValue={draft.reader} rows={2} /></label>
+        <BackedField label="Reader this post is for" name="reader" value={draft.reader} options={[compass.reach]} />
         {draft.pattern ? <p className="field">Pattern I chose <span className="tag">from the card you tapped</span><strong>{draft.pattern}</strong></p> : null}
         <input type="hidden" name="pattern" defaultValue={draft.pattern} />
-        <label className="field">My raw thought <span className="tag">you</span><textarea name="thought" defaultValue={draft.thought} rows={3} /></label>
-        <label className="field">Source / evidence <span className="tag">filled from the pattern</span><input name="source" defaultValue={draft.source} /></label>
-        <label className="field">Possible opening <span className="tag">you</span><textarea name="opening" defaultValue={draft.opening} rows={2} /></label>
+        <BackedField label="My raw thought" name="thought" value={draft.thought} options={ideas.map((idea) => idea.text)} />
+        {draft.source ? <p className="field">Source / evidence <span className="tag">filled from the pattern</span>{draft.source}<input type="hidden" name="source" value={draft.source} /></p> : <input type="hidden" name="source" value="" />}
+        {draft.opening ? <p className="field">Possible opening {draft.opening}<input type="hidden" name="opening" value={draft.opening} /></p> : <input type="hidden" name="opening" value="" />}
         <div className="field">
           <span>My draft in my words <span className="tag">you</span></span>
           <DraftBox initial={draft.draft} avatar={avatar} sentText={sent?.text || ""} waiting={sent?.status === "waiting"} confirmedUrl={sent?.status === "confirmed" ? sent.url : ""} />
         </div>
-        <label className="field">A stranger reading this will learn or be able to try <span className="tag">you</span><input name="learn" defaultValue={draft.learn} /></label>
+        {draft.learn ? <p className="field">A stranger reading this will learn or be able to try {draft.learn}<input type="hidden" name="learn" value={draft.learn} /></p> : <input type="hidden" name="learn" value="" />}
         <fieldset>
           <legend>Newsletter CTA?</legend>
           {[["none", "None"], ["soft", "Soft relevant invitation"], ["link", "Link to a resource that actually exists"]].map(([value, label]) => (
@@ -562,6 +563,19 @@ function Measure() {
   );
 }
 
+function BackedField({ label, name, value, options }: { label: string; name: string; value: string; options: string[] }) {
+  const choices = [...new Set(options.map((item) => item.trim()).filter(Boolean))];
+  if (value && !choices.includes(value)) choices.unshift(value);
+  if (!choices.length) return <input type="hidden" name={name} value="" />;
+  return (
+    <label className="field">{label}
+      <select name={name} defaultValue={choices.includes(value) ? value : choices[0]}>
+        {choices.map((item) => <option key={item} value={item}>{item}</option>)}
+      </select>
+    </label>
+  );
+}
+
 function WeekCard({ post, ratio }: { post: ReturnType<typeof savedPosts>[number]; ratio?: number }) {
   const badge = ratio != null ? `${ratio.toFixed(2)}×` : "";
   return (
@@ -611,24 +625,8 @@ function Weekly({ facts, saved, next }: { facts: ReturnType<typeof weeklyFacts>;
               {facts.negative ? <WeekCard post={facts.negative.post} ratio={facts.negative.ratio} /> : <p>No post under his usual.</p>}
             </section>
             <form action={weeklyAction} className="card stack">
-              {facts.testOptions.length ? (
-                <label className="field">One thing I'll test next week
-                  <select name="testNext" defaultValue={saved.testNext}>
-                    <option value="">Choose from this week</option>
-                    {facts.testOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-                  </select>
-                </label>
-              ) : <p>Nothing beat his usual, so there is no test to pick.</p>}
-              {facts.stopOptions.length ? (
-                <label className="field">What I'll stop doing
-                  <select name="stop" defaultValue={saved.stop}>
-                    <option value="">Choose from this week</option>
-                    {facts.stopOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-                  </select>
-                </label>
-              ) : <p>Nothing under his usual to stop.</p>}
-              <label className="field">Note <span className="tag">optional</span><textarea name="note" rows={2} defaultValue={saved.note} /></label>
-              <button className="btn primary" type="submit">Save this week</button>
+              <WeekChoices testOptions={facts.testOptions} stopOptions={facts.stopOptions} testNext={saved.testNext} stop={saved.stop} note={saved.note} />
+              {facts.testOptions.length || facts.stopOptions.length ? <button className="btn primary" type="submit">Save this week</button> : null}
             </form>
           </>
         )}
@@ -662,9 +660,9 @@ function Repurpose({ post }: { post?: ReturnType<typeof savedPosts>[number] }) {
           {Object.keys(OUTLINE_LABELS).map((name) => <p key={name} className={name === kind ? "card step on" : "card step"}>{name === "x" ? "New X post" : name === "thread" ? "Thread" : name === "newsletter" ? "Saturday newsletter section" : "Video script"}</p>)}
         </div>
         <h2>Thread outline · structure only</h2>
-        {labels.map((label, index) => (
-          <label key={label} className="field">{index + 1} / {label}<input name={`slot${index}`} defaultValue={slots[index] || ""} /></label>
-        ))}
+        {slots.some(Boolean) ? labels.map((label, index) => (
+          slots[index] ? <p key={label}>{index + 1} / {label}<br />{slots[index]}<input type="hidden" name={`slot${index}`} value={slots[index]} /></p> : <input key={label} type="hidden" name={`slot${index}`} value="" />
+        )) : <p>No outline saved yet.</p>}
         <button className="btn primary" type="submit" name="intent" value="write">Send outline to Write</button>
       </form>
     </div>
