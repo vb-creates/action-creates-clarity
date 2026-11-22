@@ -71,6 +71,7 @@ function userOf(users, authorId) {
     name: String(user.name || ""),
     bio: String(user.description || user.raw_description?.text || ""),
     followers: Number(user.public_metrics?.followers_count ?? user.followers ?? 0),
+    avatar: String(user.profile_image_url || user.profile_image_url_https || ""),
   };
 }
 
@@ -164,6 +165,7 @@ export function scoreAuthors(bundles, config, now) {
       user_id: row.user.id,
       username: name,
       name: row.user.name,
+      avatar_url: row.user.avatar,
       followers,
       bio: row.user.bio,
       score,
@@ -179,6 +181,7 @@ export function scoreAuthors(bundles, config, now) {
           replies: Number(metrics.reply_count || 0),
           reposts: Number(metrics.retweet_count || 0),
           quotes: Number(metrics.quote_count || 0),
+          ...(typeof metrics.impression_count === "number" ? { views: metrics.impression_count } : {}),
         },
       },
       matched_terms: [...new Set([...best.terms, ...bioTerms, ...audience])],

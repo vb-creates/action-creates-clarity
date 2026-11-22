@@ -8,7 +8,7 @@ import { placeDmCadence } from "../lib/cadence";
 import { cadenceDeck } from "../lib/dm-cadence";
 import { syncPeopleJson } from "../lib/import-people";
 import { shiftDay } from "../lib/ist";
-import { advanceWaiting, listFlow, markReplied, syncPicks, theyReplied } from "../lib/people-flow";
+import { advanceWaiting, listFlow, markReplied, recordDmStarted, skipCard, syncPicks, theyReplied } from "../lib/people-flow";
 import { PEOPLE_V2_RESET } from "../lib/people-reset";
 import { optionsFor, readSuggestions } from "../lib/suggested-replies";
 import { ingestChats } from "../lib/x-chat";
@@ -77,9 +77,11 @@ test("I replied moves to Waiting with a toast, two replies reach DM review, and 
   const href = `https://x.com/intent/post?in_reply_to=321&text=${encodeURIComponent("Nice piece.")}`;
   assert.match(href, /^https:\/\/x\.com\/intent\/post\?in_reply_to=321&text=/);
   assert.equal(href.includes("twitter://"), false);
-  theyReplied(db, card.id, new Date("2026-11-23T12:00:00+05:30"));
+  theyReplied(db, card.id, new Date("2026-11-23T12:00:00+05:30"), outbox);
   assert.equal(listFlow(db, "keep")[0].exchanges, 1);
-  theyReplied(db, card.id, new Date("2026-11-24T12:00:00+05:30"));
+  theyReplied(db, card.id, new Date("2026-11-24T12:00:00+05:30"), outbox);
+  const lines = fs.readFileSync(outbox, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { action: string; playbook?: string; draft_used: { text?: string } | null });
+  assert.equal(lines.filter((item) => item.action === "they_replied" && item.playbook === "networking").length, 2);
   assert.equal(listFlow(db, "dm_review")[0].handle, "ada");
   db.exec("UPDATE people_flow SET queue = 'waiting', exchanges = 0, tries = 0, last_reply_at = '2026-11-22T10:00:00+05:30', try_marked_on = '', post_created_at = '2026-11-22T09:00:00+05:30'");
   advanceWaiting(db, "2026-11-26");
@@ -126,4 +128,68 @@ test("x chat threads render from the file and are not inferred", () => {
   assert.equal(chats[0].queue, "in_conversation");
   assert.equal(chats[0].messages[1].sender, "vb");
   assert.equal(shiftDay("2026-11-22", 0), "2026-11-22");
+  const boundary = ingestChats(db, {
+    note: "Synthetic test data.",
+    conversations: [{
+      conversation_id: "late-utc",
+      participant: { id: "1", name: "Nia", username: "nia", avatar_url: "", followers_count: 10 },
+      unread: false,
+      last_message_at: "2026-11-07T20:30:00Z",
+      last_sender: "them",
+      exchange_count: 1,
+      messages: [{ id: "m1", sender: "them", text: "Synthetic test line.", created_at: "2026-11-07T20:30:00Z" }],
+    }],
+  }, "2026-11-22");
+  assert.equal(boundary[0].queue, "in_conversation");
+});
+
+test("views stay blank when X omits them, Skip records n5_skip, and a later batch adds past 10", () => {
+  const config = loadConfig();
+  const scored = scoreAuthors([readBundle({
+    data: [{ id: "501", text: "My newsletter grew.", author_id: "11", created_at: "2026-11-22T02:00:00.000Z", public_metrics: { like_count: 2, reply_count: 1 } }],
+    includes: { users: [{ id: "11", username: "noview", name: "No View", description: "I write a newsletter.", profile_image_url: "https://example.test/noview.png", public_metrics: { followers_count: 12000 } }] },
+  })], config, "2026-11-22T10:00:00+05:30");
+  assert.equal(scored[0].avatar_url, "https://example.test/noview.png");
+  assert.equal(Object.hasOwn(scored[0].recent_post.metrics, "views"), false);
+  const db = tempDb();
+  const outbox = path.join(os.tmpdir(), `acc-skip-${Date.now()}.jsonl`);
+  const people = Array.from({ length: 12 }, (_, index) => ({
+    user_id: String(index + 1),
+    username: `p${index + 1}`,
+    name: `P${index + 1}`,
+    followers: 12000,
+    bio: "newsletter",
+    score: index,
+    reasons: [],
+    recent_post: { id: String(2000 + index), url: `https://x.com/p${index + 1}/status/${2000 + index}`, text: "A newsletter post with real text.", created_at: "2026-11-22T08:00:00+05:30", metrics: { likes: 1, replies: 0, reposts: 0 } },
+    matched_terms: ["newsletter"],
+    last_active: "2026-11-22T08:00:00+05:30",
+  }));
+  syncPicks(db, people, "2026-11-22", {}, "morning");
+  assert.equal(listFlow(db, "to_reply").length, 10);
+  const first = listFlow(db, "to_reply")[0];
+  assert.equal(skipCard(db, first.id, outbox, "2026-11-22").ok, true);
+  assert.equal(listFlow(db, "to_reply").some((card) => card.handle === first.handle), false);
+  const skip = JSON.parse(fs.readFileSync(outbox, "utf8").trim()) as { action: string; playbook: string };
+  assert.equal(skip.action, "n5_skip");
+  assert.equal(skip.playbook, "networking");
+  syncPicks(db, people, "2026-11-22", {}, "morning");
+  assert.equal(listFlow(db, "to_reply").some((card) => card.handle === first.handle), false);
+  syncPicks(db, [...people, {
+    user_id: "40", username: "extra", name: "Extra", followers: 13000, bio: "newsletter", score: 1, reasons: [],
+    recent_post: { id: "2099", url: "https://x.com/extra/status/2099", text: "Another newsletter post with text.", created_at: "2026-11-22T09:00:00+05:30", metrics: { likes: 1 } },
+    matched_terms: [], last_active: "2026-11-22T09:00:00+05:30",
+  }], "2026-11-22", {}, "find-more");
+  assert.equal(listFlow(db, "to_reply").some((card) => card.handle === "extra"), true);
+  assert.ok(listFlow(db, "to_reply").length > 10);
+  const kept = listFlow(db, "to_reply")[0];
+  theyReplied(db, kept.id, new Date("2026-11-23T08:00:00+05:30"), outbox);
+  theyReplied(db, kept.id, new Date("2026-11-24T08:00:00+05:30"), outbox);
+  assert.equal(recordDmStarted(db, kept.id, outbox, new Date("2026-11-24T09:00:00+05:30")).ok, true);
+  const moved = listFlow(db, "in_conversation")[0];
+  assert.equal(moved.handle, kept.handle);
+  assert.match(moved.dmStartedAt, /^2026-11-24T/);
+  const dm = fs.readFileSync(outbox, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { action: string; draft_used: { text?: string } | null }).filter((item) => item.action === "vb_dm");
+  assert.equal(dm.length, 1);
+  assert.equal(dm[0].draft_used, null);
 });

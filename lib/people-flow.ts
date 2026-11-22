@@ -2,10 +2,10 @@ import { appendOutbox, buildSyncEvent } from "./acc-sync";
 import { createPerson, getPersonByHandle } from "./db";
 import type { DB } from "./db";
 import { dayOffset, istDate, istStamp } from "./ist";
-import type { PoolPerson } from "./network5";
-import { all, get, run, str } from "./sql";
+import { logNetwork, type PoolPerson } from "./network5";
+import { all, get, getSetting, run, setSetting, str } from "./sql";
 
-export type FlowQueue = "to_reply" | "waiting" | "keep" | "dm_review" | "dormant";
+export type FlowQueue = "to_reply" | "waiting" | "keep" | "dm_review" | "in_conversation" | "dormant";
 
 export type FlowCard = {
   id: number;
@@ -23,13 +23,14 @@ export type FlowCard = {
   lastReplyText: string;
   lastReplyAt: string;
   replyUrl: string;
+  dmStartedAt: string;
   suggestions: string[];
 };
 
 const FULL = (id: string, text: string) => /^\d+$/.test(id) && text.trim().length > 0;
 
 export function countsOf(db: DB): Record<FlowQueue, number> {
-  const counts: Record<FlowQueue, number> = { to_reply: 0, waiting: 0, keep: 0, dm_review: 0, dormant: 0 };
+  const counts: Record<FlowQueue, number> = { to_reply: 0, waiting: 0, keep: 0, dm_review: 0, in_conversation: 0, dormant: 0 };
   for (const row of all(db, "SELECT queue, COUNT(*) AS n FROM people_flow GROUP BY queue")) {
     const queue = str(row.queue) as FlowQueue;
     if (queue in counts) counts[queue] = Number(row.n);
@@ -43,25 +44,32 @@ export function listFlow(db: DB, queue: FlowQueue, suggestions: Record<string, s
     .filter((card) => FULL(card.postId, card.postText));
 }
 
-export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestions: Record<string, string[]> = {}): { qualified: number; note: string } {
+export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestions: Record<string, string[]> = {}, poolStamp = ""): { qualified: number; note: string } {
   const known = new Set(all(db, "SELECT lower(handle) AS handle FROM people").map((row) => str(row.handle)));
   const already = new Set(all(db, "SELECT lower(people.handle) AS handle FROM people_flow JOIN people ON people.id = people_flow.person_id").map((row) => str(row.handle)));
+  const skippedToday = new Set(all(db, "SELECT lower(username) AS username FROM network_actions WHERE day = ? AND action = 'n5_skip'", [today]).map((row) => str(row.username)));
+  const previous = getSetting(db, "people_pool_stamp");
+  const addOnTop = Boolean(poolStamp && previous && previous !== poolStamp);
   let qualified = 0;
   for (const person of people) {
     const post = person.recent_post;
     if (!post || !FULL(post.id, post.text || "")) continue;
     if (person.followers < 5000 || person.followers > 50000) continue;
     const handle = person.username.replace(/^@/, "");
+    if (skippedToday.has(handle.toLowerCase())) continue;
     if (known.has(handle.toLowerCase()) && already.has(handle.toLowerCase())) continue;
     qualified += 1;
-    if (listFlow(db, "to_reply", suggestions).length >= 10) continue;
+    if (!addOnTop && listFlow(db, "to_reply", suggestions).length >= 10) continue;
     const record = getPersonByHandle(db, handle) || createPerson(db, { handle, name: person.name || handle });
     if (get(db, "SELECT person_id FROM people_flow WHERE person_id = ?", [record.id])) continue;
+    const metrics = { ...(post.metrics || {}) };
+    if (metrics.views == null) delete metrics.views;
     run(db, `INSERT INTO people_flow (person_id, queue, post_id, post_text, post_url, post_created_at, metrics_json, avatar_url, tries, exchanges, entered_on, source)
-      VALUES (?, 'to_reply', ?, ?, ?, ?, ?, '', 0, 0, ?, 'network')`, [
-      record.id, post.id, post.text, post.url, post.created_at, JSON.stringify(post.metrics || {}), today,
+      VALUES (?, 'to_reply', ?, ?, ?, ?, ?, ?, 0, 0, ?, 'network')`, [
+      record.id, post.id, post.text, post.url, post.created_at, JSON.stringify(metrics), person.avatar_url || "", today,
     ]);
   }
+  if (poolStamp) setSetting(db, "people_pool_stamp", poolStamp);
   const shown = countsOf(db).to_reply;
   const note = shown < 10 ? `${shown} of 10 qualified today` : "";
   return { qualified: shown, note };
@@ -91,13 +99,52 @@ export function markReplied(db: DB, personId: number, text: string, outbox?: str
   return { ok: true, toast: queue === "to_reply" ? "Moved to Waiting" : "" };
 }
 
-export function theyReplied(db: DB, personId: number, now = new Date()): void {
-  const row = get(db, "SELECT queue, exchanges FROM people_flow WHERE person_id = ?", [personId]);
+export function theyReplied(db: DB, personId: number, now = new Date(), outbox?: string): void {
+  const row = get(db, "SELECT queue, exchanges, post_id FROM people_flow WHERE person_id = ?", [personId]);
   if (!row) return;
+  const before = str(row.queue);
   const next = Number(row.exchanges || 0) + 1;
   const queue = next >= 2 ? "dm_review" : "keep";
   run(db, "UPDATE people_flow SET queue = ?, exchanges = ?, entered_on = ? WHERE person_id = ?", [queue, next, istDate(now), personId]);
   run(db, "INSERT INTO people_history (person_id, action, text, at) VALUES (?, 'they_replied', '', ?)", [personId, istStamp(now)]);
+  const person = get(db, "SELECT handle, x_user_id FROM people WHERE id = ?", [personId]);
+  const event = buildSyncEvent({
+    handle: str(person?.handle),
+    xUserId: str(person?.x_user_id),
+    action: "they_replied",
+    stageBefore: before,
+    stageAfter: queue,
+    draft: null,
+  });
+  appendOutbox({ ...event, playbook: "networking", source_post_id: str(row.post_id), date: istDate(now) }, outbox);
+}
+
+export function skipCard(db: DB, personId: number, outbox?: string, today = istDate()): { ok: boolean } {
+  const row = get(db, "SELECT queue, post_id FROM people_flow WHERE person_id = ?", [personId]);
+  if (!row || str(row.queue) !== "to_reply") return { ok: false };
+  const person = get(db, "SELECT handle, x_user_id FROM people WHERE id = ?", [personId]);
+  logNetwork(db, { username: str(person?.handle), userId: str(person?.x_user_id), action: "n5_skip", sourcePostId: str(row.post_id), day: today }, outbox);
+  run(db, "DELETE FROM people_flow WHERE person_id = ?", [personId]);
+  return { ok: true };
+}
+
+export function recordDmStarted(db: DB, personId: number, outbox?: string, now = new Date()): { ok: boolean } {
+  const row = get(db, "SELECT queue, post_id FROM people_flow WHERE person_id = ?", [personId]);
+  if (!row || str(row.queue) !== "dm_review") return { ok: false };
+  const at = istStamp(now);
+  run(db, "UPDATE people_flow SET queue = 'in_conversation', dm_started_at = ? WHERE person_id = ?", [at, personId]);
+  run(db, "INSERT INTO people_history (person_id, action, text, at) VALUES (?, 'vb_dm', '', ?)", [personId, at]);
+  const person = get(db, "SELECT handle, x_user_id FROM people WHERE id = ?", [personId]);
+  const event = buildSyncEvent({
+    handle: str(person?.handle),
+    xUserId: str(person?.x_user_id),
+    action: "vb_dm",
+    stageBefore: "dm_review",
+    stageAfter: "in_conversation",
+    draft: null,
+  });
+  appendOutbox({ ...event, playbook: "networking", source_post_id: str(row.post_id), date: istDate(now) }, outbox);
+  return { ok: true };
 }
 
 export function advanceWaiting(db: DB, today = istDate()): void {
@@ -132,6 +179,7 @@ function cardFrom(row: Record<string, unknown>, suggestions: Record<string, stri
     lastReplyText: str(row.last_reply_text),
     lastReplyAt: str(row.last_reply_at),
     replyUrl: str(row.reply_url),
+    dmStartedAt: str(row.dm_started_at),
     suggestions: suggestions[postId] || [],
   };
 }

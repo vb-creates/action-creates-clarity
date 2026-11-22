@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db";
 import { syncedClock } from "@/lib/feed-poll";
 import { istDate } from "@/lib/ist";
 import { lastBatchClock, openDailyBatch, readComments, readPool, visibleComments } from "@/lib/network5";
-import { advanceWaiting, countsOf, listFlow, syncPicks, type FlowQueue } from "@/lib/people-flow";
+import { advanceWaiting, listFlow, syncPicks, type FlowQueue } from "@/lib/people-flow";
 import { optionsFor, readSuggestions } from "@/lib/suggested-replies";
 import { getSetting } from "@/lib/sql";
 import { ingestMorningReplies, readVbSync } from "@/lib/vb-sync";
@@ -32,19 +32,23 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   for (const [id, row] of Object.entries(file.by_post_id || {})) map[id] = optionsFor(id, file, row.options || []);
   ingestMorningReplies(db, today, readVbSync());
   const pool = readPool();
-  const picked = syncPicks(db, pool?.date === today ? pool.pool : [], today, map);
+  const picked = syncPicks(db, pool?.date === today ? pool.pool : [], today, map, pool?.date === today ? pool.generated_at || "" : "");
   ingestChats(db);
   const flow = FLOW[queue] || "to_reply";
-  const cards = flow === "in_conversation" || flow === "dormant" ? [] : listFlow(db, flow, map);
-  const flowCounts = countsOf(db);
+  const conversationCards = listFlow(db, "in_conversation", map);
+  const dormantCards = listFlow(db, "dormant", map);
+  const conversationChats = listChats(db, "in_conversation");
+  const dormantChats = listChats(db, "dormant");
+  const commentItems = visibleComments(db, readComments()).map((item) => ({ ...item, suggestions: map[item.id] || [] }));
+  const cards = queue === "comments" ? [] : flow === "in_conversation" ? conversationCards : flow === "dormant" ? dormantCards : listFlow(db, flow, map);
   const counts = {
-    new_today: flowCounts.to_reply,
-    waiting: flowCounts.waiting,
-    keep: flowCounts.keep,
-    dm_review: flowCounts.dm_review,
-    in_conversation: listChats(db, "in_conversation").length,
-    dormant: listChats(db, "dormant").length + flowCounts.dormant,
-    comments: visibleComments(db, readComments()).length,
+    new_today: listFlow(db, "to_reply", map).length,
+    waiting: listFlow(db, "waiting", map).length,
+    keep: listFlow(db, "keep", map).length,
+    dm_review: listFlow(db, "dm_review", map).length,
+    in_conversation: conversationCards.length + conversationChats.length,
+    dormant: dormantCards.length + dormantChats.length,
+    comments: commentItems.length,
   };
   return (
     <PeopleV2
@@ -55,8 +59,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       lastBatch={lastBatchClock(db)}
       xSync={getSetting(db, "vb_sync_at")}
       cards={cards}
-      chats={queue === "in_conversation" || queue === "dormant" ? listChats(db, queue) : []}
-      comments={queue === "comments" ? visibleComments(db, readComments()) : []}
+      chats={queue === "in_conversation" ? conversationChats : queue === "dormant" ? dormantChats : []}
+      comments={queue === "comments" ? commentItems : []}
     />
   );
 }

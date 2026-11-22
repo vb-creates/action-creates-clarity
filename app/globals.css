@@ -98,6 +98,8 @@ p { margin: 0; }
 .person-row.on { border-left-color: var(--terra); background: #f8efe6; }
 .avatar { width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #e7f0ea; color: var(--green); font-weight: 650; flex: none; }
 .avatar.lg { width: 52px; height: 52px; font-size: 22px; }
+img.avatar { object-fit: cover; padding: 0; }
+.text-link { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; padding: 0 4px; }
 .person-row .who { display: flex; flex-direction: column; min-width: 0; }
 .person-row .who span { color: var(--muted); font-size: 13px; }
 .state-badge { margin-left: auto; font-size: 12px; border-radius: 999px; padding: 2px 8px; display: inline-flex; gap: 4px; align-items: center; }

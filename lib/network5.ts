@@ -9,6 +9,7 @@ export type PoolPerson = {
   user_id: string;
   username: string;
   name: string;
+  avatar_url?: string;
   followers: number;
   bio: string;
   score: number;
@@ -28,6 +29,7 @@ export type CommentItem = {
   created_at: string;
   author: { username: string; name: string; followers: number };
   on_post: { id: string; url: string; text: string };
+  suggestions?: string[];
 };
 
 const ACTIONS = new Set(["n5_shown", "n5_engaged", "n5_skip", "n5_not_fit", "comment_done"]);

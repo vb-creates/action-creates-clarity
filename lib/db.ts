@@ -487,6 +487,7 @@ function ensurePeopleV2(db: DB): void {
     );
   `);
   ensureColumn(db, "people_flow", "reply_url", "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "people_flow", "dm_started_at", "TEXT NOT NULL DEFAULT ''");
   resetPeopleV2(db);
 }
 

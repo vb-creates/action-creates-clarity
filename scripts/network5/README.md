@@ -67,7 +67,7 @@ That writes `out/network5_pool.json` and `out/candidates_for_pass2.json`. The ca
 
 ## Pass 2, their own posts
 
-For each `user_id` in `candidates_for_pass2.json`, call `get_users_posts` with `max_results` 10 and replies and retweets excluded. Save the body as `raw/posts-<user_id>.json`. Use the same 3-day `start_time`.
+For each `user_id` in `candidates_for_pass2.json`, call `get_users_posts` with `max_results` 10 and replies and retweets excluded. Save the body as `raw/posts-<user_id>.json`. Use the same 24-hour `start_time`. Request `profile_image_url` and `public_metrics` (that object includes `impression_count`).
 
 ```bash
 node scripts/network5/build-feed.mjs --kind candidates --raw ./raw --out ./out --now 2026-11-22T10:00:00+05:30
@@ -86,3 +86,37 @@ node scripts/network5/build-feed.mjs --kind comments --raw ./raw --out ./out --n
 ```
 
 That writes `out/my_post_comments.json`. Commit it as `feed/my_post_comments.json`. Only replies whose conversation is one of VB's own posts from the last 48 hours are kept. VB's own replies are dropped. A reply deeper in the thread is kept only when it is addressed to VB.
+
+## Reads in one page
+
+Each connector call is 1 read. A call returns at most 25 posts. Ask for another page only when the page comes back full, and count that page as 1 more read.
+
+| Request | Reads, one page each |
+| --- | --- |
+| Morning `{"kind":"network_batch","replies":true}` | 8 pass-1 searches + up to 15 pass-2 `get_users_posts` + 2 phone-reply reads. That is 10 when nobody reaches pass 2, and 25 when all 15 candidates are fetched. |
+| Find 10 more `{"kind":"network_batch"}` | The same 8 searches + up to 15 pass-2 reads. No phone-reply reads. 8 to 23. |
+| `{"kind":"comments"}` | 2. One `get_users_posts` for VB and one `to:VaibhavCreates is:reply` search. |
+
+Find 10 more adds the new people on top of To reply. It does not stop because 10 cards are already there. The first pool of the day still fills only up to 10.
+
+## Feed files
+
+`feed/network5_pool.json` is written by `build-feed.mjs`:
+
+```json
+{ "generated_at": "<ISO>", "date": "<YYYY-MM-DD Asia/Kolkata>", "pool": [{ "user_id": "", "username": "", "name": "", "avatar_url": "", "followers": 0, "bio": "", "score": 0, "reasons": [], "recent_post": { "id": "", "url": "", "text": "", "created_at": "", "metrics": { "likes": 0, "replies": 0, "reposts": 0, "quotes": 0 } }, "matched_terms": [], "last_active": "" }] }
+```
+
+`views` is present only when `public_metrics.impression_count` was in the raw post. A missing count is left out. It is not stored as 0.
+
+`feed/candidates_for_pass2.json` is the pass-1 shortlist, at most 15 people: `{ "generated_at": "", "date": "", "users": [{ "user_id": "", "username": "" }] }`.
+
+`feed/my_post_comments.json`: `{ "generated_at": "", "comments": [{ "id": "", "url": "", "text": "", "created_at": "", "author": { "username": "", "name": "", "followers": 0 }, "on_post": { "id": "", "url": "", "text": "" } }] }`.
+
+`feed/suggested_replies.json` is written by the Grok routine (Content Writer). `build-feed.mjs` does not write it. ACC reads `by_post_id` for To reply and for a comment, using that comment's post id. An unknown id leaves the box empty.
+
+```json
+{ "generated_at": "<ISO>", "date": "<YYYY-MM-DD>", "by_post_id": { "<post id>": { "handle": "", "options": ["", "", ""] } } }
+```
+
+`feed/vb_replies_sync.json` is written by `build-feed.mjs --kind vb_sync` from the two morning reply reads. Schema is in the section above. A referenced post with no text goes in `skipped` and does not become a card.

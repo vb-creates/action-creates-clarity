@@ -98,7 +98,7 @@ export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waitin
     const person = handle ? getPersonByHandle(db, handle) : undefined;
     const flow = person ? get(db, "SELECT person_id FROM people_flow WHERE person_id = ?", [person.id]) : undefined;
     if (flow) {
-      theyReplied(db, Number(flow.person_id), reply.created_at ? new Date(reply.created_at) : new Date());
+      theyReplied(db, Number(flow.person_id), reply.created_at ? new Date(reply.created_at) : new Date(), outbox);
       result.kept += 1;
     }
     markSeen(db, reply.post_id);

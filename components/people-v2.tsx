@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { FlowCard } from "@/lib/people-flow";
 import type { XChat } from "@/lib/x-chat";
 import type { CommentItem } from "@/lib/network5";
-import { findMoreAction, refreshCommentsAction } from "@/app/people/board-actions";
+import { findMoreAction, refreshCommentsAction, startDmAction } from "@/app/people/board-actions";
 
 const tabs = [
   ["new_today", "To reply"],
@@ -38,34 +38,37 @@ export function PeopleV2({
   chats: XChat[];
   comments: CommentItem[];
 }) {
-  const list = queue === "in_conversation" || queue === "dormant" ? chats.map((chat) => ({ key: chat.conversation_id, label: chat.participant.name, handle: chat.participant.username })) : queue === "comments" ? comments.map((item) => ({ key: item.id, label: item.author.name, handle: item.author.username })) : cards.map((card) => ({ key: String(card.id), label: card.name, handle: card.handle }));
   const [index, setIndex] = useState(0);
   const [text, setText] = useState("");
   const [toast, setToast] = useState("");
   const [finding, setFinding] = useState(false);
   const [liveCards, setLiveCards] = useState(cards);
   const [liveCounts, setLiveCounts] = useState(counts);
-  const shown = queue === "comments" || queue === "in_conversation" || queue === "dormant" ? list : liveCards.map((card) => ({ key: String(card.id), label: card.name, handle: card.handle }));
+  const mixed = queue === "in_conversation" || queue === "dormant";
+  const flowRows = liveCards.map((card) => ({ key: String(card.id), label: card.name, handle: card.handle }));
+  const chatRows = chats.map((chat) => ({ key: chat.conversation_id, label: chat.participant.name, handle: chat.participant.username }));
+  const commentRows = comments.map((item) => ({ key: item.id, label: item.author.name, handle: item.author.username }));
+  const shown = queue === "comments" ? commentRows : mixed ? [...flowRows, ...chatRows] : flowRows;
   const at = shown.length ? Math.min(index, shown.length - 1) : 0;
-  const card = liveCards[at] || null;
+  const card = mixed ? (at < liveCards.length ? liveCards[at] : null) : liveCards[at] || null;
+  const chat = mixed && at >= liveCards.length ? chats[at - liveCards.length] || null : null;
   const active = queue === "new_today" || queue === "waiting" || queue === "keep" || queue === "dm_review" ? card : null;
 
-  async function replied() {
-    if (!card) return;
+  async function postFlow(body: { personId: number; text?: string; skip?: boolean }) {
     const response = await fetch("/api/people/flow", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ personId: card.id, text }),
+      body: JSON.stringify(body),
     });
-    const body = await response.json() as { toast?: string; counts?: Record<string, number>; cards?: FlowCard[] };
-    if (body.toast) setToast(body.toast);
-    if (body.counts) setLiveCounts((current) => ({ ...current, new_today: body.counts?.new_today ?? current.new_today, waiting: body.counts?.waiting ?? current.waiting }));
-    if (body.cards) {
-      setLiveCards(body.cards);
+    const payload = await response.json() as { toast?: string; counts?: Record<string, number>; cards?: FlowCard[] };
+    if (payload.toast) setToast(payload.toast);
+    if (payload.counts) setLiveCounts((current) => ({ ...current, new_today: payload.counts?.new_today ?? current.new_today, waiting: payload.counts?.waiting ?? current.waiting }));
+    if (payload.cards) {
+      setLiveCards(payload.cards);
       setText("");
-      setIndex(Math.min(at, Math.max(body.cards.length - 1, 0)));
+      setIndex(Math.min(at, Math.max(payload.cards.length - 1, 0)));
     }
-    window.setTimeout(() => setToast(""), 2200);
+    if (payload.toast) window.setTimeout(() => setToast(""), 2200);
   }
 
   return (
@@ -103,15 +106,17 @@ export function PeopleV2({
           </ol>
         </aside>
         <section>
-          {active ? <XCard card={active} text={text} setText={setText} onReplied={() => void replied()} /> : null}
-          {queue === "in_conversation" || queue === "dormant" ? <ChatCard chat={chats[at] || null} /> : null}
+          {active ? <XCard card={active} text={text} setText={setText} onReplied={() => void postFlow({ personId: active.id, text })} onSkip={queue === "new_today" ? () => void postFlow({ personId: active.id, skip: true }) : undefined} /> : null}
+          {mixed && card && queue === "dormant" ? <XCard card={card} text="" setText={() => undefined} onReplied={() => undefined} /> : null}
+          {mixed && card && queue === "in_conversation" ? <RecordCard card={card} /> : null}
+          {mixed && !card ? <ChatCard chat={chat} /> : null}
           {queue === "comments" ? <CommentCard comment={comments[at] || null} /> : null}
-          {!active && queue !== "comments" && queue !== "in_conversation" && queue !== "dormant" ? <p className="chat-card">Nothing in this queue.</p> : null}
+          {!active && !mixed && queue !== "comments" ? <p className="chat-card">Nothing in this queue.</p> : null}
         </section>
-        {active || chats[at] || comments[at] ? (
+        {active || card || chat || comments[at] ? (
           <aside className="people-side">
             <h2>ACC recommends</h2>
-            <p>{nextStep(queue, active?.name || chats[at]?.participant.name || comments[at]?.author.name || "")}</p>
+            <p>{nextStep(queue, active?.name || card?.name || chat?.participant.name || comments[at]?.author.name || "")}</p>
           </aside>
         ) : null}
       </div>
@@ -119,12 +124,13 @@ export function PeopleV2({
   );
 }
 
-function XCard({ card, text, setText, onReplied }: { card: FlowCard; text: string; setText: (value: string) => void; onReplied: () => void }) {
+function XCard({ card, text, setText, onReplied, onSkip }: { card: FlowCard; text: string; setText: (value: string) => void; onReplied: () => void; onSkip?: () => void }) {
   const href = /^\d+$/.test(card.postId) ? `https://x.com/intent/post?in_reply_to=${card.postId}&text=${encodeURIComponent(text)}` : "";
+  const initial = card.name.slice(0, 1) || card.handle.slice(0, 1) || "?";
   return (
     <article className="chat-card x-post" data-person={card.handle}>
       <div className="identity">
-        <span className="avatar lg">{card.name.slice(0, 1)}</span>
+        {card.avatarUrl ? <img className="avatar lg" src={card.avatarUrl} alt="" /> : <span className="avatar lg">{initial}</span>}
         <div>
           <strong>{card.name}</strong>
           <p className="hint">@{card.handle} · {when(card.postCreatedAt)}</p>
@@ -134,15 +140,31 @@ function XCard({ card, text, setText, onReplied }: { card: FlowCard; text: strin
       {card.lastReplyText ? <p className="hint">You replied {when(card.lastReplyAt)}: {card.lastReplyText}</p> : null}
       {card.replyUrl ? <a href={card.replyUrl}>Your reply on X</a> : null}
       <p className="metrics">{metric("replies", card.metrics.replies)} {metric("reposts", card.metrics.reposts)} {metric("likes", card.metrics.likes)} {metric("views", card.metrics.views)}</p>
-      <p className="kicker">ACC suggests · edit before sending</p>
-      <div className="chips">
-        {card.suggestions.map((option) => <button key={option} type="button" className="btn" onClick={() => setText(option)}>{option}</button>)}
-      </div>
-      <textarea aria-label="ACC suggests · edit before sending" value={text} onChange={(event) => setText(event.target.value)} rows={3} />
-      {href ? <a className="btn primary" href={href} target="_blank" rel="noopener noreferrer">Open on X</a> : null}
-      {card.queue === "to_reply" || card.queue === "keep" ? <button type="button" className="btn primary" onClick={onReplied}>I replied</button> : null}
-      {card.queue === "waiting" ? <form action="/api/people/they" method="post"><input type="hidden" name="personId" value={card.id} /><button className="btn primary" type="submit">They replied</button></form> : null}
-      <p className="hint">I or D replied</p>
+      {card.queue === "to_reply" || card.queue === "keep" || card.queue === "waiting" ? (
+        <>
+          <p className="kicker">ACC suggests · edit before sending</p>
+          <div className="chips">
+            {(card.queue === "waiting" ? [] : card.suggestions).map((option) => <button key={option} type="button" className="btn" onClick={() => setText(option)}>{option}</button>)}
+          </div>
+          {card.queue === "waiting" ? null : <textarea aria-label="ACC suggests · edit before sending" value={text} onChange={(event) => setText(event.target.value)} rows={3} />}
+        </>
+      ) : null}
+      {href && card.queue !== "dm_review" && card.queue !== "dormant" ? <a className="btn primary" href={href} target="_blank" rel="noopener noreferrer">Open on X</a> : null}
+      {card.queue === "to_reply" || card.queue === "keep" ? <button type="button" className="btn" onClick={onReplied}>I replied</button> : null}
+      {onSkip ? <button type="button" className="text-link" onClick={onSkip}>Skip</button> : null}
+      {card.queue === "waiting" ? <form action="/api/people/they" method="post"><input type="hidden" name="personId" value={card.id} /><button className="btn" type="submit">They replied</button></form> : null}
+      {card.queue === "dm_review" ? (
+        <form action={startDmAction}><input type="hidden" name="personId" value={card.id} /><button className="btn" type="submit">Move to In conversation</button></form>
+      ) : null}
+    </article>
+  );
+}
+
+function RecordCard({ card }: { card: FlowCard }) {
+  return (
+    <article className="chat-card" data-person={card.handle}>
+      <h2>{card.name} <span className="hint">@{card.handle}</span></h2>
+      <p>DM started {when(card.dmStartedAt) || card.dmStartedAt}. ACC did not write a message.</p>
     </article>
   );
 }
@@ -174,6 +196,9 @@ function CommentCard({ comment }: { comment: CommentItem | null }) {
       <h2>{comment.author.name} <span className="hint">@{comment.author.username}</span></h2>
       <p>{comment.text}</p>
       <p className="kicker">ACC suggests · edit before sending</p>
+      <div className="chips">
+        {(comment.suggestions || []).map((option) => <button key={option} type="button" className="btn" onClick={() => setText(option)}>{option}</button>)}
+      </div>
       <textarea aria-label="ACC suggests · edit before sending" value={text} onChange={(event) => setText(event.target.value)} rows={3} />
       {href ? <a className="btn primary" href={href} target="_blank" rel="noopener noreferrer">Open on X</a> : null}
       <form action="/api/people/comment" method="post"><input type="hidden" name="commentId" value={comment.id} /><button className="btn" type="submit">Mark done</button></form>

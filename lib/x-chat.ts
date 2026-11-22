@@ -35,7 +35,8 @@ export function ingestChats(db: DB, file = readChatFile(), today = istDate()): X
   const chats: XChat[] = [];
   for (const raw of file.conversations || []) {
     if (!raw?.conversation_id || !raw.participant?.username) continue;
-    const day = (raw.last_message_at || "").slice(0, 10);
+    const parsed = new Date(raw.last_message_at || "");
+    const day = Number.isNaN(parsed.getTime()) ? "" : istDate(parsed);
     const age = /^\d{4}-\d{2}-\d{2}$/.test(day) ? dayOffset(day, today) : 99;
     const queue: XChat["queue"] = age <= 14 ? "in_conversation" : "dormant";
     const chat: XChat = { ...raw, messages: Array.isArray(raw.messages) ? raw.messages : [], queue };

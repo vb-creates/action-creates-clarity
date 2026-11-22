@@ -3,8 +3,8 @@
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { addKeep, leaveKeep, markEngaged } from "@/lib/keep";
-import { pullFeed } from "@/lib/feed-poll";
 import { findMoreBatch, readComments, refreshComments, actOnFive, markCommentDone } from "@/lib/network5";
+import { recordDmStarted } from "@/lib/people-flow";
 import { run } from "@/lib/sql";
 
 export async function addKeepAction(form: FormData) {
@@ -24,7 +24,12 @@ export async function engagedAction(form: FormData) {
 
 export async function reviewDmAction(form: FormData) {
   leaveKeep(getDb(), Number(form.get("personId") || 0));
-  redirect("/people?queue=dm_day1_due");
+  redirect("/people?queue=dm_review");
+}
+
+export async function startDmAction(form: FormData) {
+  recordDmStarted(getDb(), Number(form.get("personId") || 0));
+  redirect("/people?queue=in_conversation");
 }
 
 export async function noteAction(form: FormData) {
@@ -36,8 +41,7 @@ export async function noteAction(form: FormData) {
 }
 
 export async function checkNetworkAction() {
-  await pullFeed(getDb());
-  redirect("/people?queue=network5");
+  redirect("/people?queue=new_today");
 }
 
 export async function networkActAction(form: FormData) {
@@ -45,7 +49,7 @@ export async function networkActAction(form: FormData) {
   if (action === "n5_engaged" || action === "n5_skip" || action === "n5_not_fit") {
     actOnFive(getDb(), { username: String(form.get("username") || ""), action });
   }
-  redirect("/people?queue=network5");
+  redirect("/people?queue=new_today");
 }
 
 export async function commentDoneAction(form: FormData) {
