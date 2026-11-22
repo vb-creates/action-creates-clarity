@@ -13,6 +13,7 @@ import {
   weeklyAction,
 } from "@/app/content/actions";
 import { JournalPad } from "@/components/journal-pad";
+import { XStudyCard } from "@/components/x-post-card";
 import {
   compassOf,
   draftOf,
@@ -33,7 +34,6 @@ import { getDb } from "@/lib/db";
 import { pullAccFeed } from "@/lib/feed-issues";
 import { istDate } from "@/lib/ist";
 import { getSetting } from "@/lib/sql";
-import { ensureTrends } from "@/lib/trends";
 import { postIntent } from "@/lib/xguard";
 
 export const metadata = { title: "Content" };
@@ -106,7 +106,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       {tab === "home" || tab === "journal" || tab === "write" ? <ThemeBanner theme={theme.home} missing={theme.missing} /> : null}
       {tab === "home" ? <Home posts={posts} draft={draft} compass={compass} journalCount={journal.length} ideas={listIdeas(db).length} /> : null}
       {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} /> : null}
-      {tab === "study" ? <Study posts={posts} outliers={listOutliers(db)} trends={ensureTrends(db)} usual={usualReach(db)} last={getSetting(db, "outliers_requested_at")} /> : null}
+      {tab === "study" ? <Study posts={posts} outliers={listOutliers(db)} usual={usualReach(db)} last={getSetting(db, "outliers_requested_at")} /> : null}
       {tab === "write" ? <Write draft={draft} /> : null}
       {tab === "share" ? <Share draft={draft} share={shareOf(db)} /> : null}
       {tab === "measure" ? <Measure /> : null}
@@ -245,7 +245,7 @@ function Journal({ entry, past, ideas }: { entry?: ReturnType<typeof listJournal
   );
 }
 
-function Study({ posts, outliers, trends, usual, last }: { posts: ReturnType<typeof savedPosts>; outliers: ReturnType<typeof listOutliers>; trends: ReturnType<typeof ensureTrends>; usual: number | null; last: string }) {
+function Study({ posts, outliers, usual, last }: { posts: ReturnType<typeof savedPosts>; outliers: ReturnType<typeof listOutliers>; usual: number | null; last: string }) {
   return (
     <div className="split">
       <div className="stack">
@@ -254,52 +254,54 @@ function Study({ posts, outliers, trends, usual, last }: { posts: ReturnType<typ
           <button className="btn" type="submit">Sync now</button>
         </form>
         <p className="kicker">Your saved posts ({posts.length}) · sorted by best</p>
-        {posts.map((post, index) => (
-          <article key={post.id} className="chat-card x-post">
-            <div className="identity">
-              <span className="avatar lg">V</span>
-              <div>
-                <strong>Vaibhav</strong>
-                <p className="hint">@VaibhavCreates · {post.createdAt.slice(0, 10)}</p>
-              </div>
-            </div>
-            <p>{post.text}</p>
-            <p className="metrics">{post.replies ?? "—"} replies · {post.reposts ?? "—"} reposts · {post.likes ?? "—"} likes · {post.views ?? "—"} views</p>
-            <p>
-              <span className="tag">#{index + 1} best</span>
-              {" "}
-              {post.views != null && post.usual ? `${(post.views / post.usual).toFixed(1)}× your usual reach` : "reach: not measured yet"}
-              {" · "}
-              {post.replies != null ? `${post.replies} replies` : "replies: not measured yet"}
-              {" · signups: not measured yet"}
-              {post.example ? " · Example data" : ""}
-            </p>
-            {post.pattern ? <p>pattern: {post.pattern}</p> : null}
+        {posts.map((post) => (
+          <XStudyCard
+            key={post.id}
+            name="Vaibhav"
+            handle="VaibhavCreates"
+            text={post.text}
+            images={post.images}
+            posted={post.createdAt.slice(0, 10)}
+            views={post.views}
+            replies={post.replies}
+            reposts={post.reposts}
+            likes={post.likes}
+            bookmarks={post.bookmarks}
+            badge={post.views != null && post.usual ? `${(post.views / post.usual).toFixed(1)}× your usual` : ""}
+            pattern={post.pattern}
+            href={`https://x.com/VaibhavCreates/status/${post.id}`}
+            example={post.example}
+            measured={usual == null ? "" : `Usual reach is the median of your recent standalone posts: ${usual.toLocaleString("en-US")} views. This post is not part of that baseline.`}
+          >
             <div className="tool-row">
-              <form action={patternAction}><input type="hidden" name="postId" value={post.id} /><button className="btn primary" type="submit">Use this pattern</button></form>
+              <form action={patternAction}><input type="hidden" name="postId" value={post.id} /><button className="btn" type="submit">Use this pattern</button></form>
               <Link className="btn" href={`/content?tab=repurpose&post=${post.id}`}>Repurpose</Link>
               <form action={removePostAction}><input type="hidden" name="postId" value={post.id} /><button className="text-link" type="submit">Remove</button></form>
             </div>
-          </article>
+          </XStudyCard>
         ))}
-        <section className="card">
-          <h2>Outlier library</h2>
-          <p className="hint">8 creator posts at 3× or more. The 3 @beehiiv rows are not here. Measured as of Nov 22, 2026, 16:01 IST.</p>
-          {outliers.map((row) => (
-            <p key={row.link}>
-              <a href={row.link}>{row.name} @{row.handle}</a>
-              {" · "}{row.posted} · {row.views.toLocaleString("en-US")} views · usual {row.usualNote} · {row.ratio.toFixed(2)}×
-              {row.flag ? ` · ${row.flag}` : ""}
-              <br />{row.hook} · {row.pattern}
-            </p>
-          ))}
-        </section>
-        <section className="card">
-          <h2>Trending topics</h2>
-          {trends.map((trend) => (
-            <p key={trend.id}><strong>{trend.title}</strong> · {trend.summary} · {trend.sources.join("; ")}</p>
-          ))}
-        </section>
+        <h2>Outlier library</h2>
+        <p className="hint">8 creator posts. The 3 @beehiiv rows are not here.</p>
+        {outliers.map((row) => (
+          <XStudyCard
+            key={row.link}
+            name={row.name}
+            handle={row.handle}
+            text={row.excerpt}
+            images={row.images}
+            posted={row.posted}
+            views={row.views}
+            replies={row.replies}
+            reposts={row.reposts}
+            likes={row.likes}
+            bookmarks={row.bookmarks}
+            badge={`${row.ratio.toFixed(2)}× their usual`}
+            pattern={row.pattern}
+            flag={row.flag}
+            href={row.link}
+            measured={`${row.usualNote} Measured as of ${row.measuredAsOf}.`}
+          />
+        ))}
       </div>
       <aside className="stack">
         <form action={outliersAction} className="card stack">

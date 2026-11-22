@@ -54,6 +54,8 @@ test("the seeded library is the 8 creator rows, with Chase flagged and beehiiv g
   assert.equal(chase?.excerpt, source?.excerpt);
   assert.equal(chase?.measuredAsOf, source?.measuredAsOf);
   assert.equal(chase?.flag, "possible Article/not like-for-like");
+  assert.equal(chase?.replies, null);
+  assert.deepEqual(chase?.images, []);
   const simon = rows.find((row) => row.handle === "simonowens");
   assert.equal(simon?.usualNote, LIBRARY_ROWS[0].usualNote);
 });
@@ -82,6 +84,21 @@ test("my_posts dedupes by id and the baseline is a number, not library rows", ()
   assert.equal(listOutliers(db).length, 8);
   applyOutliers(db, [{ handle: "beehiiv", views: 100, usual: 10, user: { username: "beehiiv" }, link: "https://x.com/beehiiv/status/9" }]);
   assert.equal(listOutliers(db).some((row) => row.handle === "beehiiv"), false);
+  applyOutliers(db, [{
+    handle: "fixturecreator",
+    name: "Fixture",
+    views: 300,
+    usual: 50,
+    link: "https://x.com/fixturecreator/status/4242",
+    excerpt: "Fixture post text.",
+    posted: "Nov 22, 2026",
+    images: ["https://example.test/one.png", "javascript:alert(1)"],
+    user: { username: "fixturecreator" },
+  }]);
+  const fixture = listOutliers(db).find((row) => row.handle === "fixturecreator");
+  assert.deepEqual(fixture?.images, ["https://example.test/one.png"]);
+  assert.equal(fixture?.replies, null);
+  assert.equal(fixture?.likes, null);
 });
 
 test("a new post opens intent/post?text and a reply keeps in_reply_to", () => {
@@ -96,6 +113,9 @@ test("a new post opens intent/post?text and a reply keeps in_reply_to", () => {
   assert.match(sidebar, /href: "\/content", label: "Content"/);
   assert.equal(sidebar.includes('label: "Posts"'), false);
   const content = fs.readFileSync("app/content/page.tsx", "utf8");
+  assert.equal(content.includes("Trending topics"), false);
+  assert.match(fs.readFileSync("components/x-post-card.tsx", "utf8"), /how measured/);
+  assert.match(content, /measured=/);
   assert.equal(content.includes("Get 5 new posts"), false);
   assert.equal(content.includes("5 for today"), false);
   assert.match(content, /No length limit|no length limit|no quota/);

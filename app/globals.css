@@ -440,6 +440,12 @@ kbd {
 .tag { display: inline-block; background: var(--chip); border-radius: 999px; padding: 1px 8px; font-size: 12px; color: var(--muted); }
 .measure-hold { text-align: center; padding: 48px 24px; }
 .measure-hold h2 { font-size: 32px; }
+.post-copy { white-space: pre-wrap; margin: 10px 0; }
+.x-media { display: flex; gap: 8px; overflow-x: auto; margin: 8px 0 12px; }
+.x-media img { height: 280px; max-width: 100%; border-radius: 16px; border: 1px solid var(--line); background: white; }
+.x-badge { display: inline-block; background: #f6e7df; color: var(--terra-deep); border-radius: 999px; padding: 3px 10px; font-weight: 600; }
+.how-measured { margin-top: 10px; color: var(--muted); font-size: 13px; }
+.how-measured summary { cursor: pointer; }
 .field { display: grid; gap: 4px; }
 .field input, .field textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--white); }
 
