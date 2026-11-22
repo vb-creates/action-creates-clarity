@@ -8,6 +8,7 @@ import { cadenceDeck } from "../lib/dm-cadence";
 import { ratingTally } from "../lib/dm-memory";
 import { syncPeopleJson } from "../lib/import-people";
 import { applyPersonTap } from "../lib/person-tap";
+import { istDate, shiftDay } from "../lib/ist";
 import { tempDb } from "./helpers";
 
 const post = "https://x.com/_waela/status/2120166579908256136";
@@ -133,11 +134,12 @@ test("Don't DM, Remind me later, and the self-rating are logged and the card lea
   const personId = String(card.id);
   applyPersonTap(db, { personId, intent: "rate_dm", rating: "yes_after_edit", draftText: "edited line", eventId: "rate-1", queue: "dm_day1_due" }, outbox);
   assert.equal(ratingTally(db).yes_after_edit, 1);
-  applyPersonTap(db, { personId, intent: "remind_later", until: "2026-11-20", eventId: "later-1", queue: "dm_day1_due" }, outbox);
-  assert.equal(cadenceDeck(db, "dm_day1_due", "x.com", "2026-11-16", []).cards.some((item) => item.handle === "_waela"), false);
+  const until = shiftDay(istDate(), 4);
+  applyPersonTap(db, { personId, intent: "remind_later", until, eventId: "later-1", queue: "dm_day1_due" }, outbox);
+  assert.equal(cadenceDeck(db, "dm_day1_due", "x.com", istDate(), []).cards.some((item) => item.handle === "_waela"), false);
   const lines = fs.readFileSync(outbox, "utf8").trim().split("\n").map((line) => JSON.parse(line));
   assert.equal(lines.some((line) => line.action === "dm_self_rating" && line.stage_after === "yes_after_edit" && line.draft_used.text === "edited line"), true);
-  assert.equal(lines.some((line) => line.action === "vb_remind_later" && line.next_due === "2026-11-20"), true);
+  assert.equal(lines.some((line) => line.action === "vb_remind_later" && line.next_due === until), true);
   assert.equal(lines.every((line) => !String(line.draft_used?.intent_url || "").includes("text=")), true);
   applyPersonTap(db, { personId, intent: "no_dm", eventId: "nodm-1", queue: "dm_day1_due" }, outbox);
   const after = fs.readFileSync(outbox, "utf8");

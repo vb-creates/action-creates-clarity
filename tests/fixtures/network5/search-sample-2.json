@@ -1,0 +1,24 @@
+{
+  "data": [
+    {
+      "id": "2124320952586826104",
+      "text": "People don’t love the Endymion books for some reason but the Endymion books",
+      "author_id": "21674726",
+      "created_at": "2026-11-22T01:55:57.000Z",
+      "public_metrics": { "like_count": 23, "reply_count": 6, "retweet_count": 0, "quote_count": 0, "impression_count": 5249 }
+    },
+    {
+      "id": "2124333726675141062",
+      "text": "can you think of an eg of a protagonist in media who struggles with an addiction, where the addiction is really taken seriously",
+      "author_id": "17639610",
+      "created_at": "2026-11-22T02:46:43.000Z",
+      "public_metrics": { "like_count": 50, "reply_count": 27, "retweet_count": 0, "quote_count": 0, "impression_count": 4599 }
+    }
+  ],
+  "includes": {
+    "users": [
+      { "id": "21674726", "username": "packyM", "name": "Packy McCormick", "description": "Not Boring", "public_metrics": { "followers_count": 232712 } },
+      { "id": "17639610", "username": "visakanv", "name": "Visakan Veerasamy", "description": "Focus on what you want to see more of. buy my ebooks FRIENDLY AMBITIOUS NERD and INTROSPECT", "public_metrics": { "followers_count": 274218 } }
+    ]
+  }
+}

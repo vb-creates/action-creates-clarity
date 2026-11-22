@@ -26,7 +26,7 @@ function refuseRealSyncTarget(repoDir: string, outboxFile: string): void {
 }
 export const LOCAL_FEED = path.join("data", "import", "feed", "reply_guy_contacts.json");
 
-export type SyncAction = "vb_replied" | "they_replied" | "opt_out" | "vb_dm" | "they_replied_dm" | "vb_sent_invite" | "skip" | "undo" | "vb_no_dm" | "vb_remind_later" | "dm_self_rating";
+export type SyncAction = "vb_replied" | "they_replied" | "opt_out" | "vb_dm" | "they_replied_dm" | "vb_sent_invite" | "skip" | "undo" | "vb_no_dm" | "vb_remind_later" | "dm_self_rating" | "n5_shown" | "n5_engaged" | "n5_skip" | "n5_not_fit" | "comment_done";
 
 export type DraftUsed = {
   source: "next_draft" | "suggestion";
@@ -49,6 +49,9 @@ export type SyncEvent = {
   next_due: string;
   acc_commit: string;
   undoes_event_id?: string;
+  playbook?: string;
+  source_post_id?: string;
+  date?: string;
 };
 
 export type GitRunner = {

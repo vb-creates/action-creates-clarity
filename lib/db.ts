@@ -484,6 +484,41 @@ function ensureBrainTables(db: DB): void {
       waiting_next INTEGER NOT NULL DEFAULT 0,
       draft_id INTEGER NOT NULL DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS keep_engaging (
+      person_id INTEGER PRIMARY KEY,
+      why TEXT NOT NULL DEFAULT '',
+      interests TEXT NOT NULL DEFAULT '',
+      last_engaged_on TEXT NOT NULL DEFAULT '',
+      remind_days INTEGER NOT NULL DEFAULT 0,
+      added_on TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS network_picks (
+      day TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      user_id TEXT NOT NULL DEFAULT '',
+      username TEXT NOT NULL,
+      payload TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (day, position)
+    );
+    CREATE TABLE IF NOT EXISTS network_actions (
+      id INTEGER PRIMARY KEY,
+      username TEXT NOT NULL,
+      user_id TEXT NOT NULL DEFAULT '',
+      day TEXT NOT NULL,
+      action TEXT NOT NULL,
+      source_post_id TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS network_requests (
+      kind TEXT NOT NULL,
+      day TEXT NOT NULL,
+      sent_at TEXT NOT NULL,
+      PRIMARY KEY (kind, day)
+    );
+    CREATE TABLE IF NOT EXISTS comment_done (
+      comment_id TEXT PRIMARY KEY,
+      done_on TEXT NOT NULL
+    );
   `);
 }
 

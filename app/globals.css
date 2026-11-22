@@ -70,6 +70,15 @@ p { margin: 0; }
 .side-foot .status.off { color: #e7b9a6; }
 .main { min-width: 0; }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 36px 72px; position: relative; }
+.wrap:has(.people-board) { max-width: 1280px; }
+.people-board { display: grid; grid-template-columns: 240px minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
+.people-list-col, .people-side { background: var(--white); border-radius: 18px; padding: 12px; box-shadow: var(--shadow); }
+.people-list-col input, .suggest textarea, .people-side input { width: 100%; margin: 6px 0; }
+.people-list-col ol { list-style: none; margin: 8px 0 0; padding: 0; max-height: 70vh; overflow: auto; }
+.people-list-col li button { width: 100%; text-align: left; background: transparent; border: 0; padding: 8px; border-radius: 10px; cursor: pointer; }
+.people-list-col li button.on { background: #e7f0ea; }
+.suggest { margin-top: 12px; }
+.kicker { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 
 .sample-flag {
   position: absolute;

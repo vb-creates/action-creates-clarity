@@ -1,0 +1,44 @@
+{
+  "follower_min": 3000,
+  "follower_max": 300000,
+  "active_days": 3,
+  "pool_size": 20,
+  "pass2_candidates": 15,
+  "max_results": 25,
+  "vb_user_id": "1841650704361881600",
+  "vb_username": "VaibhavCreates",
+  "exclude_usernames": [
+    "VaibhavCreates",
+    "thedankoe",
+    "thejustinwelsh",
+    "Tim_Denning",
+    "EXM7777",
+    "gregisenberg",
+    "dickiebush",
+    "AlexFinn"
+  ],
+  "brand_terms": ["agency", "we help brands", "app", "tool"],
+  "niche_terms": [
+    "my newsletter",
+    "email list",
+    "lead magnet",
+    "newsletter growth",
+    "beehiiv",
+    "convertkit",
+    "kit",
+    "substack",
+    "welcome email",
+    "grow your list",
+    "subscribers",
+    "newsletter"
+  ],
+  "audience_terms": ["solopreneur", "creator", "writer", "founder"],
+  "weights": {
+    "followers": 20,
+    "active": 25,
+    "topic_bio": 15,
+    "topic_post": 25,
+    "audience": 10,
+    "engagement": 15
+  }
+}

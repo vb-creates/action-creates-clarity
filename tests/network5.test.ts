@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { buildComments, loadConfig, readBundle, run, scoreAuthors } from "../scripts/network5/build-feed.mjs";
+import { commentsRefreshAllowed, maybeDailyWebhook, pickFive, refreshComments, todaysFive } from "../lib/network5";
+import { tempDb } from "./helpers";
+
+const root = path.join("tests", "fixtures", "network5");
+const now = "2026-11-22T10:00:00+05:30";
+
+test("real search fixtures stay out of the pool, and an on-topic account in the band is scored from the numbers", () => {
+  const config = loadConfig();
+  const raw = fs.mkdtempSync(path.join(os.tmpdir(), "acc-n5-"));
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "acc-n5-out-"));
+  for (const name of ["search-sample.json", "search-sample-2.json"]) fs.copyFileSync(path.join(root, name), path.join(raw, name));
+  const result = run({ kind: "network5", raw, out, now, config: undefined });
+  assert.equal(result.pool.some((person) => ["arvidkahl", "packyM", "visakanv"].includes(person.username)), false);
+  assert.ok(fs.existsSync(path.join(out, "candidates_for_pass2.json")));
+  const onTopic = scoreAuthors([readBundle({
+    data: [{ id: "100", text: "I wrote about my newsletter and the email list behind it.", author_id: "7", created_at: "2026-11-21T10:00:00.000Z", public_metrics: { like_count: 20, reply_count: 4, retweet_count: 1, quote_count: 0, impression_count: 2000 } }],
+    includes: { users: [{ id: "7", username: "ada", name: "Ada", description: "Solopreneur. I write a newsletter.", public_metrics: { followers_count: 18400 } }] },
+  })], config, now);
+  assert.equal(onTopic.length, 1);
+  assert.equal(onTopic[0].followers, 18400);
+  assert.match(onTopic[0].reasons.join(" "), /18\.4K followers/);
+  assert.match(onTopic[0].reasons.join(" "), /newsletter/i);
+  const excluded = scoreAuthors([readBundle({
+    data: [{ id: "101", text: "My newsletter is the whole business.", author_id: "8", created_at: "2026-11-21T10:00:00.000Z", public_metrics: { like_count: 1, reply_count: 0, retweet_count: 0, quote_count: 0, impression_count: 10 } }],
+    includes: { users: [{ id: "8", username: "thedankoe", name: "Dan", description: "Writer", public_metrics: { followers_count: 50000 } }] },
+  })], config, now);
+  assert.equal(excluded.length, 0);
+  const brand = scoreAuthors([readBundle({
+    data: [{ id: "102", text: "Grow your newsletter with our app.", author_id: "9", created_at: "2026-11-21T10:00:00.000Z", public_metrics: { like_count: 1, reply_count: 0, retweet_count: 0, quote_count: 0, impression_count: 10 } }],
+    includes: { users: [{ id: "9", username: "brandco", name: "Brand", description: "We help brands ship an app.", public_metrics: { followers_count: 20000 } }] },
+  })], config, now);
+  assert.equal(brand.length, 0);
+});
+
+test("comments keep Mick's real reply and drop VB's own post", () => {
+  const config = loadConfig();
+  const comments = buildComments(readBundle(JSON.parse(fs.readFileSync(path.join(root, "vb-posts-48h.json"), "utf8"))), readBundle(JSON.parse(fs.readFileSync(path.join(root, "replies-to-vb-sample.json"), "utf8"))), config, "2026-11-11T13:00:00.000Z");
+  assert.deepEqual(comments.map((item) => item.author.username), ["MickDeBoer"]);
+  assert.equal(comments[0].id, "2120150561370640673");
+  assert.match(comments[0].url, /in_reply_to|status\/2120150561370640673/);
+  assert.equal(comments[0].on_post.id, "2120140908951912921");
+  const aside = buildComments(readBundle(JSON.parse(fs.readFileSync(path.join(root, "vb-posts-48h.json"), "utf8"))), readBundle({
+    data: [{ id: "55", text: "talking to someone else", author_id: "3", created_at: "2026-11-11T12:00:00.000Z", conversation_id: "2120140908951912921", in_reply_to_user_id: "999", public_metrics: {} }],
+    includes: { users: [{ id: "3", username: "other", name: "Other", public_metrics: { followers_count: 10 } }] },
+  }), config, "2026-11-11T13:00:00.000Z");
+  assert.equal(aside.length, 0);
+});
+
+test("the daily five stay fixed, skips carry, and the webhook fires once", async () => {
+  const db = tempDb();
+  const outbox = path.join(os.tmpdir(), `acc-n5-${Date.now()}.jsonl`);
+  const pool = {
+    generated_at: "2026-11-22T10:00:00+05:30",
+    date: "2026-11-22",
+    pool: [1, 2, 3, 4, 5, 6].map((n) => ({
+      user_id: String(n), username: `person${n}`, name: `Person ${n}`, followers: 10000, bio: "", score: 100 - n, reasons: ["Posted about newsletters today"],
+      recent_post: { id: String(1000 + n), url: `https://x.com/person${n}/status/${1000 + n}`, text: "newsletter", created_at: "2026-11-22T01:00:00Z" },
+      matched_terms: ["newsletter"], last_active: "2026-11-22T01:00:00Z",
+    })),
+  };
+  const first = pickFive({ today: "2026-11-22", pool: pool.pool, known: new Set(["person6"]), history: [{ username: "person4", action: "n5_skip", day: "2026-11-21" }, { username: "person5", action: "n5_engaged", day: "2026-11-21" }] });
+  assert.equal(first[0].username, "person4");
+  assert.equal(first.some((person) => person.username === "person5" || person.username === "person6"), false);
+  assert.deepEqual(first.map((person) => person.username), ["person4", "person1", "person2", "person3"]);
+  const saved = todaysFive(db, pool, "2026-11-22", outbox);
+  const again = todaysFive(db, { ...pool, pool: pool.pool.slice().reverse() }, "2026-11-22", outbox);
+  assert.deepEqual(again.people.map((person) => person.username), saved.people.map((person) => person.username));
+  const calls: string[] = [];
+  const fetchImpl: typeof fetch = async (url, init) => {
+    calls.push(`${url} ${init?.headers && (init.headers as Record<string, string>).Authorization}`);
+    return new Response("ok");
+  };
+  const env = { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key", ACC_ROUTINE_WEBHOOK_HEADER: "Authorization" };
+  const sent = await maybeDailyWebhook(db, env, fetchImpl, "2026-11-23");
+  const repeat = await maybeDailyWebhook(db, env, fetchImpl, "2026-11-23");
+  assert.equal(sent.sent, true);
+  assert.equal(repeat.sent, false);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /Bearer secret-key/);
+  assert.equal(JSON.stringify(sent).includes("secret-key"), false);
+  const missing = await maybeDailyWebhook(tempDb(), {}, fetchImpl, "2026-11-23");
+  assert.equal(missing.sent, false);
+  assert.match(missing.note, /ACC_ROUTINE_WEBHOOK_URL/);
+  const early = new Date("2026-11-22T10:00:00Z");
+  assert.equal((await refreshComments(db, env, fetchImpl, early)).sent, true);
+  assert.equal((await refreshComments(db, env, fetchImpl, new Date(early.getTime() + 30 * 60 * 1000))).sent, false);
+  assert.equal(commentsRefreshAllowed(db, early.getTime() + 61 * 60 * 1000), true);
+});

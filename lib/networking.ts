@@ -87,6 +87,7 @@ export type EngageCard = {
   readOnly: boolean;
   dm: boolean;
   surfacedAt: string;
+  timeline: Array<{ date: string; side: string; link: string }>;
 };
 
 export function queueDeck(db: DB, queue: QueueKey, host: LinkHost = "x.com", today = istDate()): { cards: EngageCard[]; counts: Record<QueueKey, number>; ids: Record<QueueKey, number[]> } {
@@ -103,6 +104,7 @@ export function queueDeck(db: DB, queue: QueueKey, host: LinkHost = "x.com", tod
   );
   const acts = localActs(db);
   const cards: EngageCard[] = [];
+  const seen = new Set<string>();
   for (const row of rows) {
     let feedKey = (QUEUE_KEYS as readonly string[]).includes(str(row.feed_queue)) ? str(row.feed_queue) as QueueKey : null;
     const handle = actHandle(str(row.handle));
@@ -130,16 +132,25 @@ export function queueDeck(db: DB, queue: QueueKey, host: LinkHost = "x.com", tod
       exchanges,
       draftTweetIds: card.drafts.map((draft) => draft.tweetId),
     });
-    if (!resolved.queue) continue;
+    const handleKey = actHandle(str(row.handle));
+    if (!handleKey || seen.has(handleKey)) continue;
+    const latestAct = [...mine].sort((a, b) => a.at.localeCompare(b.at)).at(-1);
+    let queueName = resolved.queue;
+    if (queueName && latestAct && normalizeAct(latestAct.action) === "they_replied") queueName = "new_today";
+    if (!queueName) continue;
+    seen.add(handleKey);
     const shown = resolved.hidden.size ? filterHidden(card, resolved.hidden) : card;
-    shown.queue = resolved.queue;
-    shown.readOnly = resolved.queue === "waiting";
-    counts[resolved.queue] += 1;
-    ids[resolved.queue].push(Number(row.person_id));
-    if (resolved.queue === queue) cards.push(shown);
+    shown.queue = queueName;
+    shown.readOnly = queueName === "waiting";
+    counts[queueName] += 1;
+    ids[queueName].push(Number(row.person_id));
+    if (queueName === queue) cards.push(shown);
   }
   if (queue === "new_today") {
-    cards.sort((a, b) => (a.surfacedAt || "9999").localeCompare(b.surfacedAt || "9999") || a.handle.localeCompare(b.handle));
+    cards.sort((a, b) => (a.surfacedAt || a.lastTalked || "9999").localeCompare(b.surfacedAt || b.lastTalked || "9999") || a.handle.localeCompare(b.handle));
+  }
+  if (queue === "waiting") {
+    cards.sort((a, b) => (a.lastReplied || a.lastTalked || "9999").localeCompare(b.lastReplied || b.lastTalked || "9999") || a.handle.localeCompare(b.handle));
   }
   return { cards, counts, ids };
 }
@@ -251,6 +262,7 @@ function engageCard(db: DB, row: Record<string, unknown>, host: LinkHost, today:
     readOnly: queue === "waiting",
     dm,
     surfacedAt: "",
+    timeline: talked.map((item) => ({ date: item.date, side: item.side, link: item.link })),
   };
 }
 

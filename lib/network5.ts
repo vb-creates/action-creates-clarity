@@ -1,0 +1,200 @@
+import fs from "node:fs";
+import path from "node:path";
+import { SYNC_REPO, appendOutbox, buildSyncEvent, type SyncAction } from "./acc-sync";
+import type { DB } from "./db";
+import { istDate, istStamp } from "./ist";
+import { all, get, run, str } from "./sql";
+
+export type PoolPerson = {
+  user_id: string;
+  username: string;
+  name: string;
+  followers: number;
+  bio: string;
+  score: number;
+  reasons: string[];
+  recent_post: { id: string; url: string; text: string; created_at: string; metrics?: Record<string, number> };
+  matched_terms: string[];
+  last_active: string;
+  parts?: Record<string, number>;
+};
+
+export type PoolFile = { generated_at: string; date: string; pool: PoolPerson[] };
+
+export type CommentItem = {
+  id: string;
+  url: string;
+  text: string;
+  created_at: string;
+  author: { username: string; name: string; followers: number };
+  on_post: { id: string; url: string; text: string };
+};
+
+const ACTIONS = new Set(["n5_shown", "n5_engaged", "n5_skip", "n5_not_fit", "comment_done"]);
+
+export function readPool(repoDir = SYNC_REPO): PoolFile | null {
+  for (const file of [path.join(repoDir, "feed", "network5_pool.json"), path.join("data", "import", "feed", "network5_pool.json")]) {
+    if (!fs.existsSync(file)) continue;
+    try {
+      const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as PoolFile;
+      if (!parsed || !Array.isArray(parsed.pool)) continue;
+      return parsed;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+export function readComments(repoDir = SYNC_REPO): CommentItem[] {
+  for (const file of [path.join(repoDir, "feed", "my_post_comments.json"), path.join("data", "import", "feed", "my_post_comments.json")]) {
+    if (!fs.existsSync(file)) continue;
+    try {
+      const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as { comments?: CommentItem[] };
+      return Array.isArray(parsed.comments) ? parsed.comments : [];
+    } catch {
+      continue;
+    }
+  }
+  return [];
+}
+
+export function knownHandles(db: DB): Set<string> {
+  return new Set(all(db, "SELECT handle FROM people").map((row) => str(row.handle).replace(/^@+/, "").toLowerCase()));
+}
+
+type History = { username: string; action: string; day: string };
+
+export function pickFive(input: { today: string; pool: PoolPerson[]; known: Set<string>; history: History[]; saved?: PoolPerson[] }): PoolPerson[] {
+  if (input.saved && input.saved.length) return input.saved.slice(0, 5);
+  const history = input.history.map((item) => ({ ...item, username: item.username.toLowerCase() }));
+  const carry = input.pool.filter((person) => carries(person.username, history, input.today) && !blocked(person.username, history, input.known, input.today));
+  const fresh = input.pool.filter((person) => {
+    const name = person.username.toLowerCase();
+    if (carry.some((item) => item.username.toLowerCase() === name)) return false;
+    return !blocked(name, history, input.known, input.today) && !seen(name, history, input.today);
+  });
+  fresh.sort((a, b) => b.score - a.score || a.username.localeCompare(b.username));
+  return [...carry, ...fresh].slice(0, 5);
+}
+
+function carries(username: string, history: History[], today: string): boolean {
+  const decisions = history.filter((item) => item.username === username.toLowerCase() && item.day < today && (item.action === "n5_skip" || item.action === "n5_engaged" || item.action === "n5_not_fit"));
+  const last = decisions.sort((a, b) => a.day.localeCompare(b.day)).at(-1);
+  return last?.action === "n5_skip";
+}
+
+function seen(username: string, history: History[], today: string): boolean {
+  return history.some((item) => item.username === username.toLowerCase() && item.day < today && item.action === "n5_shown");
+}
+
+function blocked(username: string, history: History[], known: Set<string>, today: string): boolean {
+  const name = username.toLowerCase();
+  if (known.has(name)) return true;
+  if (history.some((item) => item.username === name && (item.action === "n5_engaged" || item.action === "n5_not_fit"))) return true;
+  if (seen(name, history, today) && !carries(name, history, today)) return true;
+  return false;
+}
+
+export function todaysFive(db: DB, pool: PoolFile | null, today = istDate(), outbox?: string): { people: PoolPerson[]; waiting: boolean; date: string } {
+  const saved = all(db, "SELECT payload FROM network_picks WHERE day = ? ORDER BY position", [today]).map((row) => JSON.parse(str(row.payload)) as PoolPerson);
+  if (saved.length) return { people: saved, waiting: false, date: pool?.date || "" };
+  if (!pool || pool.date !== today || !pool.pool.length) return { people: [], waiting: true, date: pool?.date || "" };
+  const people = pickFive({ today, pool: pool.pool, known: knownHandles(db), history: actionHistory(db) });
+  people.forEach((person, index) => {
+    run(db, "INSERT INTO network_picks (day, position, user_id, username, payload) VALUES (?, ?, ?, ?, ?)", [today, index, person.user_id, person.username, JSON.stringify(person)]);
+    logNetwork(db, { username: person.username, userId: person.user_id, action: "n5_shown", sourcePostId: person.recent_post?.id || "", day: today }, outbox);
+  });
+  return { people, waiting: people.length === 0, date: pool.date };
+}
+
+export function actOnFive(db: DB, input: { username: string; action: "n5_engaged" | "n5_skip" | "n5_not_fit"; day?: string }, outbox?: string): void {
+  const day = input.day || istDate();
+  const row = get(db, "SELECT user_id, payload FROM network_picks WHERE day = ? AND lower(username) = ?", [day, input.username.toLowerCase()]);
+  const payload = row ? JSON.parse(str(row.payload)) as PoolPerson : null;
+  logNetwork(db, {
+    username: input.username,
+    userId: str(row?.user_id),
+    action: input.action,
+    sourcePostId: payload?.recent_post?.id || "",
+    day,
+  }, outbox);
+}
+
+export function remainingFive(db: DB, people: PoolPerson[], today = istDate()): PoolPerson[] {
+  const acted = new Set(all(db, "SELECT username FROM network_actions WHERE day = ? AND action IN ('n5_engaged', 'n5_skip', 'n5_not_fit')", [today]).map((row) => str(row.username).toLowerCase()));
+  return people.filter((person) => !acted.has(person.username.toLowerCase()));
+}
+
+export function visibleComments(db: DB, items: CommentItem[], now = new Date(), showDone = false): CommentItem[] {
+  const cutoff = now.getTime() - 48 * 3600000;
+  const done = new Set(all(db, "SELECT comment_id FROM comment_done").map((row) => str(row.comment_id)));
+  return items
+    .filter((item) => Date.parse(item.created_at) >= cutoff)
+    .filter((item) => showDone || !done.has(item.id))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+export function markCommentDone(db: DB, comment: CommentItem, outbox?: string): void {
+  const day = istDate();
+  run(db, "INSERT INTO comment_done (comment_id, done_on) VALUES (?, ?) ON CONFLICT(comment_id) DO NOTHING", [comment.id, day]);
+  logNetwork(db, { username: comment.author.username, userId: "", action: "comment_done", sourcePostId: comment.id, day }, outbox);
+}
+
+function actionHistory(db: DB): History[] {
+  return all(db, "SELECT username, action, day FROM network_actions").map((row) => ({ username: str(row.username), action: str(row.action), day: str(row.day) }));
+}
+
+export function logNetwork(db: DB, input: { username: string; userId: string; action: string; sourcePostId: string; day: string }, outbox?: string): void {
+  if (!ACTIONS.has(input.action)) return;
+  const at = istStamp();
+  run(db, "INSERT INTO network_actions (username, user_id, day, action, source_post_id, created_at) VALUES (?, ?, ?, ?, ?, ?)", [
+    input.username.replace(/^@/, ""), input.userId, input.day, input.action, input.sourcePostId, at,
+  ]);
+  const event = buildSyncEvent({
+    handle: input.username,
+    xUserId: input.userId,
+    action: input.action as SyncAction,
+    stageBefore: "networking",
+    stageAfter: input.action,
+    draft: input.sourcePostId ? { replyToTweetId: input.sourcePostId, text: "" } : null,
+  });
+  appendOutbox({ ...event, playbook: "networking", source_post_id: input.sourcePostId, date: input.day }, outbox);
+}
+
+export async function maybeDailyWebhook(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, today = istDate()): Promise<{ sent: boolean; note: string }> {
+  const url = env.ACC_ROUTINE_WEBHOOK_URL?.trim() || "";
+  const key = env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
+  if (!url || !key) return { sent: false, note: "Add ACC_ROUTINE_WEBHOOK_URL and ACC_ROUTINE_WEBHOOK_KEY in .env.local. Nothing was sent." };
+  const pool = readPool();
+  if (pool?.date === today) return { sent: false, note: "" };
+  if (get(db, "SELECT day FROM network_requests WHERE kind = 'network5_daily' AND day = ?", [today])) return { sent: false, note: "" };
+  const header = env.ACC_ROUTINE_WEBHOOK_HEADER?.trim() || "Authorization";
+  await fetchImpl(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", [header]: `Bearer ${key}` },
+    body: JSON.stringify({ kind: "network5_daily", date: today }),
+  });
+  run(db, "INSERT INTO network_requests (kind, day, sent_at) VALUES ('network5_daily', ?, ?)", [today, istStamp()]);
+  return { sent: true, note: "" };
+}
+
+export function commentsRefreshAllowed(db: DB, now = Date.now()): boolean {
+  const prior = Date.parse(str(get(db, "SELECT sent_at FROM network_requests WHERE kind = 'comments' ORDER BY sent_at DESC LIMIT 1")?.sent_at));
+  return !Number.isFinite(prior) || now - prior >= 60 * 60 * 1000;
+}
+
+export async function refreshComments(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, now = new Date()): Promise<{ sent: boolean; note: string }> {
+  if (!commentsRefreshAllowed(db, now.getTime())) return { sent: false, note: "Comments were refreshed less than an hour ago." };
+  const url = env.ACC_ROUTINE_WEBHOOK_URL?.trim() || "";
+  const key = env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
+  if (!url || !key) return { sent: false, note: "Add ACC_ROUTINE_WEBHOOK_URL and ACC_ROUTINE_WEBHOOK_KEY in .env.local. Nothing was sent." };
+  const header = env.ACC_ROUTINE_WEBHOOK_HEADER?.trim() || "Authorization";
+  await fetchImpl(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", [header]: `Bearer ${key}` },
+    body: JSON.stringify({ kind: "comments", date: istDate(now) }),
+  });
+  run(db, "INSERT INTO network_requests (kind, day, sent_at) VALUES ('comments', ?, ?)", [`${istDate(now)}-${now.getTime()}`, istStamp(now)]);
+  return { sent: true, note: "" };
+}
