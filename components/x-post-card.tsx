@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import React, { type ReactNode } from "react";
 import type { MediaItem } from "@/lib/content";
 import { Face, PostText } from "@/components/post-text";
 
@@ -36,6 +36,7 @@ export function XStudyCard({
   const shot = media[0];
   return (
     <article className="study-card" data-person={handle}>
+      {href ? <a className="card-open" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Open @${handle} on X`} /> : null}
       <div className="identity">
         <Face src={avatarUrl} name={name} />
         <div>

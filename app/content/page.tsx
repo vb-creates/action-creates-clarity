@@ -13,6 +13,7 @@ import {
   syncPostsAction,
   weeklyAction,
 } from "@/app/content/actions";
+import { DraftBox } from "@/components/draft-box";
 import { JournalPad } from "@/components/journal-pad";
 import { XStudyCard } from "@/components/x-post-card";
 import {
@@ -23,6 +24,8 @@ import {
   listJournal,
   agoLabel,
   listOutliers,
+  patternChoices,
+  patternHow,
   postDay,
   trendingBoard,
   outlineOf,
@@ -113,7 +116,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       {tab === "home" ? <Home posts={posts} draft={draft} compass={compass} journalCount={journal.length} ideas={listIdeas(db).length} /> : null}
       {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} /> : null}
       {tab === "study" ? <Study posts={posts} outliers={listOutliers(db)} trending={trendingBoard(db)} usual={usualReach(db)} last={getSetting(db, "outliers_requested_at")} today={today} view={view} sort={sort} /> : null}
-      {tab === "write" ? <Write draft={draft} /> : null}
+      {tab === "write" ? <Write draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} /> : null}
       {tab === "share" ? <Share draft={draft} share={shareOf(db)} /> : null}
       {tab === "measure" ? <Measure /> : null}
       {tab === "weekly" ? <Weekly week={weeklyOf(db, today)} published={publishedThisWeek(db, today)} next={theme.next} best={posts[0]} /> : null}
@@ -438,17 +441,53 @@ function Trending({ trending, today }: { trending: ReturnType<typeof trendingBoa
   );
 }
 
-function Write({ draft }: { draft: ReturnType<typeof draftOf> }) {
+function Write({ draft, choices, avatar }: { draft: ReturnType<typeof draftOf>; choices: ReturnType<typeof patternChoices>; avatar: string }) {
+  const picked = choices.find((choice) => (choice.link && choice.link === draft.source) || (choice.postId && draft.source.endsWith(`/${choice.postId}`)));
+  const how = patternHow(draft.pattern);
   return (
+    <div className="stack">
+      <section className="pattern-picker" aria-label="Patterns">
+        <h2>Pick a pattern</h2>
+        <p className="hint">Tap a card. You still write every word.</p>
+        <div className="pattern-grid">
+          {choices.map((choice) => {
+            const on = picked?.key === choice.key;
+            return (
+              <form key={choice.key} action={patternAction}>
+                {choice.postId ? <input type="hidden" name="postId" value={choice.postId} /> : <input type="hidden" name="link" value={choice.link} />}
+                <button className={on ? "pattern-card on" : "pattern-card"} type="submit" aria-pressed={on}>
+                  <span className="pattern-name">{choice.pattern}</span>
+                  {choice.how ? <span className="hint">{choice.how}</span> : null}
+                  <span className="pattern-mini">
+                    <span className="identity">
+                      {choice.avatar ? <img className="avatar" src={choice.avatar} alt="" /> : <span className="avatar">{choice.name.slice(0, 1)}</span>}
+                      <span>
+                        <strong>{choice.name}</strong>
+                        <span className="hint">@{choice.handle}</span>
+                      </span>
+                    </span>
+                    <span className="post-copy">{choice.example}</span>
+                    {choice.image ? <img className="shot" src={choice.image} alt="" /> : null}
+                    {choice.badge ? <span className="study-foot"><span className="x-badge">{choice.badge}</span></span> : null}
+                  </span>
+                </button>
+              </form>
+            );
+          })}
+        </div>
+      </section>
     <form action={draftAction} className="split">
       <section className="card stack">
         <label className="field">Reader this post is for <span className="tag">you</span><textarea name="reader" defaultValue={draft.reader} rows={2} /></label>
-        <label className="field">Pattern I chose <span className="tag">filled from saved post</span><input name="pattern" defaultValue={draft.pattern} /></label>
-        <label className="field">My raw thought <span className="tag">filled from saved post</span><textarea name="thought" defaultValue={draft.thought} rows={3} /></label>
-        <label className="field">Source / evidence <span className="tag">filled from saved post</span><input name="source" defaultValue={draft.source} /></label>
+        {draft.pattern ? <p className="field">Pattern I chose <span className="tag">from the card you tapped</span><strong>{draft.pattern}</strong></p> : null}
+        <input type="hidden" name="pattern" defaultValue={draft.pattern} />
+        <label className="field">My raw thought <span className="tag">you</span><textarea name="thought" defaultValue={draft.thought} rows={3} /></label>
+        <label className="field">Source / evidence <span className="tag">filled from the pattern</span><input name="source" defaultValue={draft.source} /></label>
         <label className="field">Possible opening <span className="tag">you</span><textarea name="opening" defaultValue={draft.opening} rows={2} /></label>
-        <label className="field">My draft in my words <span className="tag">you</span><textarea name="draft" aria-label="My draft in my words" defaultValue={draft.draft} rows={8} /></label>
-        <p className="hint">{draft.draft.length} characters · no quota</p>
+        <div className="field">
+          <span>My draft in my words <span className="tag">you</span></span>
+          <DraftBox initial={draft.draft} avatar={avatar} />
+        </div>
         <label className="field">A stranger reading this will learn or be able to try <span className="tag">you</span><input name="learn" defaultValue={draft.learn} /></label>
         <fieldset>
           <legend>Newsletter CTA?</legend>
@@ -464,19 +503,24 @@ function Write({ draft }: { draft: ReturnType<typeof draftOf> }) {
       <aside className="stack">
         <section className="card">
           <h2>The pattern, from your best post</h2>
-          <p>{draft.pattern || "Use a pattern from Study and this fills in."}</p>
-          <p className="hint">{draft.patternFrom}</p>
+          {draft.pattern ? <p><strong>{draft.pattern}</strong></p> : <p>Tap a pattern above.</p>}
+          {how ? <p>{how}</p> : null}
+          {picked?.example ? <p className="quote clamp">{picked.example}</p> : null}
+          {draft.patternFrom ? <p className="hint">{draft.patternFrom}</p> : null}
         </section>
         <section className="card">
           <h2>Content quality check</h2>
-          {CHECKS.map((label, index) => (
-            <label key={label} className="pick"><input type="checkbox" name={`check${index}`} defaultChecked={draft.checks[index]} /> {label}</label>
-          ))}
+          <div className="check-list">
+            {CHECKS.map((label, index) => (
+              <label key={label} className="check-row"><input type="checkbox" name={`check${index}`} defaultChecked={draft.checks[index]} /> <span>{label}</span></label>
+            ))}
+          </div>
           <p className="hint">You write every word. ACC shows the structure, not a draft.</p>
         </section>
         <button className="text-link" formAction={discardDraftAction} type="submit">Discard draft</button>
       </aside>
     </form>
+    </div>
   );
 }
 

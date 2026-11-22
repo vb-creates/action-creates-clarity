@@ -603,6 +603,64 @@ export function saveCompass(db: DB, input: Record<string, string>): void {
   ]);
 }
 
+// How-it-works lines already written for these pattern names in content-engine/notion_lead_magnet.md.
+const PATTERN_HOW: Record<string, string> = {
+  "Real experience → lesson": "What happened → why it mattered → what changed",
+  "Reader problem → useful step": "Recognisable problem → one specific action → example",
+  "Belief → evidence → revision": "What I thought → what I observed → what I think now",
+  "Show the work": "What I tried → evidence → result or limitation → next step",
+  "Simple distinction": "What gets mixed up → difference → practical consequence",
+  "Question → exploration": "Question → current reasoning → objection → what to test",
+};
+
+export function patternHow(pattern: string): string {
+  return PATTERN_HOW[pattern] || "";
+}
+
+export type PatternChoice = {
+  key: string;
+  postId: string;
+  link: string;
+  pattern: string;
+  how: string;
+  example: string;
+  name: string;
+  handle: string;
+  avatar: string;
+  badge: string;
+  image: string;
+};
+
+export function patternChoices(db: DB): PatternChoice[] {
+  const saved = savedPosts(db).filter((post) => post.pattern.trim()).map((post) => ({
+    key: `you-${post.id}`,
+    postId: post.id,
+    link: "",
+    pattern: post.pattern,
+    how: patternHow(post.pattern),
+    example: post.text,
+    name: "Vaibhav",
+    handle: "VaibhavCreates",
+    avatar: post.avatar,
+    badge: post.views != null && post.usual ? `${(post.views / post.usual).toFixed(1)}×` : "",
+    image: post.images[0]?.preview || post.images[0]?.url || "",
+  }));
+  const library = listOutliers(db).filter((row) => row.pattern.trim()).map((row) => ({
+    key: row.link,
+    postId: "",
+    link: row.link,
+    pattern: row.pattern,
+    how: patternHow(row.pattern),
+    example: row.excerpt,
+    name: row.name,
+    handle: row.handle,
+    avatar: row.avatar,
+    badge: `${row.ratio.toFixed(2)}×`,
+    image: row.images[0]?.preview || row.images[0]?.url || "",
+  }));
+  return [...saved, ...library];
+}
+
 export function draftOf(db: DB) {
   const row = get(db, "SELECT * FROM content_draft WHERE id = 1") || {};
   let checks: boolean[] = [];
@@ -636,8 +694,8 @@ export function saveDraft(db: DB, input: Record<string, string>, checks: boolean
 export function saveLibraryPattern(db: DB, link: string): void {
   const row = get(db, "SELECT pattern, excerpt, posted FROM content_outliers WHERE link = ?", [link]);
   if (!row) return;
-  run(db, "UPDATE content_draft SET pattern = ?, thought = ?, pattern_from = ?, source = ? WHERE id = 1", [
-    str(row.pattern), "", `library post ${str(row.posted)}`, link,
+  run(db, "UPDATE content_draft SET pattern = ?, pattern_from = ?, source = ? WHERE id = 1", [
+    str(row.pattern), `library post ${str(row.posted)}`, link,
   ]);
   run(db, "UPDATE content_outliers SET pattern_kept = 1 WHERE link = ?", [link]);
 }
@@ -645,8 +703,8 @@ export function saveLibraryPattern(db: DB, link: string): void {
 export function usePattern(db: DB, postId: string): void {
   const post = get(db, "SELECT text, pattern, created_at FROM content_posts WHERE id = ?", [postId]);
   if (!post) return;
-  run(db, "UPDATE content_draft SET pattern = ?, thought = ?, pattern_from = ?, source = ? WHERE id = 1", [
-    str(post.pattern), "", `saved post ${str(post.created_at)}`, `https://x.com/VaibhavCreates/status/${postId}`,
+  run(db, "UPDATE content_draft SET pattern = ?, pattern_from = ?, source = ? WHERE id = 1", [
+    str(post.pattern), `saved post ${str(post.created_at)}`, `https://x.com/VaibhavCreates/status/${postId}`,
   ]);
 }
 

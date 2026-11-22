@@ -441,10 +441,12 @@ kbd {
 .measure-hold { text-align: center; padding: 48px 24px; }
 .measure-hold h2 { font-size: 32px; }
 .post-copy { white-space: pre-wrap; margin: 10px 0; }
-.post-copy.clamp { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.post-copy.clamp, .quote.clamp { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
 .study-toolbar { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0 14px; }
 .study-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
-.study-card { background: var(--white); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.study-card { position: relative; background: var(--white); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; cursor: pointer; }
+.study-card .card-open { position: absolute; inset: 0; z-index: 1; display: block; border-radius: inherit; }
+.study-card :is(button, form, details, summary, a.icon-btn, a.x-video, a.text-link, .tool-row) { position: relative; z-index: 2; }
 .study-card .avatar.lg { width: 36px; height: 36px; font-size: 16px; }
 .study-card .post-copy { font-size: 14px; margin: 0; }
 .study-shot .x-media { margin: 0; }
@@ -462,6 +464,22 @@ kbd {
 .how-measured summary { cursor: pointer; }
 .field { display: grid; gap: 4px; }
 .field input, .field textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--white); }
+.pattern-picker { margin: 4px 0 16px; }
+.pattern-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.pattern-card { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; text-align: left; background: var(--white); border: 1px solid var(--line); border-radius: 16px; padding: 12px; cursor: pointer; }
+.pattern-card.on { outline: 2px solid var(--terra); }
+.pattern-card .pattern-name, .pattern-card > .hint { display: block; }
+.pattern-card .pattern-name { font-family: var(--serif); font-size: 20px; line-height: 1.15; }
+.pattern-mini { border: 1px solid var(--line); border-radius: 12px; padding: 8px; background: var(--cream); display: flex; flex-direction: column; gap: 6px; }
+.pattern-mini .post-copy { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; margin: 0; }
+.pattern-mini img.shot { height: 84px; width: 100%; object-fit: cover; border-radius: 8px; }
+.pattern-mini .study-foot { margin-top: 0; }
+.check-list { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.check-row { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 10px; align-items: start; justify-items: start; width: 100%; text-align: left; background: transparent; padding: 0; }
+.check-row input { margin: 3px 0 0; }
+.x-compose { border: 1px solid var(--line); border-radius: 16px; padding: 12px; background: var(--white); display: flex; flex-direction: column; gap: 8px; }
+.x-compose textarea { border: 0; padding: 0; resize: vertical; background: transparent; }
+.compose-count { text-align: right; }
 
 @media (max-width: 980px) {
   .shell { grid-template-columns: 1fr; }

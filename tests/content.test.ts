@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import test from "node:test";
 import { LIBRARY_ROWS } from "../lib/content-library";
-import { agoLabel, applyMyPosts, applyOutliers, bestScores, listOutliers, placeTheme, savedPosts, weekStart } from "../lib/content";
+import { agoLabel, applyMyPosts, applyOutliers, bestScores, draftOf, listOutliers, patternChoices, placeTheme, saveDraft, saveLibraryPattern, savedPosts, weekStart } from "../lib/content";
+import { XStudyCard } from "../components/x-post-card";
 import { postIntent, replyIntent } from "../lib/xguard";
 import { openDailyBatch, requestMyPosts, requestOutliers } from "../lib/network5";
 import { applyTrending, trendingBoard } from "../lib/content";
@@ -144,6 +147,71 @@ test("a new post opens intent/post?text and a reply keeps in_reply_to", () => {
   assert.equal(content.includes("Get 5 new posts"), false);
   assert.equal(content.includes("5 for today"), false);
   assert.match(content, /No length limit|no length limit|no quota/);
+  assert.match(content, /Pick a pattern/);
+  assert.match(content, /className=\{on \? "pattern-card on" : "pattern-card"\}/);
+  assert.match(content, /className="check-row"/);
+  assert.match(content, /type="hidden" name="pattern"/);
+  assert.equal(content.includes('<input name="pattern"'), false);
+  assert.match(fs.readFileSync("components/x-post-card.tsx", "utf8"), /className="card-open"/);
+  assert.match(fs.readFileSync("components/draft-box.tsx", "utf8"), /@VaibhavCreates/);
+});
+
+test("a study card links to the post, and the controls sit outside that link", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(XStudyCard, {
+      name: "Chase Dimond",
+      handle: "ecomchasedimond",
+      text: "x".repeat(400),
+      ago: "4d",
+      likes: 7,
+      reposts: 2,
+      badge: "110.41×",
+      href: "https://x.com/ecomchasedimond/status/2122793870669062451",
+    }, React.createElement(React.Fragment, null,
+      React.createElement("button", { type: "submit" }, "Save"),
+      React.createElement("button", { type: "submit" }, "Use this pattern"),
+      React.createElement("a", { href: "/content?tab=repurpose" }, "Repurpose"),
+      React.createElement("button", { type: "submit" }, "Remove"),
+    )),
+  );
+  const start = html.indexOf('<a class="card-open"');
+  const end = html.indexOf("</a>", start);
+  const anchor = html.slice(start, end);
+  assert.match(anchor, /href="https:\/\/x.com\/ecomchasedimond\/status\/2122793870669062451"/);
+  assert.match(anchor, /target="_blank"/);
+  assert.match(anchor, /rel="noopener noreferrer"/);
+  assert.equal(anchor.includes("<button"), false);
+  assert.equal(anchor.includes("Show more"), false);
+  for (const label of ["Show more", "Save", "Use this pattern", "Repurpose", "Remove"]) {
+    assert.ok(html.indexOf(label) > end, label);
+  }
+  assert.match(html, /aria-label="Open @ecomchasedimond on X"/);
+});
+
+test("pattern cards use stored patterns, and a tap fills the pattern without wiping his words", () => {
+  const db = tempDb();
+  applyMyPosts(db, { posts: [{ id: "77", text: "A real post with no pattern stored.", created_at: "2026-11-20T08:00:00+05:30", views: 10 }] });
+  const before = patternChoices(db);
+  assert.equal(before.some((item) => item.example.includes("no pattern")), false);
+  assert.equal(before.length, 8);
+  for (const choice of before) assert.ok(LIBRARY_ROWS.some((row) => row.pattern === choice.pattern));
+  const lesson = before.find((item) => item.pattern === "Real experience → lesson");
+  assert.equal(lesson?.how, "What happened → why it mattered → what changed");
+  assert.match(lesson?.example || "", /weird quirk|newsletter/i);
+  assert.match(lesson?.badge || "", /×$/);
+  db.prepare("UPDATE content_posts SET pattern = ? WHERE id = ?").run("Show the work", "77");
+  const next = patternChoices(db);
+  assert.equal(next[0].postId, "77");
+  assert.equal(next[0].pattern, "Show the work");
+  assert.equal(next[0].how, "What I tried → evidence → result or limitation → next step");
+  assert.equal(next[0].example, "A real post with no pattern stored.");
+  saveDraft(db, { reader: "", thought: "his words", source: "", pattern: "", opening: "", draft: "his draft", learn: "", cta: "none" }, []);
+  saveLibraryPattern(db, lesson?.link || "");
+  const draft = draftOf(db);
+  assert.equal(draft.pattern, "Real experience → lesson");
+  assert.equal(draft.source, lesson?.link);
+  assert.equal(draft.thought, "his words");
+  assert.equal(draft.draft, "his draft");
 });
 
 test("weekly theme shows this week or the most recent one, and next week stays on Weekly", () => {
