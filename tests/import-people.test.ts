@@ -28,13 +28,14 @@ test("importing the reply guy file twice keeps 52 people and does not overwrite 
     assert.equal(Number(get(db, "SELECT COUNT(*) AS n FROM cadence_assets")?.n), 0);
 
     const mick = get(db, "SELECT id FROM people WHERE handle = 'mickdeboer'");
-    assert.ok(mick);
+    assert.ok(mick?.id !== undefined);
     assert.equal(get(db, "SELECT status FROM cadence WHERE person_id = ?", [mick.id])?.status, "in_conversation");
     assert.equal(get(db, "SELECT body FROM cadence_notes WHERE person_id = ?", [mick.id])?.body, DM_IMPORT_NOTE);
     assert.equal(Number(get(db, "SELECT COUNT(*) AS n FROM cadence_notes WHERE person_id = ?", [mick.id])?.n), 1);
 
     const isaac = get(db, "SELECT id, x_user_id FROM people WHERE handle = 'mrresultss'");
-    assert.equal(isaac?.x_user_id, "1742234429865488384");
+    assert.ok(isaac?.id !== undefined);
+    assert.equal(isaac.x_user_id, "1742234429865488384");
     assert.equal(dmUrl("mrresultss", String(isaac?.x_user_id)), "https://x.com/messages/compose?recipient_id=1742234429865488384");
     const simon = get(db, "SELECT x_user_id FROM people WHERE handle = 'simonvhardy'");
     assert.equal(String(simon?.x_user_id || ""), "");
@@ -54,7 +55,9 @@ test("importing the reply guy file twice keeps 52 people and does not overwrite 
     ensurePersonDrafts(db, Number(isaac?.id));
     assert.equal(Number(get(db, "SELECT COUNT(*) AS n FROM cadence_assets WHERE person_id = ?", [isaac?.id])?.n), 0);
     const active = all(db, "SELECT person_id FROM cadence WHERE status = 'active' LIMIT 1")[0];
-    ensurePersonDrafts(db, Number(active.person_id));
+    assert.ok(active, "Missing active cadence fixture");
+    assert.ok(typeof active.person_id === "number", "Expected a numeric active fixture person ID");
+    ensurePersonDrafts(db, active.person_id);
     assert.equal(Number(get(db, "SELECT COUNT(*) AS n FROM cadence_assets WHERE person_id = ?", [active.person_id])?.n), 8);
 
     const due = listDue(db, "2026-11-15").filter((item) => item.kind === "day1");

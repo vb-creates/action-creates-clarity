@@ -34,6 +34,7 @@ const replyCard = (queue: EngageCard["queue"], readOnly: boolean): EngageCard =>
   groups: [],
   readOnly,
   dm: false,
+  timeline: [],
   surfacedAt: "2026-11-15T12:00:00+05:30",
 });
 

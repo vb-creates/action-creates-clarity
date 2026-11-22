@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { requiredPersonId } from "./helpers";
 import { openDatabase } from "../lib/db";
 import { syncPeopleJson } from "../lib/import-people";
 import { applyPersonTap } from "../lib/person-tap";
@@ -12,12 +13,13 @@ import { run } from "../lib/sql";
 const now = new Date("2026-11-15T13:40:00+05:30");
 
 function person(handle: string, surfaced: string, tweetId: string) {
+  const exchanges: { date: string; side: string; type: string; link: string; note: string }[] = [];
   return {
     handle: `@${handle}`,
     display_name: handle,
     queue: "new_today",
     queue_reason: "Surfaced today.",
-    exchanges: [],
+    exchanges,
     suggestions: [{
       source: "growth_list",
       kind: "new_person",
@@ -42,7 +44,7 @@ test("I replied then a newer New today feed does not bring that post back", () =
   const { file, db, outbox } = freshDb();
   try {
     syncPeopleJson(db, JSON.stringify({ schema_version: 2, people: [person("Ada", "2026-11-15T09:00:00+05:30", "99")] }), now);
-    const personId = Number(db.prepare("SELECT id FROM people WHERE handle = 'ada'").get().id);
+    const personId = requiredPersonId(db, "ada");
     assert.equal(queueDeck(db, "new_today").cards.some((card) => card.handle === "ada"), true);
     const saved = applyPersonTap(db, {
       personId: String(personId),
@@ -55,7 +57,7 @@ test("I replied then a newer New today feed does not bring that post back", () =
     assert.equal(saved.ok, true);
     run(db, "UPDATE tap_events SET created_at = ? WHERE event_id = ?", ["2026-11-15T12:00:00+05:30", "evt-ada"]);
     syncPeopleJson(db, JSON.stringify({ schema_version: 2, people: [person("Ada", "2026-11-15T18:00:00+05:30", "99")] }), now);
-    assert.equal(Number(db.prepare("SELECT COUNT(*) AS n FROM tap_events").get().n), 1);
+    assert.equal(Number(db.prepare("SELECT COUNT(*) AS n FROM tap_events").get()?.n), 1);
     const deck = queueDeck(db, "new_today");
     assert.equal(deck.cards.some((card) => card.handle === "ada"), false);
     for (const queue of ["new_today", "waiting", "my_comments", "followup_due"] as const) {
@@ -80,7 +82,7 @@ test("a reply from them after the local event moves the person to My comments", 
   try {
     const row = person("Bea", "2026-11-15T09:00:00+05:30", "77");
     syncPeopleJson(db, JSON.stringify({ schema_version: 2, people: [row] }), now);
-    const personId = Number(db.prepare("SELECT id FROM people WHERE handle = 'bea'").get().id);
+    const personId = requiredPersonId(db, "bea");
     applyPersonTap(db, { personId: String(personId), intent: "replied", eventId: "evt-bea", tweetId: "77", postUrl: "https://x.com/bea/status/77", draftText: "hi" }, outbox);
     run(db, "UPDATE tap_events SET created_at = ? WHERE event_id = ?", ["2026-11-15T12:00:00+05:30", "evt-bea"]);
     row.exchanges = [{ date: "2026-11-15T18:00:00+05:30", side: "them", type: "they_replied_to_vb", link: "https://x.com/bea/status/78", note: "They answered." }];
@@ -96,11 +98,11 @@ test("Skip stays hidden when the feed surfaces the same person again", () => {
   const { db, outbox } = freshDb();
   try {
     syncPeopleJson(db, JSON.stringify({ schema_version: 2, people: [person("Cy", "2026-11-15T09:00:00+05:30", "55")] }), now);
-    const personId = Number(db.prepare("SELECT id FROM people WHERE handle = 'cy'").get().id);
+    const personId = requiredPersonId(db, "cy");
     applyPersonTap(db, { personId: String(personId), intent: "skip", eventId: "evt-cy", tweetId: "55", queue: "new_today" }, outbox);
     syncPeopleJson(db, JSON.stringify({ schema_version: 2, people: [person("Cy", "2026-11-15T19:00:00+05:30", "55")] }), now);
     assert.equal(queueDeck(db, "new_today").cards.some((card) => card.handle === "cy"), false);
-    assert.equal(Number(db.prepare("SELECT COUNT(*) AS n FROM tap_events WHERE action = 'skip'").get().n), 1);
+    assert.equal(Number(db.prepare("SELECT COUNT(*) AS n FROM tap_events WHERE action = 'skip'").get()?.n), 1);
   } finally {
     db.close();
   }
@@ -132,8 +134,9 @@ test("the 19:04 feed keeps replied people out of New today", () => {
       ["misfitwriter_", "2120818963500462339"],
     ];
     for (const [handle, tweetId] of events) {
-      const personId = Number(db.prepare("SELECT id FROM people WHERE handle = ?").get(handle).id);
-      applyPersonTap(db, { personId: String(personId), intent: "replied", eventId: `evt-${handle}`, tweetId, postUrl: `https://x.com/${handle}/status/${tweetId}`, draftText: "sent" }, outbox);
+      const personId = requiredPersonId(db, handle);
+      const tap = applyPersonTap(db, { personId: String(personId), intent: "replied", eventId: `evt-${handle}`, tweetId, postUrl: `https://x.com/${handle}/status/${tweetId}`, draftText: "sent" }, outbox);
+      if (!tap.ok) assert.fail(`Replay tap failed for ${handle}: ${tap.error}`);
     }
     syncPeopleJson(db, raw, now);
     const after = queueDeck(db, "new_today", "x.com", "2026-11-15");

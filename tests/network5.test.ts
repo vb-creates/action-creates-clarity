@@ -17,6 +17,7 @@ test("real search fixtures stay out of the pool, and an on-topic account in the 
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "acc-n5-out-"));
   for (const name of ["search-sample.json", "search-sample-2.json"]) fs.copyFileSync(path.join(root, name), path.join(raw, name));
   const result = run({ kind: "network5", raw, out, now, config: undefined });
+  assert.ok("pool" in result);
   assert.equal(result.pool.some((person) => ["arvidkahl", "packyM", "visakanv"].includes(person.username)), false);
   assert.equal(result.pool.some((person) => person.username === "kaleighf"), false);
   assert.ok(fs.existsSync(path.join(out, "candidates_for_pass2.json")));

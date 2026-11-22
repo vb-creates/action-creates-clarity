@@ -10,6 +10,8 @@ import { bootPeopleFeed } from "../lib/sync-feed";
 import { get, getSetting } from "../lib/sql";
 import { tempDb } from "./helpers";
 
+const testEnv: Record<string, string | undefined> = process.env;
+
 test("a cadence tap builds one event with the draft that was used", () => {
   const event = buildSyncEvent({
     handle: "@heysansser",
@@ -135,9 +137,9 @@ test("pull imports the acc-sync feed and falls back to the local file", async ()
 
 test("booting People still lists people when sync succeeds, throws, or fails", async () => {
   const saved = process.env.ACC_SYNC;
-  const savedNode = process.env.NODE_ENV;
+  const savedNode = testEnv.NODE_ENV;
   process.env.ACC_SYNC = "on";
-  process.env.NODE_ENV = "test";
+  testEnv.NODE_ENV = "test";
   try {
     await bootCase("sync");
     await bootCase("throw");
@@ -145,8 +147,8 @@ test("booting People still lists people when sync succeeds, throws, or fails", a
   } finally {
     if (saved === undefined) delete process.env.ACC_SYNC;
     else process.env.ACC_SYNC = saved;
-    if (savedNode === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = savedNode;
+    if (savedNode === undefined) delete testEnv.NODE_ENV;
+    else testEnv.NODE_ENV = savedNode;
     resetAccSyncForTests();
   }
 });
@@ -225,16 +227,16 @@ test("tests cannot write the real sync events or push to acc-sync", async () => 
   assert.equal(fs.existsSync(OUTBOX_FILE) ? fs.readFileSync(OUTBOX_FILE, "utf8") : "", outboxBefore);
   assert.deepEqual(fs.existsSync(eventsDir) ? fs.readdirSync(eventsDir).sort() : [], eventsBefore);
 
-  const savedNode = process.env.NODE_ENV;
+  const savedNode = testEnv.NODE_ENV;
   const savedVitest = process.env.VITEST;
-  delete process.env.NODE_ENV;
+  delete testEnv.NODE_ENV;
   process.env.VITEST = "1";
   try {
     assert.equal(syncTestMode(), true);
     assert.throws(() => realRunner().ensure(), new RegExp(TEST_PUSH_REFUSAL));
   } finally {
-    if (savedNode === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = savedNode;
+    if (savedNode === undefined) delete testEnv.NODE_ENV;
+    else testEnv.NODE_ENV = savedNode;
     if (savedVitest === undefined) delete process.env.VITEST;
     else process.env.VITEST = savedVitest;
   }

@@ -138,7 +138,7 @@ export function applySampleToDraft(db: DB, sample: string): void {
 
 export async function requestWriteSample(
   db: DB,
-  env: NodeJS.ProcessEnv,
+  env: Partial<NodeJS.ProcessEnv>,
   fetchImpl: typeof fetch,
   input: SampleRequest,
   again = false,
@@ -232,7 +232,7 @@ export type SampleLive = {
 
 export async function readSampleLive(
   db: DB,
-  env: NodeJS.ProcessEnv,
+  env: Partial<NodeJS.ProcessEnv>,
   fetchImpl: typeof fetch,
   now = new Date(),
   root = process.cwd(),

@@ -138,7 +138,7 @@ test("scoring drops blocked people and seller posts, and boosts a liked token", 
   };
   const boosted = scoreAuthors([fit], { ...config, taste }, when);
   assert.ok(boosted[0].score > plain[0].score);
-  assert.ok(boosted[0].parts.taste > 0);
+  assert.ok(boosted[0].parts.taste !== undefined && boosted[0].parts.taste > 0);
   const blocked = readBundle({
     data: [{ id: "3101", text: "I clean my email list.", author_id: "999", created_at: "2026-11-22T02:00:00.000Z", public_metrics: { like_count: 2 } }],
     includes: { users: [{ id: "999", username: "nope", name: "Nope", description: "I write a newsletter.", public_metrics: { followers_count: 12000 } }] },
@@ -157,8 +157,10 @@ test("scoring drops blocked people and seller posts, and boosts a liked token", 
   const tasteFile = path.join(raw, "taste.json");
   fs.writeFileSync(tasteFile, JSON.stringify(taste));
   const fromFile = scoreRun({ kind: "network5", raw, out, now: when, taste: tasteFile });
+  assert.ok("pool" in fromFile);
   assert.equal(fromFile.pool[0].username, "maker");
   const fromBody = scoreRun({ kind: "network5", raw, out, now: when, tasteBody: JSON.stringify({ ...taste, blocked_handles: ["maker"] }) });
+  assert.ok("pool" in fromBody);
   assert.equal(fromBody.pool.length, 0);
 });
 

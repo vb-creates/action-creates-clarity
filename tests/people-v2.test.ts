@@ -122,14 +122,13 @@ test("a dormant cadence and a sell_due cadence do not create a DM-stage tab", ()
 
 test("x chat threads render from the file and are not inferred", () => {
   const db = tempDb();
-  const sample = JSON.parse(fs.readFileSync("tests/fixtures/x-chat-sample.json", "utf8")) as { note: string; conversations: unknown[] };
+  const sample = JSON.parse(fs.readFileSync("tests/fixtures/x-chat-sample.json", "utf8")) as NonNullable<Parameters<typeof ingestChats>[1]> & { note: string };
   assert.match(sample.note, /Synthetic test data/);
   const chats = ingestChats(db, sample);
   assert.equal(chats[0].queue, "in_conversation");
   assert.equal(chats[0].messages[1].sender, "vb");
   assert.equal(shiftDay("2026-11-22", 0), "2026-11-22");
   const boundary = ingestChats(db, {
-    note: "Synthetic test data.",
     conversations: [{
       conversation_id: "late-utc",
       participant: { id: "1", name: "Nia", username: "nia", avatar_url: "", followers_count: 10 },

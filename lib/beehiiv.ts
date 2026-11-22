@@ -1,6 +1,6 @@
 export const DEFAULT_PUBLICATION_ID = "pub_11a227d2-ffb0-41bb-a2a6-51da74225fe0";
 
-export type BeehiivEnv = { BEEHIIV_API_KEY?: string; BEEHIIV_PUBLICATION_ID?: string };
+export type BeehiivEnv = NodeJS.ProcessEnv | { BEEHIIV_API_KEY?: string; BEEHIIV_PUBLICATION_ID?: string };
 
 export function beehiivConfig(env: BeehiivEnv = process.env): { key: string; publicationId: string } | null {
   const key = env.BEEHIIV_API_KEY?.trim() || "";

@@ -30,7 +30,7 @@ const MAX_BODY = 60000;
 
 export type FeedIssue = { title?: string; body?: string };
 
-export function githubToken(env: NodeJS.ProcessEnv, credential: (input: string) => string = gitCredential): string {
+export function githubToken(env: Partial<NodeJS.ProcessEnv>, credential: (input: string) => string = gitCredential): string {
   const configured = env.GITHUB_TOKEN?.trim() || "";
   if (configured) return configured;
   return credential("protocol=https\nhost=github.com\n\n");
@@ -51,7 +51,7 @@ export function gitCredential(input: string): string {
   }
 }
 
-export function compactFeedBody(title: string, value: { vb_replies?: Array<{ reply_created_at?: string }> }): string {
+export function compactFeedBody(title: string, value: { generated_at?: string; vb_replies?: Array<{ reply_created_at?: string }> }): string {
   const copy = JSON.parse(JSON.stringify(value)) as { vb_replies?: Array<{ reply_created_at?: string }> };
   let text = JSON.stringify(copy);
   if (text.length <= MAX_BODY || !title.endsWith("vb_replies_sync.json") || !Array.isArray(copy.vb_replies)) return text;
@@ -117,7 +117,7 @@ export function applyFeedIssues(issues: FeedIssue[], root: string): { applied: s
 }
 
 export async function pullAccFeed(options: {
-  env: NodeJS.ProcessEnv;
+  env: Partial<NodeJS.ProcessEnv>;
   root?: string;
   fetchImpl?: typeof fetch;
   credential?: (input: string) => string;
@@ -171,7 +171,7 @@ export function parseWriteSample(body: string): WriteSampleBody | null {
 }
 
 export async function pullWriteSample(options: {
-  env: NodeJS.ProcessEnv;
+  env: Partial<NodeJS.ProcessEnv>;
   root?: string;
   fetchImpl?: typeof fetch;
   credential?: (input: string) => string;
