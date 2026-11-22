@@ -1,0 +1,77 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import { retrySampleAction } from "@/app/content/actions";
+import { SAMPLE_POLL_MS, statusText } from "@/lib/sample-clock";
+
+export function SampleLive({
+  pending,
+  startedAt,
+  note,
+  onReady,
+}: {
+  pending: boolean;
+  startedAt: string;
+  note: string;
+  onReady?: (sample: string, sources: string) => void;
+}) {
+  const [failure, setFailure] = useState(note);
+  const [ready, setReady] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const [stillPending, setStillPending] = useState(pending);
+  const [busy, start] = useTransition();
+  const readyRef = useRef(onReady);
+  readyRef.current = onReady;
+  const elapsed = startedAt ? Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000)) : 0;
+  const slow = stillPending && !failure && !ready && elapsed >= 180;
+  const line = statusText({ pending: stillPending, elapsed, note: failure, ready });
+
+  useEffect(() => { setFailure(note); }, [note]);
+  useEffect(() => { setStillPending(pending); }, [pending]);
+
+  useEffect(() => {
+    if (!stillPending || failure || ready || slow) return;
+    let stopped = false;
+    async function check() {
+      try {
+        const response = await fetch("/api/write-sample/status", { cache: "no-store" });
+        const data = await response.json() as { phase?: string; note?: string; sample?: string; sources?: string };
+        if (stopped) return;
+        if (data.phase === "ready") {
+          setReady(true);
+          readyRef.current?.(data.sample || "", data.sources || "");
+          window.setTimeout(() => { window.location.assign("/content?tab=write"); }, 2500);
+          return;
+        }
+        if (data.phase === "idle") {
+          window.location.assign("/content?tab=write");
+          return;
+        }
+        if (data.phase === "failed") {
+          setFailure(data.note || "Failed: Couldn't check for the sample.");
+          setStillPending(false);
+        }
+      } catch {
+        if (stopped) return;
+        setFailure("Failed: Couldn't check for the sample.");
+        setStillPending(false);
+      }
+    }
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    const poll = window.setInterval(() => { void check(); }, SAMPLE_POLL_MS);
+    return () => {
+      stopped = true;
+      window.clearInterval(tick);
+      window.clearInterval(poll);
+    };
+  }, [stillPending, failure, ready, slow]);
+
+  if (!line) return null;
+  return (
+    <div className="sample-live">
+      <p className="hint" aria-live="polite">{line}</p>
+      {failure || slow ? <button className="btn" type="button" onClick={() => start(() => { void retrySampleAction(); })} disabled={busy}>Retry</button> : null}
+      {stillPending && !failure && !slow && !ready ? <a className="text-link" href="/content?tab=write&load=1">Load sample</a> : null}
+    </div>
+  );
+}

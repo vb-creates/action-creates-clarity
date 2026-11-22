@@ -9,7 +9,9 @@ import { LIBRARY_ROWS } from "../lib/content-library";
 import { linesForStep, noteLines, patternSteps } from "../lib/pattern-flow";
 import { listKnowledge, refreshNotionNotes, saveAllowlist } from "../lib/knowledge";
 import { VOICE_PAGE_ID } from "../lib/seed";
-import { acceptWriteSample, builtFrom, pendingSample, requestWriteSample, SAMPLE_NOT_READY, sampleNote } from "../lib/write-sample";
+import { acceptWriteSample, builtFrom, pendingSample, readSampleLive, requestWriteSample, SAMPLE_NOT_READY, SAMPLE_POST_FAILED, SAMPLE_SETUP, sampleKey, sampleNote } from "../lib/write-sample";
+import { istStamp } from "../lib/ist";
+import { clockLabel, statusText } from "../lib/sample-clock";
 import { pullWriteSample } from "../lib/feed-issues";
 import { agoLabel, applyMyPosts, applyOutliers, bestScores, draftOf, listOutliers, listSends, patternChoices, placeTheme, recordSent, saveCompass, saveDraft, saveJournal, saveLibraryPattern, saveWeekly, savedPosts, weekConversations, weeklyFacts, weeklyOf, weekStart } from "../lib/content";
 import { XStudyCard } from "../components/x-post-card";
@@ -344,6 +346,9 @@ test("a write sample is cached, and a new tap is the only second request", async
   assert.equal(none.sent, false);
   assert.equal(none.pending, false);
   assert.equal(none.sample, "");
+  assert.equal(sampleNote(quiet), SAMPLE_SETUP);
+  assert.equal(pendingSample(quiet), null);
+  assert.equal(sampleNote(quiet).includes("secret-key"), false);
   const accepted = await requestWriteSample(tempDb(), env, async () => new Response("{}"), { ...input, example: "https://x.com/ada/status/1" });
   assert.equal(accepted.sample, "");
   assert.equal(accepted.pending, true);
@@ -421,6 +426,114 @@ test("a write sample webhook carries today's journal, compass, flow, and the exa
   assert.equal(body.again, undefined);
   assert.equal(calls[0].includes("secret-key"), false);
   assert.equal(calls[0].includes("unused"), false);
+});
+
+test("a write sample names a missing webhook, a failed post, and a failed GitHub read", async () => {
+  const env = { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" } as NodeJS.ProcessEnv;
+  const input = { pattern: "Show the work", example: "https://x.com/ada/status/1", journal_today: false, journal_id: 0 };
+  let posts = 0;
+  const refused = await requestWriteSample(tempDb(), env, async () => {
+    posts += 1;
+    return new Response("no", { status: 502 });
+  }, input);
+  assert.equal(refused.pending, false);
+  assert.equal(posts, 1);
+  const refusedDb = tempDb();
+  await requestWriteSample(refusedDb, env, async () => new Response("no", { status: 502 }), input);
+  assert.equal(sampleNote(refusedDb), SAMPLE_POST_FAILED);
+  assert.equal(pendingSample(refusedDb), null);
+  assert.equal(sampleNote(refusedDb).includes("secret-key"), false);
+  const thrown = tempDb();
+  await requestWriteSample(thrown, env, async () => { throw new Error("down"); }, input);
+  assert.equal(sampleNote(thrown), SAMPLE_POST_FAILED);
+  assert.equal(sampleNote(thrown).includes("down"), false);
+
+  const now = new Date("2026-11-22T08:00:00Z");
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "acc-feed-"));
+  const db = tempDb();
+  const link = listOutliers(db)[0].link;
+  saveLibraryPattern(db, link);
+  const pattern = draftOf(db).pattern;
+  const key = sampleKey({ pattern, example: link, journal_today: false, journal_id: 0 });
+  db.prepare(`INSERT INTO content_sample_requests (id, request_id, cache_key, pattern, created_at) VALUES (1, ?, ?, ?, ?)`).run(
+    "req-live", key, pattern, istStamp(new Date(now.getTime() - 12_000)),
+  );
+  let reads = 0;
+  const missed = await readSampleLive(db, { GITHUB_TOKEN: "fixture-token" } as NodeJS.ProcessEnv, async (url) => {
+    reads += 1;
+    assert.match(String(url), /labels=acc-feed/);
+    assert.equal(String(url).includes("example.test"), false);
+    return new Response("[]");
+  }, now, root, () => "");
+  assert.equal(missed.phase, "sent");
+  assert.equal(missed.elapsed, 12);
+  assert.equal(statusText({ pending: true, elapsed: 12, note: "", ready: false }), "Sent to writer · 0:12");
+  assert.equal(clockLabel(45), "0:45");
+  assert.equal(statusText({ pending: true, elapsed: 45, note: "", ready: false }), "Writing your sample · 0:45");
+  assert.equal(reads, 1);
+
+  db.prepare("UPDATE content_sample_requests SET created_at = ? WHERE id = 1").run(istStamp(new Date(now.getTime() - 45_000)));
+  const writing = await readSampleLive(db, { GITHUB_TOKEN: "fixture-token" } as NodeJS.ProcessEnv, async () => new Response(JSON.stringify([{
+    title: "acc-feed/write_sample.json",
+    body: JSON.stringify({ generated_at: "2026-11-22T08:00:00Z", request_id: "other", pattern, sample: "WRONG", sources: [] }),
+  }])), now, root, () => "");
+  assert.equal(writing.phase, "writing");
+  assert.equal(writing.elapsed, 45);
+  assert.equal(draftOf(db).draft, "");
+
+  const ready = await readSampleLive(db, { GITHUB_TOKEN: "fixture-token" } as NodeJS.ProcessEnv, async () => new Response(JSON.stringify([{
+    title: "acc-feed/write_sample.json",
+    body: JSON.stringify({
+      generated_at: "2026-11-22T08:00:00Z",
+      request_id: "req-live",
+      pattern,
+      sample: "SAMPLE fixture ready.\n\n[gap: no result stored]",
+      sources: ["journal:1", "compass"],
+    }),
+  }])), now, root, () => "");
+  assert.equal(ready.phase, "ready");
+  assert.equal(ready.sample, "SAMPLE fixture ready.\n\n[gap: no result stored]");
+  assert.match(ready.sources, /Built from: Journal 1, Compass/);
+  assert.equal(draftOf(db).draft, ready.sample);
+  assert.equal(pendingSample(db), null);
+  assert.equal(statusText({ pending: false, elapsed: 0, note: "", ready: true }), "Ready, loading it in");
+
+  const blocked = tempDb();
+  blocked.prepare(`INSERT INTO content_sample_requests (id, request_id, cache_key, pattern, created_at) VALUES (1, ?, ?, ?, ?)`).run(
+    "req-block", key, pattern, istStamp(new Date(now.getTime() - 30_000)),
+  );
+  let blockedReads = 0;
+  const failed = await readSampleLive(blocked, {} as NodeJS.ProcessEnv, async () => {
+    blockedReads += 1;
+    return new Response("no", { status: 500 });
+  }, now, root, () => "");
+  assert.equal(blockedReads, 0);
+  assert.equal(failed.phase, "failed");
+  assert.equal(failed.note, "Failed: GitHub token is not set. Nothing was fetched.");
+  assert.equal(pendingSample(blocked), null);
+  assert.equal(failed.note.includes("fixture-token"), false);
+
+  const github = tempDb();
+  github.prepare(`INSERT INTO content_sample_requests (id, request_id, cache_key, pattern, created_at) VALUES (1, ?, ?, ?, ?)`).run(
+    "req-github", key, pattern, istStamp(new Date(now.getTime() - 30_000)),
+  );
+  const githubFail = await readSampleLive(github, { GITHUB_TOKEN: "fixture-token" } as NodeJS.ProcessEnv, async () => new Response("no", { status: 403 }), now, root, () => "");
+  assert.equal(githubFail.note, "Failed: Couldn't check GitHub for results.");
+  assert.equal(githubFail.note.includes("fixture-token"), false);
+
+  const slowDb = tempDb();
+  slowDb.prepare(`INSERT INTO content_sample_requests (id, request_id, cache_key, pattern, created_at) VALUES (1, ?, ?, ?, ?)`).run(
+    "req-slow", key, pattern, istStamp(new Date(now.getTime() - 181_000)),
+  );
+  let slowReads = 0;
+  const slow = await readSampleLive(slowDb, { GITHUB_TOKEN: "fixture-token" } as NodeJS.ProcessEnv, async () => {
+    slowReads += 1;
+    return new Response("[]");
+  }, now, root, () => "");
+  assert.equal(slowReads, 0);
+  assert.equal(slow.phase, "slow");
+  assert.equal(statusText({ pending: true, elapsed: 181, note: "", ready: false }), "Taking longer than usual");
+  assert.equal(pendingSample(slowDb)?.requestId, "req-slow");
 });
 
 test("notion notes refresh once a day and do nothing without a token", async () => {

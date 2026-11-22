@@ -141,6 +141,16 @@ export async function pullAccFeed(options: {
   }
 }
 
+export function localWriteSample(root = process.cwd()): WriteSampleBody | null {
+  const file = path.join(root, "data", "import", "feed", "write_sample.json");
+  if (!fs.existsSync(file)) return null;
+  try {
+    return parseWriteSample(fs.readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
 export function parseWriteSample(body: string): WriteSampleBody | null {
   try {
     const parsed = JSON.parse(body) as Record<string, unknown>;

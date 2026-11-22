@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { compassOf, draftOf, listJournal, patternHow } from "./content";
 import type { DB } from "./db";
-import type { WriteSampleBody } from "./feed-issues";
+import { localWriteSample, pullWriteSample, type WriteSampleBody } from "./feed-issues";
 import { istDate, istStamp } from "./ist";
+import { elapsedSeconds, SAMPLE_NOT_READY, SAMPLE_POST_FAILED, SAMPLE_SETUP, SAMPLE_SLOW_SECONDS, statusText } from "./sample-clock";
 import { get, getSetting, run, setSetting, str } from "./sql";
 
-export const SAMPLE_NOT_READY = "Not ready yet. Tap Load sample again in a minute.";
+export { SAMPLE_NOT_READY, SAMPLE_POST_FAILED, SAMPLE_SETUP } from "./sample-clock";
 
 export type SampleRequest = {
   pattern: string;
@@ -73,11 +74,11 @@ export function saveSample(
   ]);
 }
 
-export function pendingSample(db: DB): { requestId: string; cacheKey: string; pattern: string } | null {
-  const row = get(db, "SELECT request_id, cache_key, pattern FROM content_sample_requests WHERE id = 1");
+export function pendingSample(db: DB): { requestId: string; cacheKey: string; pattern: string; createdAt: string } | null {
+  const row = get(db, "SELECT request_id, cache_key, pattern, created_at FROM content_sample_requests WHERE id = 1");
   const requestId = str(row?.request_id).trim();
   if (!requestId) return null;
-  return { requestId, cacheKey: str(row?.cache_key), pattern: str(row?.pattern) };
+  return { requestId, cacheKey: str(row?.cache_key), pattern: str(row?.pattern), createdAt: str(row?.created_at) };
 }
 
 export function sampleNote(db: DB): string {
@@ -119,6 +120,16 @@ function clearPending(db: DB): void {
   setSetting(db, "write_sample_note", "");
 }
 
+function dropPending(db: DB): void {
+  run(db, "DELETE FROM content_sample_requests WHERE id = 1");
+}
+
+export function failSample(db: DB, message: string): void {
+  const note = message.startsWith("Failed:") ? message : `Failed: ${message}`;
+  dropPending(db);
+  setSetting(db, "write_sample_note", note);
+}
+
 export function applySampleToDraft(db: DB, sample: string): void {
   const text = sample.trim();
   if (!text) return;
@@ -145,7 +156,11 @@ export async function requestWriteSample(
   }
   const url = env.ACC_ROUTINE_WEBHOOK_URL?.trim() || "";
   const secret = env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
-  if (!url || !secret || !input.pattern.trim()) return { sample: "", sent: false, cached: false, pending: false, requestId: "" };
+  if (!input.pattern.trim()) return { sample: "", sent: false, cached: false, pending: false, requestId: "" };
+  if (!url || !secret) {
+    failSample(db, SAMPLE_SETUP);
+    return { sample: "", sent: false, cached: false, pending: false, requestId: "" };
+  }
   const requestId = randomUUID();
   const journal = todayJournal(db);
   const body: {
@@ -180,8 +195,12 @@ export async function requestWriteSample(
       headers: { "content-type": "application/json", [header]: `Bearer ${secret}` },
       body: JSON.stringify(body),
     });
-    if (!response.ok) return { sample: "", sent: false, cached: false, pending: false, requestId: "" };
+    if (!response.ok) {
+      failSample(db, SAMPLE_POST_FAILED);
+      return { sample: "", sent: false, cached: false, pending: false, requestId: "" };
+    }
   } catch {
+    failSample(db, SAMPLE_POST_FAILED);
     return { sample: "", sent: false, cached: false, pending: false, requestId: "" };
   }
   storePending(db, requestId, key, input.pattern);
@@ -200,6 +219,75 @@ export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportM
   applySampleToDraft(db, issue.sample);
   clearPending(db);
   return { matched: true, pending: false };
+}
+
+export type SampleLive = {
+  phase: "idle" | "sent" | "writing" | "ready" | "failed" | "slow";
+  elapsed: number;
+  startedAt: string;
+  note: string;
+  sample: string;
+  sources: string;
+};
+
+export async function readSampleLive(
+  db: DB,
+  env: NodeJS.ProcessEnv,
+  fetchImpl: typeof fetch,
+  now = new Date(),
+  root = process.cwd(),
+  credential?: (input: string) => string,
+): Promise<SampleLive> {
+  const pending = pendingSample(db);
+  const note = sampleNote(db);
+  if (!pending) {
+    if (note) return { phase: "failed", elapsed: 0, startedAt: "", note, sample: "", sources: "" };
+    return { phase: "idle", elapsed: 0, startedAt: "", note: "", sample: "", sources: "" };
+  }
+  const elapsed = elapsedSeconds(pending.createdAt, now);
+  if (elapsed >= SAMPLE_SLOW_SECONDS) {
+    return { phase: "slow", elapsed, startedAt: pending.createdAt, note: "", sample: "", sources: "" };
+  }
+  const local = localWriteSample(root);
+  if (local && local.request_id === pending.requestId) {
+    return finishSample(db, pending.createdAt, elapsed, local);
+  }
+  const pulled = await pullWriteSample({
+    env,
+    fetchImpl,
+    root,
+    ...(credential ? { credential } : {}),
+  });
+  if (pulled.error) {
+    failSample(db, pulled.error);
+    return { phase: "failed", elapsed, startedAt: pending.createdAt, note: sampleNote(db), sample: "", sources: "" };
+  }
+  if (pulled.issue && pulled.issue.request_id === pending.requestId) {
+    return finishSample(db, pending.createdAt, elapsed, pulled.issue);
+  }
+  const phase = elapsed < 20 ? "sent" : "writing";
+  return { phase, elapsed, startedAt: pending.createdAt, note: "", sample: "", sources: "" };
+}
+
+function finishSample(db: DB, startedAt: string, elapsed: number, issue: WriteSampleBody): SampleLive {
+  acceptWriteSample(db, issue);
+  return {
+    phase: "ready",
+    elapsed,
+    startedAt,
+    note: "",
+    sample: issue.sample,
+    sources: builtFrom(issue.sources),
+  };
+}
+
+export function liveLine(live: Pick<SampleLive, "phase" | "elapsed" | "note">): string {
+  return statusText({
+    pending: live.phase === "sent" || live.phase === "writing" || live.phase === "slow",
+    elapsed: live.elapsed,
+    note: live.phase === "failed" ? live.note : "",
+    ready: live.phase === "ready",
+  });
 }
 
 export function sampleForDraft(db: DB, today = istDate()): { sample: string; example: boolean; sources: string[]; requestId: string } | null {

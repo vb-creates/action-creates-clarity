@@ -16,6 +16,7 @@ import {
 } from "@/app/content/actions";
 import { DraftBox } from "@/components/draft-box";
 import { PatternDraft } from "@/components/pattern-draft";
+import { SampleLive } from "@/components/sample-live";
 import { WeekChoices } from "@/components/week-choices";
 import { JournalPad } from "@/components/journal-pad";
 import { XStudyCard } from "@/components/x-post-card";
@@ -46,7 +47,7 @@ import { pullAccFeed, pullWriteSample } from "@/lib/feed-issues";
 import { istDate } from "@/lib/ist";
 import { listKnowledge } from "@/lib/knowledge";
 import { noteLines, patternSteps } from "@/lib/pattern-flow";
-import { acceptWriteSample, builtFrom, pendingSample, sampleForDraft, sampleNote } from "@/lib/write-sample";
+import { acceptWriteSample, builtFrom, failSample, pendingSample, sampleForDraft, sampleNote } from "@/lib/write-sample";
 import { notionToken } from "@/lib/xguard";
 import { getSetting } from "@/lib/sql";
 
@@ -96,9 +97,10 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   const sort = params.sort === "recent" || params.sort === "liked" ? params.sort : "breakouts";
   const db = getDb();
   await pullAccFeed({ env: process.env, fetchImpl: fetch });
-  if (tab === "write" && pendingSample(db)) {
+  if (tab === "write" && params.load === "1" && pendingSample(db)) {
     const pulled = await pullWriteSample({ env: process.env, fetchImpl: fetch });
-    acceptWriteSample(db, pulled.issue, params.load === "1");
+    if (pulled.error) failSample(db, pulled.error);
+    else acceptWriteSample(db, pulled.issue, true);
   }
   ingestContentFeeds(db);
   const today = istDate();
@@ -521,11 +523,14 @@ function Write({ draft, choices, avatar, sends, compass, ideas, journal }: { dra
           <span>My draft in my words <span className="tag">you</span></span>
           {steps.length ? (
             <>
-              {!waitingSample && !draft.draft && !stored ? <p className="hint">No sample was returned.</p> : null}
-              <PatternDraft steps={steps} lines={notes} initial={waitingSample ? "" : (draft.draft || stored?.sample || "")} sample={waitingSample ? "" : (stored?.sample || "")} sources={waitingSample ? "" : builtFrom(stored?.sources || [])} example={!waitingSample && (stored?.example || false)} pendingSample={Boolean(waitingSample)} note={waitingSample ? sampleNote(getDb()) : ""} avatar={avatar} sentText={sent?.text || ""} waiting={sent?.status === "waiting"} confirmedUrl={sent?.status === "confirmed" ? sent.url : ""} />
+              {!waitingSample && !draft.draft && !stored && !sampleNote(getDb()) ? <p className="hint">No sample was returned.</p> : null}
+              <PatternDraft steps={steps} lines={notes} initial={waitingSample ? "" : (draft.draft || stored?.sample || "")} sample={waitingSample ? "" : (stored?.sample || "")} sources={waitingSample ? "" : builtFrom(stored?.sources || [])} example={!waitingSample && (stored?.example || false)} pendingSample={Boolean(waitingSample)} startedAt={waitingSample?.createdAt || ""} note={sampleNote(getDb())} avatar={avatar} sentText={sent?.text || ""} waiting={sent?.status === "waiting"} confirmedUrl={sent?.status === "confirmed" ? sent.url : ""} />
             </>
           ) : (
-            <DraftBox initial={draft.draft} avatar={avatar} sentText={sent?.text || ""} waiting={sent?.status === "waiting"} confirmedUrl={sent?.status === "confirmed" ? sent.url : ""} />
+            <>
+              <SampleLive pending={Boolean(waitingSample)} startedAt={waitingSample?.createdAt || ""} note={sampleNote(getDb())} />
+              <DraftBox initial={draft.draft} avatar={avatar} sentText={sent?.text || ""} waiting={sent?.status === "waiting"} confirmedUrl={sent?.status === "confirmed" ? sent.url : ""} />
+            </>
           )}
         </div>
         <BackedField label="Reader this post is for" name="reader" value={draft.reader || compass.reach} options={[compass.reach, compass.struggle, compass.bring, compass.newsletter, compass.mine, compass.proof]} />

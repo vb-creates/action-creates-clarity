@@ -104,6 +104,11 @@ export async function newSampleAction() {
   back("write");
 }
 
+export async function retrySampleAction() {
+  await fillSample(true);
+  back("write");
+}
+
 export async function syncNotesAction() {
   await refreshNotionNotes(getDb(), process.env, fetch, istDate(), true);
   back("write");

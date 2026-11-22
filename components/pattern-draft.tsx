@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { markSentAction, newSampleAction } from "@/app/content/actions";
 import { linesForStep, type NoteLine } from "@/lib/pattern-flow";
 import { postIntent } from "@/lib/post-link";
+import { SampleLive } from "@/components/sample-live";
 
 function joinSteps(parts: string[]): string {
   return parts.map((part) => part.trim()).filter(Boolean).join("\n\n");
@@ -17,6 +18,7 @@ export function PatternDraft({
   sources = "",
   example = false,
   pendingSample = false,
+  startedAt = "",
   note = "",
   avatar,
   sentText = "",
@@ -30,6 +32,7 @@ export function PatternDraft({
   sources?: string;
   example?: boolean;
   pendingSample?: boolean;
+  startedAt?: string;
   note?: string;
   avatar?: string;
   sentText?: string;
@@ -39,12 +42,14 @@ export function PatternDraft({
   const [parts, setParts] = useState<string[]>(() => steps.map(() => ""));
   const [text, setText] = useState(initial);
   const [owned, setOwned] = useState(false);
+  const [liveSample, setLiveSample] = useState(sample);
+  const [liveSources, setLiveSources] = useState(sources);
   const [sentNow, setSentNow] = useState("");
   const [pending, start] = useTransition();
   const shown = owned ? text : (joinSteps(parts) || initial);
   const same = shown.trim() === sentText.trim() && sentText.trim() !== "";
   const justSent = sentNow !== "" && shown.trim() === sentNow;
-  const showingSample = Boolean(sample.trim()) && shown.trim() === sample.trim();
+  const showingSample = Boolean(liveSample.trim()) && shown.trim() === liveSample.trim();
 
   function setPart(index: number, value: string) {
     const next = parts.slice();
@@ -70,13 +75,11 @@ export function PatternDraft({
           <p className="hint">@VaibhavCreates</p>
         </div>
       </div>
-      {pendingSample ? <p className="hint">Writing your sample…</p> : null}
       {showingSample ? <p className="tag">Sample, edit before posting</p> : null}
       {example && showingSample ? <p className="tag">Example data</p> : null}
       <textarea name="draft" aria-label="My draft in my words" rows={8} value={shown} onChange={(event) => { setOwned(true); setText(event.target.value); }} />
-      {showingSample && sources ? <p className="hint">{sources}</p> : null}
-      {pendingSample ? <a className="btn" href="/content?tab=write&load=1">Load sample</a> : null}
-      {pendingSample && note ? <p className="hint">{note}</p> : null}
+      {showingSample && liveSources ? <p className="hint">{liveSources}</p> : null}
+      <SampleLive pending={pendingSample} startedAt={startedAt} note={note} onReady={(next, from) => { setOwned(false); setText(next); setLiveSample(next); setLiveSources(from); }} />
       <p className="hint compose-count">{shown.length} characters · no quota</p>
       <button className="btn primary" type="button" onClick={post} disabled={!shown.trim() || pending}>Post on X</button>
       <button className="btn" type="button" onClick={() => start(() => { void newSampleAction(); })} disabled={pending}>New sample</button>
