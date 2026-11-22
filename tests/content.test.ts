@@ -11,7 +11,7 @@ import { listKnowledge, refreshNotionNotes, saveAllowlist } from "../lib/knowled
 import { VOICE_PAGE_ID } from "../lib/seed";
 import { acceptWriteSample, builtFrom, pendingSample, requestWriteSample, SAMPLE_NOT_READY, sampleNote } from "../lib/write-sample";
 import { pullWriteSample } from "../lib/feed-issues";
-import { agoLabel, applyMyPosts, applyOutliers, bestScores, draftOf, listOutliers, listSends, patternChoices, placeTheme, recordSent, saveCompass, saveDraft, saveLibraryPattern, saveWeekly, savedPosts, weekConversations, weeklyFacts, weeklyOf, weekStart } from "../lib/content";
+import { agoLabel, applyMyPosts, applyOutliers, bestScores, draftOf, listOutliers, listSends, patternChoices, placeTheme, recordSent, saveCompass, saveDraft, saveJournal, saveLibraryPattern, saveWeekly, savedPosts, weekConversations, weeklyFacts, weeklyOf, weekStart } from "../lib/content";
 import { XStudyCard } from "../components/x-post-card";
 import { postIntent, replyIntent } from "../lib/xguard";
 import { openDailyBatch, requestMyPosts, requestOutliers } from "../lib/network5";
@@ -292,18 +292,32 @@ test("a write sample is cached, and a new tap is the only second request", async
   assert.equal(first.pending, true);
   assert.equal(first.sample, "");
   assert.equal(draftOf(db).draft, "");
-  const body = JSON.parse(calls[0]) as { kind: string; request_id: string; pattern: string; example: string; journal_today: boolean; again?: boolean };
+  const body = JSON.parse(calls[0]) as {
+    kind: string; request_id: string; pattern: string; example: string; journal_today: boolean; journal_id: number;
+    journal_text: string; flow: string; example_text: string; again?: boolean;
+    compass: { reader: string; struggle: string; proof: string; voice: string };
+  };
   assert.equal(body.kind, "write_sample");
   assert.equal(body.pattern, pattern);
   assert.equal(body.example, link);
   assert.equal(body.journal_today, false);
+  assert.equal(body.journal_id, 0);
+  assert.equal(body.journal_text, "");
+  assert.deepEqual(body.compass, { reader: "", struggle: "", proof: "", voice: "" });
+  assert.equal(body.flow, "What I tried → evidence → result or limitation → next step");
+  const storedExcerpt = (db.prepare("SELECT excerpt FROM content_outliers WHERE link = ?").get(link) as { excerpt: string }).excerpt;
+  assert.equal(body.example_text, storedExcerpt.slice(0, 1500));
   assert.equal(body.again, undefined);
   assert.equal(body.request_id, pendingSample(db)?.requestId);
   assert.equal(calls[0].includes("secret-key"), false);
   const early = await requestWriteSample(db, env, fetchImpl, input);
   assert.equal(early.pending, true);
   assert.equal(calls.length, 1);
-  const missed = acceptWriteSample(db, { generated_at: "2026-11-22T12:00:00Z", request_id: "other-id", pattern, sample: "WRONG fixture", sources: ["compass"] });
+  const opened = acceptWriteSample(db, { generated_at: "2026-11-22T12:00:00Z", request_id: "other-id", pattern, sample: "WRONG fixture", sources: ["compass"] });
+  assert.equal(opened.matched, false);
+  assert.equal(opened.pending, true);
+  assert.equal(sampleNote(db), "");
+  const missed = acceptWriteSample(db, { generated_at: "2026-11-22T12:00:00Z", request_id: "other-id", pattern, sample: "WRONG fixture", sources: ["compass"] }, true);
   assert.equal(missed.matched, false);
   assert.equal(missed.pending, true);
   assert.equal(sampleNote(db), SAMPLE_NOT_READY);
@@ -364,7 +378,10 @@ test("a write sample issue is read only through the acc-feed fetch and must matc
     journal_today: false,
     journal_id: 0,
   });
-  const wrong = acceptWriteSample(db, { ...issue, request_id: "not-the-pending-one" });
+  const opened = acceptWriteSample(db, { ...issue, request_id: "not-the-pending-one" });
+  assert.equal(opened.pending, true);
+  assert.equal(sampleNote(db), "");
+  const wrong = acceptWriteSample(db, { ...issue, request_id: "not-the-pending-one" }, true);
   assert.equal(wrong.pending, true);
   assert.equal(sampleNote(db), SAMPLE_NOT_READY);
   const right = acceptWriteSample(db, { ...issue, request_id: sent.requestId });
@@ -373,6 +390,37 @@ test("a write sample issue is read only through the acc-feed fetch and must matc
   const file = fs.readFileSync(path.join(root, "data", "import", "feed", "write_sample.json"), "utf8");
   assert.match(file, /req-fixture/);
   assert.equal(file.includes("fixture-token"), false);
+});
+
+test("a write sample webhook carries today's journal, compass, flow, and the example text", async () => {
+  const db = tempDb();
+  const link = listOutliers(db).find((row) => row.pattern === "Show the work")?.link || "";
+  const longExcerpt = `${"Stored example post. ".repeat(80)}end`;
+  const longJournal = `${"Today I kept the evidence. ".repeat(90)}end`;
+  db.prepare("UPDATE content_outliers SET excerpt = ? WHERE link = ?").run(longExcerpt, link);
+  saveLibraryPattern(db, link);
+  saveCompass(db, { reach: "newsletter operators", struggle: "blank weeks", bring: "unused", newsletter: "", mine: "short and specific", proof: "the first paid offer", page: "", profile: "" });
+  const journalId = saveJournal(db, longJournal);
+  const calls: string[] = [];
+  await requestWriteSample(db, { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" } as NodeJS.ProcessEnv, async (_url, init) => {
+    calls.push(String(init?.body || ""));
+    return new Response("{}");
+  }, { pattern: "Show the work", example: link, journal_today: true, journal_id: journalId });
+  const body = JSON.parse(calls[0]) as {
+    journal_id: number; journal_today: boolean; journal_text: string; example_text: string; flow: string; again?: boolean;
+    compass: { reader: string; struggle: string; proof: string; voice: string };
+  };
+  assert.equal(body.journal_today, true);
+  assert.equal(body.journal_id, journalId);
+  assert.equal(body.journal_text, longJournal.slice(0, 2000));
+  assert.equal(body.journal_text.length, 2000);
+  assert.equal(body.example_text, longExcerpt.slice(0, 1500));
+  assert.equal(body.example_text.length, 1500);
+  assert.equal(body.flow, "What I tried → evidence → result or limitation → next step");
+  assert.deepEqual(body.compass, { reader: "newsletter operators", struggle: "blank weeks", proof: "the first paid offer", voice: "short and specific" });
+  assert.equal(body.again, undefined);
+  assert.equal(calls[0].includes("secret-key"), false);
+  assert.equal(calls[0].includes("unused"), false);
 });
 
 test("notion notes refresh once a day and do nothing without a token", async () => {

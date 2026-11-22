@@ -89,7 +89,7 @@ const OUTLINE_LABELS: Record<string, string[]> = {
   video: ["open", "the story", "the line to say", "close"],
 };
 
-export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string }> }) {
+export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string; load?: string }> }) {
   const params = await searchParams;
   const tab = TABS.some(([key]) => key === params.tab) ? params.tab || "home" : "home";
   const view = params.view === "creators" || params.view === "topics" ? params.view : "posts";
@@ -98,7 +98,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   await pullAccFeed({ env: process.env, fetchImpl: fetch });
   if (tab === "write" && pendingSample(db)) {
     const pulled = await pullWriteSample({ env: process.env, fetchImpl: fetch });
-    acceptWriteSample(db, pulled.issue);
+    acceptWriteSample(db, pulled.issue, params.load === "1");
   }
   ingestContentFeeds(db);
   const today = istDate();

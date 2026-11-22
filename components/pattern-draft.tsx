@@ -75,7 +75,7 @@ export function PatternDraft({
       {example && showingSample ? <p className="tag">Example data</p> : null}
       <textarea name="draft" aria-label="My draft in my words" rows={8} value={shown} onChange={(event) => { setOwned(true); setText(event.target.value); }} />
       {showingSample && sources ? <p className="hint">{sources}</p> : null}
-      {pendingSample ? <a className="btn" href="/content?tab=write">Load sample</a> : null}
+      {pendingSample ? <a className="btn" href="/content?tab=write&load=1">Load sample</a> : null}
       {pendingSample && note ? <p className="hint">{note}</p> : null}
       <p className="hint compose-count">{shown.length} characters · no quota</p>
       <button className="btn primary" type="button" onClick={post} disabled={!shown.trim() || pending}>Post on X</button>

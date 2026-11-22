@@ -11,7 +11,7 @@ ACC does not call X. The routine does, on a tap or the first open of the IST day
 | Study → Sync now | `{"kind":"my_posts"}` |
 | Study → Find outlier posts | `{"kind":"outliers"}` |
 | Study → Find trending | `{"kind":"trending"}` |
-| Write → tap a pattern, or New sample | `{"kind":"write_sample","request_id":"<id>","pattern":"<name>","example":"<status url or empty>","journal_today":false,"journal_id":0}` |
+| Write → tap a pattern, or New sample | `write_sample`, below. The HTTP response is only an acceptance |
 
 ## Issues the routine writes
 
@@ -87,8 +87,10 @@ The script keeps a topic only when at least two creator posts have a real `https
 ACC sends this only when he taps a pattern card, or the same body with `"again":true` when he taps New sample. It is not sent on first open. One model write per tap. The HTTP response is only an acceptance. ACC does not read a sample from it.
 
 ```json
-{"kind":"write_sample","request_id":"<random id>","pattern":"<pattern name>","example":"https://x.com/<handle>/status/<id>","journal_today":false,"journal_id":0}
+{"kind":"write_sample","request_id":"<random id>","pattern":"Show the work","example":"https://x.com/<handle>/status/<id>","journal_today":true,"journal_id":4,"journal_text":"<today's journal, at most 2000 characters>","compass":{"reader":"<I want to reach>","struggle":"<they keep struggling with>","proof":"<proof I'm willing to show>","voice":"<what makes my writing mine>"},"flow":"What I tried → evidence → result or limitation → next step","example_text":"<the example post's stored text, at most 1500 characters>"}
 ```
+
+`journal_text` is `""` when he has not journaled today. Each compass field is `""` when that Compass line is unset. `reader` is "I want to reach", and `voice` is "What makes my writing mine". `flow` is the stored pattern flow, or `""` when that pattern has none. `example_text` is `""` when the example post has no stored text. New sample adds `"again": true`. `journal_id` stays so ACC can cache the sample. The routine cannot read ACC's local database, so the text travels in this body.
 
 The routine publishes an open issue titled `acc-feed/write_sample.json` with label `acc-feed`. Compact JSON, no fence:
 
@@ -96,4 +98,4 @@ The routine publishes an open issue titled `acc-feed/write_sample.json` with lab
 {"generated_at":"<ISO>","request_id":"<the same id>","pattern":"<name>","sample":"<text>","sources":["journal:<id>","notion:<page title>","compass","post:<url>"]}
 ```
 
-ACC reads that issue with the same GitHub token handling as the other acc-feed files, only when Write is opened while a request is pending, and when he taps Load sample. There is no timer. ACC fills the composer only when `request_id` matches the pending request, then caches the text for the pattern, example post, and journal id. A different id stays pending and says "Not ready yet. Tap Load sample again in a minute." Reopening after a match reads the cache and does not call the webhook again.
+ACC reads that issue with the same GitHub token handling as the other acc-feed files, once when Write is opened while a request is pending, and when he taps Load sample. There is no timer. ACC fills the composer only when `request_id` matches the pending request, then caches the text for the pattern, example post, and journal id. Opening Write does not say the sample is late. That line, "Not ready yet. Tap Load sample again in a minute.", appears only after Load sample finds no match. Reopening after a match reads the cache and does not call the webhook again.
