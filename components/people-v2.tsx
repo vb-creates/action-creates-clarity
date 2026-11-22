@@ -23,6 +23,7 @@ export function PeopleV2({
   counts,
   note,
   lastBatch,
+  xSync = "",
   cards,
   chats,
   comments,
@@ -32,6 +33,7 @@ export function PeopleV2({
   counts: Record<string, number>;
   note: string;
   lastBatch: string;
+  xSync?: string;
   cards: FlowCard[];
   chats: XChat[];
   comments: CommentItem[];
@@ -72,6 +74,7 @@ export function PeopleV2({
         <div>
           <h1>People</h1>
           <p className="lede">One clear next action for each relationship.</p>
+          {xSync ? <p className="hint">synced from X, last sync {syncClock(xSync)} IST</p> : null}
           {note ? <p className="hint">{note}</p> : null}
           {queue === "new_today" ? (
             <form action={findMoreAction} onSubmit={() => setFinding(true)}>
@@ -128,6 +131,8 @@ function XCard({ card, text, setText, onReplied }: { card: FlowCard; text: strin
         </div>
       </div>
       <p>{card.postText}</p>
+      {card.lastReplyText ? <p className="hint">You replied {when(card.lastReplyAt)}: {card.lastReplyText}</p> : null}
+      {card.replyUrl ? <a href={card.replyUrl}>Your reply on X</a> : null}
       <p className="metrics">{metric("replies", card.metrics.replies)} {metric("reposts", card.metrics.reposts)} {metric("likes", card.metrics.likes)} {metric("views", card.metrics.views)}</p>
       <p className="kicker">ACC suggests · edit before sending</p>
       <div className="chips">
@@ -174,6 +179,12 @@ function CommentCard({ comment }: { comment: CommentItem | null }) {
       <form action="/api/people/comment" method="post"><input type="hidden" name="commentId" value={comment.id} /><button className="btn" type="submit">Mark done</button></form>
     </article>
   );
+}
+
+function syncClock(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
 }
 
 function nextStep(queue: string, name: string): string {

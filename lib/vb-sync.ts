@@ -1,0 +1,108 @@
+import fs from "node:fs";
+import path from "node:path";
+import { SYNC_REPO } from "./acc-sync";
+import { createPerson, getPersonByHandle } from "./db";
+import type { DB } from "./db";
+import { markReplied, theyReplied } from "./people-flow";
+import { get, run, setSetting, str } from "./sql";
+
+export type VbSyncFile = {
+  note?: string;
+  generated_at: string;
+  cursor?: { since_id?: string };
+  read_count?: number;
+  vb_replies?: Array<{
+    reply_id: string;
+    reply_text: string;
+    reply_created_at: string;
+    reply_url: string;
+    in_reply_to_post_id: string;
+    author?: { id?: string; username?: string; name?: string };
+    original_post?: { id?: string; text?: string; url?: string } | null;
+  }>;
+  replies_to_vb?: Array<{
+    post_id: string;
+    text?: string;
+    created_at?: string;
+    url?: string;
+    author?: { username?: string; name?: string };
+  }>;
+  skipped?: Array<{ reply_id: string; reason: string }>;
+};
+
+export function readVbSync(repoDir = SYNC_REPO): VbSyncFile | null {
+  for (const file of [path.join(repoDir, "feed", "vb_replies_sync.json"), path.join("data", "import", "feed", "vb_replies_sync.json")]) {
+    if (!fs.existsSync(file)) continue;
+    try {
+      const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as VbSyncFile;
+      if (parsed?.generated_at) return parsed;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+function seen(db: DB, id: string): boolean {
+  return Boolean(id && get(db, "SELECT post_id FROM vb_sync_seen WHERE post_id = ?", [id]));
+}
+
+function markSeen(db: DB, id: string): void {
+  if (!id) return;
+  run(db, "INSERT INTO vb_sync_seen (post_id) VALUES (?) ON CONFLICT(post_id) DO NOTHING", [id]);
+}
+
+export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waiting: number; marked: number; kept: number; skipped: number } {
+  const result = { waiting: 0, marked: 0, kept: 0, skipped: file.skipped?.length || 0 };
+  for (const reply of file.vb_replies || []) {
+    if (seen(db, reply.reply_id) || seen(db, reply.in_reply_to_post_id)) {
+      markSeen(db, reply.reply_id);
+      markSeen(db, reply.in_reply_to_post_id);
+      continue;
+    }
+    const original = reply.original_post?.text?.trim() || "";
+    const postId = reply.in_reply_to_post_id;
+    if (!/^\d+$/.test(postId) || !/^\d+$/.test(reply.reply_id)) {
+      result.skipped += 1;
+      continue;
+    }
+    const flow = get(db, "SELECT person_id, queue FROM people_flow WHERE post_id = ?", [postId]);
+    if (flow && (str(flow.queue) === "to_reply" || str(flow.queue) === "keep")) {
+      markReplied(db, Number(flow.person_id), reply.reply_text, outbox, new Date(reply.reply_created_at));
+      run(db, "UPDATE people_flow SET last_reply_at = ?, reply_url = ? WHERE person_id = ?", [reply.reply_created_at, reply.reply_url, Number(flow.person_id)]);
+      result.marked += 1;
+    } else if (!flow) {
+      const handle = reply.author?.username?.replace(/^@/, "") || "";
+      if (!handle || !original) {
+        result.skipped += 1;
+        markSeen(db, reply.reply_id);
+        continue;
+      }
+      const person = getPersonByHandle(db, handle) || createPerson(db, { handle, name: reply.author?.name || handle });
+      if (!get(db, "SELECT person_id FROM people_flow WHERE person_id = ?", [person.id])) {
+        run(db, `INSERT INTO people_flow (person_id, queue, post_id, post_text, post_url, post_created_at, metrics_json, avatar_url, tries, exchanges, entered_on, last_reply_text, last_reply_at, reply_url, source)
+          VALUES (?, 'waiting', ?, ?, ?, ?, '{}', '', 0, 0, ?, ?, ?, ?, 'x_sync')`, [
+          person.id, postId, original, reply.original_post?.url || `https://x.com/${handle}/status/${postId}`, reply.reply_created_at,
+          reply.reply_created_at.slice(0, 10), reply.reply_text, reply.reply_created_at, reply.reply_url,
+        ]);
+        result.waiting += 1;
+      }
+    }
+    markSeen(db, reply.reply_id);
+    markSeen(db, postId);
+  }
+  for (const reply of file.replies_to_vb || []) {
+    if (!/^\d+$/.test(reply.post_id) || seen(db, reply.post_id)) continue;
+    const handle = reply.author?.username?.replace(/^@/, "") || "";
+    const person = handle ? getPersonByHandle(db, handle) : undefined;
+    const flow = person ? get(db, "SELECT person_id FROM people_flow WHERE person_id = ?", [person.id]) : undefined;
+    if (flow) {
+      theyReplied(db, Number(flow.person_id), reply.created_at ? new Date(reply.created_at) : new Date());
+      result.kept += 1;
+    }
+    markSeen(db, reply.post_id);
+  }
+  if (file.generated_at) setSetting(db, "vb_sync_at", file.generated_at);
+  if (file.cursor?.since_id) setSetting(db, "vb_sync_since_id", file.cursor.since_id);
+  return result;
+}

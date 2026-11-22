@@ -177,8 +177,9 @@ export function lastBatchClock(db: DB): string {
  * ACC calls the routine only when VB opens the app or taps a button.
  * POST ACC_ROUTINE_WEBHOOK_URL
  * Header: ACC_ROUTINE_WEBHOOK_HEADER (default Authorization) = "Bearer <ACC_ROUTINE_WEBHOOK_KEY>"
- * Body: {"kind":"network_batch"} for the first open of the Asia/Kolkata day and for Find 10 more.
- *       That one batch finds up to 10 people, writes their suggested replies, and refreshes comments.
+ * Body: {"kind":"network_batch"} on the first open. A later Find 10 more sends the same kind
+ *       plus "since_id" from the last vb_replies_sync cursor when one is stored.
+ *       The batch also pulls VB's replies and replies to him (2 extra X reads, one page each).
  * Body: {"kind":"comments"} for Refresh comments only.
  * No cron, no timer, no second call while a batch is in flight.
  */
@@ -191,11 +192,13 @@ async function postRoutine(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fet
   }
   setSetting(db, "network_batch_inflight", "1");
   const header = env.ACC_ROUTINE_WEBHOOK_HEADER?.trim() || "Authorization";
+  const since = kind === "network_batch" ? str(get(db, "SELECT value FROM settings WHERE key = 'vb_sync_since_id'")?.value) : "";
+  const body = since ? { kind, since_id: since } : { kind };
   try {
     await fetchImpl(url, {
       method: "POST",
       headers: { "content-type": "application/json", [header]: `Bearer ${key}` },
-      body: JSON.stringify({ kind }),
+      body: JSON.stringify(body),
     });
     return { sent: true, note: "" };
   } catch {

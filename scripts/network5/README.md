@@ -8,7 +8,35 @@ POST $ACC_ROUTINE_WEBHOOK_URL
 {"kind":"network_batch"}
 ```
 
-That batch finds up to 10 people (5K–50K followers, a post in the last 24 hours, the three topics), writes full post text and a numeric post id, writes 2–3 suggested replies for each post into `feed/suggested_replies.json`, and refreshes comments. Refresh comments alone sends `{"kind":"comments"}`. A second tap while a request is in flight is ignored. A missing URL or key sends nothing.
+That batch finds up to 10 people (5K–50K followers, a post in the last 24 hours, the three topics), writes full post text and a numeric post id, writes 2–3 suggested replies for each post into `feed/suggested_replies.json`, refreshes comments, and syncs VB's phone replies.
+
+The same `network_batch` adds two X reads, one page each (25 posts). A full page means one more read. A later Find 10 more sends `{"kind":"network_batch","since_id":"<cursor>"}` and repeats those two reads from the cursor, which is often an empty page.
+
+```
+get_users_posts user 1841650704361881600, replies included, start_time or since_id
+search_posts_all query "to:VaibhavCreates is:reply"
+```
+
+Morning batch extra reads: 2. Find 10 more extra reads: 2. Refresh comments alone sends `{"kind":"comments"}` and does not repeat this sync. A second tap while a request is in flight is ignored. A missing URL or key sends nothing.
+
+`feed/vb_replies_sync.json`:
+
+```json
+{
+  "generated_at": "<ISO>",
+  "cursor": { "since_id": "<newest vb reply id>" },
+  "read_count": 2,
+  "reads": [
+    { "tool": "get_users_posts", "user_id": "1841650704361881600", "pages": 1 },
+    { "tool": "search_posts_all", "query": "to:VaibhavCreates is:reply", "pages": 1 }
+  ],
+  "vb_replies": [{ "reply_id": "", "reply_text": "", "reply_created_at": "", "reply_url": "", "in_reply_to_post_id": "", "in_reply_to_user_id": "", "author": { "id": "", "username": "", "name": "" }, "original_post": { "id": "", "text": "", "url": "" } }],
+  "replies_to_vb": [{ "post_id": "", "text": "", "created_at": "", "url": "", "author": { "username": "", "name": "" } }],
+  "skipped": [{ "reply_id": "", "reason": "original post has no text" }]
+}
+```
+
+A reply whose referenced post has no text is listed in `skipped` and is not turned into a card.
 
 # Network 5 and comment reads
 

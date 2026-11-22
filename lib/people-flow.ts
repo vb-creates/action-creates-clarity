@@ -22,6 +22,7 @@ export type FlowCard = {
   exchanges: number;
   lastReplyText: string;
   lastReplyAt: string;
+  replyUrl: string;
   suggestions: string[];
 };
 
@@ -130,6 +131,7 @@ function cardFrom(row: Record<string, unknown>, suggestions: Record<string, stri
     exchanges: Number(row.exchanges || 0),
     lastReplyText: str(row.last_reply_text),
     lastReplyAt: str(row.last_reply_at),
+    replyUrl: str(row.reply_url),
     suggestions: suggestions[postId] || [],
   };
 }

@@ -265,12 +265,93 @@ function write(dir, name, value) {
   fs.writeFileSync(path.join(dir, name), `${JSON.stringify(value, null, 2)}\n`);
 }
 
+export function buildVbSync(ownBundle, replyBundle, config, generatedAt) {
+  const parents = new Map();
+  for (const post of ownBundle.posts) parents.set(post.id, post);
+  const vbReplies = [];
+  const skipped = [];
+  for (const post of ownBundle.posts) {
+    const author = userOf(ownBundle.users, post.authorId);
+    const isVb = post.authorId === config.vb_user_id || author.username.toLowerCase() === config.vb_username.toLowerCase();
+    if (!isVb) continue;
+    const parentId = String(post.referenced.find((item) => item.type === "replied_to")?.id || "");
+    if (!parentId && !post.inReplyTo) continue;
+    const parent = parents.get(parentId);
+    const parentText = parent?.text?.trim() || "";
+    if (!parentId || !parentText) {
+      skipped.push({ reply_id: post.id, reason: "original post has no text" });
+      continue;
+    }
+    const them = userOf(ownBundle.users, post.inReplyTo || parent.authorId);
+    vbReplies.push({
+      reply_id: post.id,
+      reply_text: post.text,
+      reply_created_at: post.createdAt,
+      reply_url: `https://x.com/${config.vb_username}/status/${post.id}`,
+      in_reply_to_post_id: parentId,
+      in_reply_to_user_id: post.inReplyTo || parent.authorId || "",
+      author: { id: them.id, username: them.username, name: them.name },
+      original_post: { id: parentId, text: parentText, url: parent.text ? `https://x.com/${them.username || "i"}/status/${parentId}` : "" },
+    });
+  }
+  const repliesToVb = [];
+  for (const post of replyBundle.posts) {
+    const author = userOf(replyBundle.users, post.authorId);
+    if (!author.username || author.id === config.vb_user_id || author.username.toLowerCase() === config.vb_username.toLowerCase()) continue;
+    repliesToVb.push({
+      post_id: post.id,
+      text: post.text,
+      created_at: post.createdAt,
+      url: `https://x.com/${author.username}/status/${post.id}`,
+      author: { id: author.id, username: author.username, name: author.name },
+      in_reply_to_post_id: String(post.referenced.find((item) => item.type === "replied_to")?.id || ""),
+      conversation_id: post.conversationId,
+    });
+  }
+  const since = vbReplies.map((item) => item.reply_id).sort().at(-1) || "";
+  return {
+    note: "",
+    generated_at: generatedAt,
+    cursor: { since_id: since },
+    reads: [
+      { tool: "get_users_posts", user_id: config.vb_user_id, pages: 1 },
+      { tool: "search_posts_all", query: "to:VaibhavCreates is:reply", pages: 1 },
+    ],
+    read_count: 2,
+    vb_replies: vbReplies,
+    replies_to_vb: repliesToVb,
+    skipped,
+  };
+}
+
 export function run(options) {
   const config = loadConfig(options.config);
   const now = options.now;
   const files = readDir(options.raw);
   const stamp = new Date(now).toISOString();
   const date = istDate(now);
+  if (options.kind === "vb_sync") {
+    const own = files.filter((file) => /vb-own-replies/.test(file.name));
+    const back = files.filter((file) => /replies-to-vb/.test(file.name));
+    const ownBundle = { posts: [], users: new Map() };
+    const backBundle = { posts: [], users: new Map() };
+    for (const file of own) {
+      const bundle = readBundle(file.body);
+      ownBundle.posts.push(...bundle.posts);
+      for (const [id, user] of bundle.users) ownBundle.users.set(id, user);
+    }
+    for (const file of back) {
+      const bundle = readBundle(file.body);
+      backBundle.posts.push(...bundle.posts);
+      for (const [id, user] of bundle.users) backBundle.users.set(id, user);
+    }
+    const payload = buildVbSync(ownBundle, backBundle, config, stamp);
+    payload.reads[0].pages = own.length || 1;
+    payload.reads[1].pages = back.length || 1;
+    payload.read_count = (own.length || 1) + (back.length || 1);
+    write(options.out, "vb_replies_sync.json", payload);
+    return payload;
+  }
   if (options.kind === "comments") {
     const vb = files.find((file) => /vb|vaibhav/i.test(file.name));
     const replies = files.find((file) => /repl/i.test(file.name));
@@ -303,11 +384,11 @@ function arg(name, fallback = "") {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const kind = arg("kind");
-  if (kind !== "network5" && kind !== "comments" && kind !== "candidates") {
-    console.error("Usage: node scripts/network5/build-feed.mjs --kind network5|comments|candidates --raw <dir> --out <dir> --now <iso>");
+  if (kind !== "network5" && kind !== "comments" && kind !== "candidates" && kind !== "vb_sync") {
+    console.error("Usage: node scripts/network5/build-feed.mjs --kind network5|comments|candidates|vb_sync --raw <dir> --out <dir> --now <iso>");
     process.exit(1);
   }
   const result = run({ kind, raw: arg("raw"), out: arg("out"), now: arg("now"), config: arg("config") || undefined });
-  const count = kind === "comments" ? result.comments.length : result.pool.length;
+  const count = kind === "comments" ? result.comments.length : kind === "vb_sync" ? result.read_count : result.pool.length;
   console.log(`${kind}: ${count}`);
 }

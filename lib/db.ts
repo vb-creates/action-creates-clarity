@@ -482,7 +482,11 @@ function ensurePeopleV2(db: DB): void {
       queue TEXT NOT NULL,
       payload TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS vb_sync_seen (
+      post_id TEXT PRIMARY KEY
+    );
   `);
+  ensureColumn(db, "people_flow", "reply_url", "TEXT NOT NULL DEFAULT ''");
   resetPeopleV2(db);
 }
 

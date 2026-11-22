@@ -16,6 +16,37 @@
     "note": "After pass 1, call this once per user_id in candidates_for_pass2.json. max_results 10. Exclude replies and retweets.",
     "args": {"user_id": "{{user_id}}", "max_results": 10, "exclude": ["replies", "retweets"], "start_time": "{{start_time}}", "expansions": "author_id", "user.fields": "username,name,description,public_metrics", "post.fields": "created_at,public_metrics,author_id,conversation_id,in_reply_to_user_id,referenced_tweets"}
   },
+  "vb_sync": [
+    {
+      "tool": "get_users_posts",
+      "raw": "vb-own-replies.json",
+      "reads": 1,
+      "note": "VB's own posts including replies. Do not exclude replies. Do not use a browser, a paid X API, or the X plugin. Use the free public connector only. First morning batch: start_time is now minus 24h. A later Find 10 more the same day: pass since_id from the previous feed/vb_replies_sync.json cursor (or the since_id on the network_batch body). max_results 25. Call another page only when this page returns 25. Each page is 1 read.",
+      "args": {
+        "user_id": "1841650704361881600",
+        "max_results": 25,
+        "start_time": "{{start_time}}",
+        "since_id": "{{since_id}}",
+        "expansions": "author_id,referenced_tweets.id",
+        "user.fields": "username,name,description,public_metrics",
+        "post.fields": "text,created_at,conversation_id,in_reply_to_user_id,public_metrics,author_id,referenced_tweets"
+      }
+    },
+    {
+      "tool": "search_posts_all",
+      "raw": "replies-to-vb-since.json",
+      "reads": 1,
+      "note": "One search for replies to @VaibhavCreates since the same cursor. Do not call get_users_posts once per tracked person. Paginate only when the page returns 25. Each page is 1 read.",
+      "args": {
+        "query": "to:VaibhavCreates is:reply",
+        "max_results": 25,
+        "start_time": "{{start_time}}",
+        "expansions": "author_id",
+        "user.fields": "username,name",
+        "post.fields": "text,created_at,conversation_id,in_reply_to_user_id,author_id,referenced_tweets"
+      }
+    }
+  ],
   "comments": [
     {"tool": "get_users_posts", "raw": "vb-posts-48h.json", "args": {"user_id": "1841650704361881600", "username": "VaibhavCreates", "max_results": 25, "exclude": ["retweets"], "start_time": "{{start_time}}", "expansions": "author_id", "user.fields": "username,name,description,public_metrics", "post.fields": "created_at,public_metrics,author_id,conversation_id,in_reply_to_user_id,referenced_tweets"}},
     {"tool": "search_posts_all", "raw": "replies-to-vb.json", "args": {"query": "to:VaibhavCreates is:reply", "max_results": 25, "start_time": "{{start_time}}", "expansions": "author_id", "user.fields": "username,name,description,public_metrics", "post.fields": "created_at,public_metrics,author_id,conversation_id,in_reply_to_user_id,referenced_tweets"}}
