@@ -100,6 +100,8 @@ p { margin: 0; }
 .avatar.lg { width: 52px; height: 52px; font-size: 22px; }
 img.avatar { object-fit: cover; padding: 0; }
 .text-link { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; padding: 0 4px; }
+form.inline { display: inline; }
+.quote { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--line); color: var(--muted); font-size: 14px; }
 .person-row .who { display: flex; flex-direction: column; min-width: 0; }
 .person-row .who span { color: var(--muted); font-size: 13px; }
 .state-badge { margin-left: auto; font-size: 12px; border-radius: 999px; padding: 2px 8px; display: inline-flex; gap: 4px; align-items: center; }

@@ -124,18 +124,24 @@ export function PeopleV2({
   );
 }
 
+function XHead({ name, handle, at, avatarUrl }: { name: string; handle: string; at: string; avatarUrl?: string }) {
+  const initial = name.slice(0, 1) || handle.slice(0, 1) || "?";
+  return (
+    <div className="identity">
+      {avatarUrl ? <img className="avatar lg" src={avatarUrl} alt="" /> : <span className="avatar lg">{initial}</span>}
+      <div>
+        <strong>{name}</strong>
+        <p className="hint">@{handle} · {when(at)}</p>
+      </div>
+    </div>
+  );
+}
+
 function XCard({ card, text, setText, onReplied, onSkip }: { card: FlowCard; text: string; setText: (value: string) => void; onReplied: () => void; onSkip?: () => void }) {
   const href = /^\d+$/.test(card.postId) ? `https://x.com/intent/post?in_reply_to=${card.postId}&text=${encodeURIComponent(text)}` : "";
-  const initial = card.name.slice(0, 1) || card.handle.slice(0, 1) || "?";
   return (
     <article className="chat-card x-post" data-person={card.handle}>
-      <div className="identity">
-        {card.avatarUrl ? <img className="avatar lg" src={card.avatarUrl} alt="" /> : <span className="avatar lg">{initial}</span>}
-        <div>
-          <strong>{card.name}</strong>
-          <p className="hint">@{card.handle} · {when(card.postCreatedAt)}</p>
-        </div>
-      </div>
+      <XHead name={card.name} handle={card.handle} at={card.postCreatedAt} avatarUrl={card.avatarUrl} />
       <p>{card.postText}</p>
       {card.lastReplyText ? <p className="hint">You replied {when(card.lastReplyAt)}: {card.lastReplyText}</p> : null}
       {card.replyUrl ? <a href={card.replyUrl}>Your reply on X</a> : null}
@@ -186,14 +192,13 @@ function ChatCard({ chat }: { chat: XChat | null }) {
 function CommentCard({ comment }: { comment: CommentItem | null }) {
   const [text, setText] = useState("");
   const refresh = <form action={refreshCommentsAction}><button className="btn" type="submit">Refresh comments</button></form>;
-  if (!comment) return <article className="chat-card">{refresh}<p>No comments in the last 48 hours.</p></article>;
+  if (!comment) return <article className="chat-card x-post">{refresh}<p>No comments in the last 48 hours.</p></article>;
   const href = /^\d+$/.test(comment.id) ? `https://x.com/intent/post?in_reply_to=${comment.id}&text=${encodeURIComponent(text)}` : "";
   return (
-    <article className="chat-card">
+    <article className="chat-card x-post" data-person={comment.author.username}>
       {refresh}
-      <p className="kicker">Your post</p>
-      <p>{comment.on_post.text}</p>
-      <h2>{comment.author.name} <span className="hint">@{comment.author.username}</span></h2>
+      {comment.on_post.text ? <blockquote className="quote">{comment.on_post.text}</blockquote> : null}
+      <XHead name={comment.author.name} handle={comment.author.username} at={comment.created_at} avatarUrl={comment.author.avatar_url} />
       <p>{comment.text}</p>
       <p className="kicker">ACC suggests · edit before sending</p>
       <div className="chips">
@@ -201,7 +206,7 @@ function CommentCard({ comment }: { comment: CommentItem | null }) {
       </div>
       <textarea aria-label="ACC suggests · edit before sending" value={text} onChange={(event) => setText(event.target.value)} rows={3} />
       {href ? <a className="btn primary" href={href} target="_blank" rel="noopener noreferrer">Open on X</a> : null}
-      <form action="/api/people/comment" method="post"><input type="hidden" name="commentId" value={comment.id} /><button className="btn" type="submit">Mark done</button></form>
+      <form className="inline" action="/api/people/comment" method="post"><input type="hidden" name="commentId" value={comment.id} /><button className="text-link" type="submit">Mark done</button></form>
     </article>
   );
 }

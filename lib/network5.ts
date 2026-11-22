@@ -27,7 +27,7 @@ export type CommentItem = {
   url: string;
   text: string;
   created_at: string;
-  author: { username: string; name: string; followers: number };
+  author: { username: string; name: string; followers: number; avatar_url?: string };
   on_post: { id: string; url: string; text: string };
   suggestions?: string[];
 };
