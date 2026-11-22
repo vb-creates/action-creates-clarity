@@ -103,6 +103,7 @@ test("the daily five stay fixed, skips carry, and the webhook fires once", async
   assert.equal(calls.length, 1);
   assert.match(calls[0], /Bearer secret-key/);
   assert.match(calls[0], /"kind":"network_batch"/);
+  assert.match(calls[0], /"replies":true/);
   assert.equal(JSON.stringify(sent).includes("secret-key"), false);
   setSetting(db, "network_batch_inflight", "1");
   const blocked = await findMoreBatch(db, env, fetchImpl);
@@ -112,6 +113,8 @@ test("the daily five stay fixed, skips carry, and the webhook fires once", async
   const more = await findMoreBatch(db, env, fetchImpl);
   assert.equal(more.sent, true);
   assert.match(calls[1], /"kind":"network_batch"/);
+  assert.equal(calls[1].includes("replies"), false);
+  assert.equal(calls[1].includes("since_id"), false);
   const missing = await maybeDailyWebhook(tempDb(), {}, fetchImpl, "2026-11-23");
   assert.equal(missing.sent, false);
   assert.match(missing.note, /ACC_ROUTINE_WEBHOOK_URL/);

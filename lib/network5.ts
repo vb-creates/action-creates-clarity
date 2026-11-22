@@ -177,13 +177,13 @@ export function lastBatchClock(db: DB): string {
  * ACC calls the routine only when VB opens the app or taps a button.
  * POST ACC_ROUTINE_WEBHOOK_URL
  * Header: ACC_ROUTINE_WEBHOOK_HEADER (default Authorization) = "Bearer <ACC_ROUTINE_WEBHOOK_KEY>"
- * Body: {"kind":"network_batch"} on the first open. A later Find 10 more sends the same kind
- *       plus "since_id" from the last vb_replies_sync cursor when one is stored.
- *       The batch also pulls VB's replies and replies to him (2 extra X reads, one page each).
+ * Body: {"kind":"network_batch","replies":true} on the first open of the Asia/Kolkata day.
+ *       That one request also pulls VB's replies and replies to him (2 extra X reads).
+ * Body: {"kind":"network_batch"} for Find 10 more. People only. No reply sync and no extra X reads.
  * Body: {"kind":"comments"} for Refresh comments only.
  * No cron, no timer, no second call while a batch is in flight.
  */
-async function postRoutine(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, kind: "network_batch" | "comments"): Promise<{ sent: boolean; note: string }> {
+async function postRoutine(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch, kind: "network_batch" | "comments", replies = false): Promise<{ sent: boolean; note: string }> {
   const url = env.ACC_ROUTINE_WEBHOOK_URL?.trim() || "";
   const key = env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
   if (!url || !key) return { sent: false, note: SETUP_NOTE };
@@ -192,8 +192,7 @@ async function postRoutine(db: DB, env: NodeJS.ProcessEnv, fetchImpl: typeof fet
   }
   setSetting(db, "network_batch_inflight", "1");
   const header = env.ACC_ROUTINE_WEBHOOK_HEADER?.trim() || "Authorization";
-  const since = kind === "network_batch" ? str(get(db, "SELECT value FROM settings WHERE key = 'vb_sync_since_id'")?.value) : "";
-  const body = since ? { kind, since_id: since } : { kind };
+  const body = replies ? { kind, replies: true } : { kind };
   try {
     await fetchImpl(url, {
       method: "POST",
@@ -212,7 +211,7 @@ export async function openDailyBatch(db: DB, env: NodeJS.ProcessEnv, fetchImpl: 
   if (str(get(db, "SELECT value FROM settings WHERE key = 'network_batch_day'")?.value) === today) {
     return { sent: false, note: "", at: lastBatchClock(db) };
   }
-  const result = await postRoutine(db, env, fetchImpl, "network_batch");
+  const result = await postRoutine(db, env, fetchImpl, "network_batch", true);
   if (!result.sent) return { ...result, at: lastBatchClock(db) };
   const at = istStamp();
   setSetting(db, "network_batch_at", at);

@@ -8,8 +8,9 @@ import test from "node:test";
 import { PeopleV2 } from "../components/people-v2";
 import { syncPicks } from "../lib/people-flow";
 import { buildVbSync, loadConfig, readBundle } from "../scripts/network5/build-feed.mjs";
+import { findMoreBatch, openDailyBatch } from "../lib/network5";
 import { getSetting } from "../lib/sql";
-import { applyVbSync, type VbSyncFile } from "../lib/vb-sync";
+import { applyVbSync, ingestMorningReplies, type VbSyncFile } from "../lib/vb-sync";
 import { tempDb } from "./helpers";
 
 const file = JSON.parse(fs.readFileSync("tests/fixtures/vb-replies-sync.json", "utf8")) as VbSyncFile;
@@ -72,4 +73,46 @@ test("VB's X replies fill Waiting, mark an open card, move a reply back to Keep 
   assert.equal(built.read_count, 2);
   assert.equal(built.vb_replies.length, 0);
   assert.equal(built.skipped[0].reason, "original post has no text");
+});
+
+test("Find 10 more and a second open the same day do not sync replies or move the last-sync time", async () => {
+  const db = tempDb();
+  const outbox = path.join(os.tmpdir(), `acc-vb-day-${Date.now()}.jsonl`);
+  const morning = ingestMorningReplies(db, "2026-11-22", file, outbox);
+  assert.equal(morning.applied, true);
+  const stamp = getSetting(db, "vb_sync_at");
+  assert.equal(stamp, "2026-11-22T11:42:00+05:30");
+  const later: VbSyncFile = {
+    ...file,
+    generated_at: "2026-11-22T18:05:00+05:30",
+    vb_replies: [{
+      reply_id: "9009",
+      reply_text: "A later reply that must stay out.",
+      reply_created_at: "2026-11-22T18:00:00+05:30",
+      reply_url: "https://x.com/VaibhavCreates/status/9009",
+      in_reply_to_post_id: "8009",
+      author: { username: "cleo", name: "Cleo" },
+      original_post: { id: "8009", text: "A post that arrived after the morning sync.", url: "https://x.com/cleo/status/8009" },
+    }],
+  };
+  const second = ingestMorningReplies(db, "2026-11-22", later, outbox);
+  assert.equal(second.applied, false);
+  assert.equal(getSetting(db, "vb_sync_at"), stamp);
+  assert.equal(db.prepare("SELECT id FROM people WHERE handle = ?").get("cleo"), undefined);
+  const calls: string[] = [];
+  const fetchImpl: typeof fetch = async (_url, init) => {
+    calls.push(String(init?.body || ""));
+    return new Response("ok");
+  };
+  const env = { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" };
+  const opened = await openDailyBatch(db, env, fetchImpl, "2026-11-22");
+  const reopened = await openDailyBatch(db, env, fetchImpl, "2026-11-22");
+  const more = await findMoreBatch(db, env, fetchImpl);
+  assert.equal(opened.sent, true);
+  assert.equal(reopened.sent, false);
+  assert.equal(more.sent, true);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0], '{"kind":"network_batch","replies":true}');
+  assert.equal(calls[1], '{"kind":"network_batch"}');
+  assert.equal(getSetting(db, "vb_sync_at"), stamp);
 });

@@ -6,7 +6,7 @@ import { lastBatchClock, openDailyBatch, readComments, readPool, visibleComments
 import { advanceWaiting, countsOf, listFlow, syncPicks, type FlowQueue } from "@/lib/people-flow";
 import { optionsFor, readSuggestions } from "@/lib/suggested-replies";
 import { getSetting } from "@/lib/sql";
-import { applyVbSync, readVbSync } from "@/lib/vb-sync";
+import { ingestMorningReplies, readVbSync } from "@/lib/vb-sync";
 import { ingestChats, listChats } from "@/lib/x-chat";
 
 export const metadata = { title: "People" };
@@ -30,8 +30,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const file = readSuggestions();
   const map: Record<string, string[]> = {};
   for (const [id, row] of Object.entries(file.by_post_id || {})) map[id] = optionsFor(id, file, row.options || []);
-  const vbSync = readVbSync();
-  if (vbSync) applyVbSync(db, vbSync);
+  ingestMorningReplies(db, today, readVbSync());
   const pool = readPool();
   const picked = syncPicks(db, pool?.date === today ? pool.pool : [], today, map);
   ingestChats(db);

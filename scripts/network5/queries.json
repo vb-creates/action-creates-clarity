@@ -21,12 +21,11 @@
       "tool": "get_users_posts",
       "raw": "vb-own-replies.json",
       "reads": 1,
-      "note": "VB's own posts including replies. Do not exclude replies. Do not use a browser, a paid X API, or the X plugin. Use the free public connector only. First morning batch: start_time is now minus 24h. A later Find 10 more the same day: pass since_id from the previous feed/vb_replies_sync.json cursor (or the since_id on the network_batch body). max_results 25. Call another page only when this page returns 25. Each page is 1 read.",
+      "note": "Run only when the body is {\"kind\":\"network_batch\",\"replies\":true}, the first open of the Asia/Kolkata day. Find 10 more is {\"kind\":\"network_batch\"} and must not call this. VB's own posts including replies. Do not exclude replies. Do not use a browser, a paid X API, or the X plugin. start_time is now minus 24h. max_results 25. Call another page only when this page returns 25. Each page is 1 read.",
       "args": {
         "user_id": "1841650704361881600",
         "max_results": 25,
         "start_time": "{{start_time}}",
-        "since_id": "{{since_id}}",
         "expansions": "author_id,referenced_tweets.id",
         "user.fields": "username,name,description,public_metrics",
         "post.fields": "text,created_at,conversation_id,in_reply_to_user_id,public_metrics,author_id,referenced_tweets"
@@ -36,7 +35,7 @@
       "tool": "search_posts_all",
       "raw": "replies-to-vb-since.json",
       "reads": 1,
-      "note": "One search for replies to @VaibhavCreates since the same cursor. Do not call get_users_posts once per tracked person. Paginate only when the page returns 25. Each page is 1 read.",
+      "note": "Same gate as the get_users_posts above: first open only, when replies is true. One search for replies to @VaibhavCreates since start_time (now minus 24h). Do not call get_users_posts once per tracked person. Do not run this on Find 10 more. Paginate only when the page returns 25. Each page is 1 read.",
       "args": {
         "query": "to:VaibhavCreates is:reply",
         "max_results": 25,

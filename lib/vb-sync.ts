@@ -3,8 +3,9 @@ import path from "node:path";
 import { SYNC_REPO } from "./acc-sync";
 import { createPerson, getPersonByHandle } from "./db";
 import type { DB } from "./db";
+import { istDate } from "./ist";
 import { markReplied, theyReplied } from "./people-flow";
-import { get, run, setSetting, str } from "./sql";
+import { getSetting, get, run, setSetting, str } from "./sql";
 
 export type VbSyncFile = {
   note?: string;
@@ -105,4 +106,14 @@ export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waitin
   if (file.generated_at) setSetting(db, "vb_sync_at", file.generated_at);
   if (file.cursor?.since_id) setSetting(db, "vb_sync_since_id", file.cursor.since_id);
   return result;
+}
+
+/** Apply the morning file once. A later open the same day does not move the timestamp. */
+export function ingestMorningReplies(db: DB, today: string, file: VbSyncFile | null, outbox?: string): { applied: boolean } {
+  if (getSetting(db, "vb_sync_day") === today) return { applied: false };
+  if (!file?.generated_at || istDate(new Date(file.generated_at)) !== today) return { applied: false };
+  applyVbSync(db, file, outbox);
+  setSetting(db, "vb_sync_day", today);
+  setSetting(db, "vb_sync_at", file.generated_at);
+  return { applied: true };
 }

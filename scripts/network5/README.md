@@ -1,23 +1,29 @@
 # What ACC sends
 
-ACC does not run this on a timer. The first open of an Asia/Kolkata day, and each Find 10 more tap, sends one request:
+ACC does not run this on a timer. The first open of an Asia/Kolkata day sends one request. That is the only request that syncs phone replies:
 
 ```
 POST $ACC_ROUTINE_WEBHOOK_URL
 <ACC_ROUTINE_WEBHOOK_HEADER, default Authorization>: Bearer <ACC_ROUTINE_WEBHOOK_KEY>
+{"kind":"network_batch","replies":true}
+```
+
+Find 10 more sends the people batch only. It does not sync replies and it does not add X reads:
+
+```
 {"kind":"network_batch"}
 ```
 
-That batch finds up to 10 people (5K–50K followers, a post in the last 24 hours, the three topics), writes full post text and a numeric post id, writes 2–3 suggested replies for each post into `feed/suggested_replies.json`, refreshes comments, and syncs VB's phone replies.
+A second open the same day sends nothing. The people batch finds up to 10 people (5K–50K followers, a post in the last 24 hours, the three topics), writes full post text and a numeric post id, and writes 2–3 suggested replies for each post into `feed/suggested_replies.json`.
 
-The same `network_batch` adds two X reads, one page each (25 posts). A full page means one more read. A later Find 10 more sends `{"kind":"network_batch","since_id":"<cursor>"}` and repeats those two reads from the cursor, which is often an empty page.
+Only the first open adds two X reads, one page each (25 posts). A full page means one more read. `start_time` is now minus 24 hours. Do not run these on Find 10 more.
 
 ```
-get_users_posts user 1841650704361881600, replies included, start_time or since_id
+get_users_posts user 1841650704361881600, replies included
 search_posts_all query "to:VaibhavCreates is:reply"
 ```
 
-Morning batch extra reads: 2. Find 10 more extra reads: 2. Refresh comments alone sends `{"kind":"comments"}` and does not repeat this sync. A second tap while a request is in flight is ignored. A missing URL or key sends nothing.
+Morning batch extra reads: 2. Find 10 more extra reads: 0. Refresh comments alone sends `{"kind":"comments"}` and does not repeat this sync. A second tap while a request is in flight is ignored. A missing URL or key sends nothing. The last-sync line uses `generated_at` from that morning file and does not move on a later open.
 
 `feed/vb_replies_sync.json`:
 
