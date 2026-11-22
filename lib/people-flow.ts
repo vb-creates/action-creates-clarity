@@ -102,7 +102,7 @@ export function theyReplied(db: DB, personId: number, now = new Date()): void {
 export function advanceWaiting(db: DB, today = istDate()): void {
   for (const row of all(db, "SELECT person_id, last_reply_at, tries, try_marked_on, post_created_at FROM people_flow WHERE queue = 'waiting'")) {
     const day = str(row.last_reply_at).slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || dayOffset(day, today) < 3) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < "2026-11-22" || dayOffset(day, today) < 3) continue;
     if (str(row.try_marked_on) === today) continue;
     const tries = Number(row.tries || 0) + 1;
     const fresh = str(row.post_created_at).slice(0, 10) > day;

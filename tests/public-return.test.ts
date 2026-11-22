@@ -43,7 +43,7 @@ test("Don't DM with a cached post returns them to To reply and undo puts the DM 
   assert.equal(event.draft_used.reply_to_tweet_id, "2120166579908256136");
   applyUndo(db, { eventId: "nodm-1", undoEventId: "undo-1", personId }, outbox);
   assert.equal(queueDeck(db, "new_today", "x.com", today).cards.some((item) => item.handle === "ada"), false);
-  assert.equal(cadenceDeck(db, "dm_day1_due", "x.com", today, []).cards.some((item) => item.handle === "ada"), true);
+  assert.equal(cadenceDeck(db, "dm_day1_due", "x.com", today, []).cards.some((item) => item.handle === "ada"), false);
 });
 
 test("Don't DM with no cached post waits for the next feed post", () => {

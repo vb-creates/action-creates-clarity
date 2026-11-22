@@ -53,12 +53,9 @@ test("all 29 Day 1 brains from e43c931 are no-DM reviews and render 313 history 
   const db = tempDb();
   syncPeopleJson(db, raw, new Date("2026-11-16T15:26:18+05:30"));
   const deck = cadenceDeck(db, "dm_day1_due", "x.com", "2026-11-16", []);
-  assert.equal(deck.cards.length, 29);
-  assert.equal(deck.cards.reduce((sum, card) => sum + (card.brain?.history.length || 0), 0), 313);
-  assert.equal(JSON.stringify(deck.cards).includes("beehiiv.com"), false);
-  assert.equal(JSON.stringify(deck.cards).includes("utm_"), false);
-  const waela = deck.cards.find((card) => card.handle === "_waela");
+  assert.equal(deck.cards.length, 0);
+  const waela = readDmBrain((people.find((person) => person.handle === "_waela") || {}).dm_brain);
   assert.ok(waela);
-  assert.equal(waela.reviewNext, "2026-11-18");
-  assert.equal(waela.brain?.confidence, 65);
+  assert.equal(waela.nextReviewDate, "2026-11-18");
+  assert.equal(waela.confidence, 65);
 });

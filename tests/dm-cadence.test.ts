@@ -56,9 +56,10 @@ test("a sent DM becomes day 4 three days later, and the follow-up becomes dorman
 });
 
 test("a DM reply, a conversation stage, opt-out, and do_not_engage take their own queues", () => {
-  assert.equal(placeDmCadence({ exchanges: backAndForth, feedStage: "conversation" }, today).queue, "in_conversation");
-  assert.equal(placeDmCadence({ exchanges: backAndForth, cadenceStatus: "dormant" }, today).queue, "dormant");
-  assert.equal(placeDmCadence({ exchanges: backAndForth, cadenceStatus: "opt_out" }, today).queue, "dormant");
+  assert.equal(placeDmCadence({ exchanges: backAndForth, feedStage: "conversation" }, today).queue, "dm_day1_due");
+  assert.equal(placeDmCadence({ exchanges: backAndForth, cadenceStatus: "dormant" }, today).queue, "dm_day1_due");
+  assert.equal(placeDmCadence({ exchanges: backAndForth, cadenceStatus: "opt_out" }, today).queue, "dm_day1_due");
+  assert.equal(placeDmCadence({ cadenceStatus: "dormant", dmHappened: false }, today).queue, null);
   assert.equal(placeDmCadence({ exchanges: backAndForth, doNotEngage: true }, today).queue, "dormant");
   const replied = placeDmCadence({
     exchanges: [...backAndForth, exchange("2026-11-12T08:00:00+05:30", "vb", "dm_by_vb")],
@@ -67,24 +68,24 @@ test("a DM reply, a conversation stage, opt-out, and do_not_engage take their ow
   assert.equal(replied.queue, "in_conversation");
 });
 
-test("feed cadence fields win when present and the math is used when they are absent", () => {
+test("feed cadence fields are ignored for DM stage placement", () => {
   const forced = placeDmCadence({
     exchanges: backAndForth,
     cadence: { stage: "in_conversation", engaged_back_at: null, dm_sent_at: null, followup_sent_at: null, next_due: null },
   }, today);
-  assert.equal(forced.queue, "in_conversation");
+  assert.equal(forced.queue, "dm_day1_due");
   const absent = placeDmCadence({
     exchanges: backAndForth,
     cadence: { stage: null, engaged_back_at: null, dm_sent_at: null, followup_sent_at: null, next_due: "2026-11-15" },
   }, today);
   assert.equal(absent.queue, "dm_day1_due");
-  assert.equal(absent.due, "2026-11-15");
+  assert.equal(absent.due, "2026-11-11");
   const dated = placeDmCadence({
     exchanges: backAndForth,
     cadence: { stage: null, engaged_back_at: "2026-11-14T02:00:00+05:30", dm_sent_at: null, followup_sent_at: null, next_due: null },
   }, today);
-  assert.equal(dated.engageBackAt, "2026-11-14");
-  assert.equal(dated.due, "2026-11-15");
+  assert.equal(dated.engageBackAt, "2026-11-10");
+  assert.equal(dated.due, "2026-11-11");
   const local = placeDmCadence({
     exchanges: backAndForth,
     cadence: { stage: "dm_day1_due", engaged_back_at: "2026-11-10", dm_sent_at: null, followup_sent_at: null, next_due: null },

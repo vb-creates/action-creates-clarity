@@ -17,19 +17,12 @@ test("the dba247e sell slice shows Newsletter invite due and a sent invite leave
   try {
     const raw = fs.readFileSync("tests/fixtures/feed-dba247e-sell.json", "utf8");
     syncPeopleJson(db, raw, now);
-    const due = cadenceDeck(db, "sell_due", "twitter.com", today, []);
-    assert.deepEqual(due.cards.map((card) => card.handle).sort(), ["lavanya_sf", "levimelarax"]);
-    const lavanya = due.cards.find((card) => card.handle === "lavanya_sf");
-    assert.ok(lavanya);
-    assert.equal(lavanya.variations.length, 5);
-    assert.equal(lavanya.variations[0].label, "V1 · invite: ask first");
-    assert.equal(lavanya.variations.every((item) => item.href === ""), true);
-    assert.match(lavanya.why, /newsletter invite/i);
-    assert.match(lavanya.whatToSend, /soft invite/);
-    assert.equal(lavanya.history[0].date <= lavanya.history[1].date, true);
-    assert.equal(lavanya.openDm.includes("text="), false);
+    for (const queue of ["sell_due", "invited", "dm_day1_due", "in_conversation", "dormant"] as const) {
+      const deck = cadenceDeck(db, queue, "twitter.com", today, []);
+      assert.equal(deck.cards.some((card) => card.handle === "lavanya_sf" || card.handle === "levimelarax"), false, queue);
+    }
     const personId = Number((db.prepare("SELECT id FROM people WHERE handle = ?").get("lavanya_sf") as { id: number }).id);
-    const first = applyPersonTap(db, { personId: String(personId), intent: "sent_invite", eventId: "invite-1", queue: "sell_due", draftText: lavanya.variations[0].text }, outbox);
+    const first = applyPersonTap(db, { personId: String(personId), intent: "sent_invite", eventId: "invite-1", queue: "sell_due", draftText: "A soft invite." }, outbox);
     const second = applyPersonTap(db, { personId: String(personId), intent: "sent_invite", eventId: "invite-1", queue: "sell_due" }, outbox);
     assert.equal(first.ok, true);
     assert.equal("duplicate" in second && second.duplicate, true);
@@ -50,7 +43,8 @@ test("the dba247e sell slice shows Newsletter invite due and a sent invite leave
     const undone = applyUndo(db, { eventId: "invite-1", undoEventId: "undo-invite", personId: String(personId) }, outbox);
     assert.equal(undone.ok, true);
     assert.equal(fs.readFileSync(outbox, "utf8").includes("vb_sent_invite"), false);
-    assert.equal(cadenceDeck(db, "sell_due", "twitter.com", today, []).cards.some((card) => card.handle === "lavanya_sf"), true);
+    assert.equal(cadenceDeck(db, "sell_due", "twitter.com", today, []).cards.some((card) => card.handle === "lavanya_sf"), false);
+    assert.equal(cadenceDeck(db, "invited", "twitter.com", today, []).cards.some((card) => card.handle === "lavanya_sf"), false);
   } finally {
     db.close();
   }

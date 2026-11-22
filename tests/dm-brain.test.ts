@@ -126,12 +126,20 @@ test("Don't DM, Remind me later, and the self-rating are logged and the card lea
       },
     }],
   }), new Date("2026-11-16T12:10:00+05:30"));
-  const before = cadenceDeck(db, "dm_day1_due", "x.com", "2026-11-16", []);
-  const card = before.cards.find((item) => item.handle === "_waela");
-  assert.ok(card);
-  assert.equal(card.brain?.bestMove, "peer_question");
-  assert.equal(decideDm(card.brain).showDm, true);
-  const personId = String(card.id);
+  const brain = readDmBrain({
+    relationship_level: 2,
+    state: "public_two_way",
+    best_move: "peer_question",
+    confidence: 68,
+    why: "Continue the exchange.",
+    recommended_dm: "hey Waela — what's actually been working?",
+    evidence_urls: [post],
+    quality_check: { facts_supported: "pass", no_invented_problem: "pass", not_advising_more_qualified: "pass", tied_to_real_exchange: "pass", makes_sense_without_newsletter: "pass", no_fake_artifact: "pass", no_unneeded_link: "pass", small_ask: "pass", not_ai_audit_tone: "pass" },
+  });
+  assert.equal(brain?.bestMove, "peer_question");
+  assert.equal(decideDm(brain).showDm, true);
+  assert.equal(cadenceDeck(db, "dm_day1_due", "x.com", "2026-11-16", []).cards.some((item) => item.handle === "_waela"), false);
+  const personId = String((db.prepare("SELECT id FROM people WHERE handle = ?").get("_waela") as { id: number }).id);
   applyPersonTap(db, { personId, intent: "rate_dm", rating: "yes_after_edit", draftText: "edited line", eventId: "rate-1", queue: "dm_day1_due" }, outbox);
   assert.equal(ratingTally(db).yes_after_edit, 1);
   const until = shiftDay(istDate(), 4);

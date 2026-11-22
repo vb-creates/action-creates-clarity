@@ -4,6 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { loadConfig, scoreAuthors, readBundle } from "../scripts/network5/build-feed.mjs";
+import { placeDmCadence } from "../lib/cadence";
+import { cadenceDeck } from "../lib/dm-cadence";
+import { syncPeopleJson } from "../lib/import-people";
 import { shiftDay } from "../lib/ist";
 import { advanceWaiting, listFlow, markReplied, syncPicks, theyReplied } from "../lib/people-flow";
 import { PEOPLE_V2_RESET } from "../lib/people-reset";
@@ -78,35 +81,48 @@ test("I replied moves to Waiting with a toast, two replies reach DM review, and 
   assert.equal(listFlow(db, "keep")[0].exchanges, 1);
   theyReplied(db, card.id, new Date("2026-11-24T12:00:00+05:30"));
   assert.equal(listFlow(db, "dm_review")[0].handle, "ada");
-  db.exec("UPDATE people_flow SET queue = 'waiting', exchanges = 0, tries = 0, last_reply_at = '2026-11-01T10:00:00+05:30', try_marked_on = '', post_created_at = '2026-11-01T09:00:00+05:30'");
-  advanceWaiting(db, "2026-11-05");
-  advanceWaiting(db, "2026-11-10");
-  advanceWaiting(db, "2026-11-20");
+  db.exec("UPDATE people_flow SET queue = 'waiting', exchanges = 0, tries = 0, last_reply_at = '2026-11-22T10:00:00+05:30', try_marked_on = '', post_created_at = '2026-11-22T09:00:00+05:30'");
+  advanceWaiting(db, "2026-11-26");
+  advanceWaiting(db, "2026-11-30");
+  advanceWaiting(db, "2026-12-06");
   assert.equal(listFlow(db, "dormant").length, 1);
+});
+
+test("a dormant cadence and a sell_due cadence do not create a DM-stage tab", () => {
+  const db = tempDb();
+  const justin = {
+    handle: "thejustinwelsh",
+    display_name: "Justin Welsh",
+    stage: "replied",
+    dm_happened: false,
+    dm_brain: null,
+    cadence_status: "dormant",
+    cadence: { stage: "dormant", engaged_back_at: null, dm_sent_at: null, followup_sent_at: null, sell_sent_at: null, next_due: null },
+  };
+  const levi = {
+    handle: "levi",
+    display_name: "Levi",
+    stage: "regular",
+    dm_happened: true,
+    cadence_status: null,
+    cadence: { stage: "sell_due", engaged_back_at: null, dm_sent_at: null, followup_sent_at: null, sell_sent_at: null, next_due: null },
+  };
+  syncPeopleJson(db, JSON.stringify({ people: [justin, levi] }), new Date("2026-11-22T12:00:00+05:30"));
+  for (const queue of ["dm_day1_due", "day4_due", "sell_due", "in_conversation", "dormant", "invited"] as const) {
+    const deck = cadenceDeck(db, queue, "x.com", "2026-11-22", []);
+    assert.equal(deck.cards.some((card) => card.handle === "thejustinwelsh" || card.handle === "levi"), false, queue);
+  }
+  assert.equal(listFlow(db, "dm_review").length, 0);
+  assert.equal(listFlow(db, "dormant").length, 0);
+  assert.equal(placeDmCadence({ cadenceStatus: "dormant", dmHappened: false, cadence: justin.cadence }, "2026-11-22").queue, null);
+  assert.equal(placeDmCadence({ dmHappened: true, cadence: levi.cadence }, "2026-11-22").queue, null);
 });
 
 test("x chat threads render from the file and are not inferred", () => {
   const db = tempDb();
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "acc-chat-"));
-  fs.mkdirSync(path.join(dir, "feed"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "feed", "x_chat_dms.json"), JSON.stringify({
-    synced_at: "2026-11-22T10:00:00+05:30",
-    owner_user_id: "1841650704361881600",
-    owner_username: "VaibhavCreates",
-    conversations: [{
-      conversation_id: "c1",
-      participant: { id: "9", name: "Nia", username: "nia", avatar_url: "", followers_count: 10 },
-      unread: false,
-      last_message_at: "2026-11-22T09:00:00+05:30",
-      last_sender: "them",
-      exchange_count: 2,
-      messages: [
-        { id: "m1", sender: "them", text: "Hey", created_at: "2026-11-22T08:00:00+05:30" },
-        { id: "m2", sender: "vb", text: "Hey", created_at: "2026-11-22T09:00:00+05:30" },
-      ],
-    }],
-  }));
-  const chats = ingestChats(db, JSON.parse(fs.readFileSync(path.join(dir, "feed", "x_chat_dms.json"), "utf8")));
+  const sample = JSON.parse(fs.readFileSync("tests/fixtures/x-chat-sample.json", "utf8")) as { note: string; conversations: unknown[] };
+  assert.match(sample.note, /Synthetic test data/);
+  const chats = ingestChats(db, sample);
   assert.equal(chats[0].queue, "in_conversation");
   assert.equal(chats[0].messages[1].sender, "vb");
   assert.equal(shiftDay("2026-11-22", 0), "2026-11-22");

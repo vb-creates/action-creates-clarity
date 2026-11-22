@@ -352,18 +352,10 @@ export function placeDmCadence(person: DmPersonInput, today: string): DmPlacemen
   let dmReplied = false;
   let optedOut = false;
   let inviteSent = false;
-  const cadence = person.cadence || null;
-  if (cadence) {
-    const back = exchangeDay(cadence.engaged_back_at || "");
-    const sent = exchangeDay(cadence.dm_sent_at || "");
-    const follow = exchangeDay(cadence.followup_sent_at || "");
-    if (cadence.engaged_back_at) engageBackAt = back;
-    if (cadence.dm_sent_at) dmSentAt = sent;
-    if (cadence.followup_sent_at) followupSentAt = follow;
-    if (cadence.sell_sent_at) inviteSent = true;
-  }
+  // cadence.*, cadence_status, dm_happened, dm_context, dm_sent_at, and dm_brain.state
+  // are not evidence of a DM. In conversation and Dormant come from X Chat, or from
+  // I-replied tries VB logged in ACC after 22 Nov 2026.
   const taps = [...(person.taps || [])].sort((a, b) => a.at.localeCompare(b.at));
-  const localTap = taps.some((tap) => tap.action === "vb_dm" || tap.action === "they_replied_dm" || tap.action === "opt_out" || tap.action === "vb_sent_invite");
   for (const tap of taps) {
     const day = exchangeDay(tap.at);
     if (tap.action === "opt_out") optedOut = true;
@@ -374,28 +366,24 @@ export function placeDmCadence(person: DmPersonInput, today: string): DmPlacemen
       else dmSentAt = day;
     }
   }
-  const explicit = cadence?.stage && (DM_QUEUES as readonly string[]).includes(cadence.stage) ? cadence.stage as DmQueue : null;
-  const nextDue = cadence?.next_due ? exchangeDay(cadence.next_due) : "";
+  const nextDue = "";
   const reasonExchange = [...exchanges].reverse().find((item) => item.side === "them" || item.type === "dm_by_vb" || item.type === "they_replied_dm");
   let queue: DmQueue | null = null;
   let due = "";
   if (person.doNotEngage || optedOut) queue = "dormant";
   else if (inviteSent) queue = "invited";
   else if (dmReplied) queue = "in_conversation";
-  else if (!localTap && explicit) queue = explicit;
-  else if (person.feedStage === "conversation") queue = "in_conversation";
-  else if (person.cadenceStatus === "dormant" || person.cadenceStatus === "opt_out") queue = "dormant";
   else if (followupSentAt) {
     due = nextDue || shiftDay(followupSentAt, 3);
     if (today >= due) queue = "dormant";
-  } else if (dmSentAt || person.dmHappened) {
+  } else if (dmSentAt) {
     if (dmSentAt) {
       due = nextDue || shiftDay(dmSentAt, 3);
       if (today >= due) queue = "day4_due";
     }
   } else if (engageBackAt) {
     due = nextDue || shiftDay(engageBackAt, 1);
-    if (explicit || today >= due) queue = "dm_day1_due";
+    if (today >= due) queue = "dm_day1_due";
   }
   if (queue === "dm_day1_due") due = nextDue || (engageBackAt ? shiftDay(engageBackAt, 1) : due);
   if (queue === "day4_due") due = nextDue || (dmSentAt ? shiftDay(dmSentAt, 3) : due);
