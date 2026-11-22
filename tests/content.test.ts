@@ -170,7 +170,8 @@ test("a new post opens intent/post?text and a reply keeps in_reply_to", () => {
   assert.equal(content.includes("Next review date"), false);
   assert.equal(content.includes('<textarea name="reader"'), false);
   assert.equal(content.includes('<textarea name="thought"'), false);
-  assert.equal(content.includes('<textarea name="opening"'), false);
+  assert.match(content, /optional-lines/);
+  assert.match(content, /Optional lines/);
   assert.match(content, /No outline saved yet/);
   assert.match(fs.readFileSync("components/week-choices.tsx", "utf8"), /value="other"/);
 });
@@ -197,8 +198,8 @@ test("weekly facts use this week's posts and leave a gap when nobody replied", (
   assert.deepEqual(facts.questions.map((question) => question.id), ["posted", "worked", "wrong", "surprised", "conversations", "test", "stop"]);
   const posted = facts.questions.find((question) => question.id === "posted");
   assert.deepEqual(posted?.options.map((option) => option.id), ["post:11", "post:12"]);
-  assert.match(facts.questions.find((question) => question.id === "worked")?.options[0].label || "", /A post that travelled\., 4× usual, 4 replies/);
-  assert.match(facts.questions.find((question) => question.id === "wrong")?.options[0].label || "", /A post under the usual\., 0\.4× usual, 0 replies/);
+  assert.match(facts.questions.find((question) => question.id === "worked")?.options[0].label || "", /A post that travelled, 4× usual, 4 replies/);
+  assert.match(facts.questions.find((question) => question.id === "wrong")?.options[0].label || "", /A post under the usual, 0\.4× usual, 0 replies/);
   assert.deepEqual(facts.questions.find((question) => question.id === "conversations")?.options.map((option) => option.id), ["post:11"]);
   assert.equal(facts.questions.some((question) => /Nia|reply first/.test(question.options.map((option) => option.label).join(" "))), false);
   assert.equal(facts.conversations.length, 0);
@@ -235,11 +236,11 @@ test("weekly rules use stored history, compass, and theme, and skip a voice judg
   saveCompass(db, { reach: "newsletter operators", struggle: "", bring: "", newsletter: "", mine: "my informal grammar", proof: "", page: "", profile: "" });
   const themed = weeklyFacts(db, today, "learning feels like progress");
   const wrong = themed.questions.find((question) => question.id === "wrong");
-  assert.match(wrong?.options.find((option) => option.id === "avg:11")?.label || "", /A post that travelled\., 4× usual, 4 replies, under the 7× average for Show the work/);
-  assert.match(wrong?.options.find((option) => option.id === "compass:12")?.label || "", /A quiet note\., 0\.4× usual, 0 replies, off Compass/);
+  assert.match(wrong?.options.find((option) => option.id === "avg:11")?.label || "", /A post that travelled, 4× usual, 4 replies, under the 7× average for Show the work/);
+  assert.match(wrong?.options.find((option) => option.id === "compass:12")?.label || "", /A quiet note, 0\.4× usual, 0 replies, off Compass/);
   assert.match(wrong?.options.find((option) => option.id === "theme:12")?.label || "", /off this week's theme/);
   const test = themed.questions.find((question) => question.id === "test");
-  assert.match(test?.options.find((option) => option.id === "streak:22")?.label || "", /Later show the work\., 8× usual, 2 replies, Show the work won in 3 weeks/);
+  assert.match(test?.options.find((option) => option.id === "streak:22")?.label || "", /Later show the work, 8× usual, 2 replies, Show the work won in 3 weeks/);
   assert.equal(test?.options.some((option) => /110/.test(option.label)), false);
   const voice = tempDb();
   applyMyPosts(voice, { posts: [{ id: "31", text: "A quiet note.", created_at: "2026-11-20T08:00:00+05:30", views: 20, replies: 0 }] });

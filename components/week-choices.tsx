@@ -18,7 +18,7 @@ export function WeekChoices({
   return (
     <>
       {questions.map((question) => (
-        <div key={question.id} className="stack">
+        <div key={question.id} className="stack week-choices">
           <label className="field">{question.prompt}
             <select name={`answer_${question.id}`} value={picked[question.id] || ""} onChange={(event) => setPicked({ ...picked, [question.id]: event.target.value })}>
               <option value="">Choose from this week</option>

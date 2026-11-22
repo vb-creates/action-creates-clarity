@@ -116,7 +116,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       {tab === "home" ? <Home posts={posts} draft={draft} compass={compass} journalCount={journal.length} ideas={listIdeas(db).length} sends={listSends(db)} checks={profileChecks(db)} /> : null}
       {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} /> : null}
       {tab === "study" ? <Study posts={posts} outliers={listOutliers(db)} trending={trendingBoard(db)} usual={usualReach(db)} last={getSetting(db, "outliers_requested_at")} today={today} view={view} sort={sort} /> : null}
-      {tab === "write" ? <Write draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} compass={compass} ideas={listIdeas(db)} /> : null}
+      {tab === "write" ? <Write draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} compass={compass} ideas={listIdeas(db)} journal={journal} /> : null}
       {tab === "share" ? <Sent sends={listSends(db)} /> : null}
       {tab === "measure" ? <Measure /> : null}
       {tab === "weekly" ? <Weekly facts={weeklyFacts(db, today, theme.home)} saved={weeklyOf(db, today)} next={theme.next} /> : null}
@@ -454,7 +454,7 @@ function Trending({ trending, today }: { trending: ReturnType<typeof trendingBoa
   );
 }
 
-function Write({ draft, choices, avatar, sends, compass, ideas }: { draft: ReturnType<typeof draftOf>; choices: ReturnType<typeof patternChoices>; avatar: string; sends: ReturnType<typeof listSends>; compass: ReturnType<typeof compassOf>; ideas: ReturnType<typeof listIdeas> }) {
+function Write({ draft, choices, avatar, sends, compass, ideas, journal }: { draft: ReturnType<typeof draftOf>; choices: ReturnType<typeof patternChoices>; avatar: string; sends: ReturnType<typeof listSends>; compass: ReturnType<typeof compassOf>; ideas: ReturnType<typeof listIdeas>; journal: ReturnType<typeof listJournal> }) {
   const picked = choices.find((choice) => (choice.link && choice.link === draft.source) || (choice.postId && draft.source.endsWith(`/${choice.postId}`)));
   const how = patternHow(draft.pattern);
   const sent = sends.find((item) => item.text === draft.draft);
@@ -492,17 +492,20 @@ function Write({ draft, choices, avatar, sends, compass, ideas }: { draft: Retur
       </section>
     <form action={draftAction} className="split">
       <section className="card stack">
-        <BackedField label="Reader this post is for" name="reader" value={draft.reader} options={[compass.reach]} />
+        <BackedField label="Reader this post is for" name="reader" value={draft.reader || compass.reach} options={[compass.reach, compass.struggle, compass.bring, compass.newsletter, compass.mine, compass.proof]} />
         {draft.pattern ? <p className="field">Pattern I chose <span className="tag">from the card you tapped</span><strong>{draft.pattern}</strong></p> : null}
         <input type="hidden" name="pattern" defaultValue={draft.pattern} />
-        <BackedField label="My raw thought" name="thought" value={draft.thought} options={ideas.map((idea) => idea.text)} />
-        {draft.source ? <p className="field">Source / evidence <span className="tag">filled from the pattern</span>{draft.source}<input type="hidden" name="source" value={draft.source} /></p> : <input type="hidden" name="source" value="" />}
-        {draft.opening ? <p className="field">Possible opening {draft.opening}<input type="hidden" name="opening" value={draft.opening} /></p> : <input type="hidden" name="opening" value="" />}
+        <BackedField label="My raw thought" name="thought" value={draft.thought} options={[...ideas.map((idea) => idea.text), ...journal.map((entry) => entry.body)]} />
+        {picked?.example || draft.source ? <p className="field">Source / evidence <span className="tag">from the example post</span>{picked?.example || draft.source}<input type="hidden" name="source" value={draft.source || picked?.link || ""} /></p> : <input type="hidden" name="source" value="" />}
         <div className="field">
           <span>My draft in my words <span className="tag">you</span></span>
           <DraftBox initial={draft.draft} avatar={avatar} sentText={sent?.text || ""} waiting={sent?.status === "waiting"} confirmedUrl={sent?.status === "confirmed" ? sent.url : ""} />
         </div>
-        {draft.learn ? <p className="field">A stranger reading this will learn or be able to try {draft.learn}<input type="hidden" name="learn" value={draft.learn} /></p> : <input type="hidden" name="learn" value="" />}
+        <details className="optional-lines">
+          <summary>Optional lines</summary>
+          <label className="field">Possible opening<textarea name="opening" rows={2} defaultValue={draft.opening} /></label>
+          <label className="field">A stranger reading this will learn or be able to try<input name="learn" defaultValue={draft.learn} /></label>
+        </details>
         <fieldset>
           <legend>Newsletter CTA?</legend>
           {[["none", "None"], ["soft", "Soft relevant invitation"], ["link", "Link to a resource that actually exists"]].map(([value, label]) => (
@@ -565,12 +568,13 @@ function Measure() {
 
 function BackedField({ label, name, value, options }: { label: string; name: string; value: string; options: string[] }) {
   const choices = [...new Set(options.map((item) => item.trim()).filter(Boolean))];
-  if (value && !choices.includes(value)) choices.unshift(value);
+  if (value.trim() && !choices.includes(value.trim())) choices.unshift(value.trim());
   if (!choices.length) return <input type="hidden" name={name} value="" />;
+  const selected = choices.includes(value.trim()) ? value.trim() : choices[0];
   return (
     <label className="field">{label}
-      <select name={name} defaultValue={choices.includes(value) ? value : choices[0]}>
-        {choices.map((item) => <option key={item} value={item}>{item}</option>)}
+      <select name={name} defaultValue={selected}>
+        {choices.map((item) => <option key={item} value={item}>{item.replace(/\s+/g, " ").slice(0, 80)}</option>)}
       </select>
     </label>
   );

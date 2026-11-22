@@ -853,7 +853,7 @@ function times(ratio: number): string {
 }
 
 function snippet(text: string): string {
-  return text.replace(/\s+/g, " ").trim().slice(0, 48);
+  return text.replace(/\s+/g, " ").trim().slice(0, 48).replace(/[\s.,;:!?…]+$/u, "");
 }
 
 function postOption(post: SavedPost, id = `post:${post.id}`, note = ""): WeekChoice {
