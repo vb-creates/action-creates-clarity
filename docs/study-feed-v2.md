@@ -93,7 +93,7 @@ Continue reading unversioned legacy {generated_at, rows} feeds. Accept posted as
 
 Merge rows in a transaction by post ID while preserving canonical links referenced by drafts, saved flags, founder edits and historical records. A sparse update must preserve earlier complete evidence and known metrics. Fingerprint source evidence and analysis version independently of engagement metrics. Study filters the display to its three creators. Feed updates must never overwrite Journal entries or Write drafts.
 
-## Implementation status reviewed on codex/study-write-v2
+## Historical review before the ACC v2 implementation
 
 The baseline at ec183d76 has the shared sender, legacy outlier importer and GitHub issue reader. The following distinctions matter because this documentation is published separately from the application work:
 
@@ -104,3 +104,11 @@ The baseline at ec183d76 has the shared sender, legacy outlier importer and GitH
 - The deployed handler's UUID mapping, exact serializer, account restriction and successful update of the target issue remain unverified. Validate offline with fixtures and a captured delivery before enabling the button. No paid search or deployment is authorized by this contract.
 
 Source locations: lib/network5.ts, lib/feed-issues.ts, lib/content.ts, scripts/content/outliers.mjs, scripts/content/README.md and the unpublished lib/study.ts.
+
+## Current ACC receiver on the local review branch
+
+Find outlier posts records a UUID in SQLite and submits the v2 request to the existing webhook. The page reports requested while awaiting a matching result. Check results refreshes the GitHub feed without dispatching another search. A rejected webhook or a delivery in which all three timelines failed shows failed. A mix of successful and failed timelines shows partial. An entirely successful result shows imported or empty.
+
+Validated versioned deliveries are cached directly in SQLite. The legacy JSON file remains the cache for unversioned deliveries. The receiver checks the full envelope before merging source rows and recording the outcome in one transaction. Unknown request IDs cannot complete a request. Replays and older revisions do not replace newer records. The native source payload, post identity, request outcomes and source timestamps are tracked separately from saved outlines. Other webhook kinds retain their original contracts.
+
+The deployed producer and live GitHub issue update still require a separately authorized real delivery.

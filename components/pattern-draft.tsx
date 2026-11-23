@@ -1,19 +1,34 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { useFormStatus } from "react-dom";
 import { markSentAction, newSampleAction } from "@/app/content/actions";
 import { linesForStep, type NoteLine } from "@/lib/pattern-flow";
 import { postIntent } from "@/lib/post-link";
+import { useWriteBuffer } from "./write-buffer";
 import { SampleLive } from "@/components/sample-live";
 
 function joinSteps(parts: string[]): string {
   return parts.map((part) => part.trim()).filter(Boolean).join("\n\n");
 }
 
+export function UsePatternButton() {
+  const { pending } = useFormStatus();
+  return <button className="text-link" type="submit" disabled={pending} aria-live="polite">
+    {pending ? "Opening your draft…" : "Use this pattern"}
+  </button>;
+}
+
 export function PatternDraft({
   steps,
   lines,
   initial,
+  prefill = false,
+  scope = "main",
+  generate = newSampleAction,
+  send = markSentAction,
+  requestId,
+  loadHref,
   sample = "",
   sources = "",
   example = false,
@@ -28,6 +43,12 @@ export function PatternDraft({
   steps: string[];
   lines: NoteLine[];
   initial: string;
+  prefill?: boolean;
+  scope?: string;
+  generate?: () => Promise<void>;
+  send?: (body: string) => Promise<void>;
+  loadHref?: string;
+  requestId?: string;
   sample?: string;
   sources?: string;
   example?: boolean;
@@ -40,13 +61,15 @@ export function PatternDraft({
   confirmedUrl?: string;
 }) {
   const [parts, setParts] = useState<string[]>(() => steps.map(() => ""));
-  const [text, setText] = useState(initial);
-  const [owned, setOwned] = useState(false);
+  const { text, edited, edit, warning, recovery } = useWriteBuffer(scope, initial);
+  const [base, setBase] = useState<string | null>(null);
   const [liveSample, setLiveSample] = useState(sample);
   const [liveSources, setLiveSources] = useState(sources);
+  const shown = prefill && !edited ? liveSample : text;
+  useEffect(() => { setLiveSample(sample); setLiveSources(sources); }, [sample, sources]);
   const [sentNow, setSentNow] = useState("");
   const [pending, start] = useTransition();
-  const shown = owned ? text : (joinSteps(parts) || initial);
+
   const same = shown.trim() === sentText.trim() && sentText.trim() !== "";
   const justSent = sentNow !== "" && shown.trim() === sentNow;
   const showingSample = Boolean(liveSample.trim()) && shown.trim() === liveSample.trim();
@@ -55,7 +78,9 @@ export function PatternDraft({
     const next = parts.slice();
     next[index] = value;
     setParts(next);
-    if (!owned) setText(joinSteps(next) || initial);
+    const original = base ?? shown;
+    setBase(original);
+    edit(joinSteps([original, ...next]));
   }
 
   function post() {
@@ -63,7 +88,7 @@ export function PatternDraft({
     if (!body) return;
     window.open(postIntent(body), "_blank", "noopener,noreferrer");
     setSentNow(body);
-    start(() => { void markSentAction(body); });
+    start(() => { void send(body); });
   }
 
   return (
@@ -77,12 +102,19 @@ export function PatternDraft({
       </div>
       {showingSample ? <p className="tag">Sample, edit before posting</p> : null}
       {example && showingSample ? <p className="tag">Example data</p> : null}
-      <textarea name="draft" aria-label="My draft in my words" rows={8} value={shown} onChange={(event) => { setOwned(true); setText(event.target.value); }} />
+      <textarea name="draft" aria-label="My draft in my words" rows={8} value={shown} onChange={(event) => { setBase(null); setParts(steps.map(() => "")); edit(event.target.value); }} />
       {showingSample && liveSources ? <p className="hint">{liveSources}</p> : null}
-      <SampleLive pending={pendingSample} startedAt={startedAt} note={note} onReady={(next, from) => { setOwned(false); setText(next); setLiveSample(next); setLiveSources(from); }} />
+      {recovery && <details><summary>Recover earlier unsaved text</summary><p className="post-copy">{recovery}</p></details>}
+      {warning ? <p role="alert">{warning}</p> : null}
+      {liveSample ? <details><summary>Review sample</summary><p className="post-copy">{liveSample}</p>
+        <p className="hint">{liveSources}</p>
+        <button type="button" className="btn" onClick={() => { edit(joinSteps([shown, liveSample])); setBase(null); setParts(steps.map(() => "")); }}>Append sample to draft</button>
+      </details> : null}
+      <SampleLive loadHref={loadHref} key={requestId || startedAt} retry={generate} requestId={requestId} pending={pendingSample} startedAt={startedAt} note={note} onReady={(next, from) => { setLiveSample(next); setLiveSources(from); }} />
       <p className="hint compose-count">{shown.length} characters · no quota</p>
       <button className="btn primary" type="button" onClick={post} disabled={!shown.trim() || pending}>Post on X</button>
-      <button className="btn" type="button" onClick={() => start(() => { void newSampleAction(); })} disabled={pending}>New sample</button>
+      {(!scope.startsWith("study:") || (!liveSample && !pendingSample && !note)) &&
+        <button className="btn" type="button" onClick={() => start(async () => { await generate(); })} disabled={pending}>{scope.startsWith("study:") ? "Generate draft" : "New sample"}</button>}
       {!confirmedUrl && (justSent || (waiting && same)) ? <p className="hint">sent to X, waiting for sync</p> : null}
       {confirmedUrl && (same || justSent) ? <a href={confirmedUrl} target="_blank" rel="noopener noreferrer">{confirmedUrl}</a> : null}
       <p className="hint">ACC does not post. This opens X with your words so you can post them.</p>
@@ -100,6 +132,7 @@ export function PatternDraft({
                 {matches.length ? (
                   <select aria-label={step} value="" onChange={(event) => { if (event.target.value) setPart(index, event.target.value); }}>
                     <option value="">Choose a line</option>
+                    {matches.filter(line=>line.source === "idea").map(line=><option key={line.title} value={line.text}>{line.title}: {line.text}</option>)}
                     {journal.map((line) => <option key={`j-${line.text}`} value={line.text}>From your Journal</option>)}
                     {notion.map((line) => <option key={`n-${line.title}-${line.text}`} value={line.text}>From Notion: {line.title}</option>)}
                   </select>

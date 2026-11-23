@@ -1,3 +1,5 @@
+import { acceptStudyFeed } from "./study-feed";
+import { ensureStudy, importStudy, studyCreator } from "./study";
 import fs from "node:fs";
 import path from "node:path";
 import type { DB } from "./db";
@@ -226,12 +228,28 @@ export function ensureContent(db: DB): void {
   addColumn(db, "content_outliers", "pattern_kept", "INTEGER NOT NULL DEFAULT 0");
   addColumn(db, "content_samples", "sources", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "content_samples", "request_id", "TEXT NOT NULL DEFAULT ''");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS content_sample_history (
+      id INTEGER PRIMARY KEY, cache_key TEXT NOT NULL, sample TEXT NOT NULL,
+      pattern TEXT NOT NULL, sources TEXT NOT NULL, request_id TEXT NOT NULL,
+      example INTEGER NOT NULL, created_at TEXT NOT NULL
+    );
+    CREATE TRIGGER IF NOT EXISTS keep_previous_content_sample BEFORE UPDATE ON content_samples
+    WHEN OLD.sample <> NEW.sample BEGIN
+      INSERT INTO content_sample_history(cache_key,sample,pattern,sources,request_id,example,created_at)
+      VALUES(OLD.cache_key,OLD.sample,OLD.pattern,OLD.sources,OLD.request_id,OLD.example,OLD.created_at);
+    END;
+  `);
   addColumn(db, "content_weekly", "note", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "content_weekly", "answers", "TEXT NOT NULL DEFAULT ''");
   run(db, "INSERT INTO content_compass (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
   run(db, "INSERT INTO content_draft (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
   run(db, "INSERT INTO content_share (id) VALUES (1) ON CONFLICT(id) DO NOTHING");
   seedLibrary(db);
+  ensureStudy(db);
+  const historical = listOutliers(db).filter(row => studyCreator(row.handle, row.link)
+    && !get(db, "SELECT 1 FROM study_examples WHERE link = ? COLLATE NOCASE", [row.link]));
+  importStudy(db, historical);
   importSlotJournal(db);
 }
 
@@ -520,6 +538,7 @@ export function matchSentPosts(db: DB): number {
 }
 
 export function applyOutliers(db: DB, rows: Array<Record<string, unknown>>): number {
+  importStudy(db, rows);
   const qualified = qualifyOutliers(rows.map((row) => ({
     ...row,
     views: Number(row.views),
@@ -615,7 +634,8 @@ export function ingestContentFeeds(db: DB, root = process.cwd()): void {
   const posts = readJson(path.join(dir, "my_posts.json"));
   if (posts && Array.isArray(posts.posts)) applyMyPosts(db, posts as { posts: Array<Record<string, unknown>>; baseline?: number | null });
   const outliers = readJson(path.join(dir, "outliers.json"));
-  if (outliers && Array.isArray(outliers.rows)) applyOutliers(db, outliers.rows as Array<Record<string, unknown>>);
+  if (outliers && typeof outliers === "object" && ("schema_version" in outliers || "request_id" in outliers || "creator_results" in outliers)) acceptStudyFeed(db,outliers);
+  if (outliers && typeof outliers === "object" && !("schema_version" in outliers || "request_id" in outliers || "creator_results" in outliers || outliers.fixture) && Array.isArray(outliers.rows) && outliers.rows.every(r=>r && typeof r === "object" && !r.example)) applyOutliers(db, outliers.rows as Array<Record<string, unknown>>);
   const trending = readJson(path.join(dir, "trending.json"));
   if (trending && Array.isArray(trending.topics)) applyTrending(db, trending as { generated_at?: string; topics: Array<{ label?: string; posts?: Array<Record<string, unknown>> }> });
 }

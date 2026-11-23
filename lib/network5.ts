@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { SYNC_REPO, appendOutbox, buildSyncEvent, type SyncAction } from "./acc-sync";
@@ -251,9 +252,20 @@ export async function requestMyPosts(db: DB, env: Partial<NodeJS.ProcessEnv>, fe
 }
 
 export async function requestOutliers(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string }> {
-  const result = await postRoutine(db, env, fetchImpl, "outliers");
-  if (result.sent) setSetting(db, "outliers_requested_at", istStamp());
-  return result;
+  const id = randomUUID();
+  run(db,"INSERT INTO study_requests(id,state) VALUES(?,'requested')",[id]);
+  const url = env.ACC_ROUTINE_WEBHOOK_URL?.trim(), key = env.ACC_ROUTINE_WEBHOOK_KEY?.trim();
+  let note = "Study webhook settings are missing.";
+  if (url && key) {
+    note = "Study webhook request failed.";
+    try {
+      const response = await fetchImpl(url,{method:"POST",headers:{"Content-Type":"application/json",[env.ACC_ROUTINE_WEBHOOK_HEADER?.trim() || "Authorization"]:"Bearer "+key},
+        body:JSON.stringify({kind:"outliers",schema_version:2,request_id:id})});
+      if (response.ok) return {sent:true,note:"Requested"};
+    } catch { /* Keep transport failures separate from delivery results. */ }
+  }
+  run(db,"UPDATE study_requests SET state='failed',note=? WHERE id=? AND stamp=''",[note,id]);
+  return {sent:false,note};
 }
 
 export async function requestTrending(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string }> {

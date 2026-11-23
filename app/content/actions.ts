@@ -17,10 +17,13 @@ import {
   removeSavedPost,
 } from "@/lib/content";
 import { refreshNotionNotes } from "@/lib/knowledge";
+import { preserveConflictingOutline, saveStudyDraft } from "@/lib/study";
+import { generateStudyDraft, useStudyExample } from "@/lib/study-writer";
+import { get, run } from "@/lib/sql";
 import { requestWriteSample, todayJournal } from "@/lib/write-sample";
 import { getDb } from "@/lib/db";
 import { istDate } from "@/lib/ist";
-import { requestMyPosts, requestOutliers, requestTrending } from "@/lib/network5";
+import { requestOutliers, requestMyPosts, requestTrending } from "@/lib/network5";
 
 function back(tab: string) {
   revalidatePath("/content");
@@ -51,13 +54,13 @@ export async function ideaAction(form: FormData) {
   back("journal");
 }
 
-export async function syncPostsAction() {
-  await requestMyPosts(getDb(), process.env, fetch);
+export async function findStudyAction() {
+  await requestOutliers(getDb(),process.env,fetch);
   back("study");
 }
 
-export async function outliersAction() {
-  await requestOutliers(getDb(), process.env, fetch);
+export async function syncPostsAction() {
+  await requestMyPosts(getDb(), process.env, fetch);
   back("study");
 }
 
@@ -82,9 +85,16 @@ async function fillSample(again = false): Promise<void> {
 export async function patternAction(form: FormData) {
   const db = getDb();
   const link = String(form.get("link") || "");
+  if (link && get(db, "SELECT 1 FROM study_examples WHERE link=?", [link])) {
+    if (form.get("next") === "stay") {
+      run(db, "UPDATE study_examples SET kept=1 WHERE link=?", [link]);
+      back("study");
+    }
+    const id = await useStudyExample(db, process.env, fetch, link, Number(form.get("idea") || 0));
+    back(`write&outline=${id}`);
+  }
   if (link) saveLibraryPattern(db, link);
   else usePattern(db, String(form.get("postId") || ""));
-  if (String(form.get("next") || "") !== "stay") await fillSample(false);
   back(String(form.get("next") || "") === "stay" ? "study" : "write");
 }
 
@@ -172,4 +182,20 @@ export async function outlineAction(form: FormData) {
   saveOutline(getDb(), postId, kind, slots);
   if (String(form.get("intent") || "") === "write") sendOutlineToWrite(getDb(), postId, kind);
   back(String(form.get("intent") || "") === "write" ? "write" : "repurpose");
+}
+
+export async function saveStudyAction(id: number, revision: number, form: FormData) {
+  const body = String(form.get("draft") || "");
+  const db = getDb();
+  if (saveStudyDraft(db, id, revision, body)) back(`write&outline=${id}`);
+  back(`write&outline=${preserveConflictingOutline(db, id, body)}&conflict=1`);
+}
+
+export async function studySampleAction(id: number) {
+  await generateStudyDraft(getDb(), process.env, fetch, id, true);
+  back(`write&outline=${id}`);
+}
+
+export async function sendStudyPost(body: string) {
+  if (body.trim()) recordSent(getDb(), body.trim());
 }

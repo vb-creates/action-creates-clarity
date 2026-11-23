@@ -1,3 +1,5 @@
+import { STUDY_CREATORS, openStudyDraft, studyDrafts, studyExamples, saveStudyDraft, preserveConflictingOutline } from "../lib/study";
+import { addIdea, listIdeas } from "../lib/content";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -9,7 +11,7 @@ import { LIBRARY_ROWS } from "../lib/content-library";
 import { linesForStep, noteLines, patternSteps } from "../lib/pattern-flow";
 import { listKnowledge, refreshNotionNotes, saveAllowlist } from "../lib/knowledge";
 import { VOICE_PAGE_ID } from "../lib/seed";
-import { acceptWriteSample, builtFrom, pendingSample, readSampleLive, requestWriteSample, SAMPLE_NOT_READY, SAMPLE_POST_FAILED, SAMPLE_SETUP, sampleKey, sampleNote } from "../lib/write-sample";
+import { acceptWriteSample, cachedSample, saveSample, builtFrom, pendingSample, readSampleLive, requestWriteSample, SAMPLE_NOT_READY, SAMPLE_POST_FAILED, SAMPLE_SETUP, sampleKey, sampleNote } from "../lib/write-sample";
 import { istStamp } from "../lib/ist";
 import { clockLabel, statusText } from "../lib/sample-clock";
 import { pullWriteSample } from "../lib/feed-issues";
@@ -23,6 +25,132 @@ import { buildMyPosts } from "../scripts/content/my-posts.mjs";
 import { qualifyOutliers } from "../scripts/content/outliers.mjs";
 import { groupTrending } from "../scripts/content/trending.mjs";
 import { tempDb } from "./helpers";
+import { generateStudyDraft, studyWriteNote, useStudyExample } from "../lib/study-writer";
+
+const writerEnv = {ACC_ROUTINE_WEBHOOK_URL:"https://writer.invalid", ACC_ROUTINE_WEBHOOK_KEY:"fixture"};
+
+test("Study requests finished formats with attributed historical evidence and reopens the cached draft", async () => {
+  const db = tempDb();
+  const older = saveJournal(db,"I value permission to email readers more than a public follower count.",undefined,new Date("2025-01-02T12:00:00Z"));
+  saveJournal(db,"I went grocery shopping today.");
+  addIdea(db,"Email gives readers a way to reply directly.","you");
+  const idea = listIdeas(db)[0];
+  const page = "abcd1234-1234-1234-1234-123456789abc";
+  saveAllowlist(db,page);
+  const insert = db.prepare("INSERT INTO knowledge_pages(notion_id,title,url,kind,body,synced_at) VALUES(?,?,'','note',?,?)");
+  insert.run(page,"Reader conversations","Ask email readers a question they can reply to.","2026-01-01");
+  insert.run("unlisted","Private other page","Unlisted email material","2026-01-01");
+  const formats = [
+    ["short post","short_post","Followers show a count. Email invites a reply. Ask readers one question."],
+    ["long post","long_post","A follower count tells me little.\n\nEmail opens a conversation when I ask a specific question.\n\nStart with one question readers can answer."],
+    ["thread","thread","1. An audience count leaves a question unanswered.\n\n2. What would readers say back? Email gives them a place to reply."],
+    ["article","article","Reach leaves a question unanswered.\n\n## Make room for replies\nAn email can end with a question.\n\n## Learn by listening\nRead the answers before planning the next issue.\n\nGive readers a reason to reply."],
+    ["video","video_script","Scene: At a desk.\nDialogue: What can a follower count tell us?\nVisual: Sketch a reply arrow.\nDialogue: Give one reader a way to answer."],
+  ];
+  for (const [index,[tag,format,sample]] of formats.entries()) {
+    const link = "https://x.com/thedankoe/status/" + (9300+index);
+    applyOutliers(db,[{handle:"thedankoe",link,format:tag,text:"What makes email useful to readers?",hook:"A specific question"}]);
+    let calls = 0;
+    const send: typeof fetch = async (_, init) => {
+      calls++;
+      const body = JSON.parse(String(init?.body));
+      assert.equal(body.kind,"write_sample");
+      assert.equal(body.example,link);
+      assert.equal(body.study_draft.format,format);
+      assert.match(body.study_draft.observations,/specific question/);
+      assert.match(body.study_draft.instructions,/Never invent/);
+      if (format==="video_script") assert.match(body.study_draft.missing_evidence,/transcript/);
+      assert.equal(body.study_draft.founder_sources[0].id,"idea:"+idea.id);
+      assert(body.study_draft.founder_sources.some((source:{id:string})=>source.id==="journal:"+older));
+      assert.deepEqual(body.study_draft.notion_sources.map((source:{id:string})=>source.id),["notion:"+page]);
+      assert.doesNotMatch(JSON.stringify(body),/grocery|Unlisted email material/);
+      return new Response(null,{status:202});
+    };
+    const [a,b] = await Promise.all([useStudyExample(db,writerEnv,send,link,idea.id),useStudyExample(db,writerEnv,send,link,idea.id)]);
+    assert.equal(a,b);
+    const pending = pendingSample(db);
+    assert.ok(pending);
+    const delivery = {generated_at:new Date().toISOString(),request_id:pending.requestId,pattern:pending.pattern,
+      draft_format:format,sample,sources:["idea:"+idea.id,"journal:"+older,"notion:"+page]};
+    assert.equal(acceptWriteSample(db,{...delivery,request_id:"wrong"}).matched,false);
+    assert.equal(acceptWriteSample(db,delivery).matched,true);
+    const result = cachedSample(db,"study-outline:"+a);
+    assert.equal(result?.sample,sample);
+    assert.deepEqual(result?.sources,[`Idea Bank #${idea.id}`,`Journal #${older} · 2025-01-02`,"Notion · Reader conversations"]);
+    assert.equal(await useStudyExample(db,writerEnv,send,link,idea.id),a);
+    await generateStudyDraft(db,writerEnv,send,a,true);
+    assert.equal(calls,1);
+  }
+});
+
+test("Study retries only explicitly and rejects legacy or unattributed replies without touching edits", async () => {
+  const db = tempDb();
+  const link = "https://x.com/AlexFinn/status/98760";
+  applyOutliers(db,[{handle:"AlexFinn",link,format:"thread",text:"An email tutorial"}]);
+  let calls = 0;
+  const fail: typeof fetch = async () => { calls++; return new Response(null,{status:502}); };
+  const send: typeof fetch = async () => { calls++; return new Response(null,{status:202}); };
+  const id = await useStudyExample(db,writerEnv,fail,link);
+  assert.equal(calls,0);
+  assert.match(studyWriteNote(db,id),/No relevant/);
+  const source = saveJournal(db,"Email questions invite replies");
+  await generateStudyDraft(db,writerEnv,fail,id,true);
+  assert.equal(calls,1);
+  assert.match(studyWriteNote(db,id),/Failed/);
+  assert.equal(sampleNote(db),"");
+  await useStudyExample(db,writerEnv,send,link);
+  assert.equal(calls,1);
+  for (const invalid of [{sources:["journal:"+source]}, {draft_format:"article",sources:["journal:"+source]}, {draft_format:"thread",sources:["journal:unknown"]}]) {
+    await generateStudyDraft(db,writerEnv,send,id,true);
+    const data = {request_id:pendingSample(db)!.requestId,generated_at:"",pattern:"test",sample:"Unsupported response",...invalid};
+    assert.equal(acceptWriteSample(db,data).matched,false);
+    assert.equal(cachedSample(db,"study-outline:"+id),null);
+    assert.match(studyWriteNote(db,id),/incompatible/);
+  }
+  await generateStudyDraft(db,writerEnv,send,id,true);
+  assert.ok(saveStudyDraft(db,id,0,"My edited version"));
+  const pending = pendingSample(db)!;
+  assert.ok(acceptWriteSample(db,{request_id:pending.requestId,generated_at:"",pattern:pending.pattern,draft_format:"thread",
+    sample:"1. Ask a real question.\n\n2. Leave a way to reply.",sources:["journal:"+source]}).matched);
+  assert.equal(studyDrafts(db).find(d=>d.id===id)?.body,"My edited version");
+  assert.equal(draftOf(db).draft,"");
+});
+
+test("pending Study drafts share one writer and a failed GitHub read can recover without another generation", async () => {
+  const db = tempDb();
+  const links = [98001,98002].map(id=>"https://x.com/AlexFinn/status/"+id);
+  const journal = saveJournal(db,"My best email conversations start with a question.");
+  applyOutliers(db, links.map(link=>({link,handle:"AlexFinn",format:"short post",text:"Start an email conversation"})));
+  let posts = 0;
+  const writer: typeof fetch = async () => { posts++; return new Response(null,{status:202}); };
+  const first = await useStudyExample(db,writerEnv,writer,links[0]);
+  const waiting = pendingSample(db)!;
+  const other = await useStudyExample(db,writerEnv,writer,links[1]);
+  assert.match(studyWriteNote(db,other),/Another Write/);
+  assert.equal(posts,1);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(),"acc-study-result-"));
+  const env = {GITHUB_TOKEN:"fixture"};
+  const offline = await readSampleLive(db,env,async()=>new Response(null,{status:503}),new Date(),root);
+  assert.equal(offline.phase,"failed");
+  assert.equal(pendingSample(db)?.requestId,waiting.requestId);
+  const urls: string[] = [];
+  const live = await readSampleLive(db,env,async (url)=>{
+    urls.push(String(url));
+    if (urls.length===1) return Response.json([],{headers:{link:'<next>; rel="next"'}});
+    return Response.json([{title:"acc-feed/write_sample.json",body:JSON.stringify({
+      request_id:waiting.requestId,pattern:waiting.pattern,generated_at:new Date().toISOString(),draft_format:"short_post",
+      sample:"An email can start a conversation. End with a question a reader can answer.",sources:["journal:"+journal]
+    })}]);
+  }, new Date(),root);
+  assert.equal(live.phase,"ready");
+  assert.match(urls[1],/page=2$/);
+  assert.equal(cachedSample(db,"study-outline:"+first)?.sample,live.sample);
+  await useStudyExample(db,writerEnv,writer,links[1]);
+  assert.equal(posts,1);
+  await generateStudyDraft(db,writerEnv,writer,other,true);
+  assert.equal(posts,2);
+  assert.notEqual(pendingSample(db)?.requestId,waiting.requestId);
+});
 
 test("a known post date becomes a real age, and a blank date stays blank", () => {
   assert.equal(agoLabel("Nov 18, 2026, 02:17 IST", "2026-11-22"), "4d");
@@ -149,7 +277,7 @@ test("a new post opens intent/post?text and a reply keeps in_reply_to", () => {
   assert.match(sidebar, /href: "\/content", label: "Content"/);
   assert.equal(sidebar.includes('label: "Posts"'), false);
   const content = fs.readFileSync("app/content/page.tsx", "utf8");
-  assert.match(content, /No trending topics yet\. Tap to find/);
+  assert.match(content, /No topics in the stored creator examples/);
   assert.equal(content.includes("Naming the slow part of the build"), false);
   assert.match(fs.readFileSync("components/x-post-card.tsx", "utf8"), /how measured/);
   assert.match(content, /measured=/);
@@ -179,8 +307,8 @@ test("a new post opens intent/post?text and a reply keeps in_reply_to", () => {
   assert.equal(content.includes("Next review date"), false);
   assert.equal(content.includes('<textarea name="reader"'), false);
   assert.equal(content.includes('<textarea name="thought"'), false);
-  assert.match(content, /Tap a card for a sample post you edit/);
-  assert.match(content, /ACC gives a sample. You edit every line before posting/);
+  assert.match(content, /Tap a card to open its pattern in Write/);
+  assert.match(content, /You can request a sample and choose whether to use it/);
   assert.match(content, /You edit and post every word yourself/);
   assert.equal(content.includes("You still write every word"), false);
   assert.equal(content.includes("You write every word"), false);
@@ -326,15 +454,18 @@ test("a write sample is cached, and a new tap is the only second request", async
   assert.equal(draftOf(db).draft, "");
   const sample = "SAMPLE fixture.\n\n[gap: no result in the notes]";
   const sources = ["journal:4", "notion:Strategy Brain", "compass", `post:${link}`];
+  db.prepare("UPDATE content_draft SET draft=? WHERE id=1").run("My newer writing");
   const ready = acceptWriteSample(db, { generated_at: "2026-11-22T12:05:00Z", request_id: body.request_id, pattern, sample, sources });
   assert.equal(ready.matched, true);
   assert.equal(ready.pending, false);
   assert.equal(pendingSample(db), null);
-  assert.equal(draftOf(db).draft, sample);
+  assert.equal(draftOf(db).draft, "My newer writing");
+  assert.equal(cachedSample(db, sampleKey(input))?.sample, sample);
   assert.equal(builtFrom(sources), `Built from: Journal 4, Notion: Strategy Brain, Compass, ${link}`);
   const second = await requestWriteSample(db, env, fetchImpl, input);
   assert.equal(second.cached, true);
   assert.equal(second.sample, sample);
+  assert.equal(draftOf(db).draft, "My newer writing");
   assert.equal(calls.length, 1);
   const third = await requestWriteSample(db, env, fetchImpl, input, true);
   assert.equal(third.sent, true);
@@ -391,7 +522,8 @@ test("a write sample issue is read only through the acc-feed fetch and must matc
   assert.equal(sampleNote(db), SAMPLE_NOT_READY);
   const right = acceptWriteSample(db, { ...issue, request_id: sent.requestId });
   assert.equal(right.matched, true);
-  assert.equal(draftOf(db).draft, sample);
+  assert.equal(draftOf(db).draft, "");
+  assert.equal(db.prepare("SELECT sample FROM content_samples WHERE request_id=?").get(sent.requestId)?.sample, sample);
   const file = fs.readFileSync(path.join(root, "data", "import", "feed", "write_sample.json"), "utf8");
   assert.match(file, /req-fixture/);
   assert.equal(file.includes("fixture-token"), false);
@@ -494,9 +626,10 @@ test("a write sample names a missing webhook, a failed post, and a failed GitHub
   assert.equal(ready.phase, "ready");
   assert.equal(ready.sample, "SAMPLE fixture ready.\n\n[gap: no result stored]");
   assert.match(ready.sources, /Built from: Journal 1, Compass/);
-  assert.equal(draftOf(db).draft, ready.sample);
+  assert.equal(draftOf(db).draft, "");
+  assert.equal(cachedSample(db, key)?.sample, ready.sample);
   assert.equal(pendingSample(db), null);
-  assert.equal(statusText({ pending: false, elapsed: 0, note: "", ready: true }), "Ready, loading it in");
+  assert.equal(statusText({ pending: false, elapsed: 0, note: "", ready: true }), "Sample ready to review");
 
   const blocked = tempDb();
   blocked.prepare(`INSERT INTO content_sample_requests (id, request_id, cache_key, pattern, created_at) VALUES (1, ?, ?, ?, ?)`).run(
@@ -674,7 +807,10 @@ test("first open asks for my posts, and Sync now and Find outliers send their ow
   assert.equal(calls[0], '{"kind":"network_batch","replies":true,"my_posts":true}');
   assert.equal(calls[0].includes("trending"), false);
   assert.equal(calls[1], '{"kind":"my_posts"}');
-  assert.equal(calls[2], '{"kind":"outliers"}');
+  const sent = JSON.parse(calls[2]);
+  assert.deepEqual(sent,{kind:"outliers",schema_version:2,request_id:db.prepare("SELECT id FROM study_requests").get()?.id});
+  assert.ok(typeof sent.request_id === "string");
+  assert.match(sent.request_id,/^[a-f0-9-]{36}$/);
   assert.equal(calls[3], '{"kind":"trending"}');
   assert.equal(JSON.stringify(calls).includes("secret-key"), false);
 });
@@ -696,4 +832,210 @@ test("trending keeps a label only when two real posts say that word", () => {
   applyTrending(db, { generated_at: "2026-11-22T10:00:00Z", topics: [{ label: "Writing", posts: [{ id: "1", link: "https://x.com/cy/status/14", text: "One hook.", why: "The post says \"hook\"." }] }] });
   assert.equal(trendingBoard(db).status, "empty");
   assert.equal(trendingBoard(db).topics.length, 0);
+});
+
+test("Study indexes only verified creator links including below-baseline posts and keeps legacy rows", () => {
+  const db = tempDb();
+  const before = listOutliers(db);
+  const rows = STUDY_CREATORS.map((handle, i) => ({
+    handle, link: `https://x.com/${handle}/status/${100 + i}`, text: "Fixture opening?\nMy example.",
+    views: 3, usual: 10, avatar: "https://example.test/face.jpg", likes: 0
+  }));
+  applyOutliers(db, [...rows, { ...rows[0], link: rows[1].link },
+    { ...rows[0], handle: "other", link: "https://x.com/other/status/123" },
+    { ...rows[0], link: "https://x.com/thedankoe/status/999", example: true }]);
+  const examples = studyExamples(db);
+  assert.deepEqual(examples.map(row => row.handle).sort(), [...STUDY_CREATORS].sort());
+  assert(examples.every(row => row.ratio === 0.3 && row.likes === 0 && row.reposts === null && row.avatar.endsWith("face.jpg")));
+  assert.deepEqual(listOutliers(db), before);
+  assert(examples.every(row => row.format === "Short post" && !row.limitation && row.how.includes("Ask your question")));
+});
+
+test("Study opens the selected example locally with Journal or Idea Bank material and preserves both drafts", () => {
+  const db = tempDb();
+  saveDraft(db, { draft: "My existing main draft" }, []);
+  saveJournal(db, "My own journal observation.");
+  addIdea(db, "My separate idea.", "you", "");
+  const link = "https://x.com/AlexFinn/status/121";
+  const rows = [{ handle: "AlexFinn", link, text: "Creator wording?\n1. Evidence.\n2. Result." }];
+  applyOutliers(db, rows);
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = () => { throw new Error("Unexpected network request"); };
+  try {
+    const a = openStudyDraft(db, link);
+    const b = openStudyDraft(db, link, listIdeas(db)[0].id);
+    assert.notEqual(a, b);
+    const [idea, journal] = studyDrafts(db);
+    assert.equal(idea.example.link, link);
+    assert.equal(idea.example.format, "Short post");
+    assert.match(idea.body, /List your steps/);
+    assert.match(idea.body, /My separate idea/);
+    assert.match(journal.body, /My own journal observation/);
+    assert.doesNotMatch(idea.body + journal.body, /Creator wording/);
+    assert.equal(saveStudyDraft(db, a, 0, "Founder edit"), true);
+    assert.equal(saveStudyDraft(db, a, 0, "Older tab"), false);
+    const recovered = preserveConflictingOutline(db, a, "Older tab");
+    assert.equal(studyDrafts(db).find(item => item.id === recovered)?.body, "Older tab");
+    applyOutliers(db, rows);
+    assert.equal(openStudyDraft(db, link), a);
+    assert.equal(studyDrafts(db).find(item => item.id === a)?.body, "Founder edit");
+    assert.equal(draftOf(db).draft, "My existing main draft");
+    assert.equal(studyExamples(db).length, 1);
+    assert.equal(pendingSample(db), null);
+    assert.throws(() => openStudyDraft(db, link, 99999), /selected idea/);
+    assert.throws(() => openStudyDraft(db, "https://x.com/other/status/1"), /unavailable/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Study distinguishes complete long text from excerpts, links, image previews and video captions", () => {
+  const db = tempDb();
+  const rows = [{ text: "x".repeat(300) }, { excerpt: "Only the beginning" },
+    { format: "thread", excerpt: "Part one" }, { format: "article", excerpt: "Read my article" },
+    { images: ["https://example.test/image.jpg"] },
+    { images: [{ type: "video", preview: "https://example.test/preview.jpg" }], text: "Video caption." }];
+  applyOutliers(db, rows.map((row, index) => ({ ...row, handle: "AlexFinn", link: `https://x.com/AlexFinn/status/${index + 20}` })));
+  const results = studyExamples(db);
+  assert.deepEqual(results.map(row => row.format), ["Long post", "Text preview", "Thread", "Article", "Image post", "Video"]);
+  assert.deepEqual(results.map(row => Boolean(row.limitation)), [false, true, true, true, true, true]);
+  assert.match(results[5].limitation, /No transcript/);
+  assert.match(results[3].limitation, /article body is missing/);
+});
+
+test("Study requires complete body evidence for articles and verified ordered self-posts for threads", () => {
+  const db = tempDb();
+  const link = "https://x.com/Tim_Denning/status/77";
+  const root = { handle: "Tim_Denning", link, format: "thread", text: "Opening" };
+  const parts = [{ link, text: "Opening" }, { link: "https://x.com/Tim_Denning/status/78", text: "Second point" }];
+  applyOutliers(db, [{ ...root, thread_posts: parts, thread_complete: true }]);
+  assert.equal(studyExamples(db)[0].evidence, "Opening\n\nSecond point");
+  assert.equal(studyExamples(db)[0].limitation, "");
+  applyOutliers(db, [{ ...root, thread_complete: true, thread_posts: [parts[0], { ...parts[1], link: "https://x.com/other/status/78" }] }]);
+  assert.match(studyExamples(db)[0].limitation, /ordered thread is missing/);
+  applyOutliers(db, [{ ...root, format: "article", article_complete: true, article_body: "Real supplied article body." }]);
+  assert.equal(studyExamples(db)[0].evidence, "Real supplied article body.");
+  assert.equal(studyExamples(db)[0].limitation, "");
+});
+
+test("regenerating a cached sample preserves the previous suggestion and its attribution", () => {
+  const db = tempDb();
+  saveSample(db, "cached", "Lesson", "Earlier sample", ["compass"], false, "older");
+  saveSample(db, "cached", "Lesson", "Updated sample", ["journal:1"], false, "newer");
+  assert.equal(cachedSample(db, "cached")?.sample, "Updated sample");
+  const prior = db.prepare("SELECT sample,sources,request_id FROM content_sample_history WHERE cache_key=?").get("cached");
+  assert.ok(prior);
+  assert.equal(prior.sample, "Earlier sample");
+  assert.equal(prior.sources, '["compass"]');
+  assert.equal(prior.request_id, "older");
+  assert.equal(draftOf(db).draft, "");
+});
+
+test("v2 GitHub delivery validates, correlates and merges without replacing founder writing", async () => {
+  const { applyFeedIssues } = await import("../lib/feed-issues");
+  const db=tempDb();
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"study-delivery-"));
+  let requestId="";
+  const request=async () => requestOutliers(db,{ACC_ROUTINE_WEBHOOK_URL:"https://example.test",ACC_ROUTINE_WEBHOOK_KEY:"fixture"},async (_,init)=>{
+    requestId=JSON.parse(String(init?.body)).request_id;
+    return new Response("accepted");
+  });
+  await request();
+  const row={id:"123",handle:"AlexFinn",link:"https://x.com/AlexFinn/status/123",format:"short_post",created_at:"2026-11-20T12:00:00Z",
+    text_state:"full",text:"Stored complete text",missing:[],likes:4,analysis:{basis:["post_text"],steps:["Opening","Example"]}};
+  const results=STUDY_CREATORS.map(handle=>({handle,status:"ok"}));
+  const envelope=()=>({schema_version:2,request_id:requestId,generated_at:"2026-11-23T12:00:00.000Z",creator_results:results,rows:[row]});
+  const deliver=(body:object)=>applyFeedIssues([{title:"acc-feed/outliers.json",body:JSON.stringify(body)}],root,db).applied.length;
+  const state=()=>db.prepare("SELECT state FROM study_requests WHERE id=?").get(requestId)?.state;
+  assert.equal(state(),"requested");
+  assert.equal(deliver({...envelope(),request_id:"00000000-0000-4000-8000-000000000001"}),0);
+  assert.equal(state(),"requested");
+  for (const invalid of [{fixture:true},{schema_version:3},{rows:[{...row,link:"https://x.com/other/status/123"}]},
+    {rows:[{...row,likes:-1}]},{rows:[{...row,analysis:{basis:["transcript"],steps:["Hook"]}}]}]) {
+    assert.equal(deliver({...envelope(),...invalid}),0);
+    assert.equal(state(),"failed");
+    assert.equal(studyExamples(db).length,0);
+  }
+  assert.equal(deliver(envelope()),1);
+  assert.equal(state(),"imported");
+  assert.equal(deliver(envelope()),0);
+  const draft=openStudyDraft(db,row.link);
+  assert(saveStudyDraft(db,draft,0,"My edited outline"));
+  assert.equal(deliver({...envelope(),generated_at:"2026-11-23T12:05:00.000Z",creator_results:results.map(r=>r.handle==="thedankoe"?{...r,status:"error",error_code:"timeout"}:r),
+    rows:[{...row,text:undefined,analysis:undefined,text_state:"excerpt",excerpt:"Stored",missing:["full_post_text"],likes:null}]}),1);
+  assert.equal(state(),"partial");
+  const [example]=studyExamples(db);
+  assert.equal(example.text,row.text);
+  assert.equal(example.likes,4);
+  assert.deepEqual(example.how.split(" → "),row.analysis.steps);
+  assert.equal(studyDrafts(db)[0].body,"My edited outline");
+  const old=requestId;
+  await request();
+  assert.notEqual(old,requestId);
+  assert.equal(deliver({...envelope(),rows:[]}),1);
+  assert.equal(state(),"empty");
+  assert.equal(studyExamples(db).length,1);
+});
+
+test("Study reports webhook failure and reads an older open issue using mocked GitHub pagination", async () => {
+  const { pullAccFeed } = await import("../lib/feed-issues");
+  const db = tempDb();
+  const env = {ACC_ROUTINE_WEBHOOK_URL:"https://example.test",ACC_ROUTINE_WEBHOOK_KEY:"fixture"};
+  assert.equal((await requestOutliers(db,env,async()=>new Response("",{status:503}))).sent,false);
+  assert.equal(db.prepare("SELECT state FROM study_requests").get()?.state,"failed");
+  await requestOutliers(db,env,async()=>new Response("accepted"));
+  const id=db.prepare("SELECT id FROM study_requests WHERE state='requested'").get()?.id;
+  const body={schema_version:2,request_id:id,generated_at:"2026-11-23T12:00:00.000Z",rows:[],
+    creator_results:STUDY_CREATORS.map(handle=>({handle,status:"error",error_code:"timeline_unavailable"}))};
+  const urls:string[]=[];
+  const read=await pullAccFeed({db,root:fs.mkdtempSync(path.join(os.tmpdir(),"acc-study-pages-")),env:{GITHUB_TOKEN:"fixture"},fetchImpl:async url=>{
+    urls.push(String(url));
+    return urls.length===1 ? new Response("[]",{headers:{link:'<page2>; rel="next"'}})
+      : new Response(JSON.stringify([{title:"acc-feed/outliers.json",body:JSON.stringify(body)}]));
+  }});
+  assert.deepEqual(read.applied,["acc-feed/outliers.json"]);
+  assert.equal(urls.length,2);
+  assert.match(urls[1],/page=2$/);
+  assert.equal(db.prepare("SELECT state FROM study_requests WHERE id=?").get(id!)?.state,"failed");
+});
+
+test("research moves follow the clicked example, and outlines cite matching historical material", () => {
+  const db=tempDb();
+  const today="2026-11-23";
+  saveJournal(db,"Current unrelated grocery note",undefined,new Date(today+"T10:00:00Z"));
+  const older=saveJournal(db,"My sketch clarified the onboarding tutorial",undefined,new Date("2026-10-01T10:00:00Z"));
+  addIdea(db,"Compare onboarding sketches","you","");
+  const fixtures=[
+    ["thedankoe","article","Onboarding matters because the first decision is difficult.","Lead and thesis","explain why it holds"],
+    ["Tim_Denning","long_post","I learned to sketch onboarding.\n1. Start by listening.","Develop the reasoning","documented moment"],
+    ["AlexFinn","thread","I tested an onboarding tutorial.","One supporting point per reply","demonstrate one step"],
+    ["AlexFinn","video","Onboarding tutorial preview","Spoken walkthrough","Suggested scenes"],
+    ["AlexFinn","short_post","Onboarding is a question of clarity.","Concrete takeaway",""]
+  ];
+  for (const [i,[handle,format,text,label,lesson]] of fixtures.entries()) {
+    const link=`https://x.com/${handle}/status/${900+i}`;
+    applyOutliers(db,[{handle,link,format,text}]);
+    const id=openStudyDraft(db,link,0,today);
+    const draft=studyDrafts(db).find(d=>d.id===id);
+    assert.ok(draft);
+    assert.ok(draft.body.includes(label));
+    if (lesson) assert.ok(draft.body.includes(lesson));
+    else assert.ok(!draft.body.includes("demonstrate one step"));
+    assert.ok(draft.body.includes(`Journal #${older} · 2026-10-01`));
+    assert.match(draft.body,/Idea Bank #\d+/);
+    assert.doesNotMatch(draft.body,/grocery/);
+    assert.match(draft.body,/\[VERIFICATION NEEDED\]/);
+    if(format==="video") assert.match(draft.body,/No transcript/);
+  }
+});
+
+test("a selected thread mirrors its visible list without borrowing the creator's claims",()=>{
+  const db=tempDb();
+  const link="https://x.com/Tim_Denning/status/701";
+  applyOutliers(db,[{link,handle:"Tim_Denning",format:"thread",text:"1. Creator claim A\n2. Creator claim B\n3. Creator claim C"}]);
+  const id=openStudyDraft(db,link);
+  const draft=studyDrafts(db).find(item=>item.id===id);
+  assert.ok(draft);
+  assert.match(draft.body,/Reply 3\n/);
+  assert.doesNotMatch(draft.body,/Reply 4|Creator claim/);
+  assert.match(draft.body,/ordered thread is missing/);
+  assert.match(draft.body,/\[VERIFICATION NEEDED\]/);
 });

@@ -4,7 +4,7 @@ export function patternSteps(how: string): string[] {
 
 const STEP_STOP = new Set(["what", "this", "that", "with", "from", "your", "have", "next", "then"]);
 
-export type NoteLine = { source: "journal" | "notion"; title: string; url: string; text: string };
+export type NoteLine = { source: "journal" | "notion" | "idea"; title: string; url: string; text: string };
 
 export function noteLines(journalBodies: string[], pages: Array<{ title: string; url: string; body: string }>): NoteLine[] {
   const lines: NoteLine[] = [];

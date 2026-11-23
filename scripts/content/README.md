@@ -9,9 +9,9 @@ ACC does not call X. The routine does, on a tap or the first open of the IST day
 | First ACC open of the IST day | `{"kind":"network_batch","replies":true,"my_posts":true}` |
 | Find 10 more (People only) | `{"kind":"network_batch"}` |
 | Study → Sync now | `{"kind":"my_posts"}` |
-| Study → Find outlier posts | `{"kind":"outliers"}` |
-| Study → Find trending | `{"kind":"trending"}` |
-| Write → tap a pattern, or New sample | `write_sample`, below. The HTTP response is only an acceptance |
+| Study → Find outlier posts | Explicit v2 request with kind outliers, schema_version 2 and an ACC-generated request_id. See docs/study-feed-v2.md. |
+| Legacy trending routine | Existing `{"kind":"trending"}` contract. Study Topics groups the stored three-creator examples. |
+| Write → explicit New sample or Retry | `write_sample`, below. The HTTP response is only an acceptance |
 
 ## Issues the routine writes
 
@@ -66,7 +66,7 @@ The same post fields, expansions, media.fields, and user.fields as the my_posts 
 
 ## trending
 
-Find trending is its own tap. ACC sends `{"kind":"trending"}` only then. It is not part of the first open and not part of Find outlier posts.
+The legacy Find trending action sends `{"kind":"trending"}` only then. It is not part of the first open and not part of Find outlier posts.
 
 Three searches, each one page of 25, replies excluded. Same post.fields, expansions, media.fields, and user.fields as my_posts:
 
@@ -84,13 +84,22 @@ The script keeps a topic only when at least two creator posts have a real `https
 
 ## write_sample
 
-ACC sends this only when he taps a pattern card, or the same body with `"again":true` when he taps New sample. It is not sent on first open. One model write per tap. The HTTP response is only an acceptance. ACC does not read a sample from it.
+Main Write sends this on an explicit New sample or Retry. In Study, Use this pattern can also start one request for a new draft with relevant evidence. Reopening the same selection checks SQLite. The HTTP response acknowledges submission. The draft arrives through the feed.
 
 ```json
 {"kind":"write_sample","request_id":"<random id>","pattern":"Show the work","example":"https://x.com/<handle>/status/<id>","journal_today":true,"journal_id":4,"journal_text":"<today's journal, at most 2000 characters>","compass":{"reader":"<I want to reach>","struggle":"<they keep struggling with>","proof":"<proof I'm willing to show>","voice":"<what makes my writing mine>"},"flow":"What I tried → evidence → result or limitation → next step","example_text":"<the example post's stored text, at most 1500 characters>"}
 ```
 
-`journal_text` is `""` when he has not journaled today. Each compass field is `""` when that Compass line is unset. `reader` is "I want to reach", and `voice` is "What makes my writing mine". `flow` is the stored pattern flow, or `""` when that pattern has none. `example_text` is `""` when the example post has no stored text. New sample adds `"again": true`. `journal_id` stays so ACC can cache the sample. The routine cannot read ACC's local database, so the text travels in this body.
+`journal_text` carries the selected current-day entry on the main Write path. Unset Compass fields are empty strings. `flow` holds the pattern steps and `example_text` holds an excerpt. New sample adds `"again": true`.
+
+### Write handler change required for Study drafts
+
+Inside the existing `kind: "write_sample"` handler, branch on presence of `study_draft`. The existing main Write path and issue title stay the same. The earlier Study deployment covered the separate `outliers` handler. No deployed support for this new Write contract has been verified.
+
+1. Read `study_draft.format` (one of `short_post`, `long_post`, `thread`, `article`, `video_script` or `image_post`), `creator`, `structure`, `observations`, `example_evidence`, `missing_evidence` and `instructions`. The top-level `example` identifies the clicked post. Use the creator evidence only to extract structure. Proposed visuals describe a future recording.
+2. Use `founder_sources` in the supplied order. Each has `id`, `label` and `text`. The IDs are `journal:<id>` or `idea:<id>`. Relevant `notion_sources` also carry a `url` and use `notion:<page UUID>`. The historical material is in these arrays even when top-level `journal_today` is false. Use the supplied passages as evidence. Distinguish someone else's example or a quotation in the notes from a founder belief or achievement. Omit unsupported claims or mark an indispensable missing fact `[VERIFICATION NEEDED]`. Do not copy the creator or paste the raw notes.
+3. Generate once per UUID using the existing writer. No X lookup or additional Notion fetch is necessary. Return finished prose in `sample`. Separate thread posts with blank lines and number them `1.`, `2.` and onward. An article has an introduction, developed sections with `##` headings and a conclusion. A video script uses separate `Scene:`, `Dialogue:` and `Visual:` lines.
+4. Publish to the existing open, labeled `acc-feed/write_sample.json` issue. Keep `generated_at`, the unchanged `request_id`, `pattern` and `sample`. Add `draft_format` equal to the requested format. In `sources` return the exact IDs of the supplied passages actually used, with at least one ID. The issue needs the draft and attribution IDs only. ACC resolves display labels locally. Unmatched responses cannot populate another draft. Incompatible responses show a failure and require an explicit retry.
 
 The routine publishes an open issue titled `acc-feed/write_sample.json` with label `acc-feed`. Compact JSON, no fence:
 
@@ -98,4 +107,12 @@ The routine publishes an open issue titled `acc-feed/write_sample.json` with lab
 {"generated_at":"<ISO>","request_id":"<the same id>","pattern":"<name>","sample":"<text>","sources":["journal:<id>","notion:<page title>","compass","post:<url>"]}
 ```
 
-The composer asks `GET /api/write-sample/status` every 12 seconds for up to 3 minutes. That route reads the local request and, while it is still pending, reads `acc-feed/write_sample.json` (the GitHub issue or the local copy). It does not POST the webhook and it does not create or edit an issue. For the first 20 seconds the line is `Sent to writer · m:ss`. After that it is `Writing your sample · m:ss`. A matching `request_id` shows `Ready, loading it in` and fills the composer. A missing webhook setting, a failed POST, or a failed GitHub read shows `Failed:` plus the plain cause, and Retry sends one new webhook. After 3 minutes with no sample the checks stop and the line is `Taking longer than usual`, with Retry. Load sample stays as a fallback. Opening Write does not say the sample is late. `Not ready yet. Tap Load sample again in a minute.` appears only after that fallback reads the issue and finds no match. Reopening after a match reads the cache and does not call the webhook again.
+The composer asks `GET /api/write-sample/status` every 12 seconds for up to 3 minutes. That route reads the local request and, while it is still pending, reads `acc-feed/write_sample.json` (the GitHub issue or the local copy). It does not POST the webhook and it does not create or edit an issue. For the first 20 seconds the line is `Sent to writer · m:ss`. After that it is `Writing your sample · m:ss`. A matching `request_id` shows `Sample ready to review`. The founder may inspect and append the suggestion. A missing webhook setting, a failed POST, or a failed GitHub read shows `Failed:` plus the plain cause, and Retry sends one new webhook. After 3 minutes with no sample the checks stop and the line is `Taking longer than usual`, with Retry. Load sample stays as a fallback. Opening Write does not say the sample is late. `Not ready yet. Tap Load sample again in a minute.` appears only after that fallback reads the issue and finds no match. Reopening after a match reads the cache and does not call the webhook again.
+
+## Study v2 deployment handoff
+
+The local importer accepts the existing `acc-feed/outliers.json` issue title and `{generated_at, rows}` envelope. Study checks the handle against the account in the X post URL, indexes only the three configured creators, and accepts examples below the legacy breakout threshold. The old library continues to use its original filter. No fetch is made by opening a stored outline.
+
+The deployed Grok definition is external. Before enabling the button, configure its existing outliers handler to restrict X queries to the three creators in `lib/study.ts`. Use the author IDs resolved for those accounts, retain the format evidence, and return recent teachable examples even when baseline or metrics are missing. Do not broaden the query on an empty result. Return the original link and author, full standalone text as `text`, partial copy as `excerpt`, and the available media and metrics. The existing envelope supports additional fields. A complete thread can supply ordered `thread_posts` with source links/text and `thread_complete: true`. An article can supply `article_body` and `article_complete: true`. A transcript is separate from a video caption. Only the producer can attest to source completeness. Do not send a completeness flag for a preview.
+
+Validate the deployed handler with a recorded response before the first authorized live test. If the handler accepts optional creator parameters, verify that it enforces them. If it only accepts `kind`, configure the three-account restriction inside its outliers branch. Keep the other kinds and the issue titles unchanged. Use a request ID or equivalent correlation for eventual completion, distinguish accepted from imported, and report an empty result separately from a failed search. No automatic search is needed.
