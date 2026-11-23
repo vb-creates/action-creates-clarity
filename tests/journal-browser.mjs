@@ -1,8 +1,10 @@
 /* Run against an isolated production build. Uses a fresh Chrome profile and SQLite file. */
+import { verifyStudy } from "./study-browser.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import net from "node:net";
+import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { once } from "node:events";
@@ -27,9 +29,18 @@ async function until(fn, label) {
   throw new Error("Timed out: " + label);
 }
 let app, browser, socket;
+const requests = [];
+const writer = createServer(async (req, res) => {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  requests.push(JSON.parse(body));
+  res.writeHead(202).end();
+}).listen(0, "127.0.0.1");
+await once(writer, "listening");
 async function boot() {
   const env = { PATH: path.dirname(process.execPath), TEMP: root, TMP: root,
-    SystemRoot: process.env.SystemRoot, ACC_SYNC: "off", ACC_DB_PATH: path.join(root, "test.sqlite"), NEXT_TELEMETRY_DISABLED: "1" };
+    SystemRoot: process.env.SystemRoot, ACC_SYNC: "off", ACC_DB_PATH: path.join(root, "test.sqlite"), NEXT_TELEMETRY_DISABLED: "1",
+    ACC_ROUTINE_WEBHOOK_URL: `http://127.0.0.1:${writer.address().port}`, ACC_ROUTINE_WEBHOOK_KEY: "fixture" };
   app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)],
     { env, windowsHide: true, stdio: "ignore" });
   await until(async () => (await fetch(origin + "/api/journal")).ok, "isolated ACC startup");
@@ -58,7 +69,7 @@ try {
   }
   async function js(expression) {
     const r = await call("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.text);
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
     return r.result.value;
   }
   const area = 'document.querySelector("textarea[aria-label^=What]")';
@@ -67,14 +78,23 @@ try {
   const type = async value => {
     await js(`Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(${area},${JSON.stringify(value)}); ${area}.dispatchEvent(new Event("input",{bubbles:true}))`);
   };
-  const click = text => js(`[...document.querySelectorAll("button,a")].find(el => el.textContent.trim() === ${JSON.stringify(text)}).click()`);
+  const click = text => until(() => js(`(() => {
+    const el = [...document.querySelectorAll("button,a")].find(el=>el.textContent.trim() === ${JSON.stringify(text)});
+    if (!el || el.disabled) return false;
+    el.click(); return true;
+  })()`), "click " + text);
   const open = async () => { await call("Page.navigate", {url: origin + "/content?tab=journal"}); await ready(); };
   await open(); await type("First browser entry"); await saved();
   await type("First browser entry continued"); await click("3 Write");
   await until(() => js('location.search.includes("tab=write") && !!document.querySelector("h1")'), "Write navigation");
   await click("1 Journal"); await ready();
   assert.equal(await js(area + ".value"), "First browser entry continued");
-  await call("Page.reload", {}); await ready();
+  async function reload() {
+    const previous = await js("performance.timeOrigin");
+    await call("Page.reload", {});
+    await until(() => js(`performance.timeOrigin !== ${previous} && document.readyState === "complete"`), "new document after reload");
+  }
+  await reload(); await ready();
   assert.equal(await js(area + ".value"), "First browser entry continued");
   await click("New entry"); await until(() => js(area + '.value === ""'), "separate entry");
   await type("Second browser entry"); await saved();
@@ -92,6 +112,8 @@ try {
   assert.equal(await js(area + ".value"), "Retained after failed save");
   assert.deepEqual((await read()).map(r => r.body).sort(), ["Retained after failed save", "Second browser entry"]);
   console.log("PASS: autosave, rapid navigation, reload, separate entries, past editing, failed save/retry and ACC restart.");
+  await verifyStudy({ js, click, until, root, reload, requests });
 } finally {
   socket?.close(); browser?.kill(); app?.kill();
+  writer.close();
 }

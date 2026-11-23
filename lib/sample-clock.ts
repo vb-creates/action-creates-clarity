@@ -5,7 +5,7 @@ export const SAMPLE_POLL_MS = 12000;
 export const SAMPLE_SETUP = "Failed: ACC webhook settings missing in .env.local";
 export const SAMPLE_POST_FAILED = "Failed: The sample request didn't go through. Try again in a minute.";
 export const SAMPLE_SLOW = "Taking longer than usual";
-export const SAMPLE_READY = "Ready, loading it in";
+export const SAMPLE_READY = "Sample ready to review";
 export const SAMPLE_NOT_READY = "Not ready yet. Tap Load sample again in a minute.";
 
 export function clockLabel(seconds: number): string {

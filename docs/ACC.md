@@ -48,8 +48,8 @@ The following is implemented unless explicitly marked otherwise. Presence in sou
 | Onboarding `/onboarding`, `/welcome`, `/setup` | Existing direction/profile setup and handoff routes; Settings can replay onboarding. |
 | Content Home `/content` | Current draft, saved posts, Compass, ideas, and profile checks. |
 | Content Journal `?tab=journal` | Autosave to SQLite after typing, reopen saved entries, create separate entries, and extract ideas. Today's saved writing supplies Write sample context. |
-| Content Study `?tab=study` | Saved founder posts, usual reach, outlier library, creator/topic views, and explicit requests for post synchronization, outliers, or trends. External reads are delegated to the routine for this workflow. |
-| Content Write `?tab=write` | Pattern selection, structured writing fields, saved draft/Compass, cached samples, asynchronous sample request/status, source labels, and manual posting links. |
+| Content Study `?tab=study` | On the v2 review branch, Posts, Creators and Topics show stored examples from Dan Koe, Tim Denning and Alex Finn. Creator retrieval awaits deployed routine verification. Sync now still refreshes founder posts for other ACC workflows. |
+| Content Write `?tab=write` | Study examples open separate editable outlines using the latest saved Journal entry today or a selected idea. The main draft, Compass fields, pattern picker, optional samples and manual X posting remain available. |
 | Content Share `?tab=share` | Sent-post records with synchronization confirmation. No automatic publishing. |
 | Content Measure `?tab=measure` | **Placeholder.** The page explicitly says measurement is not built yet. This is separate from the implemented Ledger. |
 | Content Weekly `?tab=weekly` | Published posts, attention comparisons, recorded conversations, above/below-usual examples, saved learning choices, and next week's externally supplied theme. |
@@ -79,8 +79,8 @@ ACC's code implements a provider-neutral routine webhook; the actual Grok routin
 | People: Find 10 more | `{"kind":"network_batch"}` |
 | Refresh comments | `{"kind":"comments"}` |
 | Study: Sync now | `{"kind":"my_posts"}` |
-| Study: Find outlier posts | `{"kind":"outliers"}` |
-| Study: Find trending | `{"kind":"trending"}` |
+| Study: Find outlier posts | Legacy contract `{"kind":"outliers"}`. Button paused until creator restrictions can be verified. |
+| Legacy trending routine | Existing `{"kind":"trending"}` contract. The three-creator Study Topics view uses stored examples. |
 
 The local day marker and in-flight setting suppress repeat daily/in-flight requests. People finder consumes full post text, numeric post IDs, profile context, and suggested replies; local selection excludes known/blocked/self accounts and requires usable post data. The routine is responsible for the external research and result production. These webhook requests have no scheduled timer in ACC; the separate Git synchronization loop does have a timer.
 
@@ -90,7 +90,7 @@ Evidence: [routine requests and feed readers](../lib/network5.ts), [selection an
 
 `lib/write-sample.ts` sends `kind: write_sample` with a random `request_id`, selected pattern/example, today's journal ID and up to 2,000 characters of journal text, Compass fields, pattern flow, and up to 1,500 characters of stored example text. New sample adds `again: true`.
 
-Acceptance creates a pending request; the sample does not come from the webhook response. `GET /api/write-sample/status` reads a matching local/GitHub result. The client polls every 12 seconds for up to 180 seconds, with sent/writing/ready/failed/slow states. Results must match `request_id` before filling the draft. Cache keys use pattern, example, and journal ID. Preserve this payload, correlation, cache, and manual retry behaviour.
+Acceptance creates a pending request; the sample does not come from the webhook response. `GET /api/write-sample/status` reads a matching local/GitHub result. The client polls every 12 seconds for up to 180 seconds, with sent/writing/ready/failed/slow states. Results must match `request_id` before becoming a separate suggestion. The founder can append one to the editor. Legacy cache keys use pattern, example and journal ID. Study suggestions are scoped to the selected outline. Preserve this payload, correlation, cache, and manual retry behaviour.
 
 Evidence: [sample service](../lib/write-sample.ts), [status route](../app/api/write-sample/status/route.ts), [polling component](../components/sample-live.tsx), [clock constants](../lib/sample-clock.ts), and [content routine contract](../scripts/content/README.md).
 
@@ -286,3 +286,51 @@ The founder confirmed that a Journal entry survived autosave, navigation, reload
 After founder approval, perform a narrowly scoped production-build stabilization session: diagnose the `ProcessEnv`/`BeehiivEnv` type incompatibility, inspect any subsequent TypeScript errors, and propose the smallest compatible changes that preserve existing integration behaviour. Re-run the full existing test suite and production build, update this document, and leave merging to the founder. Review the other source-observed concerns separately before expanding scope.
 
 Session 01 ends awaiting founder approval; no fixes or merges are authorized by this recommendation itself.
+
+### Study to Write v2 review branch, 23 November 2026
+
+Started at `ec183d76` on `codex/study-write-v2`. A fresh SQLite online backup passed `PRAGMA integrity_check` before the additive schema work. The verified backup contained zero outlier or trending rows from the three target accounts. Existing creator library records and the main Write draft are retained. The founder database was not used for testing.
+
+Study imports feed records only when their handle and X status URL agree with the configured creator. This validates the local record's identity fields; the upstream producer remains responsible for authenticity. Study has its own index outside the legacy 3x filter. The default sort prioritizes complete material and supported observations, then recency and reach. The original metric sorts and card renderer remain. Source observations, formats and outline prompts are stored in SQLite. The importer fingerprints incoming rows to reuse unchanged analyses. Text structure is derived locally from supplied annotations and observable features such as questions and numbered steps. The editor distinguishes writing prompts from observations about the creator.
+
+An outline belongs to a specific example and material source. It opens with the founder's own saved text. Reopening the same choice returns existing edits. An Idea Bank selection opens its own outline. Explicit saves check the revision and retain competing submissions separately. Write keeps in-progress editor text in tab storage across navigation. New sample and Retry are explicit requests; responses are cached separately and can be reviewed and appended. Regeneration archives the previous cached text and attribution.
+
+Creator retrieval remains blocked on access to the deployed Grok definition or a verified scoped response. The button is disabled to avoid running the legacy broad search. No paid searches, live webhook checks or deployment changes were made. The precise Grok handoff and compatible source fields are in `scripts/content/README.md`. Text can be studied directly. Complete thread and article analysis requires their supplied content, images require visual analysis beyond the caption, and video pacing requires timed media even when a transcript is available. The editor provides a format-specific starting outline when only partial material exists.
+
+Verification used an isolated copy of the review branch, installed dependencies, temporary databases and fixture responses. All 160 tests passed with zero failures, cancellations or skips. The production build exited 0 and generated 13 of 13 pages. Next.js reported multiple lockfiles because the verification copy was nested under the checkout. A disposable Chrome profile passed the Journal autosave, navigation, reload and restart checks, followed by creator-only Study cards, exact example selection, Journal-prefilled Write, continued editing, unsaved main-draft recovery, reopening the same outline, and explicit append of a late suggestion. The reload check waits for the new browser document before inspecting its editor. No real creator retrieval or paid sample was invoked.
+
+Next step for founder review is to verify the existing deployed outliers handler can restrict the source accounts and deliver a representative response with source evidence. The local Study currently displays an empty state until eligible examples arrive.
+
+### Study feed v2 receiver and request tracking
+
+On codex/study-write-v2 the explicit Find outlier posts action now sends a UUID and schema version 2. Check results reads GitHub without initiating a new search. The new receiver validates creator outcomes and evidence before committing versioned deliveries to SQLite, protects richer records on sparse updates, and correlates requested, imported, empty, partial and failed states. Historical unversioned data and user drafts retain their existing storage. A fresh SQLite online backup passed integrity checking before this work. No production migration or paid retrieval was exercised during verification. The earlier disabled-button notes describe the preceding development stage.
+Verification in an isolated source copy: npm test passed all 162 tests with zero failures or skips. npm run build exited 0 and generated all 13 static pages. Mocked webhook and GitHub deliveries exercised UUID correlation, invalid deliveries, sparse refreshes, replay, pagination, failure states and retention of edited writing. The producer still needs a founder-approved live test.
+
+### Research-informed Study to Write outlines
+
+Read the founder-supplied 12-page ACC Content Strategy report covering Dan Koe, Tim Denning and Alex Finn. Pages 1–5 and the evidence table describe arguments developed through reasons and sections, personal stories and numbered actions, and demonstrations with practical recaps. Pages 5–7 and 11–12 distinguish reusable structure, founder evidence and suggested scenes. The sample scripts in the report were never imported into Study or used as founder facts.
+
+New outlines use the clicked example's stored steps and visible source material. Research-based suggestions require a matching cue in that example. Short posts, long posts, threads, articles, image captions and video scripts have distinct writing sections. Visible numbered points can produce corresponding article sections or thread reply slots. Video outlines offer spoken prompts and proposed scenes and carry the evidence limitations into the editable text.
+
+Prefill searches all saved Journal entries and Idea Bank items locally using overlapping words in the example and founder material. It selects the strongest matching passage per source, respects an explicitly chosen idea, and falls back to today's Journal when no match is found. Up to three attributed source passages can enter an outline. This is lexical matching; paraphrases without shared terms may be missed. Unsupported personal claims and missing supporting material have verification prompts. Existing draft bodies are preserved on reopen.
+
+The request/receiver integration from the preceding session remains in the local branch. Controlled live retrieval still requires separate approval and deployment of the Business Buddy handler. This research change adds no Grok calls or search schedule.
+Final verification: all 164 tests passed with zero failures or skips in the disposable checkout. The production build passed type checking, generated all 13 static pages and exited 0. Tests covered example-specific research cues, past Journal and Idea Bank attribution, format scaffolds, partial source boundaries, edited drafts, request matching, GitHub pagination and failed webhook submissions. No live producer search was performed.
+
+### 2026-11-23 · Original drafts from Study examples
+
+Use this pattern opens a separate Write draft for the example and material selection. The first eligible click reserves a request in SQLite before submitting to the existing Write sample webhook. A repeat click or refresh reuses that draft, pending request or cached result. A failed attempt stays visible until an explicit retry. The shared feed accepts one pending writer at a time. On a slow request, Load sample checks for the result without a new generation. An explicit retry after timeout can incur another charge.
+
+The writer brief includes the clicked example’s structure, available evidence and source limitations. ACC requests a short post for an example whose original format is unknown. ACC ranks passages across the full saved Journal and Idea Bank, without a date cutoff. An explicitly chosen idea takes precedence. Up to three founder sources and up to three supporting Notion passages enter the brief. Matching uses shared words and can miss paraphrases. A lack of relevant evidence prompts the founder to choose an idea or add material before spending a request. Reference notes support explanations. They do not establish that the founder personally did something or achieved a result.
+
+Notion enrichment reads the existing allowlisted SQLite page cache. It excludes unsynced seed text and pages outside the current allowlist. It creates no second Notion integration or page archive. The existing sync reads the first 100 direct blocks per supported page and does not traverse nested blocks or database records. The inspected local ACC database contained zero synced, nonempty Notion page bodies. The founder can use Write’s existing Sync notes control when configured. No live Notion read was performed during development.
+
+The matching GitHub response becomes editable in a pristine Study draft. When there are saved or unsaved edits, the response stays under Review sample and the founder chooses whether to append it. The result is cached separately from the saved draft, the main draft and revision checks. Attribution resolves the returned source IDs to the supplied Journal date, idea ID or Notion page title. ACC checks the request, format, source IDs and basic output structure. Factual accuracy and faithful attribution within the prose still require review.
+
+Business Buddy needs to support the Study-specific branch of the existing Write handler before a live click. The request, format rules and GitHub response extension are in [the Write handler handoff](../scripts/content/README.md#write-handler-change-required-for-study-drafts). This is independent of the earlier outliers deployment. All writer and feed verification uses fixtures. A pre-change SQLite online backup passed its integrity check.
+
+Verification on the development branch passed all 167 tests with zero failures or skips. The production build exited 0 and generated all 13 static pages. Standalone TypeScript validation also passed after the existing outliers request-ID test added an explicit string assertion before its UUID check. A separate headless Chrome run used a loopback mock writer, temporary SQLite database and disposable profile. It verified arrival in a clean editor, explicit saving, reuse after navigation and reload, recovery of the main editor’s unsaved text, and a late suggestion that required explicit acceptance beside newer writing. The harness now waits for clickable navigation after a server save. No live Grok generation or live Notion retrieval was tested.
+
+### 2026-11-24 · Study → Write v2 release preparation
+
+Reviewed the release against target commit ec183d76. A fresh SQLite online backup passed its integrity check. The isolated verification copy matched the application and test sources. All 167 tests passed with zero failures or skips, and the production build exited successfully with 13 static pages. Release preparation used disposable data and made no live generation request.

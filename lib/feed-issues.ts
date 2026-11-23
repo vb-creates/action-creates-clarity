@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process";
+import type { DB } from "./db";
+import { acceptStudyFeed } from "./study-feed";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -18,6 +20,7 @@ export const FEED_ISSUE_TITLES = [
 export const WRITE_SAMPLE_ISSUE = "acc-feed/write_sample.json";
 
 export type WriteSampleBody = {
+  draft_format?: string;
   generated_at: string;
   request_id: string;
   pattern: string;
@@ -91,7 +94,7 @@ function mergeSuggestions(previous: Record<string, unknown> | null, incoming: Re
   return { ...incoming, by_post_id: { ...before, ...after } };
 }
 
-export function applyFeedIssues(issues: FeedIssue[], root: string): { applied: string[]; error: string } {
+export function applyFeedIssues(issues: FeedIssue[], root: string, db?: DB): { applied: string[]; error: string } {
   const applied: string[] = [];
   let error = "";
   for (const issue of issues) {
@@ -103,6 +106,14 @@ export function applyFeedIssues(issues: FeedIssue[], root: string): { applied: s
     } catch {
       error = "Couldn't read one result. Previous data was kept.";
       continue;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+    if (title === "acc-feed/outliers.json") {
+      if ("schema_version" in parsed || "request_id" in parsed || "creator_results" in parsed || parsed.fixture) {
+        if (db && acceptStudyFeed(db,parsed,String(issue.body).length)) applied.push(title);
+        continue; // SQLite is the authoritative v2 cache. Never replace the legacy feed file.
+      }
+      if (!Array.isArray(parsed.rows) || parsed.rows.some(r=>!r || typeof r !== "object" || r.example)) continue;
     }
     const stamp = String(parsed.generated_at || "");
     const file = destination(root, title);
@@ -117,6 +128,7 @@ export function applyFeedIssues(issues: FeedIssue[], root: string): { applied: s
 }
 
 export async function pullAccFeed(options: {
+  db?: DB;
   env: Partial<NodeJS.ProcessEnv>;
   root?: string;
   fetchImpl?: typeof fetch;
@@ -135,7 +147,26 @@ export async function pullAccFeed(options: {
     if (!response.ok) return { applied: [], error: "Couldn't check GitHub for results." };
     const rows = await response.json() as FeedIssue[];
     if (!Array.isArray(rows)) return { applied: [], error: "Couldn't check GitHub for results." };
-    return applyFeedIssues(rows.filter((row) => row.title !== WRITE_SAMPLE_ISSUE), options.root || process.cwd());
+    // Older open feed issues may be beyond GitHub's first page. Only look for Study there.
+    if (options.db && !rows.some(issue=>issue.title==="acc-feed/outliers.json") &&
+        options.db.prepare("SELECT 1 FROM study_requests LIMIT 1").get()) {
+      let page = 1;
+      let more = response.headers.get("link")?.includes('rel="next"');
+      while (more) {
+        const next = await (options.fetchImpl || fetch)(ISSUE_URL + "&page=" + ++page, {
+          headers: {Accept:"application/vnd.github+json",Authorization:"Bearer "+token,"User-Agent":"acc"}
+        });
+        if (!next.ok) {
+          const result = applyFeedIssues(rows.filter(issue=>issue.title!==WRITE_SAMPLE_ISSUE),options.root || process.cwd(),options.db);
+          return {...result,error:"Couldn't check the next GitHub page for Study results."};
+        }
+        const items: FeedIssue[] = await next.json();
+        const study = items.find(issue=>issue.title==="acc-feed/outliers.json");
+        if (study) { rows.push(study); break; }
+        more = next.headers.get("link")?.includes('rel="next"');
+      }
+    }
+    return applyFeedIssues(rows.filter((row) => row.title !== WRITE_SAMPLE_ISSUE), options.root || process.cwd(), options.db);
   } catch {
     return { applied: [], error: "Couldn't check GitHub for results." };
   }
@@ -155,13 +186,14 @@ export function parseWriteSample(body: string): WriteSampleBody | null {
   try {
     const parsed = JSON.parse(body) as Record<string, unknown>;
     const sources = Array.isArray(parsed.sources) ? parsed.sources.map((item) => String(item || "").trim()).filter(Boolean) : [];
-    const sample = String(parsed.sample || "").trim();
+    const sample = typeof parsed.sample === "string" ? parsed.sample.trim() : "";
     const requestId = String(parsed.request_id || "").trim();
     if (!sample || !requestId) return null;
     return {
       generated_at: String(parsed.generated_at || ""),
       request_id: requestId,
       pattern: String(parsed.pattern || ""),
+      ...(typeof parsed.draft_format === "string" ? {draft_format: parsed.draft_format} : {}),
       sample,
       sources,
     };
@@ -179,20 +211,21 @@ export async function pullWriteSample(options: {
   const token = githubToken(options.env, options.credential);
   if (!token) return { issue: null, error: "GitHub token is not set. Nothing was fetched." };
   try {
-    const response = await (options.fetchImpl || fetch)(ISSUE_URL, {
-      headers: {
-        Accept: "application/vnd.github+json",
-        Authorization: `Bearer ${token}`,
-        "User-Agent": "acc",
-      },
-    });
-    if (!response.ok) return { issue: null, error: "Couldn't check GitHub for results." };
-    const rows = await response.json() as FeedIssue[];
-    if (!Array.isArray(rows)) return { issue: null, error: "Couldn't check GitHub for results." };
-    const found = rows.find((row) => row.title === WRITE_SAMPLE_ISSUE);
-    if (!found) return { issue: null, error: "" };
-    applyFeedIssues([found], options.root || process.cwd());
-    return { issue: parseWriteSample(String(found.body || "")), error: "" };
+    for (let page = 1; ; page++) {
+      const url = page === 1 ? ISSUE_URL : ISSUE_URL + "&page=" + page;
+      const response = await (options.fetchImpl || fetch)(url, {
+        headers: {Accept:"application/vnd.github+json",Authorization:`Bearer ${token}`,"User-Agent":"acc"}
+      });
+      if (!response.ok) return {issue:null,error:"Couldn't check GitHub for results."};
+      const rows: FeedIssue[] = await response.json();
+      if (!Array.isArray(rows)) return {issue:null,error:"Couldn't check GitHub for results."};
+      const found = rows.find(row => row.title === WRITE_SAMPLE_ISSUE);
+      if (found) {
+        applyFeedIssues([found], options.root || process.cwd());
+        return {issue:parseWriteSample(String(found.body || "")),error:""};
+      }
+      if (!response.headers.get("link")?.includes('rel="next"')) return {issue:null,error:""};
+    }
   } catch {
     return { issue: null, error: "Couldn't check GitHub for results." };
   }

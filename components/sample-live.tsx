@@ -9,10 +9,16 @@ export function SampleLive({
   startedAt,
   note,
   onReady,
+  requestId,
+  retry,
+  loadHref = "?tab=write&load=1",
 }: {
   pending: boolean;
   startedAt: string;
   note: string;
+  requestId?: string;
+  loadHref?: string;
+  retry?: () => Promise<void>;
   onReady?: (sample: string, sources: string) => void;
 }) {
   const [failure, setFailure] = useState(note);
@@ -34,17 +40,17 @@ export function SampleLive({
     let stopped = false;
     async function check() {
       try {
-        const response = await fetch("/api/write-sample/status", { cache: "no-store" });
+        const response = await fetch(`/api/write-sample/status?id=${encodeURIComponent(requestId || "")}`, { cache: "no-store" });
         const data = await response.json() as { phase?: string; note?: string; sample?: string; sources?: string };
         if (stopped) return;
         if (data.phase === "ready") {
           setReady(true);
           readyRef.current?.(data.sample || "", data.sources || "");
-          window.setTimeout(() => { window.location.assign("/content?tab=write"); }, 2500);
+
           return;
         }
         if (data.phase === "idle") {
-          window.location.assign("/content?tab=write");
+          setStillPending(false);
           return;
         }
         if (data.phase === "failed") {
@@ -64,14 +70,14 @@ export function SampleLive({
       window.clearInterval(tick);
       window.clearInterval(poll);
     };
-  }, [stillPending, failure, ready, slow]);
+  }, [stillPending, failure, ready, slow, requestId]);
 
   if (!line) return null;
   return (
     <div className="sample-live">
       <p className="hint" aria-live="polite">{line}</p>
-      {failure || slow ? <button className="btn" type="button" onClick={() => start(() => { void retrySampleAction(); })} disabled={busy}>Retry</button> : null}
-      {stillPending && !failure && !slow && !ready ? <a className="text-link" href="/content?tab=write&load=1">Load sample</a> : null}
+      {failure || slow ? <button className="btn" type="button" onClick={() => start(() => { void (retry || retrySampleAction)(); })} disabled={busy}>Retry</button> : null}
+      {pending && !ready ? <a className="text-link" href={loadHref}>Load sample</a> : null}
     </div>
   );
 }

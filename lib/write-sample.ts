@@ -13,9 +13,18 @@ export type SampleRequest = {
   example: string;
   journal_today: boolean;
   journal_id: number;
+  contextKey?: string;
+  flow?: string;
+  idea?: string;
+  study?: {id: number; brief: {
+    format: string; creator: string; structure: string; observations: string; example_evidence: string; missing_evidence: string;
+    founder_sources: {id: string; label: string; text: string}[]; notion_sources: {id: string; label: string; text: string; url: string}[];
+    instructions: string;
+  }};
 };
 
 export function sampleKey(input: SampleRequest): string {
+  if (input.contextKey) return input.contextKey;
   return `${input.pattern}\n${input.example}\n${input.journal_id}`;
 }
 
@@ -32,6 +41,8 @@ function clip(value: string, max: number): string {
 function exampleText(db: DB, example: string): string {
   const link = example.trim();
   if (!link) return "";
+  const study = get(db, "SELECT json_extract(example, '$.text') AS text FROM study_examples WHERE link=?", [link]);
+  if (study) return str(study.text);
   const outlier = get(db, "SELECT excerpt FROM content_outliers WHERE link = ?", [link]);
   if (outlier) return str(outlier.excerpt);
   const id = link.match(/\/status\/(\d+)/)?.[1] || "";
@@ -126,14 +137,10 @@ function dropPending(db: DB): void {
 
 export function failSample(db: DB, message: string): void {
   const note = message.startsWith("Failed:") ? message : `Failed: ${message}`;
+  const pending = pendingSample(db);
+  const study = pending && db.prepare("UPDATE study_writes SET note=? WHERE request_id=?").run(note,pending.requestId).changes;
   dropPending(db);
-  setSetting(db, "write_sample_note", note);
-}
-
-export function applySampleToDraft(db: DB, sample: string): void {
-  const text = sample.trim();
-  if (!text) return;
-  run(db, "UPDATE content_draft SET draft = ? WHERE id = 1", [text]);
+  if (!study) setSetting(db, "write_sample_note", note);
 }
 
 export async function requestWriteSample(
@@ -144,25 +151,45 @@ export async function requestWriteSample(
   again = false,
 ): Promise<{ sample: string; sent: boolean; cached: boolean; pending: boolean; requestId: string }> {
   const key = sampleKey(input);
-  if (!again) {
-    const hit = cachedSample(db, key);
-    if (hit) {
-      applySampleToDraft(db, hit.sample);
-      clearPending(db);
-      return { sample: hit.sample, sent: false, cached: true, pending: false, requestId: hit.requestId };
-    }
+  const empty = { sample: "", sent: false, cached: false, pending: false, requestId: "" };
+  const requestId = randomUUID();
+  const study = input.study;
+  db.exec("BEGIN IMMEDIATE");
+  try {
     const waiting = pendingSample(db);
-    if (waiting && waiting.cacheKey === key) return { sample: "", sent: false, cached: false, pending: true, requestId: waiting.requestId };
-  }
+    const hit = cachedSample(db,key);
+    if (hit && (!again || study)) {
+      db.exec("COMMIT");
+      return {...empty, cached:true, sample:hit.sample, requestId:hit.requestId};
+    }
+    if (waiting && waiting.cacheKey === key && (!again || (study && elapsedSeconds(waiting.createdAt) < SAMPLE_SLOW_SECONDS))) {
+      db.exec("COMMIT");
+      return {...empty, pending:true, requestId:waiting.requestId};
+    }
+    if (study) {
+      const sources = [...study.brief.founder_sources,...study.brief.notion_sources];
+      run(db,`INSERT INTO study_writes(draft_id,request_id,format,sources,note) VALUES(?,?,?,?,?)
+        ON CONFLICT(draft_id) DO UPDATE SET request_id=excluded.request_id,format=excluded.format,sources=excluded.sources,note=excluded.note`,
+        [study.id,requestId,study.brief.format,JSON.stringify(Object.fromEntries(sources.map(s=>[s.id,s.label]))),""]);
+    }
+    if (waiting && waiting.cacheKey !== key && (study || waiting.cacheKey.startsWith("study-outline:"))) {
+      const note = "Another Write request is pending. Load its result before retrying this draft.";
+      if (study) run(db,"UPDATE study_writes SET note=? WHERE draft_id=?",[note,study.id]);
+      else setSetting(db,"write_sample_note",note);
+      db.exec("COMMIT");
+      return empty;
+    }
+    if (!input.pattern.trim()) { db.exec("COMMIT"); return empty; }
+    storePending(db,requestId,key,input.pattern);
+    db.exec("COMMIT");
+  } catch (error) { db.exec("ROLLBACK"); throw error; }
   const url = env.ACC_ROUTINE_WEBHOOK_URL?.trim() || "";
   const secret = env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
-  if (!input.pattern.trim()) return { sample: "", sent: false, cached: false, pending: false, requestId: "" };
   if (!url || !secret) {
     failSample(db, SAMPLE_SETUP);
     return { sample: "", sent: false, cached: false, pending: false, requestId: "" };
   }
-  const requestId = randomUUID();
-  const journal = todayJournal(db);
+  const journal = input.journal_today ? todayJournal(db) : null;
   const body: {
     kind: "write_sample";
     request_id: string;
@@ -175,16 +202,20 @@ export async function requestWriteSample(
     flow: string;
     example_text: string;
     again?: boolean;
+    idea_text?: string;
+    study_draft?: NonNullable<SampleRequest["study"]>["brief"];
   } = {
     kind: "write_sample",
+    ...(study ? {study_draft: study.brief} : {}),
     request_id: requestId,
     pattern: input.pattern,
     example: input.example,
     journal_today: input.journal_today,
     journal_id: input.journal_id,
-    journal_text: clip(journal?.body || "", 2000),
+    journal_text: clip(input.journal_today && journal?.id === input.journal_id ? journal.body : "", 2000),
     compass: compassPayload(db),
-    flow: patternHow(input.pattern),
+    flow: input.flow || patternHow(input.pattern),
+    ...(input.idea ? { idea_text: clip(input.idea, 2000) } : {}),
     example_text: clip(exampleText(db, input.example), 1500),
   };
   if (again) body.again = true;
@@ -196,28 +227,49 @@ export async function requestWriteSample(
       body: JSON.stringify(body),
     });
     if (!response.ok) {
-      failSample(db, SAMPLE_POST_FAILED);
+      if (pendingSample(db)?.requestId === requestId) failSample(db, SAMPLE_POST_FAILED);
       return { sample: "", sent: false, cached: false, pending: false, requestId: "" };
     }
   } catch {
-    failSample(db, SAMPLE_POST_FAILED);
+    if (pendingSample(db)?.requestId === requestId) failSample(db, SAMPLE_POST_FAILED);
     return { sample: "", sent: false, cached: false, pending: false, requestId: "" };
   }
-  storePending(db, requestId, key, input.pattern);
-  run(db, "UPDATE content_draft SET draft = '' WHERE id = 1");
   return { sample: "", sent: true, cached: false, pending: true, requestId };
+}
+
+function hasDraftStructure(format: string, sample: string) {
+  if (!sample.trim() || /\[(?:introduce|insert|give an example|draw a lesson|write this section)\b/i.test(sample)) return false;
+  if (format === "thread") return /^1[.)]\s+\S/m.test(sample) && /\n\s*\n2[.)]\s+\S/.test(sample);
+  if (format === "article") return /^##\s+\S/m.test(sample) && sample.trim().split(/\n\s*\n/).length >= 3;
+  if (format === "video_script") return ["Scene","Dialogue","Visual"].every(label=>new RegExp("^"+label+":\\s*\\S","im").test(sample));
+  return true;
 }
 
 export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportMiss = false): { matched: boolean; pending: boolean } {
   const pending = pendingSample(db);
   if (!pending) return { matched: false, pending: false };
   if (!issue || issue.request_id !== pending.requestId) {
-    if (reportMiss) setSetting(db, "write_sample_note", SAMPLE_NOT_READY);
+    if (reportMiss && !pending.cacheKey.startsWith("study-outline:")) setSetting(db, "write_sample_note", SAMPLE_NOT_READY);
     return { matched: false, pending: true };
   }
-  saveSample(db, pending.cacheKey, pending.pattern || issue.pattern, issue.sample, issue.sources, false, issue.request_id);
-  applySampleToDraft(db, issue.sample);
-  clearPending(db);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    if (pendingSample(db)?.requestId !== issue.request_id) { db.exec("COMMIT"); return {matched:false, pending:Boolean(pendingSample(db))}; }
+    const job = get(db,"SELECT format,sources FROM study_writes WHERE request_id=?", [issue.request_id]);
+    let sources = issue.sources;
+    if (job) {
+      const labels: Record<string,string> = JSON.parse(str(job.sources));
+      if (issue.draft_format !== job.format || !sources.length || !sources.every(id=>Object.hasOwn(labels,id)) || !hasDraftStructure(str(job.format),issue.sample)) {
+        failSample(db,"The writer returned an incompatible Study draft or source list. Check the Write handler before retrying.");
+        db.exec("COMMIT");
+        return {matched:false,pending:false};
+      }
+      sources = [...new Set(sources)].map(id=>labels[id]);
+    }
+    saveSample(db, pending.cacheKey, pending.pattern || issue.pattern, issue.sample, sources, false, issue.request_id);
+    clearPending(db);
+    db.exec("COMMIT");
+  } catch (error) { db.exec("ROLLBACK"); throw error; }
   return { matched: true, pending: false };
 }
 
@@ -258,7 +310,11 @@ export async function readSampleLive(
     root,
     ...(credential ? { credential } : {}),
   });
+  if (pendingSample(db)?.requestId !== pending.requestId) return { phase: "idle", elapsed, startedAt: pending.createdAt, note: "", sample: "", sources: "" };
   if (pulled.error) {
+    if (get(db,"SELECT 1 FROM study_writes WHERE request_id=?", [pending.requestId])) {
+      return {phase:"failed", elapsed, startedAt:pending.createdAt, note:`Couldn't read the result. Use Load sample to check again. ${pulled.error}`, sample:"",sources:""};
+    }
     failSample(db, pulled.error);
     return { phase: "failed", elapsed, startedAt: pending.createdAt, note: sampleNote(db), sample: "", sources: "" };
   }
@@ -270,14 +326,17 @@ export async function readSampleLive(
 }
 
 function finishSample(db: DB, startedAt: string, elapsed: number, issue: WriteSampleBody): SampleLive {
-  acceptWriteSample(db, issue);
+  if (!acceptWriteSample(db, issue).matched) {
+    const note = str(get(db,"SELECT note FROM study_writes WHERE request_id=?", [issue.request_id])?.note) || sampleNote(db);
+    return {phase:note ? "failed" : "idle", elapsed, startedAt, note, sample:"", sources:""};
+  }
   return {
     phase: "ready",
     elapsed,
     startedAt,
     note: "",
     sample: issue.sample,
-    sources: builtFrom(issue.sources),
+    sources: builtFrom(parseSources(str(get(db,"SELECT sources FROM content_samples WHERE request_id=?",[issue.request_id])?.sources))),
   };
 }
 
