@@ -48,7 +48,8 @@ function exampleText(db: DB, example: string): string {
   if (outlier) return str(outlier.excerpt);
   const id = link.match(/\/status\/(\d+)/)?.[1] || "";
   if (!id) return "";
-  return str(get(db, "SELECT text FROM content_posts WHERE id = ?", [id])?.text);
+  const post = get(db,"SELECT text,text_state FROM content_posts WHERE id=?", [id]);
+  return post ? (post.text_state === "full" ? "" : "[Preview only] ") + str(post.text) : "";
 }
 
 function compassPayload(db: DB): { reader: string; struggle: string; proof: string; voice: string } {

@@ -1085,3 +1085,29 @@ test("acknowledgement timeout preserves the request for a late matching draft", 
     sample:"Start a conversation with one question.",sources:["journal:"+journal],draft_format:"short_post"}).matched);
   assert.equal(studyWriteNote(db,id),"");
 });
+
+test("my-posts CLI keeps bundle expansions and classifies long post evidence", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(),"acc-my-posts-"));
+  const bundle = {data:[
+    {id:"1",author_id:"7",text:"x".repeat(280),note_tweet:{text:"y".repeat(930)}},
+    {id:"2",text:"z".repeat(280)}, {id:"3",text:"q".repeat(120)},
+    {id:"4",author_id:"7",text:"Photo https://t.co/a",entities:{urls:[{url:"https://t.co/a",expanded_url:"https://x.com/V/status/4/photo/1"}]}}
+  ],includes:{users:[{id:"7",username:"VaibhavCreates"}]}};
+  const input=path.join(dir,"input.json"), output=path.join(dir,"out.json");
+  fs.writeFileSync(input,JSON.stringify(bundle));
+  for (const kept of [false,true]) {
+    execFileSync(process.execPath,["scripts/content/my-posts.mjs","--posts",input,"--out",output,...(kept?["--note-post-kept"]:[])]);
+    const {posts}=JSON.parse(fs.readFileSync(output,"utf8"));
+    assert.equal(posts[0].text.length,930);
+    assert.deepEqual(posts.map((p:{text_state:string})=>p.text_state),["full",kept?"full":"excerpt","full","full"]);
+    assert.equal(posts[3].handle,"VaibhavCreates");
+    assert.equal(posts[3].text,"Photo");
+  }
+  const db=tempDb();
+  applyMyPosts(db,{posts:[{id:"42",text:"old"}]});
+  assert.equal(savedPosts(db).find(p=>p.id==="42")?.textState,"unknown");
+  applyMyPosts(db,{posts:[{id:"42",text:"complete",text_state:"full"}]});
+  applyMyPosts(db,{posts:[{id:"42",text:"preview",text_state:"excerpt"}]});
+  assert.equal(savedPosts(db).find(p=>p.id==="42")?.text,"complete");
+});

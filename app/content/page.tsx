@@ -443,6 +443,7 @@ function Write({ outlineId, conflict, examples, draft, choices, avatar, sends, c
                         <span className="hint">@{choice.handle}</span>
                       </span>
                     </span>
+                    {choice.previewOnly && <small className="hint">preview only</small>}
                     <span className="post-copy">{choice.example}</span>
                     {choice.image ? <img className="shot" src={choice.image} alt="" /> : null}
                     {choice.badge ? <span className="study-foot"><span className="x-badge">{choice.badge}</span></span> : null}
@@ -589,6 +590,7 @@ function WeekCard({ post, ratio }: { post: ReturnType<typeof savedPosts>[number]
           <p className="hint">@VaibhavCreates</p>
         </div>
       </div>
+      {post.textState !== "full" && <small className="hint">preview only</small>}
       <p className="post-copy clamp">{post.text}</p>
       <div className="study-foot">
         {post.likes == null ? null : <span>{post.likes} likes</span>}

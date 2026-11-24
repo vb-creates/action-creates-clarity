@@ -215,6 +215,7 @@ export function ensureContent(db: DB): void {
       created_at TEXT NOT NULL
     );
   `);
+  addColumn(db, "content_posts", "text_state", "TEXT NOT NULL DEFAULT 'unknown'");
   addColumn(db, "content_posts", "bookmarks", "INTEGER");
   addColumn(db, "content_posts", "images", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "content_posts", "avatar_url", "TEXT NOT NULL DEFAULT ''");
@@ -383,6 +384,7 @@ export function listIdeas(db: DB) {
 }
 
 export type SavedPost = {
+  textState?: string;
   id: string;
   text: string;
   createdAt: string;
@@ -413,6 +415,7 @@ export function savedPosts(db: DB): SavedPost[] {
     signups: row.signups == null ? null : Number(row.signups),
     pattern: str(row.pattern),
     example: Number(row.example || 0) === 1,
+    textState: str(row.text_state),
     score: null as number | null,
     bookmarks: nullable(row.bookmarks),
     images: mediaList(row.images),
@@ -439,9 +442,10 @@ export function applyMyPosts(db: DB, payload: { posts?: Array<Record<string, unk
   }
   for (const post of payload.posts || []) {
     const id = str(post.id);
-    const text = str(post.text);
+    let text = str(post.text);
+    let state = post.text_state === "full" ? "full" : post.text_state === "excerpt" ? "excerpt" : "unknown";
     if (!/^\d+$/.test(id) || !text.trim()) continue;
-    const existing = get(db, "SELECT id FROM content_posts WHERE id = ?", [id]);
+    const existing = get(db, "SELECT id,text,text_state FROM content_posts WHERE id = ?", [id]);
     const views = post.views == null ? null : Number(post.views);
     const replies = post.replies == null ? null : Number(post.replies);
     const reposts = post.reposts == null ? null : Number(post.reposts);
@@ -450,12 +454,13 @@ export function applyMyPosts(db: DB, payload: { posts?: Array<Record<string, unk
     const images = JSON.stringify(mediaList(post.media || post.images));
     const avatar = str(post.avatar);
     if (existing) {
-      run(db, "UPDATE content_posts SET text = ?, created_at = ?, views = ?, replies = ?, reposts = ?, likes = ?, bookmarks = ?, images = ?, avatar_url = ?, usual = COALESCE(usual, ?) WHERE id = ?", [
-        text, str(post.created_at), views, replies, reposts, likes, bookmarks, images, avatar, usual, id,
+      if (existing.text_state === "full" && state !== "full") { text = str(existing.text); state = "full"; }
+      run(db, "UPDATE content_posts SET text_state = ?, text = ?, created_at = ?, views = ?, replies = ?, reposts = ?, likes = ?, bookmarks = ?, images = ?, avatar_url = ?, usual = COALESCE(usual, ?) WHERE id = ?", [
+        state, text, str(post.created_at), views, replies, reposts, likes, bookmarks, images, avatar, usual, id,
       ]);
     } else {
-      run(db, "INSERT INTO content_posts (id, text, created_at, views, replies, reposts, likes, bookmarks, images, avatar_url, usual) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
-        id, text, str(post.created_at), views, replies, reposts, likes, bookmarks, images, avatar, usual,
+      run(db, "INSERT INTO content_posts (id, text_state, text, created_at, views, replies, reposts, likes, bookmarks, images, avatar_url, usual) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+        id, state, text, str(post.created_at), views, replies, reposts, likes, bookmarks, images, avatar, usual,
       ]);
       saved += 1;
     }
@@ -740,6 +745,7 @@ export function patternHow(pattern: string): string {
 }
 
 export type PatternChoice = {
+  previewOnly?: boolean;
   key: string;
   postId: string;
   link: string;
@@ -761,6 +767,7 @@ export function patternChoices(db: DB): PatternChoice[] {
     pattern: post.pattern,
     how: patternHow(post.pattern),
     example: post.text,
+    previewOnly: post.textState !== "full",
     name: "Vaibhav",
     handle: "VaibhavCreates",
     avatar: post.avatar,

@@ -38,18 +38,18 @@ One `get_users_posts` for VB. The tool takes `id`, not a username.
 - id: `1841650704361881600`
 - exclude replies
 - max_results: 25. Another page only when a page comes back full.
-- post.fields: `text,note_tweet,created_at,conversation_id,public_metrics,attachments,entities`
+- post.fields: `text,note_post,display_text_range,created_at,conversation_id,public_metrics,attachments,entities` (the request field is `note_post`; X returns the long text in the response object `note_tweet`)
 - Do not send `author_id` as a post field. X rejects it. Ask for the author with the expansion.
 - expansions: `author_id,attachments.media_keys,referenced_posts,in_reply_to_user_id`
 - media.fields: `media_key,type,url,preview_image_url,width,height`
 - user.fields: `id,name,username,profile_image_url`
 
-Full text is `note_tweet.text` when that object is present, otherwise `text`. Drop a trailing `t.co` link only when its expanded URL is a photo or video. Photos use `media.url`. Video uses `preview_image_url`. Map `attachments.media_keys` onto `includes.media`. `public_metrics` supplies `reply_count`, `repost_count` (or `retweet_count`), `like_count`, `bookmark_count`, and `impression_count`.
+Full text is `note_tweet.text` when that object is present, otherwise `text`. Pass `--note-post-kept` to my-posts.mjs only when the read kept `note_post`; each post gets `text_state` `full` or `excerpt`, and an excerpt is never labelled full. Drop a trailing `t.co` link only when its expanded URL is a photo or video. Photos use `media.url`. Video uses `preview_image_url`. Map `attachments.media_keys` onto `includes.media`. `public_metrics` supplies `reply_count`, `repost_count` (or `retweet_count`), `like_count`, `bookmark_count`, and `impression_count`.
 
 The usual-reach baseline is one read of his recent standalone posts. Store the median as a number. Do not put those baseline posts in the outlier library.
 
 ```bash
-node scripts/content/my-posts.mjs --posts raw-posts.json --baseline raw-baseline.json --out my_posts.json
+node scripts/content/my-posts.mjs --posts raw-posts.json --baseline raw-baseline.json --out my_posts.json --note-post-kept
 ```
 
 The file is `{ generated_at, posts: [{ id, text, created_at, views, replies, reposts, likes }], baseline, baseline_n }`. ACC saves `posts` by id and stores `baseline`. It does not copy the baseline read into the outlier library.

@@ -25,6 +25,20 @@ function unwrap(raw) {
   };
 }
 
+// Long-post completeness. The x connector's request field is note_post; X returns the
+// complete long text in note_tweet. "full" only when note_tweet came back, or when the
+// caller says note_post was kept on that read (then no note_tweet means a complete post).
+// Otherwise a visible text of 250+ characters may be X's ~280-character preview: "excerpt".
+export function textState(post, notePostKept = false) {
+  if (post?.note_tweet?.text) return "full";
+  if (notePostKept) return "full";
+  const range = post?.display_text_range;
+  const validRange = Array.isArray(range) && range.length === 2 && range.every(Number.isSafeInteger)
+    && range[0] >= 0 && range[1] >= range[0] && range[1] <= String(post.text || "").length;
+  const visible = validRange ? range[1] - range[0] : String(post?.text || "").replace(/\s*https:\/\/t\.co\/\w+\s*$/u, "").length;
+  return visible < 250 ? "full" : "excerpt";
+}
+
 function metric(metrics, names) {
   for (const name of names) {
     if (metrics && metrics[name] != null && metrics[name] !== "") {
@@ -35,7 +49,7 @@ function metric(metrics, names) {
   return null;
 }
 
-export function postsFromBundle(raw) {
+export function postsFromBundle(raw, { notePostKept = false } = {}) {
   const bundle = unwrap(raw);
   const users = new Map(bundle.users.map((user) => [String(user.id), user]));
   const media = new Map(bundle.media.map((item) => [item.media_key, item]));
@@ -57,6 +71,7 @@ export function postsFromBundle(raw) {
     return {
       id: String(post.id || ""),
       text: stripMediaLinks(post.note_tweet?.text || post.text || "", urls),
+      text_state: textState(post, notePostKept),
       created_at: String(post.created_at || ""),
       views: metric(metrics, ["impression_count", "views"]),
       replies: metric(metrics, ["reply_count", "replies"]),
