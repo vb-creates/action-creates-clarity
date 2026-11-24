@@ -1,7 +1,7 @@
 import type { DB } from "./db";
 import { getLog, listLogs } from "./checkin";
 import { istDate } from "./ist";
-import { SEED_PAGES } from "./seed";
+import { knowledgeIndex, syncTree } from "./notion-tree";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
 import { notionToken } from "./xguard";
 
@@ -18,7 +18,10 @@ export type KnowledgePage = {
 export type SourceHit = { title: string; notionId: string; excerpt: string; kind: string };
 
 export function listKnowledge(db: DB): KnowledgePage[] {
-  return all(db, "SELECT * FROM knowledge_pages ORDER BY kind, title").map(pageFrom);
+  const index = knowledgeIndex(db);
+  return all(db, "SELECT * FROM knowledge_pages ORDER BY kind, title").map(pageFrom)
+    .filter(page => !page.syncedAt || !/^[0-9a-f-]{36}$/i.test(page.notionId) || index.eligible(page.notionId.toLowerCase()));
+
 }
 
 export function importKnowledge(db: DB, input: { title: string; body: string; url?: string }, now = new Date()): KnowledgePage {
@@ -68,6 +71,12 @@ export async function refreshNotionNotes(
   }
 }
 
+const activeSyncs = new WeakMap<DB,Promise<number>>();
+
+export function knowledgeSyncStatus(db: DB) {
+  return activeSyncs.has(db) ? "Syncing" : getSetting(db,"notion_notes_status") || "No completed run";
+}
+
 export async function syncAllowlist(
   db: DB,
   env: { ACC_NOTION_TOKEN?: string } | NodeJS.ProcessEnv = process.env,
@@ -76,36 +85,18 @@ export async function syncAllowlist(
 ): Promise<number> {
   const token = notionToken(env);
   if (!token) throw new Error("Add ACC_NOTION_TOKEN to sync. You can still paste a page.");
-  const ids = allowlist(db).split("\n").map((line) => line.trim()).filter(Boolean);
-  let count = 0;
-  for (const raw of ids) {
-    if (raw.replace(/-/g, "") === "e79feee055c848f88d1d368e079bda9b") continue;
-    const notionId = normalizeNotionId(raw);
-    const page = await notion(token, fetchImpl, `/pages/${notionId}`);
-    const title = pageTitle(page) || "Untitled";
-    const blocks = await notion(token, fetchImpl, `/blocks/${notionId}/children?page_size=100`);
-    const body = blocksToText(blocks).slice(0, 100000);
-    const url = String((page as { url?: string }).url || "");
-    const existing = get(db, "SELECT id FROM knowledge_pages WHERE notion_id = ?", [notionId]);
-    if (existing) {
-      run(db, "UPDATE knowledge_pages SET title = ?, url = ?, body = ?, synced_at = ? WHERE notion_id = ?", [
-        title,
-        url,
-        body || str(get(db, "SELECT body FROM knowledge_pages WHERE notion_id = ?", [notionId])?.body),
-        now.toISOString(),
-        notionId,
-      ]);
-    } else {
-      const seed = SEED_PAGES.find((item) => item.notionId === notionId);
-      run(
-        db,
-        "INSERT INTO knowledge_pages (notion_id, title, url, kind, body, synced_at) VALUES (?, ?, ?, ?, ?, ?)",
-        [notionId, title, url, seed?.kind || "note", body, now.toISOString()],
-      );
-    }
-    count += 1;
+  const active = activeSyncs.get(db);
+  if (active) return active;
+  const pending = syncTree(db, token, fetchImpl, now);
+  activeSyncs.set(db,pending);
+  try {
+    return await pending;
+  } catch (error) {
+    setSetting(db, "notion_notes_status", "failed");
+    throw error;
+  } finally {
+    activeSyncs.delete(db);
   }
-  return count;
 }
 
 export function retrieve(db: DB, question: string, limit = 4): SourceHit[] {
@@ -164,38 +155,6 @@ export function normalizeNotionId(input: string): string {
   if (!match) throw new Error("That doesn't look like a Notion id or URL.");
   const hex = match[0].replace(/-/g, "");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-async function notion(token: string, fetchImpl: typeof fetch, path: string): Promise<unknown> {
-  const response = await fetchImpl(`https://api.notion.com/v1${path}`, {
-    headers: { Authorization: `Bearer ${token}`, "Notion-Version": "2022-06-28" },
-  });
-  const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    const message = payload && typeof payload === "object" && "message" in payload ? String(payload.message) : `Notion ${response.status}`;
-    throw new Error(message);
-  }
-  return payload;
-}
-
-function pageTitle(page: unknown): string {
-  const properties = (page as { properties?: Record<string, { title?: Array<{ plain_text?: string }> }> }).properties || {};
-  for (const value of Object.values(properties)) {
-    if (Array.isArray(value?.title)) return value.title.map((part) => part.plain_text || "").join("").trim();
-  }
-  return "";
-}
-
-function blocksToText(payload: unknown): string {
-  const results = (payload as { results?: Array<Record<string, unknown>> }).results || [];
-  return results
-    .map((block) => {
-      const type = String(block.type || "");
-      const data = block[type] as { rich_text?: Array<{ plain_text?: string }> } | undefined;
-      return (data?.rich_text || []).map((part) => part.plain_text || "").join("");
-    })
-    .filter(Boolean)
-    .join("\n");
 }
 
 function pageFrom(row: Record<string, unknown>): KnowledgePage {

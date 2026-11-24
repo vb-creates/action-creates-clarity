@@ -334,3 +334,13 @@ Verification on the development branch passed all 167 tests with zero failures o
 ### 2026-11-24 · Study → Write v2 release preparation
 
 Reviewed the release against target commit ec183d76. A fresh SQLite online backup passed its integrity check. The isolated verification copy matched the application and test sources. All 167 tests passed with zero failures or skips, and the production build exited successfully with 13 static pages. Release preparation used disposable data and made no live generation request.
+
+
+### 2026-11-24 · Hierarchical Notion knowledge sync
+
+Settings → Notion shows the last sync result, the last successful run in UTC, and the number of eligible synced pages. The knowledge reader uses the existing token and allowlist. It follows cursors, owned child pages, nested blocks, and entries from each data source of a contained database. It excludes the Publishing Calendar and links or synced references pointing elsewhere. Each page retains its ID, parent, approved root, URL and source title. A successful scan removes departed pages from retrieval while retaining their cached records. A failed scan keeps the last successful snapshot.
+
+Repeat scans check page edit times, including known child pages, and query database membership. Unchanged pages reuse cached body text. A changed page reloads its blocks. Rate limits use the server's retry delay up to three times. Legacy synced roots remain available before the first expanded sync.
+
+Study → Write sends relevant passages with stable IDs, original URLs and evidence roles through the existing Business Buddy Write request. Founder voice and writing-method roots default to writing guidance. Other roots default to external knowledge. A database entry can explicitly classify itself with an **Evidence type** select property set to **Writing guidance**, **External knowledge**, or **Documented founder experience**. A draft may describe a founder experience only when the founder's own words support it. ACC rejects first-person drafts citing exclusively Notion reference material. That check catches unsupported attribution patterns; it cannot independently verify the truth of every model-generated sentence.
+Verification used a separate worktree and disposable SQLite databases. All 168 tests and the production build passed. Live read-only Notion verification found three approved roots, 35 descendant pages including database entries, and three databases. The first pass made 66 requests including 55 block reads. The second made 11 requests and zero block reads. A local mock writer selected a descendant passage with its title, URL and evidence role. No live Business Buddy request was sent.

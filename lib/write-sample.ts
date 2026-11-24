@@ -18,7 +18,7 @@ export type SampleRequest = {
   idea?: string;
   study?: {id: number; brief: {
     format: string; creator: string; structure: string; observations: string; example_evidence: string; missing_evidence: string;
-    founder_sources: {id: string; label: string; text: string}[]; notion_sources: {id: string; label: string; text: string; url: string}[];
+    founder_sources: {id: string; label: string; text: string}[]; notion_sources: {id: string; label: string; text: string; url: string; role: string}[];
     instructions: string;
   }};
 };
@@ -170,7 +170,9 @@ export async function requestWriteSample(
       const sources = [...study.brief.founder_sources,...study.brief.notion_sources];
       run(db,`INSERT INTO study_writes(draft_id,request_id,format,sources,note) VALUES(?,?,?,?,?)
         ON CONFLICT(draft_id) DO UPDATE SET request_id=excluded.request_id,format=excluded.format,sources=excluded.sources,note=excluded.note`,
-        [study.id,requestId,study.brief.format,JSON.stringify(Object.fromEntries(sources.map(s=>[s.id,s.label]))),""]);
+        [study.id,requestId,study.brief.format,JSON.stringify(Object.fromEntries(sources.map(s=>[s.id,{
+          label:s.label, role:"role" in s ? s.role : s.id.startsWith("journal:") ? "journal" : "idea"
+        }]))),""]);
     }
     if (waiting && waiting.cacheKey !== key && (study || waiting.cacheKey.startsWith("study-outline:"))) {
       const note = "Another Write request is pending. Load its result before retrying this draft.";
@@ -258,13 +260,25 @@ export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportM
     const job = get(db,"SELECT format,sources FROM study_writes WHERE request_id=?", [issue.request_id]);
     let sources = issue.sources;
     if (job) {
-      const labels: Record<string,string> = JSON.parse(str(job.sources));
+      const labels: Record<string,string | {label:string; role:string}> = JSON.parse(str(job.sources));
       if (issue.draft_format !== job.format || !sources.length || !sources.every(id=>Object.hasOwn(labels,id)) || !hasDraftStructure(str(job.format),issue.sample)) {
         failSample(db,"The writer returned an incompatible Study draft or source list. Check the Write handler before retrying.");
         db.exec("COMMIT");
         return {matched:false,pending:false};
       }
-      sources = [...new Set(sources)].map(id=>labels[id]);
+      const referencesOnly = sources.every(id => {
+        const source = labels[id];
+        return typeof source !== "string" && ["external knowledge","writing guidance"].includes(source.role);
+      });
+      if (referencesOnly && /\b(?:i|me|my|mine|myself|we|our|ours|ourselves)\b/i.test(issue.sample)) {
+        failSample(db,"The draft uses a personal voice but cites only reference material. Select supporting founder evidence.");
+        db.exec("COMMIT");
+        return {matched:false,pending:false};
+      }
+      sources = [...new Set(sources)].map(id=>{
+        const source = labels[id];
+        return typeof source === "string" ? source : source.label;
+      });
     }
     saveSample(db, pending.cacheKey, pending.pattern || issue.pattern, issue.sample, sources, false, issue.request_id);
     clearPending(db);

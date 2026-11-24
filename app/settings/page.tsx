@@ -9,7 +9,8 @@ import { ensureSeed } from "@/lib/checkin";
 import { getDb } from "@/lib/db";
 import { linkHost } from "@/lib/queues";
 import { getSetting } from "@/lib/sql";
-import { allowlist, listKnowledge } from "@/lib/knowledge";
+import { knowledgePageCount } from "@/lib/notion-tree";
+import { allowlist, knowledgeSyncStatus, listKnowledge } from "@/lib/knowledge";
 import { unblockTasteAction } from "@/app/settings/taste-action";
 import { currentTaste } from "@/lib/taste";
 import { dollars, notionToken, spendCapCents, usageLabel, xConnected, xUsername } from "@/lib/xguard";
@@ -71,6 +72,7 @@ export default async function SettingsPage({
       <section className="card stack">
         <h2>Notion</h2>
         <p className="hint">{notionToken() ? "Token is set in the environment." : "No ACC_NOTION_TOKEN. Paste pages below."}</p>
+        <p className="hint">Sync status: {knowledgeSyncStatus(db)} · Last successful sync: {getSetting(db,"notion_last_success") || "Not recorded"} · Knowledge pages: {knowledgePageCount(db)}</p>
         {notionToken() ? (
           <form action={syncNotionAction}>
             <button className="btn" type="submit">Sync allowlist</button>
