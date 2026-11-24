@@ -344,3 +344,11 @@ Repeat scans check page edit times, including known child pages, and query datab
 
 Study → Write sends relevant passages with stable IDs, original URLs and evidence roles through the existing Business Buddy Write request. Founder voice and writing-method roots default to writing guidance. Other roots default to external knowledge. A database entry can explicitly classify itself with an **Evidence type** select property set to **Writing guidance**, **External knowledge**, or **Documented founder experience**. A draft may describe a founder experience only when the founder's own words support it. ACC rejects first-person drafts citing exclusively Notion reference material. That check catches unsupported attribution patterns; it cannot independently verify the truth of every model-generated sentence.
 Verification used a separate worktree and disposable SQLite databases. All 168 tests and the production build passed. Live read-only Notion verification found three approved roots, 35 descendant pages including database entries, and three databases. The first pass made 66 requests including 55 block reads. The second made 11 requests and zero block reads. A local mock writer selected a descendant passage with its title, URL and evidence role. No live Business Buddy request was sent.
+
+### Write editor repair after PR #12
+
+Chrome reproduced the issue using a disposable copy of the 38-page Notion cache. Pattern selection opened the correct draft, but the editor started 3,742 pixels below the viewport. Multiple matched passages also rendered duplicate React keys for citations to the same page. Both rendering paths predated PR #12.
+
+Write now focuses and scrolls to the mounted editor. Pattern selections link to the editor, including repeat selections. Each step lists each Notion source URL once while keeping individual passages selectable.
+
+All 168 tests and the production build passed. In development Chrome the editor was visible and focused on entry and selection, with no duplicate-key warnings. The production Chrome test also verified draft editing, saving, reopening, unsaved recovery and late sample protection using a local mock writer.

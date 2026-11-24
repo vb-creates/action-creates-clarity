@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // Keep edits made between explicit saves when navigating away from Write in this tab.
 export function useWriteBuffer(scope: string, initial: string) {
@@ -8,6 +8,14 @@ export function useWriteBuffer(scope: string, initial: string) {
   const [edited, setEdited] = useState(false);
   const [recovery, setRecovery] = useState("");
   const [warning, setWarning] = useState("");
+  const editorRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      editorRef.current?.focus({ preventScroll: true });
+      editorRef.current?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [scope]);
   const key = "acc.write.buffer:" + scope;
   useEffect(() => {
     try {
@@ -27,5 +35,5 @@ export function useWriteBuffer(scope: string, initial: string) {
     try { sessionStorage.setItem(key, JSON.stringify({ base: initial, text: value })); }
     catch { setWarning("Browser recovery is unavailable. Save this draft before leaving."); }
   }
-  return { text, edit, edited, warning, recovery };
+  return { editorRef, text, edit, edited, warning, recovery };
 }
