@@ -1039,3 +1039,49 @@ test("a selected thread mirrors its visible list without borrowing the creator's
   assert.match(draft.body,/ordered thread is missing/);
   assert.match(draft.body,/\[VERIFICATION NEEDED\]/);
 });
+
+test("Study transport budgets the entire escaped UTF-8 request and preserves attribution", async () => {
+  const { packStudyWrite, STUDY_WRITE_BYTES } = await import("../lib/study-write-transport");
+  const text = 'Email "replies" 💬\n\\'.repeat(2000);
+  const founders = ["journal:42","idea:13"].map(id => ({id,label:id,text}));
+  const notion = {id:"notion:1",label:"Root / Notes",url:"https://notion.so/1",role:"external knowledge",text};
+  const brief = {instructions:"Use the founder's words. Cite only supplied IDs.",format:"thread",creator:"AlexFinn",
+    structure:"Problem then demonstration",missing_evidence:"Only the preview was available",
+    observations:text,example_evidence:text,founder_sources:founders,notion_sources:[notion]};
+  const envelope = {kind:"write_sample" as const, request_id:"2352caab-a1c3-4254-9605-8d1221d38a07",
+    pattern:"Show the work",example:"https://x.com/AlexFinn/status/2",journal_today:false,journal_id:0,
+    journal_text:"",compass:{voice:text},example_text:text,flow:text,again:true};
+  const packed = packStudyWrite(envelope,brief);
+  assert.ok(packed);
+  const wire = Buffer.from(packed.serialized);
+  assert.ok(wire.length <= STUDY_WRITE_BYTES);
+  const body = JSON.parse(wire.toString("utf8"));
+  assert.equal(body.request_id,envelope.request_id);
+  assert.equal(body.study_draft.instructions,brief.instructions);
+  assert.equal(body.study_draft.missing_evidence,brief.missing_evidence);
+  assert.equal(body.again,true);
+  assert.ok(wire.indexOf('"instructions"') < wire.indexOf('"founder_sources"'));
+  assert.deepEqual(body.study_draft.founder_sources.map((s:{id:string})=>s.id),founders.map(s=>s.id));
+  const passage = body.study_draft.notion_sources[0];
+  assert.equal(passage.id,notion.id);
+  assert.equal(passage.url,notion.url);
+  assert.equal(passage.role,notion.role);
+  assert.ok(passage.text.length && text.startsWith(passage.text) && passage.text.length < text.length);
+  assert.equal(packStudyWrite(envelope,{...brief,instructions:text}),null);
+});
+
+test("acknowledgement timeout preserves the request for a late matching draft", async () => {
+  const db = tempDb();
+  const journal = saveJournal(db,"Email conversations start with a question");
+  const link = "https://x.com/AlexFinn/status/9324";
+  applyOutliers(db,[{handle:"AlexFinn",link,format:"short post",text:"Email conversations"}]);
+  const id = await useStudyExample(db,writerEnv,async (_, init) => {
+    assert.ok(init?.signal);
+    throw new DOMException("deadline","TimeoutError");
+  },link);
+  assert.match(studyWriteNote(db,id),/timed out.*Load sample/);
+  const pending = pendingSample(db)!;
+  assert.ok(acceptWriteSample(db,{request_id:pending.requestId,generated_at:"",pattern:pending.pattern,
+    sample:"Start a conversation with one question.",sources:["journal:"+journal],draft_format:"short_post"}).matched);
+  assert.equal(studyWriteNote(db,id),"");
+});
