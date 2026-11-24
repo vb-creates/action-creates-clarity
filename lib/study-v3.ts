@@ -11,8 +11,9 @@ export function verifiedPost(db:DB,link:string):string {
   const row=get(db,"SELECT raw FROM study_sources WHERE link=?",[link]);
   if (!row) return "";
   const raw=JSON.parse(String(row.raw));
-  // The mandatory missing list came from the validated delivery, even for older imports.
-  return raw.text_state==="full" && (raw.verified_full===true || Array.isArray(raw.missing) && !raw.missing.includes("full_post_text")) && typeof raw.text==="string" ? raw.text : "";
+  if (raw.text_state !== "full" || typeof raw.text !== "string" || !raw.text.trim()) return "";
+  if (raw.missing?.includes("full_post_text") && raw.verified_full !== true) return "";
+  return raw.longpost_rule === 2 || Array.from(raw.text).length < 250 ? raw.text : "";
 }
 
 export function founderPassages(db:DB,query:string,ideaId:number) {

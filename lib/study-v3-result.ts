@@ -32,7 +32,11 @@ function reference(r:Obj,sent:SentV3) {
       ["www.notion.so","notion.so","app.notion.com","www.notion.com","notion.com"].includes(url.hostname) &&
       url.pathname.replaceAll("-","").replace(/\/$/,"").toLowerCase().endsWith(page.id.slice(7).replaceAll("-","").toLowerCase());
   }
-  if(!/^(?:voice-guide:\d{4}-\d\d-\d\d|weekly-theme:\d{4}-\d\d-\d\d|creator-notes:[\w-]+|signature:v1#\d+|learning:\d+)$/.test(r.id) || r.use==="claim")return false;
+  if (/^learning:\d+$/.test(r.id) && url) {
+    return ["www.notion.so","notion.so","app.notion.com","www.notion.com","notion.com"].includes(url.hostname)
+      && /(?:^|[/-])(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/i.test(url.pathname);
+  }
+  if(!/^(?:voice-guide:\d{4}-\d\d-\d\d|weekly-theme:\d{4}-\d\d-\d\d|creator-notes:[\w-]+|signature:v1#\d+|learning:\d+)$/.test(r.id) || r.use==="claim" && !/^(signature:|learning:)/.test(r.id))return false;
   return !url || url.origin==="https://github.com" && url.pathname.startsWith("/vb-creates/action-creates-clarity/");
 }
 export function checkV3(raw:unknown,sent:SentV3):string {
@@ -49,7 +53,9 @@ export function checkV3(raw:unknown,sent:SentV3):string {
   if(!rows(raw.moves)||!raw.moves.every(m=>Number.isSafeInteger(m.n)&&Number(m.n)>0&&[m.job,m.device,m.draft_line,m.creator_line].every(text)&&Array.from(String(m.creator_line)).length<=80))return bad;
   if(!rows(raw.claims)||!raw.claims.every(c=>text(c.text)&&text(c.type)&&strings(c.by)&&
     (c.by.length>0||c.type==="framing")&&c.by.every(id=>known(id) && (c.type==="framing" ||
-      sources.has(id) && (id.startsWith("journal:") || id.startsWith("idea:") && ["belief","idea","opinion"].includes(String(c.type))) ||
+      ["interpretation","belief","story","decision"].includes(String(c.type)) && refs.some(r=>r.id===id &&
+        (r.use==="insight" || r.use==="claim") && (/^(learning:|signature:|post:)/.test(id) || pages.some(p=>p.id===id && p.r==="f"))) ||
+      sources.has(id) && (id.startsWith("journal:") || id.startsWith("idea:") && ["belief","idea","opinion","interpretation"].includes(String(c.type))) ||
       refs.some(r=>r.id===id && r.use==="claim" && (id.startsWith("post:")||pages.some(p=>p.id===id && p.r==="f")))))))return bad;
   if(!strings(raw.dropped)||!obj(raw.context)||typeof raw.context.theme!=="string"||typeof raw.context.topic!=="string"||
      !text(raw.context.theme_source)||raw.context.topic_source!==undefined && !text(raw.context.topic_source)||!strings(raw.context.notion_failed)||

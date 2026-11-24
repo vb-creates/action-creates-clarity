@@ -25,6 +25,7 @@ export function PatternDraft({
   initial,
   prefill = false,
   scope = "main",
+  newInsight,
   generate = newSampleAction,
   send = markSentAction,
   requestId,
@@ -45,6 +46,7 @@ export function PatternDraft({
   initial: string;
   prefill?: boolean;
   scope?: string;
+  newInsight?: () => Promise<void>;
   generate?: () => Promise<void>;
   send?: (body: string) => Promise<void>;
   loadHref?: string;
@@ -110,7 +112,8 @@ export function PatternDraft({
         <p className="hint">{liveSources}</p>
         <button type="button" className="btn" onClick={() => { edit(joinSteps([shown, liveSample])); setBase(null); setParts(steps.map(() => "")); }}>Append sample to draft</button>
       </details> : null}
-      <SampleLive loadHref={loadHref} key={requestId || startedAt} retry={generate} requestId={requestId} pending={pendingSample} startedAt={startedAt} note={note} onReady={(next, from) => { setLiveSample(next); setLiveSources(from); }} />
+      <SampleLive loadHref={loadHref} key={requestId || startedAt} retry={newInsight || generate} requestId={requestId} pending={pendingSample} startedAt={startedAt} note={note} onReady={(next, from) => { setLiveSample(next); setLiveSources(from); }} />
+      {newInsight && !pendingSample && <button className="btn" type="button" disabled={pending} onClick={() => start(newInsight)}>New sample</button>}
       <p className="hint compose-count">{shown.length} characters · no quota</p>
       <button className="btn primary" type="button" onClick={post} disabled={!shown.trim() || pending}>Post on X</button>
       {(!scope.startsWith("study:") || (!liveSample && !pendingSample && !note)) &&

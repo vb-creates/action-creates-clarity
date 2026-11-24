@@ -19,6 +19,7 @@ export type SampleRequest = {
   contextKey?: string;
   flow?: string;
   idea?: string;
+  newInsight?: boolean;
   v3?: V3Input;
   study?: {id: number; brief: {
     format: string; creator: string; structure: string; observations: string; example_evidence: string; missing_evidence: string;
@@ -162,7 +163,7 @@ export async function requestWriteSample(
   try {
     const waiting = pendingSample(db);
     const hit = cachedSample(db,key);
-    if (hit && (!again || study)) {
+    if (hit && (!again || study) && !input.newInsight) {
       db.exec("COMMIT");
       return {...empty, cached:true, sample:hit.sample, requestId:hit.requestId};
     }
@@ -222,7 +223,7 @@ export async function requestWriteSample(
   if (again) body.again = true;
   let serialized = JSON.stringify(body);
   if (study) {
-    const v3 = input.v3 && packV3(input.v3,requestId,false);
+    const v3 = input.v3 && packV3(input.v3,requestId,input.newInsight === true);
     const ids = new Set(v3 ? [...v3.body.founder,...v3.body.notion].map(s=>s.id) : []);
     const packed = input.v3 ? v3 && {serialized:v3.serialized,
       sources:[...study.brief.founder_sources,...study.brief.notion_sources].filter(s=>ids.has(s.id))} : packStudyWrite(body, study.brief);
@@ -235,7 +236,7 @@ export async function requestWriteSample(
       label: s.label, role: "role" in s ? s.role : s.id.startsWith("journal:") ? "journal" : "idea",
     }]));
     if (v3) run(db,"INSERT INTO study_write_v3(request_id,sent) VALUES(?,?)",[requestId,JSON.stringify({
-      creator:v3.body.creator,post_id:v3.body.post_id,format:v3.body.format,labels,notion:v3.body.notion,founder:v3.body.founder.map(s=>s.id)
+      again:v3.body.again, creator:v3.body.creator,post_id:v3.body.post_id,format:v3.body.format,labels,notion:v3.body.notion,founder:v3.body.founder.map(s=>s.id)
     })]);
     run(db, "UPDATE study_writes SET sources=? WHERE request_id=?", [JSON.stringify(labels), requestId]);
   }
@@ -286,7 +287,19 @@ export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportM
     let sources = issue.sources;
     const v3=get(db,"SELECT sent FROM study_write_v3 WHERE request_id=?",[issue.request_id]);
     if (v3 || issue.rawV3) {
-      const reason=v3 && issue.rawV3 ? checkV3(issue.rawV3,JSON.parse(str(v3.sent))) : "incompatible writer response";
+      const sent=v3 && JSON.parse(str(v3.sent));
+      let reason=sent && issue.rawV3 ? checkV3(issue.rawV3,sent) : "incompatible writer response";
+      if (!reason && sent.again) {
+        const previous=cachedSample(db,pending.cacheKey);
+        const prior=previous && get(db,"SELECT response FROM study_write_v3 WHERE request_id=?",[previous.requestId]);
+        const priorInsight=prior && JSON.parse(str(prior.response))?.insight?.insight;
+        const nextInsight=issue.rawV3?.insight as {insight?:string} | undefined;
+        const normalize=(value:string)=>value.trim().replace(/\s+/g," ").toLowerCase();
+        if (previous && (normalize(issue.sample)===normalize(previous.sample) ||
+            priorInsight && nextInsight?.insight && normalize(priorInsight)===normalize(nextInsight.insight))) {
+          reason="The writer repeated the previous insight. Choose New sample to try another angle.";
+        }
+      }
       if (v3 && issue.rawV3) run(db,"UPDATE study_write_v3 SET response=? WHERE request_id=?",[JSON.stringify(issue.rawV3),issue.request_id]);
       if (reason) {
         failSample(db,reason);

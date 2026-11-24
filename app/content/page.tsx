@@ -8,7 +8,7 @@ import {
   draftAction,
   ideaAction,
   outlineAction,
-  saveStudyAction, studySampleAction, sendStudyPost,
+  saveStudyAction, newStudyInsightAction, studySampleAction, sendStudyPost,
   patternAction,
   profileAction,
   syncNotesAction,
@@ -470,6 +470,7 @@ function Write({ outlineId, conflict, examples, draft, choices, avatar, sends, c
         {conflict && <p role="alert">Another tab saved first. Your submitted text is saved here as a separate copy.</p>}
         <form action={saveStudyAction.bind(null, outline.id, outline.revision)}>
           <PatternDraft key={outline.id + ":" + outline.revision} loadHref={`?tab=write&outline=${outline.id}&load=1`} scope={`study:${outline.id}`} initial={outline.body} prefill={!outline.revision && (!outline.body || outline.body === buildStudyOutline(outline.example,outline.material))} steps={patternSteps(outline.example.how)} lines={notes} avatar={avatar}
+            newInsight={outline.v3 && process.env.STUDY_WRITE_V === "3" && stored ? newStudyInsightAction.bind(null,outline.id,stored.requestId) : undefined}
             sample={stored?.sample} sources={builtFrom(stored?.sources || [])} generate={studySampleAction.bind(null, outline.id)} send={sendStudyPost}
             requestId={waitingSample?.requestId} pendingSample={Boolean(waitingSample)} startedAt={waitingSample?.createdAt} note={studyWriteNote(db,outline.id)} />
           {explanation && <StudyWriteDetails value={JSON.parse(String(explanation.response))} labels={JSON.parse(String(explanation.sources))} />}

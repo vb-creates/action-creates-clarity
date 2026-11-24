@@ -29,14 +29,23 @@ export async function verifyV3({js,click,until,root,requests,open}) {
     await until(()=>js('[...document.querySelectorAll("summary")].some(s=>s.textContent==="How this was written")'),"explanation displayed");
     await js('[...document.querySelectorAll("summary")].find(s=>s.textContent==="How this was written").click()');
     assert.equal(await js('[...document.links].find(a=>a.textContent==="Original move")?.href'),rows[0].link);
+    await js('(()=>{const e=document.querySelector("textarea[name=draft]");Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(e,"My unsaved revision");e.dispatchEvent(new Event("input",{bubbles:true}))})()');
+    await click("New sample");
+    await until(()=>writes().length===2,"regenerated request");
+    const next=writes()[1];
+    assert.equal(next.again,true);
+    assert.notEqual(next.request_id,first.request_id);
+    deliver({v:3,status:"ok",generated_at:now,request_id:next.request_id,draft_format:next.format,pattern:"Question",sample:"A different angle.",sources:[next.founder[0].id],refs,moves:[],claims:[],dropped:[],context:{theme:"",topic:"",theme_source:"none",notion_failed:[]}});
+    await until(()=>js('document.querySelector(".x-compose details")?.textContent.includes("A different angle.")'),"new suggestion");
+    assert.equal(await js('document.querySelector("textarea[name=draft]").value'),"My unsaved revision");
     await click("2 Study"); await select("AlexFinn");
-    await until(()=>writes().length===2,"second mock request");
-    deliver({v:3,status:"rejected",request_id:writes()[1].request_id,generated_at:now,error:{code:"spec_unavailable",detail:"Missing spec"}});
+    await until(()=>writes().length===3,"second mock request");
+    deliver({v:3,status:"rejected",request_id:writes()[2].request_id,generated_at:now,error:{code:"spec_unavailable",detail:"Missing spec"}});
     await until(()=>js('document.body.innerText.includes("writer\'s Write spec is missing")'),"matching rejection");
     assert.equal(await js('document.querySelector("textarea[name=draft]").value'),"");
     assert.equal(await js('document.querySelector(".sample-live [aria-live]").textContent.startsWith("Failed:")'),true);
     assert.equal(db.prepare("SELECT count(*) AS n FROM content_sample_requests").get().n,0);
-    assert.equal(writes().length,2);
+    assert.equal(writes().length,3);
     console.log("PASS: development Chrome, mock v3 success, editable draft, cited reference, rejection and stopped polling.");
   } finally {db.close();}
 }
