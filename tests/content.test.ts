@@ -1085,3 +1085,120 @@ test("acknowledgement timeout preserves the request for a late matching draft", 
     sample:"Start a conversation with one question.",sources:["journal:"+journal],draft_format:"short_post"}).matched);
   assert.equal(studyWriteNote(db,id),"");
 });
+
+import { packV3, verifiedPost, founderPassages, type V3Input } from "../lib/study-v3";
+import { acceptStudyFeed } from "../lib/study-feed";
+import { parseWriteSample } from "../lib/feed-issues";
+import { checkV3, type Details, type SentV3 } from "../lib/study-v3-result";
+import { StudyWriteDetails } from "../components/study-write-details";
+
+const v3env={...writerEnv,STUDY_WRITE_V:"3"};
+const fixtureId="f9d87860-37c7-49ca-b9fa-94112f363c77";
+const fixtureLink="https://x.com/thedankoe/status/1043";
+function importFixture(db:ReturnType<typeof tempDb>,full=true) {
+  db.prepare("INSERT OR IGNORE INTO study_requests(id,state) VALUES(?,'requested')").run(fixtureId);
+  const row={id:"1043",handle:"thedankoe",link:fixtureLink,format:"short_post",created_at:"2026-11-23T13:00:00Z",
+    ...(full?{text_state:"full",text:"Permission and email are useful.",missing:[]}:{text_state:"excerpt",excerpt:"Preview",missing:["full_post_text"]})};
+  assert.equal(acceptStudyFeed(db,{schema_version:2,request_id:fixtureId,generated_at:"2026-11-23T14:00:00.000Z",
+    creator_results:STUDY_CREATORS.map(handle=>({handle,status:"ok"})),rows:[row]}),true);
+}
+test("v3 measures UTF-8 JSON in contract order, trims at sentence boundaries and refuses overflow",()=>{
+  const input:V3Input={format:"short_post",creator:"thedankoe",post_id:"1043",theme:"é".repeat(80),topic:"t".repeat(160),voice:"v".repeat(120),
+    notion:[0,1,2].map(i=>({id:"notion:"+fixtureId.slice(0,-1)+i,r:"g"})),
+    founder:[0,1,2].map(i=>({id:"journal:"+i,d:"2026-11-22",t:("“Email” gives readers a choice. ").repeat(26)}))};
+  const packed=packV3(input,fixtureId,true);
+  assert.ok(packed);
+  assert.ok(Buffer.byteLength(packed.serialized)<=2048);
+  assert.deepEqual(Object.keys(packed.body).slice(0,7),["kind","request_id","v","format","post_id","creator","again"]);
+  assert.equal(Object.keys(packed.body).at(-1),"founder");
+  assert.equal(packed.body.theme,undefined);
+  assert.ok(packed.body.founder.some(s=>s.cut));
+  for(const s of packed.body.founder.filter(s=>s.cut))assert.ok(s.t.endsWith(".")&&Buffer.byteLength(s.t)>=200);
+  assert.equal(packV3({...input,founder:[{id:"journal:1",t:"💬".repeat(800)}]},fixtureId,false),null);
+});
+test("v3 ranks ten historical entries using topic and theme; selected idea goes first",()=>{
+  const db=tempDb();
+  const ids=Array.from({length:10},(_,i)=>saveJournal(db,i===2?"Community referrals build trust through personal recommendations.":"A walk after lunch",undefined,new Date(Date.UTC(2026,0,1+i))));
+  addIdea(db,"Invite referrals","you");
+  const idea=listIdeas(db)[0];
+  const found=founderPassages(db,"community referrals trust recommendations",idea.id).map(n=>n.source);
+  assert.equal(found[0].id,"idea:"+idea.id);
+  assert.ok(found.some(s=>s.id==="journal:"+ids[2] && s.d==="2026-01-03"));
+  assert.equal(found.some(s=>s.id==="journal:"+ids[9]),false);
+});
+test("v3 gates legacy content and refuses oversized local founder evidence before POST",async()=>{
+  const db=tempDb();
+  applyOutliers(db,[{link:fixtureLink,handle:"thedankoe",format:"short post",text:"Older complete-looking text"}]);
+  importFixture(db,false);
+  assert.equal(verifiedPost(db,fixtureLink),"");
+  const never=async()=>{throw Error("Unexpected POST")};
+  let count=0;
+  const noPost:typeof fetch=async()=>{count++;return never()};
+  const draft=await useStudyExample(db,v3env,noPost,fixtureLink);
+  assert.match(studyWriteNote(db,draft),/verified full text/);
+  const full=tempDb();importFixture(full);
+  saveJournal(full,"email "+"💬".repeat(808));
+  const large=await useStudyExample(full,v3env,noPost,fixtureLink);
+  assert.match(studyWriteNote(full,large),/safe request size/);assert.equal(count,0);
+});
+test("Study versions keep separate drafts, pending IDs and attribution through rollback and retries",async()=>{
+  const db=tempDb();importFixture(db);
+  const journal=saveJournal(db,"Permission to send email matters.");
+  const page="abcd1234-1234-1234-1234-123456789abc";
+  saveAllowlist(db,page);
+  const insert=db.prepare("INSERT INTO knowledge_pages(notion_id,title,url,kind,body,synced_at) VALUES(?,?,'','note',?,?)");
+  insert.run(page,"Local title","Private email knowledge","2026-01-01");
+  insert.run("unapproved","Other","Private email knowledge","2026-01-01");
+  const bodies:string[]=[];
+  const send:typeof fetch=async(_,init)=>{bodies.push(String(init?.body));return new Response(null,{status:202})};
+  const old=await useStudyExample(db,writerEnv,send,fixtureLink);
+  const initial=JSON.parse(bodies[0]);
+  const newer=await useStudyExample(db,v3env,send,fixtureLink);
+  assert.notEqual(newer,old);assert.equal(bodies.length,1);assert.equal(pendingSample(db)?.requestId,initial.request_id);
+  assert.ok(acceptWriteSample(db,{generated_at:"",request_id:initial.request_id,pattern:"pattern",sample:"Original draft.",sources:["journal:"+journal],draft_format:"short_post"}).matched);
+  await generateStudyDraft(db,v3env,send,newer,true);
+  const request=JSON.parse(bodies[1]);
+  assert.deepEqual(request.notion,[{id:"notion:"+page,r:"x"}]);
+  assert.doesNotMatch(bodies[1],/Private email knowledge|study_draft|example_text|journal_text|"pattern"|"example"|"compass"|"flow"/);
+  const reject=(id:string,code:string)=>parseWriteSample(JSON.stringify({request_id:id,generated_at:new Date().toISOString(),v:3,status:"rejected",error:{code,detail:"Detail"}}))!;
+  assert.equal(acceptWriteSample(db,reject("different","invalid_request")).pending,true);
+  assert.equal(await useStudyExample(db,writerEnv,send,fixtureLink),old);
+  assert.equal(pendingSample(db)?.requestId,request.request_id);
+  for(const [code,message] of [["spec_unavailable","Write spec"],["insight_repackaged","fresh angle"]]){
+    const before=pendingSample(db)!.requestId;
+    assert.equal(acceptWriteSample(db,reject(before,code)).pending,false);assert.match(studyWriteNote(db,newer),new RegExp(message));
+    assert.equal(pendingSample(db),null);
+    await generateStudyDraft(db,v3env,send,newer,true);assert.notEqual(pendingSample(db)?.requestId,before);
+  }
+  const id=pendingSample(db)!.requestId;
+  const result={generated_at:new Date().toISOString(),request_id:id,v:3,status:"ok",draft_format:"short_post",pattern:"Question",sample:"Read by permission.",
+    sources:["journal:"+journal],refs:[{id:"x:1043",label:"Creator move",url:fixtureLink,use:"structure"}],moves:[],claims:[],dropped:[],context:{theme:"",topic:"",theme_source:"none",notion_failed:["notion:"+page]}};
+  assert.ok(acceptWriteSample(db,parseWriteSample(JSON.stringify(result))).matched);
+  assert.deepEqual(JSON.parse(String(db.prepare("SELECT response FROM study_write_v3 WHERE request_id=?").get(id)?.response)),result);
+  assert.equal(cachedSample(db,"study-outline:"+old)?.sample,"Original draft.");
+  assert.equal(cachedSample(db,"study-outline:"+newer)?.sample,result.sample);
+  // Identical inputs across fresh databases, apart from the mandatory fresh UUID.
+  const other=tempDb();importFixture(other);saveJournal(other,"Permission to send email matters.");
+  saveAllowlist(other,page);other.prepare("INSERT INTO knowledge_pages(notion_id,title,url,kind,body,synced_at) VALUES(?,?,'','note',?,?)").run(page,"Local title","Private email knowledge","2026-01-01");
+  await useStudyExample(other,{...writerEnv,STUDY_WRITE_V:"2"},send,fixtureLink);
+  const last=bodies.at(-1)!;
+  assert.equal(last.replace(JSON.parse(last).request_id,initial.request_id),bodies[0]);
+});
+test("v3 structured result validates reference destinations, source IDs and evidence roles and renders the panel",()=>{
+  const n="notion:"+fixtureId;
+  const sent:SentV3={format:"short_post",creator:"thedankoe",post_id:"1043",founder:["journal:3","idea:2"],notion:[{id:n,r:"x"}]};
+  const ref={id:n,label:"Writer fetched title",url:"https://app.notion.com/p/"+fixtureId.replaceAll("-",""),use:"background"};
+  const result={generated_at:new Date().toISOString(),v:3,status:"ok",draft_format:"short_post",pattern:"Question",sample:"A draft.",sources:["journal:3"],refs:[ref],
+    insight:{insight:"Angle",why_it_matters:"Reason",different:"Departure",by:["journal:3"]},
+    context:{theme:"",topic:"Permission",theme_source:"none",notion_failed:[]},moves:[{n:1,job:"ask",device:"question",creator_line:"Why?",draft_line:"Who?"}],
+    claims:[{text:"Framing",type:"framing",by:[]}],dropped:["Unsupported number"]};
+  for(const patch of [{draft_format:"article"},{sources:[n]},{sources:["journal:99"]},{refs:[{...ref,url:"javascript:alert(1)"}]},
+    {refs:[{...ref,url:"https://app.notion.com/p/unrelated"}]},{refs:[{id:"post:123",label:"VB",use:"claim",url:"https://x.com/other/status/123"}]},
+    {claims:[{type:"number",text:"10",by:[n]}]},{claims:[{type:"experience",text:"I built it",by:["idea:2"]}]}])
+    assert.equal(checkV3({...result,...patch},sent),"incompatible writer response");
+  assert.equal(checkV3(result,sent),"");assert.equal(checkV3({...result,insight:undefined},sent),"");
+  const render=(value:Details)=>renderToStaticMarkup(React.createElement(StudyWriteDetails,{value,labels:{[n]:{label:"Local title"}}}));
+  const html=render(result);
+  assert.ok(html.indexOf("Angle")<html.indexOf("Context"));assert.ok(html.includes(ref.url)&&html.includes(ref.label));
+  assert.match(render({...result,insight:undefined,refs:[],context:{...result.context,notion_failed:[n]}}),/Notion page not readable by the writer: Local title/);
+});

@@ -1,4 +1,6 @@
 /* Run against an isolated production build. Uses a fresh Chrome profile and SQLite file. */
+import { verifyV3 } from "./study-v3-browser.mjs";
+const v3=process.argv.includes("--study-v3");
 import { verifyStudy } from "./study-browser.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -39,9 +41,9 @@ const writer = createServer(async (req, res) => {
 await once(writer, "listening");
 async function boot() {
   const env = { PATH: path.dirname(process.execPath), TEMP: root, TMP: root,
-    SystemRoot: process.env.SystemRoot, ACC_SYNC: "off", ACC_DB_PATH: path.join(root, "test.sqlite"), NEXT_TELEMETRY_DISABLED: "1",
+    STUDY_WRITE_V:v3?"3":"2", SystemRoot: process.env.SystemRoot, ACC_SYNC: "off", ACC_DB_PATH: path.join(root, "test.sqlite"), NEXT_TELEMETRY_DISABLED: "1",
     ACC_ROUTINE_WEBHOOK_URL: `http://127.0.0.1:${writer.address().port}`, ACC_ROUTINE_WEBHOOK_KEY: "fixture" };
-  app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)],
+  app = spawn(process.execPath, ["node_modules/next/dist/bin/next", v3?"dev":"start", "-H", "127.0.0.1", "-p", String(port)],
     { env, windowsHide: true, stdio: "ignore" });
   await until(async () => (await fetch(origin + "/api/journal")).ok, "isolated ACC startup");
 }
@@ -84,6 +86,8 @@ try {
     el.click(); return true;
   })()`), "click " + text);
   const open = async () => { await call("Page.navigate", {url: origin + "/content?tab=journal"}); await ready(); };
+  if (v3) await verifyV3({js,click,until,root,requests,open});
+  else {
   await open(); await type("First browser entry"); await saved();
   await type("First browser entry continued"); await click("3 Write");
   await until(() => js('location.search.includes("tab=write") && !!document.querySelector("h1")'), "Write navigation");
@@ -113,6 +117,7 @@ try {
   assert.deepEqual((await read()).map(r => r.body).sort(), ["Retained after failed save", "Second browser entry"]);
   console.log("PASS: autosave, rapid navigation, reload, separate entries, past editing, failed save/retry and ACC restart.");
   await verifyStudy({ js, click, until, root, reload, requests });
+  }
 } finally {
   socket?.close(); browser?.kill(); app?.kill();
   writer.close();

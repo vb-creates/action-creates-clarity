@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { retrySampleAction } from "@/app/content/actions";
 import { SAMPLE_POLL_MS, statusText } from "@/lib/sample-clock";
@@ -21,6 +22,7 @@ export function SampleLive({
   retry?: () => Promise<void>;
   onReady?: (sample: string, sources: string) => void;
 }) {
+  const router=useRouter();
   const [failure, setFailure] = useState(note);
   const [ready, setReady] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -41,10 +43,11 @@ export function SampleLive({
     async function check() {
       try {
         const response = await fetch(`/api/write-sample/status?id=${encodeURIComponent(requestId || "")}`, { cache: "no-store" });
-        const data = await response.json() as { phase?: string; note?: string; sample?: string; sources?: string };
+        const data = await response.json() as { v3?: boolean; phase?: string; note?: string; sample?: string; sources?: string };
         if (stopped) return;
         if (data.phase === "ready") {
           setReady(true);
+          if (data.v3) router.refresh();
           readyRef.current?.(data.sample || "", data.sources || "");
 
           return;

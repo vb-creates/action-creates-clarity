@@ -1,3 +1,5 @@
+import { checkV3 } from "./study-v3-result";
+import { packV3, type V3Input } from "./study-v3";
 import { packStudyWrite } from "./study-write-transport";
 import { randomUUID } from "node:crypto";
 import { compassOf, draftOf, listJournal, patternHow } from "./content";
@@ -17,6 +19,7 @@ export type SampleRequest = {
   contextKey?: string;
   flow?: string;
   idea?: string;
+  v3?: V3Input;
   study?: {id: number; brief: {
     format: string; creator: string; structure: string; observations: string; example_evidence: string; missing_evidence: string;
     founder_sources: {id: string; label: string; text: string}[]; notion_sources: {id: string; label: string; text: string; url: string; role: string}[];
@@ -219,7 +222,10 @@ export async function requestWriteSample(
   if (again) body.again = true;
   let serialized = JSON.stringify(body);
   if (study) {
-    const packed = packStudyWrite(body, study.brief);
+    const v3 = input.v3 && packV3(input.v3,requestId,false);
+    const ids = new Set(v3 ? [...v3.body.founder,...v3.body.notion].map(s=>s.id) : []);
+    const packed = input.v3 ? v3 && {serialized:v3.serialized,
+      sources:[...study.brief.founder_sources,...study.brief.notion_sources].filter(s=>ids.has(s.id))} : packStudyWrite(body, study.brief);
     if (!packed) {
       failSample(db, "This Study brief exceeds the safe request size. Choose a shorter example or source. Nothing was sent.");
       return empty;
@@ -228,6 +234,9 @@ export async function requestWriteSample(
     const labels = Object.fromEntries(packed.sources.map(s => [s.id, {
       label: s.label, role: "role" in s ? s.role : s.id.startsWith("journal:") ? "journal" : "idea",
     }]));
+    if (v3) run(db,"INSERT INTO study_write_v3(request_id,sent) VALUES(?,?)",[requestId,JSON.stringify({
+      creator:v3.body.creator,post_id:v3.body.post_id,format:v3.body.format,labels,notion:v3.body.notion,founder:v3.body.founder.map(s=>s.id)
+    })]);
     run(db, "UPDATE study_writes SET sources=? WHERE request_id=?", [JSON.stringify(labels), requestId]);
   }
   const header = env.ACC_ROUTINE_WEBHOOK_HEADER?.trim() || "Authorization";
@@ -275,9 +284,19 @@ export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportM
     if (pendingSample(db)?.requestId !== issue.request_id) { db.exec("COMMIT"); return {matched:false, pending:Boolean(pendingSample(db))}; }
     const job = get(db,"SELECT format,sources FROM study_writes WHERE request_id=?", [issue.request_id]);
     let sources = issue.sources;
+    const v3=get(db,"SELECT sent FROM study_write_v3 WHERE request_id=?",[issue.request_id]);
+    if (v3 || issue.rawV3) {
+      const reason=v3 && issue.rawV3 ? checkV3(issue.rawV3,JSON.parse(str(v3.sent))) : "incompatible writer response";
+      if (v3 && issue.rawV3) run(db,"UPDATE study_write_v3 SET response=? WHERE request_id=?",[JSON.stringify(issue.rawV3),issue.request_id]);
+      if (reason) {
+        failSample(db,reason);
+        db.exec("COMMIT");
+        return {matched:false,pending:false};
+      }
+    }
     if (job) {
       const labels: Record<string,string | {label:string; role:string}> = JSON.parse(str(job.sources));
-      if (issue.draft_format !== job.format || !sources.length || !sources.every(id=>Object.hasOwn(labels,id)) || !hasDraftStructure(str(job.format),issue.sample)) {
+      if (issue.draft_format !== job.format || !sources.length || !sources.every(id=>Object.hasOwn(labels,id)) || !v3 && !hasDraftStructure(str(job.format),issue.sample)) {
         failSample(db,"The writer returned an incompatible Study draft or source list. Check the Write handler before retrying.");
         db.exec("COMMIT");
         return {matched:false,pending:false};
@@ -305,6 +324,7 @@ export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportM
 }
 
 export type SampleLive = {
+  v3?: boolean;
   phase: "idle" | "sent" | "writing" | "ready" | "failed" | "slow";
   elapsed: number;
   startedAt: string;
@@ -362,7 +382,7 @@ function finishSample(db: DB, startedAt: string, elapsed: number, issue: WriteSa
     return {phase:note ? "failed" : "idle", elapsed, startedAt, note, sample:"", sources:""};
   }
   return {
-    phase: "ready",
+    v3:!!issue.rawV3, phase: "ready",
     elapsed,
     startedAt,
     note: "",

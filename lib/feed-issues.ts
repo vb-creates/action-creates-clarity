@@ -20,6 +20,7 @@ export const FEED_ISSUE_TITLES = [
 export const WRITE_SAMPLE_ISSUE = "acc-feed/write_sample.json";
 
 export type WriteSampleBody = {
+  rawV3?: Record<string,unknown>;
   draft_format?: string;
   generated_at: string;
   request_id: string;
@@ -188,6 +189,7 @@ export function parseWriteSample(body: string): WriteSampleBody | null {
     const sources = Array.isArray(parsed.sources) ? parsed.sources.map((item) => String(item || "").trim()).filter(Boolean) : [];
     const sample = typeof parsed.sample === "string" ? parsed.sample.trim() : "";
     const requestId = String(parsed.request_id || "").trim();
+    if (requestId && parsed.v === 3) return {rawV3:parsed,request_id:requestId,generated_at:String(parsed.generated_at||""),pattern:String(parsed.pattern||""),sample,sources,draft_format:String(parsed.draft_format||"")};
     if (!sample || !requestId) return null;
     return {
       generated_at: String(parsed.generated_at || ""),
