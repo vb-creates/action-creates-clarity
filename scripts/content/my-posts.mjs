@@ -1,6 +1,7 @@
+import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import path from "node:path";
-import { postsFromBundle } from "./x-read.mjs";
+import { postsFromBundle, textState } from "./x-read.mjs";
 
 export const VB_USER_ID = "1841650704361881600";
 
@@ -38,11 +39,12 @@ function numberOrNull(value) {
   return Number.isFinite(number) ? number : null;
 }
 
-export function shapePost(post) {
+export function shapePost(post, { notePostKept = false } = {}) {
   const metrics = metricsOf(post);
   return {
     id: String(post.id),
-    text: String(post.text || ""),
+    text: String(post.note_tweet?.text || post.text || ""),
+    text_state: post.note_tweet?.text ? "full" : post.text_state || textState(post, notePostKept),
     created_at: String(post.created_at || ""),
     views: post.views ?? metrics.views,
     replies: post.replies ?? metrics.replies,
@@ -56,17 +58,17 @@ export function shapePost(post) {
   };
 }
 
-function asPosts(raw) {
-  if (raw && (raw.data || raw.includes)) return postsFromBundle(raw);
+function asPosts(raw, opts = {}) {
+  if (raw && !Array.isArray(raw) && (raw.data || raw.includes)) return postsFromBundle(raw, opts);
   return raw || [];
 }
 
-export function buildMyPosts(postsRaw, baselineRaw = postsRaw) {
+export function buildMyPosts(postsRaw, baselineRaw = postsRaw, opts = {}) {
   const posts = [];
   const seen = new Set();
-  for (const post of asPosts(postsRaw)) {
+  for (const post of asPosts(postsRaw, opts)) {
     if (!standalonePost(post)) continue;
-    const shaped = shapePost(post);
+    const shaped = shapePost(post, opts);
     if (seen.has(shaped.id)) continue;
     seen.add(shaped.id);
     posts.push(shaped);
@@ -82,28 +84,30 @@ export function buildMyPosts(postsRaw, baselineRaw = postsRaw) {
 
 function read(file) {
   const body = JSON.parse(fs.readFileSync(file, "utf8"));
+  // Keep a raw X bundle whole, so postsFromBundle resolves note_tweet text, media links and authors.
+  if (body && !Array.isArray(body) && Array.isArray(body.data) && body.includes) return body;
   if (Array.isArray(body)) return body;
   if (Array.isArray(body.data)) return body.data;
-  if (Array.isArray(body.posts)) return body.posts;
+  // Previously generated feed files have no evidence that long-post fields were retained.
+  if (Array.isArray(body.posts)) return body.posts.map(post => ({...post, text_state:post.text_state || "unknown"}));
   return [];
 }
 
-function fileURL(url) {
-  return new URL(url).pathname;
-}
-
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURL(import.meta.url))) {
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   const postsIndex = process.argv.indexOf("--posts");
   const baseIndex = process.argv.indexOf("--baseline");
   const outIndex = process.argv.indexOf("--out");
   if (postsIndex < 0 || outIndex < 0) {
-    console.error("Usage: node scripts/content/my-posts.mjs --posts <raw.json> --baseline <raw.json> --out <my_posts.json>");
+    console.error("Usage: node scripts/content/my-posts.mjs --posts <raw.json> --baseline <raw.json> --out <my_posts.json> [--note-post-kept]");
     process.exit(1);
   }
   const posts = read(process.argv[postsIndex + 1]);
   const baseline = baseIndex >= 0 ? read(process.argv[baseIndex + 1]) : posts;
-  const payload = buildMyPosts(posts, baseline);
+  // --note-post-kept: the X read requested note_post and the connector kept it, so a post
+  // without note_tweet is complete. Without the flag, 250+ character posts are "excerpt".
+  const payload = buildMyPosts(posts, baseline, { notePostKept: process.argv.includes("--note-post-kept") });
   fs.mkdirSync(path.dirname(process.argv[outIndex + 1]), { recursive: true });
   fs.writeFileSync(process.argv[outIndex + 1], `${JSON.stringify(payload)}\n`);
-  console.log(`my_posts: ${payload.posts.length}, baseline ${payload.baseline}`);
+  const excerpts = payload.posts.filter((post) => post.text_state !== "full").length;
+  console.log(`my_posts: ${payload.posts.length} (${excerpts} excerpt), baseline ${payload.baseline}`);
 }
