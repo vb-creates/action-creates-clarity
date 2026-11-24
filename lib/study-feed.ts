@@ -85,7 +85,7 @@ export function acceptStudyFeed(db: DB, body: Row, size = JSON.stringify(body).l
     const stamp = String(body.generated_at);
     if (String(req.stamp) >= stamp) { db.exec("ROLLBACK"); return false; }
     const rows = body.rows as Row[];
-    for (const row of rows) mergeRow(db,row,stamp);
+    for (const row of rows) mergeRow(db,row,stamp,body.longpost_rule === 2);
     const errors = (body.creator_results as Row[]).filter(r=>r.status==="error");
     const state = errors.length===3 ? "failed" : errors.length ? "partial" : rows.length ? "imported" : "empty";
     const note = [rows.length+" examples", ...errors.map(r=>r.handle+" ("+r.error_code+")")].join(" · ");
@@ -94,7 +94,7 @@ export function acceptStudyFeed(db: DB, body: Row, size = JSON.stringify(body).l
   } catch(e) { db.exec("ROLLBACK"); throw e; }
 }
 
-function mergeRow(db: DB, row: Row, stamp: string) {
+function mergeRow(db: DB, row: Row, stamp: string, longpostRule: boolean) {
   const id = String(row.id);
   const prior = get(db,"SELECT link,raw,stamp FROM study_sources WHERE id=?", [id]);
   if (prior && String(prior.stamp) >= stamp) return;
@@ -103,12 +103,17 @@ function mergeRow(db: DB, row: Row, stamp: string) {
   if (legacy) {
     const old = JSON.parse(String(legacy.example));
     Object.assign(previous,{excerpt:old.text,images:old.images,avatar:old.avatar,name:old.name,likes:old.likes,reposts:old.reposts,pattern:old.pattern,topic:old.topic});
-    if (!old.limitation && ["Short post","Long post"].includes(old.format)) Object.assign(previous,{text:old.text,text_state:"full"});
-    if (old.format==="Article" && !old.limitation) Object.assign(previous,{article_body:old.evidence,article_complete:true});
   }
   const merged = {...previous};
   for (const [key,value] of Object.entries(row)) if (value != null && !(Array.isArray(value) && !value.length && key==="images")) merged[key]=value;
-  if (previous.text && !row.text) merged.text_state="full";
+  merged.verified_full = row.text_state === "full" || previous.verified_full === true ||
+    previous.text_state === "full" && Array.isArray(previous.missing) && !previous.missing.includes("full_post_text");
+  // Bind the attestation to the text it describes. A newer unmarked full row
+  // must never inherit an older row's long-post proof.
+  if (row.text_state === "full") merged.longpost_rule = longpostRule || row.longpost_rule === 2 ? 2 : null;
+  else merged.longpost_rule = previous.longpost_rule;
+  if (previous.text && !row.text && merged.verified_full) merged.text_state="full";
+  if (!merged.verified_full) delete merged.text;
   if (previous.thread_complete && !row.thread_complete) Object.assign(merged,{thread_complete:true,thread_posts:previous.thread_posts});
   if (previous.article_complete && !row.article_complete) Object.assign(merged,{article_complete:true,article_body:previous.article_body});
   if (previous.excerpt && merged.text_state === "unavailable") merged.text_state = "excerpt";

@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   if (expected && (!live || live.phase === "idle")) {
     const row = get(db,"SELECT cache_key FROM content_samples WHERE request_id=?",[expected]);
     const hit = row && cachedSample(db,str(row.cache_key));
-    if (hit) return Response.json({phase:"ready",sample:hit.sample,sources:builtFrom(hit.sources)});
+    if (hit) return Response.json({phase:"ready",v3:!!get(db,"SELECT 1 FROM study_write_v3 WHERE request_id=?",[expected]),sample:hit.sample,sources:builtFrom(hit.sources)});
     const note = str(get(db,"SELECT note FROM study_writes WHERE request_id=?", [expected])?.note);
     return Response.json(note ? {phase:"failed",note} : { phase: "idle" });
   }

@@ -26,6 +26,7 @@ export function ensureStudy(db: DB) {
       material_key TEXT NOT NULL, material TEXT NOT NULL, body TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 0,
       UNIQUE(link, material_key)
     );
+    CREATE TABLE IF NOT EXISTS study_write_v3(request_id TEXT PRIMARY KEY, sent TEXT NOT NULL, response TEXT);
     CREATE TABLE IF NOT EXISTS study_writes (
       draft_id INTEGER PRIMARY KEY REFERENCES study_drafts(id), request_id TEXT NOT NULL DEFAULT '',
       format TEXT NOT NULL DEFAULT '', sources TEXT NOT NULL DEFAULT '{}', note TEXT NOT NULL DEFAULT ''
@@ -129,12 +130,6 @@ export function importStudy(db: DB, rows: Record<string, unknown>[], versioned =
       const old = get(db,"SELECT example FROM study_examples WHERE link=?", [link]);
       if (old) {
         const before = JSON.parse(String(old.example)) as typeof example;
-        if (before.format === example.format && before.evidence && !before.limitation && example.limitation &&
-            (before.format === "Thread" || before.format === "Article")) {
-          example.evidence = before.evidence;
-          example.how = before.how;
-          example.limitation = before.limitation;
-        }
         if (row.views == null && row.usual == null) example.ratio ??= before.ratio;
       }
     }
@@ -166,7 +161,7 @@ export function openStudyDraft(db: DB, link: string, ideaId = 0, day = istDate()
 export function studyDrafts(db: DB) {
   return all(db, "SELECT d.*, e.example FROM study_drafts d JOIN study_examples e USING(link) ORDER BY d.id DESC").map(row => ({
     id: Number(row.id), revision: Number(row.revision), body: str(row.body), material: str(row.material),
-    source: str(row.material_key), example: JSON.parse(str(row.example)) as StudyExample
+    v3: str(row.material_key).startsWith("v3:"), source: str(row.material_key).replace(/^v3:/,""), example: JSON.parse(str(row.example)) as StudyExample
   }));
 }
 

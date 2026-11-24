@@ -353,6 +353,16 @@ Write now focuses and scrolls to the mounted editor. Pattern selections link to 
 
 All 168 tests and the production build passed. In development Chrome the editor was visible and focused on entry and selection, with no duplicate-key warnings. The production Chrome test also verified draft editing, saving, reopening, unsaved recovery and late sample protection using a local mock writer.
 
+### Study → Write v3.4 development verification
+
+STUDY_WRITE_V defaults to 2. Setting it to 3 selects the new Study contract for verified full posts from a matched v2 outliers delivery. Unset the flag or set it to 2 to return to the original sender. Version-specific selections have separate draft IDs and browser recovery buffers. A pending result is matched using its stored request ID and protocol, independently of the current flag.
+
+The compact request sends up to three ranked historical founder passages and approved Notion IDs with evidence roles. The packer measures the final UTF-8 JSON against 2,048 bytes. Matching v3 responses are stored by request ID. Accepted samples use locally resolved source labels and a collapsible explanation with the writer’s references. Matching rejections stop polling and offer a manual retry. ACC checks reference destinations, source membership and claim support roles. Independent factual verification of the writing still requires founder review.
+
+Verification used disposable data and a loopback writer. All 175 tests and the production build passed. Development Chrome verified selecting a pattern, receiving an editable draft with its cited reference, and a matching rejection with an empty editor and cleared pending request. A mock request built from an isolated Journal snapshot measured 1,706 bytes. A direct comparison against the PR #14 sender produced the same default v2 bytes after substituting the same UUID. The live writer was not exercised.
+
+V3 long text requires longpost_rule 2. New sample requests another insight and retains user edits. Learning references can link to Notion, and interpretation claims must cite eligible evidence.
+
 ### Study Write webhook transport investigation
 
 Business Buddy reported two rejected deliveries on November 24, 2026, with missing request IDs and instructions and incomplete Notion material. The receiver retained no length or raw body. A local HTTP replay of the draft pending at 14:15:40 IST used an online SQLite backup and dummy credentials. Before the change, the initial send and retry measured 6,608 and 6,621 UTF-8 bytes. Both arrived intact on loopback. The first Notion text started at byte offset 2,149, instructions at 4,709 and request_id at 5,476. These are reconstructions from saved sources. The downstream truncation point and provider maximum remain unknown.

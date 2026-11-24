@@ -191,6 +191,11 @@ export async function saveStudyAction(id: number, revision: number, form: FormDa
   back(`write&outline=${preserveConflictingOutline(db, id, body)}&conflict=1`);
 }
 
+export async function newStudyInsightAction(id: number, previousRequest: string) {
+  await generateStudyDraft(getDb(), process.env, fetch, id, true, previousRequest);
+  back(`write&outline=${id}`);
+}
+
 export async function studySampleAction(id: number) {
   await generateStudyDraft(getDb(), process.env, fetch, id, true);
   back(`write&outline=${id}`);

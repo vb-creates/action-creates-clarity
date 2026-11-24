@@ -1,3 +1,5 @@
+import { StudyWriteDetails } from "@/components/study-write-details";
+import { verifiedPost } from "@/lib/study-v3";
 import { get, getSetting, run } from "@/lib/sql";
 import Link from "next/link";
 import {
@@ -6,7 +8,7 @@ import {
   draftAction,
   ideaAction,
   outlineAction,
-  saveStudyAction, studySampleAction, sendStudyPost,
+  saveStudyAction, newStudyInsightAction, studySampleAction, sendStudyPost,
   patternAction,
   profileAction,
   syncNotesAction,
@@ -383,6 +385,7 @@ function GridCard({ card }: { card: StudyCard }) {
       <details className="hint"><summary>{card.format} · {card.pattern}</summary>
         {card.observation && <p>{card.observation}</p>}<p>Outline: {card.how}</p>
         {card.limitation && <p>{card.limitation}</p>}
+        {!card.limitation && !verifiedPost(getDb(),card.link) && <p>Full post text is unverified.</p>}
       </details>
       <div className="tool-row">
         <form action={patternAction}>
@@ -391,7 +394,7 @@ function GridCard({ card }: { card: StudyCard }) {
         </form>
         <form action={patternAction}>
           <input type="hidden" name="link" value={card.link} />
-          <UsePatternButton />
+          {process.env.STUDY_WRITE_V === "3" && !verifiedPost(getDb(),card.link) ? <span className="hint">Full Study text required</span> : <UsePatternButton />}
         </form>
       </div>
     </XStudyCard>
@@ -412,6 +415,7 @@ function Write({ outlineId, conflict, examples, draft, choices, avatar, sends, c
   const sent = sends.find((item) => item.text === draft.draft);
   const exampleHref = picked?.link || (picked?.postId ? `https://x.com/VaibhavCreates/status/${picked.postId}` : "");
   const stored = outline ? cachedSample(db, `study-outline:${outline.id}`) : sampleForDraft(db);
+  const explanation=stored?.requestId && get(db,"SELECT response,json_extract(sent,'$.labels') AS sources FROM study_write_v3 WHERE request_id=?",[stored.requestId]);
   const pending = pendingSample(db);
   const waitingSample = pending && (outline ? pending.cacheKey === `study-outline:${outline.id}` : pending.cacheKey.startsWith(draft.pattern + "\n" + draft.source + "\n")) ? pending : null;
   const notes = noteLines(
@@ -432,7 +436,7 @@ function Write({ outlineId, conflict, examples, draft, choices, avatar, sends, c
             return (
               <form key={choice.key} action={patternAction}>
                 {choice.postId ? <input type="hidden" name="postId" value={choice.postId} /> : <input type="hidden" name="link" value={choice.link} />}
-                <button className={on ? "pattern-card on" : "pattern-card"} type="submit" aria-pressed={on}>
+                <button disabled={process.env.STUDY_WRITE_V === "3" && examples.some(e=>e.link===choice.link) && !verifiedPost(db,choice.link)} className={on ? "pattern-card on" : "pattern-card"} type="submit" aria-pressed={on}>
                   <span className="pattern-name">{choice.pattern}</span>
                   {choice.how ? <span className="hint">{choice.how}</span> : null}
                   <span className="pattern-mini">
@@ -466,8 +470,10 @@ function Write({ outlineId, conflict, examples, draft, choices, avatar, sends, c
         {conflict && <p role="alert">Another tab saved first. Your submitted text is saved here as a separate copy.</p>}
         <form action={saveStudyAction.bind(null, outline.id, outline.revision)}>
           <PatternDraft key={outline.id + ":" + outline.revision} loadHref={`?tab=write&outline=${outline.id}&load=1`} scope={`study:${outline.id}`} initial={outline.body} prefill={!outline.revision && (!outline.body || outline.body === buildStudyOutline(outline.example,outline.material))} steps={patternSteps(outline.example.how)} lines={notes} avatar={avatar}
+            newInsight={outline.v3 && process.env.STUDY_WRITE_V === "3" && stored ? newStudyInsightAction.bind(null,outline.id,stored.requestId) : undefined}
             sample={stored?.sample} sources={builtFrom(stored?.sources || [])} generate={studySampleAction.bind(null, outline.id)} send={sendStudyPost}
             requestId={waitingSample?.requestId} pendingSample={Boolean(waitingSample)} startedAt={waitingSample?.createdAt} note={studyWriteNote(db,outline.id)} />
+          {explanation && <StudyWriteDetails value={JSON.parse(String(explanation.response))} labels={JSON.parse(String(explanation.sources))} />}
           <button className="btn" type="submit">Save draft</button>
         </form>
       </section>
