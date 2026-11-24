@@ -25,6 +25,7 @@ export async function verifyStudy({ js, click, until, root, reload, requests }) 
     assert.deepEqual((await js('[...document.querySelectorAll(".study-card")].map(c=>c.dataset.person)')).sort(), rows.slice(0,3).map(r=>r.handle).sort());
     const select = () => js('[...document.querySelectorAll("[data-person=AlexFinn] button")].find(b=>b.textContent==="Use this pattern").click()');
     await select();
+    await until(() => js('(() => { const field = document.querySelector("textarea[name=draft]"); const rect = field?.getBoundingClientRect(); return field === document.activeElement && rect?.top < innerHeight && rect?.bottom > 0; })()'), "selected editor visible and focused");
     const deliveries = () => requests.filter(r => r.kind === "write_sample");
     const deliver = (request, sample) => writeFileSync(path.join(dir, "write_sample.json"), JSON.stringify({
       generated_at:new Date().toISOString(),request_id:request.request_id,pattern:request.pattern,

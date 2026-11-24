@@ -6,7 +6,7 @@ import { useWriteBuffer } from "./write-buffer";
 import { postIntent } from "@/lib/post-link";
 
 export function DraftBox({ initial, avatar, sentText = "", waiting = false, confirmedUrl = "" }: { initial: string; avatar?: string; sentText?: string; waiting?: boolean; confirmedUrl?: string }) {
-  const { text, edit, warning, recovery } = useWriteBuffer("main", initial);
+  const { editorRef, text, edit, warning, recovery } = useWriteBuffer("main", initial);
   const [sentNow, setSentNow] = useState("");
   const [pending, start] = useTransition();
   const same = text.trim() === sentText.trim() && sentText.trim() !== "";
@@ -27,7 +27,7 @@ export function DraftBox({ initial, avatar, sentText = "", waiting = false, conf
           <p className="hint">@VaibhavCreates</p>
         </div>
       </div>
-      <textarea name="draft" aria-label="My draft in my words" rows={8} value={text} onChange={(event) => edit(event.target.value)} />
+      <textarea ref={editorRef} id="write-editor" name="draft" aria-label="My draft in my words" rows={8} value={text} onChange={(event) => edit(event.target.value)} />
       {recovery && <details><summary>Recover earlier unsaved text</summary><p className="post-copy">{recovery}</p></details>}
       {warning && <p role="alert">{warning}</p>}
       <p className="hint compose-count">{text.length} characters · no quota</p>

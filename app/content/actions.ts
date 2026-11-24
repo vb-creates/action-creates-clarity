@@ -91,11 +91,11 @@ export async function patternAction(form: FormData) {
       back("study");
     }
     const id = await useStudyExample(db, process.env, fetch, link, Number(form.get("idea") || 0));
-    back(`write&outline=${id}`);
+    back(`write&outline=${id}#write-editor`);
   }
   if (link) saveLibraryPattern(db, link);
   else usePattern(db, String(form.get("postId") || ""));
-  back(String(form.get("next") || "") === "stay" ? "study" : "write");
+  back(String(form.get("next") || "") === "stay" ? "study" : "write#write-editor");
 }
 
 export async function newSampleAction() {

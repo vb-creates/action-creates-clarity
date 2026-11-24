@@ -61,7 +61,7 @@ export function PatternDraft({
   confirmedUrl?: string;
 }) {
   const [parts, setParts] = useState<string[]>(() => steps.map(() => ""));
-  const { text, edited, edit, warning, recovery } = useWriteBuffer(scope, initial);
+  const { editorRef, text, edited, edit, warning, recovery } = useWriteBuffer(scope, initial);
   const [base, setBase] = useState<string | null>(null);
   const [liveSample, setLiveSample] = useState(sample);
   const [liveSources, setLiveSources] = useState(sources);
@@ -102,7 +102,7 @@ export function PatternDraft({
       </div>
       {showingSample ? <p className="tag">Sample, edit before posting</p> : null}
       {example && showingSample ? <p className="tag">Example data</p> : null}
-      <textarea name="draft" aria-label="My draft in my words" rows={8} value={shown} onChange={(event) => { setBase(null); setParts(steps.map(() => "")); edit(event.target.value); }} />
+      <textarea ref={editorRef} id="write-editor" name="draft" aria-label="My draft in my words" rows={8} value={shown} onChange={(event) => { setBase(null); setParts(steps.map(() => "")); edit(event.target.value); }} />
       {showingSample && liveSources ? <p className="hint">{liveSources}</p> : null}
       {recovery && <details><summary>Recover earlier unsaved text</summary><p className="post-copy">{recovery}</p></details>}
       {warning ? <p role="alert">{warning}</p> : null}
@@ -125,6 +125,7 @@ export function PatternDraft({
             const matches = linesForStep(step, lines);
             const journal = matches.filter((line) => line.source === "journal");
             const notion = matches.filter((line) => line.source === "notion");
+            const citations = new Map(notion.flatMap(line => line.url ? [[line.url, line.title] as const] : []));
             return (
               <label key={step} className="field">
                 <span className="hint">{step}</span>
@@ -137,7 +138,7 @@ export function PatternDraft({
                     {notion.map((line) => <option key={`n-${line.title}-${line.text}`} value={line.text}>From Notion: {line.title}</option>)}
                   </select>
                 ) : null}
-                {notion.map((line) => line.url ? <a key={line.url} href={line.url} target="_blank" rel="noopener noreferrer">From Notion: {line.title}</a> : null)}
+                {Array.from(citations, ([url, title]) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">From Notion: {title}</a>)}
                 <textarea rows={2} aria-label={step} value={parts[index]} onChange={(event) => setPart(index, event.target.value)} />
               </label>
             );
