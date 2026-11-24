@@ -76,6 +76,7 @@ export function SampleLive({
   return (
     <div className="sample-live">
       <p className="hint" aria-live="polite">{line}</p>
+      {slow && <p className="hint">No matching draft arrived in three minutes. Use Load sample before retrying. Retry can start another paid request.</p>}
       {failure || slow ? <button className="btn" type="button" onClick={() => start(() => { void (retry || retrySampleAction)(); })} disabled={busy}>Retry</button> : null}
       {pending && !ready ? <a className="text-link" href={loadHref}>Load sample</a> : null}
     </div>

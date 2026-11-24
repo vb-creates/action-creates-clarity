@@ -1,3 +1,4 @@
+import { packStudyWrite } from "./study-write-transport";
 import { randomUUID } from "node:crypto";
 import { compassOf, draftOf, listJournal, patternHow } from "./content";
 import type { DB } from "./db";
@@ -167,12 +168,9 @@ export async function requestWriteSample(
       return {...empty, pending:true, requestId:waiting.requestId};
     }
     if (study) {
-      const sources = [...study.brief.founder_sources,...study.brief.notion_sources];
       run(db,`INSERT INTO study_writes(draft_id,request_id,format,sources,note) VALUES(?,?,?,?,?)
         ON CONFLICT(draft_id) DO UPDATE SET request_id=excluded.request_id,format=excluded.format,sources=excluded.sources,note=excluded.note`,
-        [study.id,requestId,study.brief.format,JSON.stringify(Object.fromEntries(sources.map(s=>[s.id,{
-          label:s.label, role:"role" in s ? s.role : s.id.startsWith("journal:") ? "journal" : "idea"
-        }]))),""]);
+        [study.id,requestId,study.brief.format,"{}",""]);
     }
     if (waiting && waiting.cacheKey !== key && (study || waiting.cacheKey.startsWith("study-outline:"))) {
       const note = "Another Write request is pending. Load its result before retrying this draft.";
@@ -205,10 +203,8 @@ export async function requestWriteSample(
     example_text: string;
     again?: boolean;
     idea_text?: string;
-    study_draft?: NonNullable<SampleRequest["study"]>["brief"];
   } = {
     kind: "write_sample",
-    ...(study ? {study_draft: study.brief} : {}),
     request_id: requestId,
     pattern: input.pattern,
     example: input.example,
@@ -221,18 +217,38 @@ export async function requestWriteSample(
     example_text: clip(exampleText(db, input.example), 1500),
   };
   if (again) body.again = true;
+  let serialized = JSON.stringify(body);
+  if (study) {
+    const packed = packStudyWrite(body, study.brief);
+    if (!packed) {
+      failSample(db, "This Study brief exceeds the safe request size. Choose a shorter example or source. Nothing was sent.");
+      return empty;
+    }
+    serialized = packed.serialized;
+    const labels = Object.fromEntries(packed.sources.map(s => [s.id, {
+      label: s.label, role: "role" in s ? s.role : s.id.startsWith("journal:") ? "journal" : "idea",
+    }]));
+    run(db, "UPDATE study_writes SET sources=? WHERE request_id=?", [JSON.stringify(labels), requestId]);
+  }
   const header = env.ACC_ROUTINE_WEBHOOK_HEADER?.trim() || "Authorization";
   try {
     const response = await fetchImpl(url, {
       method: "POST",
       headers: { "content-type": "application/json", [header]: `Bearer ${secret}` },
-      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15000),
+      body: serialized,
     });
     if (!response.ok) {
-      if (pendingSample(db)?.requestId === requestId) failSample(db, SAMPLE_POST_FAILED);
+      if (pendingSample(db)?.requestId === requestId) failSample(db, study ? `Writer webhook returned HTTP ${response.status}. Check the routine before retrying.` : SAMPLE_POST_FAILED);
       return { sample: "", sent: false, cached: false, pending: false, requestId: "" };
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === "TimeoutError" && pendingSample(db)?.requestId === requestId) {
+      const note = "Webhook acknowledgement timed out. Use Load sample to check for a result before retrying.";
+      if (study) run(db, "UPDATE study_writes SET note=? WHERE request_id=?", [note,requestId]);
+      else setSetting(db,"write_sample_note",note);
+      return {...empty, pending:true, requestId};
+    }
     if (pendingSample(db)?.requestId === requestId) failSample(db, SAMPLE_POST_FAILED);
     return { sample: "", sent: false, cached: false, pending: false, requestId: "" };
   }
@@ -275,6 +291,7 @@ export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportM
         db.exec("COMMIT");
         return {matched:false,pending:false};
       }
+      run(db,"UPDATE study_writes SET note='' WHERE request_id=?", [issue.request_id]);
       sources = [...new Set(sources)].map(id=>{
         const source = labels[id];
         return typeof source === "string" ? source : source.label;
