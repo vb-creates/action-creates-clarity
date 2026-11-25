@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { retrySampleAction } from "@/app/content/actions";
+import { retrySampleAction, retryStudyRequestAction, cancelWriteRequestAction } from "@/app/content/actions";
 import { SAMPLE_POLL_MS, statusText } from "@/lib/sample-clock";
 
 export function SampleLive({
@@ -23,6 +23,8 @@ export function SampleLive({
   onReady?: (sample: string, sources: string) => void;
 }) {
   const router=useRouter();
+  const [recovered,setRecovered] = useState(false);
+  const [resendWarning,setResendWarning] = useState(false);
   const [failure, setFailure] = useState(note);
   const [ready, setReady] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -75,13 +77,31 @@ export function SampleLive({
     };
   }, [stillPending, failure, ready, slow, requestId]);
 
+  async function recover(confirmed=false) {
+    if (!requestId || !loadHref.includes("outline=")) {
+      await (retry || retrySampleAction)();
+      return;
+    }
+    const result=await retryStudyRequestAction(requestId,confirmed);
+    setResendWarning(result==="uncertain");
+    if (result==="ready") {
+      setFailure(""); setStillPending(false); setReady(true); setRecovered(true);
+    }
+    if (result!=="uncertain") router.refresh();
+  }
+
   if (!line) return null;
   return (
     <div className="sample-live">
-      <p className="hint" aria-live="polite">{line}</p>
+      <p className="hint" aria-live="polite">{recovered ? "Existing result recovered" : line}</p>
       {slow && <p className="hint">No matching draft arrived in three minutes. Use Load sample before retrying. Retry can start another paid request.</p>}
-      {failure || slow ? <button className="btn" type="button" onClick={() => start(() => { void (retry || retrySampleAction)(); })} disabled={busy}>Retry</button> : null}
-      {pending && !ready ? <a className="text-link" href={loadHref}>Load sample</a> : null}
+      {failure || slow ? <button className="btn" type="button" onClick={() => start(() => recover())} disabled={busy}>Retry</button> : null}
+      {resendWarning && <><p className="hint" role="alert">The previous request may still finish. Resending can incur another generation charge.</p>
+        <button type="button" className="btn" disabled={busy} onClick={()=>start(()=>recover(true))}>Resend and allow another charge</button></>}
+      {pending && !ready && requestId && <button type="button" className="btn" disabled={busy} onClick={()=>start(async()=>{
+        await cancelWriteRequestAction(requestId); setStillPending(false); router.refresh();
+      })}>Release pending request</button>}
+      {(pending || requestId && failure) && !ready ? <a className="text-link" href={loadHref}>Load sample</a> : null}
     </div>
   );
 }

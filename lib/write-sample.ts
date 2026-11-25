@@ -70,6 +70,24 @@ export function cachedSample(db: DB, key: string): { sample: string; example: bo
   const row = get(db, "SELECT sample, example, sources, request_id FROM content_samples WHERE cache_key = ?", [key]);
   const sample = str(row?.sample).trim();
   if (!sample) return null;
+  const studyKey = /^study-outline:(\d+)$/.exec(key);
+  if (studyKey) {
+    const outline = get(db,`SELECT d.link, d.material_key, v.sent, v.response, w.draft_id AS owner
+      FROM study_drafts d LEFT JOIN study_write_v3 v ON v.request_id=?
+      LEFT JOIN study_writes w ON w.request_id=? WHERE d.id=?`, [str(row?.request_id),str(row?.request_id),Number(studyKey[1])]);
+    if (!outline || (outline.owner != null && Number(outline.owner)!==Number(studyKey[1]))) return null;
+    if (str(outline.material_key).startsWith("v3:") || outline.sent) {
+      try {
+        const sent = JSON.parse(str(outline.sent));
+        const result = JSON.parse(str(outline.response));
+        if (!str(outline.material_key).startsWith("v3:") ||
+            (sent.draft_id != null && sent.draft_id !== Number(studyKey[1])) ||
+            outline.link !== `https://x.com/${sent.creator}/status/${sent.post_id}` ||
+            result?.request_id !== str(row?.request_id) || result?.status !== "ok" ||
+            result.draft_format !== sent.format || result.sample?.trim() !== sample) return null;
+      } catch { return null; }
+    }
+  }
   return { sample, example: Number(row?.example || 0) === 1, sources: parseSources(str(row?.sources)), requestId: str(row?.request_id) };
 }
 
@@ -96,6 +114,49 @@ export function pendingSample(db: DB): { requestId: string; cacheKey: string; pa
   const requestId = str(row?.request_id).trim();
   if (!requestId) return null;
   return { requestId, cacheKey: str(row?.cache_key), pattern: str(row?.pattern), createdAt: str(row?.created_at) };
+}
+
+type Pending = NonNullable<ReturnType<typeof pendingSample>>;
+const RELEASED_NOTE = "No matching draft arrived within three minutes. This request no longer blocks Write. A late result can still be recovered.";
+
+// Called inside the same transaction that claims or releases the one shared writer slot.
+function releasePending(db: DB, waiting: Pending, note = RELEASED_NOTE): void {
+  const job = get(db,"SELECT format,sources FROM study_writes WHERE request_id=?", [waiting.requestId]);
+  run(db,`INSERT OR IGNORE INTO released_write_requests(request_id,cache_key,pattern,created_at,format,sources)
+    VALUES(?,?,?,?,?,?)`,[waiting.requestId,waiting.cacheKey,waiting.pattern,waiting.createdAt,job ? str(job.format) : null,job ? str(job.sources) : null]);
+  run(db,"UPDATE study_writes SET note=? WHERE request_id=?",[note,waiting.requestId]);
+  run(db,"DELETE FROM content_sample_requests WHERE request_id=?",[waiting.requestId]);
+}
+
+export function releaseWriteSlot(db: DB, requestId: string, reason: string): boolean {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const waiting = pendingSample(db);
+    if (waiting?.requestId === requestId) releasePending(db,waiting,reason);
+    db.exec("COMMIT");
+    return waiting?.requestId === requestId;
+  } catch (err) { db.exec("ROLLBACK"); throw err; }
+}
+
+// Recovery is a delivery lookup only. Keep the caller's observed UUID across
+// every await so a second click can never resend a replacement generation.
+export async function retryStudyStatus(db:DB, env:Partial<NodeJS.ProcessEnv>, reader:typeof fetch,
+  id:string, root=process.cwd()):Promise<"ready"|"failed"|"uncertain"|"superseded"> {
+  function state() {
+    const job=get(db,"SELECT draft_id FROM study_writes WHERE request_id=?",[id]);
+    if (job && cachedSample(db,"study-outline:"+job.draft_id)?.requestId===id) return "ready" as const;
+    if (!job) return "superseded" as const;
+    if (pendingSample(db)?.requestId===id || get(db,"SELECT 1 FROM released_write_requests WHERE request_id=? AND resolved=0",[id])) return "uncertain" as const;
+    return "failed" as const;
+  }
+  const initial=state();
+  if(initial==="ready" || initial==="superseded") return initial;
+  const local=localWriteSample(root);
+  if(local?.request_id===id) acceptWriteSample(db,local);
+  if(state()==="ready") return "ready";
+  const remote=await pullWriteSample({env,fetchImpl:reader,root});
+  if(remote.issue) acceptWriteSample(db,remote.issue);
+  return state();
 }
 
 export function sampleNote(db: DB): string {
@@ -160,29 +221,43 @@ export async function requestWriteSample(
   const empty = { sample: "", sent: false, cached: false, pending: false, requestId: "" };
   const requestId = randomUUID();
   const study = input.study;
+  const prior = pendingSample(db);
+  if (prior) {
+    const local = localWriteSample();
+    if (local) acceptWriteSample(db,local);
+    if (elapsedSeconds(prior.createdAt) >= SAMPLE_SLOW_SECONDS && pendingSample(db)?.requestId === prior.requestId) {
+      const pulled = await pullWriteSample({env,fetchImpl});
+      if (pulled.issue) acceptWriteSample(db,pulled.issue);
+    }
+  }
   db.exec("BEGIN IMMEDIATE");
   try {
-    const waiting = pendingSample(db);
+    let waiting = pendingSample(db);
     const hit = cachedSample(db,key);
-    if (hit && (!again || study) && !input.newInsight) {
+    if (hit && ((!again || study) && !input.newInsight || hit.requestId === prior?.requestId && prior.cacheKey === key)) {
       db.exec("COMMIT");
       return {...empty, cached:true, sample:hit.sample, requestId:hit.requestId};
+    }
+    if (waiting && elapsedSeconds(waiting.createdAt) >= SAMPLE_SLOW_SECONDS && (waiting.cacheKey !== key || again)) {
+      releasePending(db,waiting);
+      waiting = null;
     }
     if (waiting && waiting.cacheKey === key && (!again || (study && elapsedSeconds(waiting.createdAt) < SAMPLE_SLOW_SECONDS))) {
       db.exec("COMMIT");
       return {...empty, pending:true, requestId:waiting.requestId};
     }
+    if (waiting && waiting.cacheKey !== key && (study || waiting.cacheKey.startsWith("study-outline:"))) {
+      const note = "Another Write request is pending. Load its result before retrying this draft.";
+      if (study) run(db,`INSERT INTO study_writes(draft_id,note) VALUES(?,?)
+        ON CONFLICT(draft_id) DO UPDATE SET note=excluded.note`,[study.id,note]);
+      else setSetting(db,"write_sample_note",note);
+      db.exec("COMMIT");
+      return empty;
+    }
     if (study) {
       run(db,`INSERT INTO study_writes(draft_id,request_id,format,sources,note) VALUES(?,?,?,?,?)
         ON CONFLICT(draft_id) DO UPDATE SET request_id=excluded.request_id,format=excluded.format,sources=excluded.sources,note=excluded.note`,
         [study.id,requestId,study.brief.format,"{}",""]);
-    }
-    if (waiting && waiting.cacheKey !== key && (study || waiting.cacheKey.startsWith("study-outline:"))) {
-      const note = "Another Write request is pending. Load its result before retrying this draft.";
-      if (study) run(db,"UPDATE study_writes SET note=? WHERE draft_id=?",[note,study.id]);
-      else setSetting(db,"write_sample_note",note);
-      db.exec("COMMIT");
-      return empty;
     }
     if (!input.pattern.trim()) { db.exec("COMMIT"); return empty; }
     storePending(db,requestId,key,input.pattern);
@@ -228,6 +303,10 @@ export async function requestWriteSample(
     const ids = new Set(v3 ? [...v3.body.founder,...v3.body.notion].map(s=>s.id) : []);
     const packed = input.v3 ? v3 && {serialized:v3.serialized,
       sources:[...study.brief.founder_sources,...study.brief.notion_sources].filter(s=>ids.has(s.id))} : packStudyWrite(body, study.brief);
+    if (!packed && input.v3?.controls) {
+      failSample(db,"Your complete instructions and selected sources exceed the 2,048-byte limit. Shorten the instructions or choose fewer sources. Nothing was sent.");
+      return empty;
+    }
     if (!packed) {
       failSample(db, "This Study brief exceeds the safe request size. Choose a shorter example or source. Nothing was sent.");
       return empty;
@@ -236,8 +315,10 @@ export async function requestWriteSample(
     const labels = Object.fromEntries(packed.sources.map(s => [s.id, {
       label: s.label, role: "role" in s ? s.role : s.id.startsWith("journal:") ? "journal" : "idea",
     }]));
+    if (v3?.body.controls?.subject) labels[v3.body.controls.subject.id]={label:"Your new idea",role:"idea"};
+    for (const id of v3?.body.controls?.posts || []) labels[id]={label:"Published X post · "+id.slice(5),role:"published post"};
     if (v3) run(db,"INSERT INTO study_write_v3(request_id,sent) VALUES(?,?)",[requestId,JSON.stringify({
-      again:v3.body.again, creator:v3.body.creator,post_id:v3.body.post_id,format:v3.body.format,labels,notion:v3.body.notion,founder:v3.body.founder.map(s=>s.id)
+      controls:v3.body.controls, draft_id:study.id, again:v3.body.again, creator:v3.body.creator,post_id:v3.body.post_id,format:v3.body.format,labels,notion:v3.body.notion,founder:v3.body.founder.map(s=>s.id)
     })]);
     run(db, "UPDATE study_writes SET sources=? WHERE request_id=?", [JSON.stringify(labels), requestId]);
   }
@@ -250,7 +331,9 @@ export async function requestWriteSample(
       body: serialized,
     });
     if (!response.ok) {
-      if (pendingSample(db)?.requestId === requestId) failSample(db, study ? `Writer webhook returned HTTP ${response.status}. Check the routine before retrying.` : SAMPLE_POST_FAILED);
+      if (study && (response.status>=500 || response.status===408) && pendingSample(db)?.requestId===requestId) {
+        releaseWriteSlot(db,requestId,`Failed to confirm delivery (HTTP ${response.status}). Delivery is uncertain. Check for a matching response before resending.`);
+      } else if (pendingSample(db)?.requestId === requestId) failSample(db, study ? `Writer webhook returned HTTP ${response.status}. Check the routine before retrying.` : SAMPLE_POST_FAILED);
       return { sample: "", sent: false, cached: false, pending: false, requestId: "" };
     }
   } catch (error) {
@@ -260,7 +343,9 @@ export async function requestWriteSample(
       else setSetting(db,"write_sample_note",note);
       return {...empty, pending:true, requestId};
     }
-    if (pendingSample(db)?.requestId === requestId) failSample(db, SAMPLE_POST_FAILED);
+    if (study && pendingSample(db)?.requestId === requestId)
+      releaseWriteSlot(db,requestId,"Delivery could not be confirmed. Check for a result before resending.");
+    else if (pendingSample(db)?.requestId === requestId) failSample(db, SAMPLE_POST_FAILED);
     return { sample: "", sent: false, cached: false, pending: false, requestId: "" };
   }
   return { sample: "", sent: true, cached: false, pending: true, requestId };
@@ -275,21 +360,47 @@ function hasDraftStructure(format: string, sample: string) {
 }
 
 export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportMiss = false): { matched: boolean; pending: boolean } {
-  const pending = pendingSample(db);
-  if (!pending) return { matched: false, pending: false };
-  if (!issue || issue.request_id !== pending.requestId) {
-    if (reportMiss && !pending.cacheKey.startsWith("study-outline:")) setSetting(db, "write_sample_note", SAMPLE_NOT_READY);
-    return { matched: false, pending: true };
+  if (!issue) {
+    const waiting = pendingSample(db);
+    if (reportMiss && waiting && !waiting.cacheKey.startsWith("study-outline:")) setSetting(db,"write_sample_note",SAMPLE_NOT_READY);
+    return {matched:false,pending:!!waiting};
   }
   db.exec("BEGIN IMMEDIATE");
   try {
-    if (pendingSample(db)?.requestId !== issue.request_id) { db.exec("COMMIT"); return {matched:false, pending:Boolean(pendingSample(db))}; }
-    const job = get(db,"SELECT format,sources FROM study_writes WHERE request_id=?", [issue.request_id]);
+    const waiting = pendingSample(db);
+    const active = waiting?.requestId === issue.request_id;
+    const released = !active && get(db,"SELECT * FROM released_write_requests WHERE request_id=? AND resolved=0",[issue.request_id]);
+    if (!active && !released) {
+      if (reportMiss && waiting && !waiting.cacheKey.startsWith("study-outline:")) setSetting(db,"write_sample_note",SAMPLE_NOT_READY);
+      db.exec("COMMIT");
+      return {matched:false,pending:!!waiting};
+    }
+    const pending = active ? waiting! : {cacheKey:str(released && released.cache_key),pattern:str(released && released.pattern)};
+    const currentJob = get(db,"SELECT format,sources,draft_id FROM study_writes WHERE request_id=?", [issue.request_id]);
+    const job = currentJob || (released && released.format ? released : null);
+    const releaseComplete = () => run(db,"UPDATE released_write_requests SET resolved=1 WHERE request_id=?", [issue.request_id]);
+    function reject(message: string) {
+      if (active) failSample(db,message);
+      else {
+        run(db,"UPDATE study_writes SET note=? WHERE request_id=?",["Failed: "+message,issue!.request_id]);
+        releaseComplete();
+      }
+      db.exec("COMMIT");
+      return {matched:false,pending:!!waiting && !active};
+    }
+    if (currentJob && pending.cacheKey !== "study-outline:"+currentJob.draft_id)
+      return reject("The request ID and destination outline disagree. No draft was changed.");
     let sources = issue.sources;
     const v3=get(db,"SELECT sent FROM study_write_v3 WHERE request_id=?",[issue.request_id]);
     if (v3 || issue.rawV3) {
       const sent=v3 && JSON.parse(str(v3.sent));
       let reason=sent && issue.rawV3 ? checkV3(issue.rawV3,sent) : "incompatible writer response";
+      if (!reason && sent) {
+        const owner=Number(/^study-outline:(\d+)$/.exec(pending.cacheKey)?.[1]);
+        const draft=get(db,"SELECT link FROM study_drafts WHERE id=?",[owner]);
+        if (!draft || sent.draft_id!=null && sent.draft_id!==owner || draft.link!=="https://x.com/"+sent.creator+"/status/"+sent.post_id || job?.format!==sent.format)
+          reason="The writer response does not belong to this outline or format.";
+      }
       if (!reason && sent.again) {
         const previous=cachedSample(db,pending.cacheKey);
         const prior=previous && get(db,"SELECT response FROM study_write_v3 WHERE request_id=?",[previous.requestId]);
@@ -303,26 +414,20 @@ export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportM
       }
       if (v3 && issue.rawV3) run(db,"UPDATE study_write_v3 SET response=? WHERE request_id=?",[JSON.stringify(issue.rawV3),issue.request_id]);
       if (reason) {
-        failSample(db,reason);
-        db.exec("COMMIT");
-        return {matched:false,pending:false};
+        return reject(reason);
       }
     }
     if (job) {
       const labels: Record<string,string | {label:string; role:string}> = JSON.parse(str(job.sources));
       if (issue.draft_format !== job.format || !sources.length || !sources.every(id=>Object.hasOwn(labels,id)) || !v3 && !hasDraftStructure(str(job.format),issue.sample)) {
-        failSample(db,"The writer returned an incompatible Study draft or source list. Check the Write handler before retrying.");
-        db.exec("COMMIT");
-        return {matched:false,pending:false};
+        return reject("The writer returned an incompatible Study draft or source list. Check the Write handler before retrying.");
       }
       const referencesOnly = sources.every(id => {
         const source = labels[id];
         return typeof source !== "string" && ["external knowledge","writing guidance"].includes(source.role);
       });
       if (referencesOnly && /\b(?:i|me|my|mine|myself|we|our|ours|ourselves)\b/i.test(issue.sample)) {
-        failSample(db,"The draft uses a personal voice but cites only reference material. Select supporting founder evidence.");
-        db.exec("COMMIT");
-        return {matched:false,pending:false};
+        return reject("The draft uses a personal voice but cites only reference material. Select supporting founder evidence.");
       }
       run(db,"UPDATE study_writes SET note='' WHERE request_id=?", [issue.request_id]);
       sources = [...new Set(sources)].map(id=>{
@@ -330,11 +435,17 @@ export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportM
         return typeof source === "string" ? source : source.label;
       });
     }
-    saveSample(db, pending.cacheKey, pending.pattern || issue.pattern, issue.sample, sources, false, issue.request_id);
-    clearPending(db);
+    // A superseded result remains available in history but cannot displace a newer
+    // request for the same outline. An unrelated active job always keeps its slot.
+    const historyOnly = !!released && (job ? !currentJob : !!cachedSample(db,pending.cacheKey) || waiting?.cacheKey===pending.cacheKey);
+    if (historyOnly) run(db,`INSERT INTO content_sample_history(cache_key,pattern,sample,sources,request_id,example,created_at)
+      VALUES(?,?,?,?,?,0,?)`,[pending.cacheKey,pending.pattern,issue.sample,JSON.stringify(sources),issue.request_id,istStamp()]);
+    else saveSample(db,pending.cacheKey,pending.pattern || issue.pattern,issue.sample,sources,false,issue.request_id);
+    if (active) clearPending(db);
+    else releaseComplete();
     db.exec("COMMIT");
+    return {matched:true,pending:!!waiting && !active};
   } catch (error) { db.exec("ROLLBACK"); throw error; }
-  return { matched: true, pending: false };
 }
 
 export type SampleLive = {
@@ -362,13 +473,14 @@ export async function readSampleLive(
     return { phase: "idle", elapsed: 0, startedAt: "", note: "", sample: "", sources: "" };
   }
   const elapsed = elapsedSeconds(pending.createdAt, now);
-  if (elapsed >= SAMPLE_SLOW_SECONDS) {
+  if (elapsed >= SAMPLE_SLOW_SECONDS && !pending.cacheKey.startsWith("study-outline:")) {
     return { phase: "slow", elapsed, startedAt: pending.createdAt, note: "", sample: "", sources: "" };
   }
   const local = localWriteSample(root);
   if (local && local.request_id === pending.requestId) {
     return finishSample(db, pending.createdAt, elapsed, local);
   }
+  if (local) acceptWriteSample(db,local);
   const pulled = await pullWriteSample({
     env,
     fetchImpl,
@@ -376,15 +488,24 @@ export async function readSampleLive(
     ...(credential ? { credential } : {}),
   });
   if (pendingSample(db)?.requestId !== pending.requestId) return { phase: "idle", elapsed, startedAt: pending.createdAt, note: "", sample: "", sources: "" };
+  if (pulled.issue && pulled.issue.request_id === pending.requestId) {
+    return finishSample(db, pending.createdAt, elapsed, pulled.issue);
+  }
+  if (pulled.issue) acceptWriteSample(db,pulled.issue);
+  if (elapsed >= SAMPLE_SLOW_SECONDS) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      if (pendingSample(db)?.requestId === pending.requestId) releasePending(db,pending);
+      db.exec("COMMIT");
+    } catch (err) {db.exec("ROLLBACK"); throw err;}
+    return {phase:"failed",elapsed,startedAt:pending.createdAt,note:RELEASED_NOTE,sample:"",sources:""};
+  }
   if (pulled.error) {
     if (get(db,"SELECT 1 FROM study_writes WHERE request_id=?", [pending.requestId])) {
       return {phase:"failed", elapsed, startedAt:pending.createdAt, note:`Couldn't read the result. Use Load sample to check again. ${pulled.error}`, sample:"",sources:""};
     }
     failSample(db, pulled.error);
     return { phase: "failed", elapsed, startedAt: pending.createdAt, note: sampleNote(db), sample: "", sources: "" };
-  }
-  if (pulled.issue && pulled.issue.request_id === pending.requestId) {
-    return finishSample(db, pending.createdAt, elapsed, pulled.issue);
   }
   const phase = elapsed < 20 ? "sent" : "writing";
   return { phase, elapsed, startedAt: pending.createdAt, note: "", sample: "", sources: "" };

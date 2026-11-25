@@ -1,6 +1,8 @@
 /* Run against an isolated production build. Uses a fresh Chrome profile and SQLite file. */
 import { verifyV3 } from "./study-v3-browser.mjs";
-const v3=process.argv.includes("--study-v3");
+const mediaOnly=process.argv.includes("--study-media");
+const controls=mediaOnly || process.argv.includes("--study-controls");
+const v3=controls || process.argv.includes("--study-v3");
 import { verifyStudy } from "./study-browser.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -41,9 +43,9 @@ const writer = createServer(async (req, res) => {
 await once(writer, "listening");
 async function boot() {
   const env = { PATH: path.dirname(process.execPath), TEMP: root, TMP: root,
-    STUDY_WRITE_V:v3?"3":"2", SystemRoot: process.env.SystemRoot, ACC_SYNC: "off", ACC_DB_PATH: path.join(root, "test.sqlite"), NEXT_TELEMETRY_DISABLED: "1",
+    STUDY_WRITE_V:v3?"3":"2", STUDY_WRITE_CONTROLS:controls?"1":"0", SystemRoot: process.env.SystemRoot, ACC_SYNC: "off", ACC_DB_PATH: path.join(root, "test.sqlite"), NEXT_TELEMETRY_DISABLED: "1",
     ACC_ROUTINE_WEBHOOK_URL: `http://127.0.0.1:${writer.address().port}`, ACC_ROUTINE_WEBHOOK_KEY: "fixture" };
-  app = spawn(process.execPath, ["node_modules/next/dist/bin/next", v3?"dev":"start", "-H", "127.0.0.1", "-p", String(port)],
+  app = spawn(process.execPath, ["node_modules/next/dist/bin/next", v3 && !controls?"dev":"start", "-H", "127.0.0.1", "-p", String(port)],
     { env, windowsHide: true, stdio: "ignore" });
   await until(async () => (await fetch(origin + "/api/journal")).ok, "isolated ACC startup");
 }
@@ -86,7 +88,23 @@ try {
     el.click(); return true;
   })()`), "click " + text);
   const open = async () => { await call("Page.navigate", {url: origin + "/content?tab=journal"}); await ready(); };
-  if (v3) await verifyV3({js,click,until,root,requests,open});
+  async function restartAtCurrentPage() {
+    const url=await js("location.href");
+    assert.equal(new URL(url).origin,origin);
+    await call("Page.navigate",{url:"about:blank"});
+    const exited=once(app,"exit");
+    app.kill();
+    await exited;
+    await boot();
+    await call("Page.navigate",{url});
+    await until(()=>js('!!document.querySelector("textarea[name=draft]")'),"restored Write editor");
+  }
+  async function editDraft(value) {
+    await js('document.querySelector("textarea[name=draft]").focus(); document.querySelector("textarea[name=draft]").select()');
+    await call("Input.insertText",{text:value});
+  }
+  const resize=width=>call("Emulation.setDeviceMetricsOverride",{width,height:800,deviceScaleFactor:1,mobile:false});
+  if (v3) await verifyV3({js,click,until,root,requests,open,controls,mediaOnly,restart:restartAtCurrentPage,resize,editDraft});
   else {
   await open(); await type("First browser entry"); await saved();
   await type("First browser entry continued"); await click("3 Write");

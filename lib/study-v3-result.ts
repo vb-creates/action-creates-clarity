@@ -1,9 +1,11 @@
+import { completeOutput } from "./study-formats";
+import type { WriterControls } from "./write-controls";
 type Obj = Record<string,unknown>;
 const obj=(v:unknown):v is Obj=>!!v && typeof v==="object" && !Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==="string" && !!v.trim();
 const strings=(v:unknown):v is string[]=>Array.isArray(v) && v.every(text);
 const rows=(v:unknown):v is Obj[]=>Array.isArray(v) && v.every(obj);
-export type SentV3={creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string}[]};
+export type SentV3={controls?:WriterControls;creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string}[]};
 type Ref={id:string;label:string;url?:string;use:string};
 export type Details={
   refs:Ref[];insight?:{insight:string;why_it_matters:string;different:string;by:string[]};
@@ -46,16 +48,30 @@ export function checkV3(raw:unknown,sent:SentV3):string {
     (Object.hasOwn(messages,raw.error.code)?messages[raw.error.code]:raw.error.detail):bad;
   if(raw.status!=="ok"||raw.draft_format!==sent.format||!text(raw.sample)||!text(raw.pattern)||!strings(raw.sources))return bad;
   const sources=new Set(raw.sources), pages=sent.notion;
-  if(!sent.founder.some(id=>sources.has(id))||!raw.sources.every(id=>sent.founder.includes(id)||pages.some(p=>p.id===id)))return bad;
+  const controls=sent.controls;
+  const allowed=new Set([...sent.founder,...pages.map(p=>p.id),...(controls?.posts || []),...(controls?.subject ? [controls.subject.id] : [])]);
+  if (!sources.size || !raw.sources.every(id=>allowed.has(id))) return bad;
+  if (controls) {
+    if (raw.controls_version!==1 || !completeOutput(sent.format,raw.sample)) return bad;
+    if ([controls.idea,controls.journal,controls.notion,controls.subject?.id].some(id=>id && !sources.has(id))) return bad;
+    const prefix={idea:"idea:",journal:"journal:",notion:"notion:",posts:"post:",own:"subject:",all:"",auto:""}[controls.source];
+    if (prefix && !raw.sources.some(id=>id.startsWith(prefix))) return bad;
+  } else if(!sent.founder.some(id=>sources.has(id))) return bad;
   if(!rows(raw.refs)||!raw.refs.every(r=>reference(r,sent))||new Set(raw.refs.map(r=>r.id)).size!==raw.refs.length)return bad;
   const refs=raw.refs;
+  if (controls && raw.sources.some(id=>(id.startsWith("post:") || id.startsWith("notion:")) && !refs.some(r=>r.id===id))) return bad;
+  if (controls && controls.source!=="auto" && controls.source!=="all") {
+    // Structure, voice and theme stay available in every mode. A restricted
+    // evidence choice cannot be bypassed by citing other facts as references.
+    if (refs.some(r=>["claim","background","insight"].includes(String(r.use)) && !allowed.has(String(r.id)))) return bad;
+  }
   const known=(id:string)=>sources.has(id)||refs.some(r=>r.id===id);
   if(!rows(raw.moves)||!raw.moves.every(m=>Number.isSafeInteger(m.n)&&Number(m.n)>0&&[m.job,m.device,m.draft_line,m.creator_line].every(text)&&Array.from(String(m.creator_line)).length<=80))return bad;
   if(!rows(raw.claims)||!raw.claims.every(c=>text(c.text)&&text(c.type)&&strings(c.by)&&
     (c.by.length>0||c.type==="framing")&&c.by.every(id=>known(id) && (c.type==="framing" ||
       ["interpretation","belief","story","decision"].includes(String(c.type)) && refs.some(r=>r.id===id &&
         (r.use==="insight" || r.use==="claim") && (/^(learning:|signature:|post:)/.test(id) || pages.some(p=>p.id===id && p.r==="f"))) ||
-      sources.has(id) && (id.startsWith("journal:") || id.startsWith("idea:") && ["belief","idea","opinion","interpretation"].includes(String(c.type))) ||
+      sources.has(id) && (id.startsWith("journal:") || (id.startsWith("idea:") || id.startsWith("subject:")) && ["belief","idea","opinion","interpretation"].includes(String(c.type))) ||
       refs.some(r=>r.id===id && r.use==="claim" && (id.startsWith("post:")||pages.some(p=>p.id===id && p.r==="f")))))))return bad;
   if(!strings(raw.dropped)||!obj(raw.context)||typeof raw.context.theme!=="string"||typeof raw.context.topic!=="string"||
      !text(raw.context.theme_source)||raw.context.topic_source!==undefined && !text(raw.context.topic_source)||!strings(raw.context.notion_failed)||

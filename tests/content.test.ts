@@ -145,7 +145,7 @@ test("pending Study drafts share one writer and a failed GitHub read can recover
   assert.equal(live.phase,"ready");
   assert.match(urls[1],/page=2$/);
   assert.equal(cachedSample(db,"study-outline:"+first)?.sample,live.sample);
-  await useStudyExample(db,writerEnv,writer,links[1]);
+  assert.equal(await useStudyExample(db,writerEnv,writer,links[1]),other);
   assert.equal(posts,1);
   await generateStudyDraft(db,writerEnv,writer,other,true);
   assert.equal(posts,2);
@@ -1144,6 +1144,27 @@ test("Study versions keep separate drafts, pending IDs and attribution through r
   const last=bodies.at(-1)!;
   assert.equal(last.replace(JSON.parse(last).request_id,initial.request_id),bodies[0]);
 });
+test("Study repairs a stale route and never reuses another creator post's cached result", async () => {
+  const db=tempDb();
+  const links=["https://x.com/thedankoe/status/801","https://x.com/AlexFinn/status/802"];
+  applyOutliers(db,links.map((link,i)=>({link,handle:i?"AlexFinn":"thedankoe",format:"short post",text:"Email conversations"})));
+  const journal=saveJournal(db,"My best email conversations start with a question.");
+  const send:typeof fetch=async()=>new Response(null,{status:202});
+  const first=await useStudyExample(db,writerEnv,send,links[0]);
+  const job=pendingSample(db)!;
+  assert.ok(acceptWriteSample(db,{generated_at:"",request_id:job.requestId,pattern:"Question",sample:"First post only.",
+    draft_format:"short_post",sources:["journal:"+journal]}).matched);
+  const brokenKey="study-selection:"+links[1]+":0";
+  db.prepare("INSERT INTO settings(key,value) VALUES(?,?)").run(brokenKey,String(first));
+  const second=await useStudyExample(db,writerEnv,send,links[1]);
+  assert.notEqual(first,second);
+  assert.equal(db.prepare("SELECT link FROM study_drafts WHERE id=?").get(second)?.link,links[1]);
+  assert.equal(db.prepare("SELECT value FROM settings WHERE key=?").get(brokenKey)?.value,String(second));
+  db.prepare("UPDATE content_samples SET cache_key=? WHERE request_id=?").run("study-outline:"+second,job.requestId);
+  assert.equal(cachedSample(db,"study-outline:"+second),null);
+  assert.equal(db.prepare("SELECT sample FROM content_samples WHERE request_id=?").get(job.requestId)?.sample,"First post only.");
+});
+
 test("v3 structured result validates reference destinations, source IDs and evidence roles and renders the panel",()=>{
   const n="notion:"+fixtureId;
   const sent:SentV3={format:"short_post",creator:"thedankoe",post_id:"1043",founder:["journal:3","idea:2"],notion:[{id:n,r:"x"}]};
@@ -1253,4 +1274,175 @@ test("my-posts CLI keeps bundle expansions and classifies long post evidence", a
   applyMyPosts(db,{posts:[{id:"42",text:"complete",text_state:"full"}]});
   applyMyPosts(db,{posts:[{id:"42",text:"preview",text_state:"excerpt"}]});
   assert.equal(savedPosts(db).find(p=>p.id==="42")?.text,"complete");
+});
+
+test("an expired writer slot releases safely and routes a late result only to its own outline", async () => {
+  const db = tempDb();
+  const links = [3311,3312].map(id=>"https://x.com/AlexFinn/status/"+id);
+  const source = saveJournal(db,"Writing a newsletter for email readers.");
+  applyOutliers(db,links.map(link=>({link,handle:"AlexFinn",format:"short post",text:"Email readers"})));
+  let sends = 0;
+  const writer:typeof fetch = async (_,init) => {
+    if (init?.method !== "POST") return Response.json([]);
+    sends++; return new Response(null,{status:202});
+  };
+  const env = {...writerEnv,GITHUB_TOKEN:"fixture"};
+  const first = await useStudyExample(db,env,writer,links[0]);
+  const firstRequest = pendingSample(db)!;
+  db.prepare("UPDATE content_sample_requests SET created_at=? WHERE request_id=?").run("2020-01-01T00:00:00Z",firstRequest.requestId);
+  const second = await useStudyExample(db,env,writer,links[1]);
+  const secondRequest = pendingSample(db)!;
+  assert.equal(sends,2);
+  assert.notEqual(first,second);
+  assert.equal(secondRequest.cacheKey,"study-outline:"+second);
+  const late = {generated_at:"",request_id:firstRequest.requestId,pattern:"first",draft_format:"short_post",sample:"First post only.",sources:["journal:"+source]};
+  assert.deepEqual(acceptWriteSample(db,late),{matched:true,pending:true});
+  assert.equal(pendingSample(db)?.requestId,secondRequest.requestId);
+  assert.equal(cachedSample(db,firstRequest.cacheKey)?.requestId,firstRequest.requestId);
+  assert.equal(cachedSample(db,secondRequest.cacheKey),null);
+  assert.equal(acceptWriteSample(db,late).matched,false);
+  assert.ok(acceptWriteSample(db,{...late,request_id:secondRequest.requestId,sample:"Second post only."}).matched);
+  assert.equal(cachedSample(db,secondRequest.cacheKey)?.sample,"Second post only.");
+  assert.equal(pendingSample(db),null);
+});
+
+test("a Study status poll reconciles a matching GitHub delivery after the three minute deadline",async()=>{
+  const db=tempDb();
+  const source=saveJournal(db,"Email readers choose their newsletters.");
+  const link="https://x.com/AlexFinn/status/3301";
+  applyOutliers(db,[{link,handle:"AlexFinn",format:"short post",text:"Email readers"}]);
+  const id=await useStudyExample(db,writerEnv,async()=>new Response(null,{status:202}),link);
+  const request=pendingSample(db)!;
+  const body={request_id:request.requestId,pattern:request.pattern,draft_format:"short_post",
+    sample:"Late post.",sources:["journal:"+source],generated_at:new Date().toISOString()};
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"acc-slow-study-"));
+  const response=await readSampleLive(db,{GITHUB_TOKEN:"fixture"},async()=>Response.json([{title:"acc-feed/write_sample.json",body:JSON.stringify(body)}]),
+      new Date(Date.parse(request.createdAt)+181000),root);
+  assert.equal(response.phase,"ready");
+  assert.equal(cachedSample(db,"study-outline:"+id)?.requestId,request.requestId);
+  assert.equal(pendingSample(db),null);
+});
+
+test("Retry checks the original UUID; an explicitly released and superseded response remains history", async()=>{
+  const {releaseWriteSlot,retryStudyStatus}=await import("../lib/write-sample");
+  const db=tempDb();
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"acc-retry-preserve-"));
+  const journal=saveJournal(db,"Email readers should have a choice.");
+  const link="https://x.com/AlexFinn/status/3319";
+  applyOutliers(db,[{link,handle:"AlexFinn",format:"short post",text:"Giving email readers a choice"}]);
+  const env={...writerEnv,GITHUB_TOKEN:"fixture"};
+  let posts=0;
+  const writer:typeof fetch=async(_,init)=>{if(init?.method==="POST"){posts++;return new Response(null,{status:202});}return Response.json([]);};
+  const id=await useStudyExample(db,env,writer,link);
+  const original=pendingSample(db)!;
+  assert.equal(releaseWriteSlot(db,"other","cancelled"),false);
+  assert.equal(await retryStudyStatus(db,env,writer,original.requestId,root),"uncertain");
+  assert.equal(posts,1);
+  assert.equal(releaseWriteSlot(db,original.requestId,"Cancelled locally."),true);
+  assert.equal(await retryStudyStatus(db,env,writer,original.requestId,root),"uncertain");
+  await generateStudyDraft(db,env,writer,id,true);
+  const replacement=pendingSample(db)!;
+  assert.notEqual(replacement.requestId,original.requestId);
+  assert.equal(posts,2);
+  const issue={request_id:original.requestId,generated_at:"",pattern:original.pattern,draft_format:"short_post",sample:"Late original result.",sources:["journal:"+journal]};
+  assert.ok(acceptWriteSample(db,issue).matched);
+  assert.equal(pendingSample(db)?.requestId,replacement.requestId);
+  assert.equal(cachedSample(db,replacement.cacheKey),null);
+  assert.equal(db.prepare("SELECT sample FROM content_sample_history WHERE request_id=?").get(original.requestId)?.sample,issue.sample);
+  const body={...issue,request_id:replacement.requestId,sample:"Correct replacement result."};
+  assert.equal(await retryStudyStatus(db,env,async(_,init)=>{
+    assert.notEqual(init?.method,"POST");
+    return Response.json([{title:"acc-feed/write_sample.json",body:JSON.stringify(body)}]);
+  },replacement.requestId,root),"ready");
+  assert.equal(cachedSample(db,replacement.cacheKey)?.requestId,replacement.requestId);
+  assert.equal(posts,2);
+});
+
+test("explicit writing preferences gate delivery, preserve instructions and enforce selected sources", async()=>{
+  const {selectStudyDraft}=await import("../lib/study-writer");
+  const {normalizePreferences}=await import("../lib/write-controls");
+  const db=tempDb(); importFixture(db);
+  addIdea(db,"Permission to email readers","you");
+  const idea=listIdeas(db)[0];
+  const page="abcd1234-1234-1234-1234-123456789abc";
+  saveAllowlist(db,page);
+  db.prepare("INSERT INTO knowledge_pages(notion_id,title,url,kind,body,synced_at) VALUES(?,?,'','note',?,?)")
+    .run(page,"Reader research","Evidence belongs to that reader.","2026-01-01");
+  const prefs=normalizePreferences({ideaId:idea.id,source:"notion",notionId:page,instructions:"  Make it shorter.\nKeep these words 💬  "});
+  const id=selectStudyDraft(db,v3env,fixtureLink,prefs);
+  const wires:string[]=[];
+  const send:typeof fetch=async(_,init)=>{wires.push(String(init?.body));return new Response(null,{status:202})};
+  await generateStudyDraft(db,v3env,send,id,true);
+  assert.equal(wires.length,0); assert.match(studyWriteNote(db,id),/controls update/);
+  const enabled={...v3env,STUDY_WRITE_CONTROLS:"1"};
+  await generateStudyDraft(db,enabled,send,id,true);
+  assert.equal(wires.length,1); const body=JSON.parse(wires[0]);
+  assert.equal(body.controls.instructions,prefs.instructions); assert.equal(body.controls.idea,"idea:"+idea.id);
+  assert.deepEqual(body.founder.map((s:{id:string})=>s.id),["idea:"+idea.id]);
+  assert.deepEqual(body.notion,[{id:"notion:"+page,r:"x"}]);
+  const noAck={generated_at:new Date().toISOString(),request_id:body.request_id,v:3,status:"ok",sample:"Test",sources:["idea:"+idea.id],pattern:"Question",draft_format:"short_post",moves:[],claims:[],dropped:[],refs:[],context:{theme:"",topic:"",theme_source:"none",notion_failed:[]}};
+  assert.equal(acceptWriteSample(db,parseWriteSample(JSON.stringify(noAck))).matched,false);
+  const large=selectStudyDraft(db,enabled,fixtureLink,{...prefs,instructions:"💬".repeat(600)});
+  assert.notEqual(large,id); await generateStudyDraft(db,enabled,send,large,true);
+  assert.equal(wires.length,1);assert.match(studyWriteNote(db,large),/2,048-byte limit/);
+});
+
+test("published-post scope admits only verified full posts and validates published attribution",async()=>{
+  const {selectStudyDraft}=await import("../lib/study-writer");
+  const {normalizePreferences}=await import("../lib/write-controls");
+  const db=tempDb();importFixture(db);
+  applyMyPosts(db,{posts:[{id:"803",text:"Permission to email",text_state:"full"},
+    {id:"804",text:"Permission to email",text_state:"excerpt"}]});
+  const enabled={...v3env,STUDY_WRITE_CONTROLS:"1"};
+  const id=selectStudyDraft(db,enabled,fixtureLink,normalizePreferences({source:"posts"}));
+  let wire="";
+  await generateStudyDraft(db,enabled,async(_,init)=>{wire=String(init?.body);return new Response(null,{status:200})},id,true);
+  const body=JSON.parse(wire);
+  assert.deepEqual(body.founder,[]); assert.deepEqual(body.notion,[]);assert.deepEqual(body.controls.posts,["post:803"]);
+  const reply={v:3,controls_version:1,generated_at:new Date().toISOString(),request_id:body.request_id,status:"ok",pattern:"Permission",draft_format:"short_post",sample:"Email starts with permission.",sources:["post:803"],moves:[],claims:[],refs:[{id:"post:803",label:"Source post",use:"claim",url:"https://x.com/VaibhavCreates/status/803"}],dropped:[],context:{theme:"",topic:"",theme_source:"none",notion_failed:[]}};
+  assert.equal(acceptWriteSample(db,parseWriteSample(JSON.stringify(reply))).matched,true);
+  assert.ok(cachedSample(db,"study-outline:"+id)?.sources.some(s=>s.includes("803")));
+});
+import { completeOutput } from "../lib/study-formats";
+import { normalizePreferences, loadPreferences } from "../lib/write-controls";
+import { selectStudyDraft } from "../lib/study-writer";
+
+test("changing format, subject or negotiated protocol creates distinct drafts; conflict recovery preserves settings",()=>{
+  const db=tempDb();importFixture(db);
+  const enabled={...v3env,STUDY_WRITE_CONTROLS:"1"};
+  const legacy=selectStudyDraft(db,v3env,fixtureLink,normalizePreferences());
+  const standard=selectStudyDraft(db,enabled,fixtureLink,normalizePreferences());
+  const settings=normalizePreferences({format:"article",source:"own",subject:"Reader choice",instructions:"Use a practical argument."});
+  const article=selectStudyDraft(db,enabled,fixtureLink,settings);
+  const video=selectStudyDraft(db,enabled,fixtureLink,{...settings,format:"video_script"});
+  const other=selectStudyDraft(db,enabled,fixtureLink,{...settings,subject:"Distribution"});
+  assert.equal(new Set([legacy,standard,article,video,other]).size,5);
+  assert.equal(selectStudyDraft(db,enabled,fixtureLink,settings),article);
+  const recovered=preserveConflictingOutline(db,article,"My conflicting edit");
+  assert.deepEqual(loadPreferences(db,recovered),settings);
+});
+
+test("negotiated structured drafts require complete ordered format deliverables",()=>{
+  assert.equal(completeOutput("article","## Title options\nOnly one"),false);
+  assert.equal(completeOutput("thread","1. Begin.\n\n3. Skip."),false);
+  assert.equal(completeOutput("thread","1. Begin.\n\n2. Develop.\n\n3. Conclude."),true);
+  assert.equal(completeOutput("image_post","## Visual concept\nAn envelope\n## Image prompt\nA small sketch\n## Accompanying post"),false);
+  assert.equal(completeOutput("video_script","A finished caption with no script."),false);
+});
+test("approved article covers are observed assets; a real transcript is usable without promoting a preview to full text",async()=>{
+  const {limitedStudyBasis,usableCreatorText}=await import("../lib/study-v3");
+  const db=tempDb();
+  db.prepare("INSERT INTO study_requests(id,state) VALUES(?,'requested')").run(fixtureId);
+  const base={id:"1043",handle:"thedankoe",link:fixtureLink,created_at:"2026-11-23T13:00:00Z",text_state:"excerpt",excerpt:"Preview"};
+  const asset="https://example.invalid/cover.png";
+  const article={...base,format:"article",article_title:"Reader choice",article_body:"An observed full body.",article_complete:true,
+    images:[{type:"photo",url:asset}],article_cover_url:asset,missing:["full_post_text","image_analysis"]};
+  const delivery=(rows:unknown[])=>({schema_version:2,request_id:fixtureId,generated_at:"2026-11-23T14:00:00.000Z",creator_results:STUDY_CREATORS.map(handle=>({handle,status:"ok"})),rows});
+  assert.equal(acceptStudyFeed(db,delivery([{...article,article_cover_url:asset+"-other"}])),false);
+  const video={...base,id:"1044",link:fixtureLink.replace("1043","1044"),format:"video",transcript:"Observed spoken directions.",missing:["full_post_text","video_asset","timed_video_analysis"]};
+  assert.equal(acceptStudyFeed(db,delivery([article,video])),true);
+  assert.equal(verifiedPost(db,fixtureLink),"");
+  assert.equal(usableCreatorText(db,fixtureLink),article.article_body);
+  assert.equal(usableCreatorText(db,video.link),video.transcript);
+  assert.equal(limitedStudyBasis(db,video.link),"transcript");
 });

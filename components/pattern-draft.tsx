@@ -24,6 +24,8 @@ export function PatternDraft({
   lines,
   initial,
   prefill = false,
+  protectedSample,
+  managedGeneration = false,
   scope = "main",
   newInsight,
   generate = newSampleAction,
@@ -45,6 +47,8 @@ export function PatternDraft({
   lines: NoteLine[];
   initial: string;
   prefill?: boolean;
+  protectedSample?: {sample:string; sources:string};
+  managedGeneration?:boolean;
   scope?: string;
   newInsight?: () => Promise<void>;
   generate?: () => Promise<void>;
@@ -67,7 +71,7 @@ export function PatternDraft({
   const [base, setBase] = useState<string | null>(null);
   const [liveSample, setLiveSample] = useState(sample);
   const [liveSources, setLiveSources] = useState(sources);
-  const shown = prefill && !edited ? liveSample : text;
+  const shown = prefill && !edited ? protectedSample?.sample || liveSample : text;
   useEffect(() => { setLiveSample(sample); setLiveSources(sources); }, [sample, sources]);
   const [sentNow, setSentNow] = useState("");
   const [pending, start] = useTransition();
@@ -105,18 +109,20 @@ export function PatternDraft({
       {showingSample ? <p className="tag">Sample, edit before posting</p> : null}
       {example && showingSample ? <p className="tag">Example data</p> : null}
       <textarea ref={editorRef} id="write-editor" name="draft" aria-label="My draft in my words" rows={8} value={shown} onChange={(event) => { setBase(null); setParts(steps.map(() => "")); edit(event.target.value); }} />
+      {!showingSample && shown && shown===protectedSample?.sample && <p className="hint">{protectedSample.sources}</p>}
       {showingSample && liveSources ? <p className="hint">{liveSources}</p> : null}
       {recovery && <details><summary>Recover earlier unsaved text</summary><p className="post-copy">{recovery}</p></details>}
       {warning ? <p role="alert">{warning}</p> : null}
       {liveSample ? <details><summary>Review sample</summary><p className="post-copy">{liveSample}</p>
         <p className="hint">{liveSources}</p>
+        <button type="button" className="btn" onClick={() => { edit(liveSample); setBase(null); setParts(steps.map(() => "")); }}>Replace editor text</button>
         <button type="button" className="btn" onClick={() => { edit(joinSteps([shown, liveSample])); setBase(null); setParts(steps.map(() => "")); }}>Append sample to draft</button>
       </details> : null}
       <SampleLive loadHref={loadHref} key={requestId || startedAt} retry={newInsight || generate} requestId={requestId} pending={pendingSample} startedAt={startedAt} note={note} onReady={(next, from) => { setLiveSample(next); setLiveSources(from); }} />
-      {newInsight && !pendingSample && <button className="btn" type="button" disabled={pending} onClick={() => start(newInsight)}>New sample</button>}
+      {!managedGeneration && newInsight && !pendingSample && <button className="btn" type="button" disabled={pending} onClick={() => start(newInsight)}>New sample</button>}
       <p className="hint compose-count">{shown.length} characters · no quota</p>
       <button className="btn primary" type="button" onClick={post} disabled={!shown.trim() || pending}>Post on X</button>
-      {(!scope.startsWith("study:") || (!liveSample && !pendingSample && !note)) &&
+      {!managedGeneration && (!scope.startsWith("study:") || (!liveSample && !pendingSample && !note)) &&
         <button className="btn" type="button" onClick={() => start(async () => { await generate(); })} disabled={pending}>{scope.startsWith("study:") ? "Generate draft" : "New sample"}</button>}
       {!confirmedUrl && (justSent || (waiting && same)) ? <p className="hint">sent to X, waiting for sync</p> : null}
       {confirmedUrl && (same || justSent) ? <a href={confirmedUrl} target="_blank" rel="noopener noreferrer">{confirmedUrl}</a> : null}

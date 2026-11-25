@@ -26,13 +26,14 @@ function validRow(r: Row) {
   for (const k of counts) if (r[k] != null && !(Number.isSafeInteger(r[k]) && Number(r[k]) >= 0)) return false;
   if (r.usual != null && !(typeof r.usual === "number" && Number.isFinite(r.usual) && r.usual >= 0)) return false;
   if (r.author_id !== undefined && !decimal(r.author_id) || r.measured_at !== undefined && !utc(r.measured_at)) return false;
-  for (const k of ["avatar","article_url"]) if (r[k] !== undefined && !secure(r[k])) return false;
-  for (const k of ["name","usual_note","topic","pattern","hook","hypothesis","transcript","article_body"]) if (r[k] !== undefined && !nonempty(r[k])) return false;
+  for (const k of ["avatar","article_url","article_cover_url"]) if (r[k] !== undefined && !secure(r[k])) return false;
+  for (const k of ["name","usual_note","topic","pattern","hook","hypothesis","article_title","transcript","article_body"]) if (r[k] !== undefined && !nonempty(r[k])) return false;
   const media = r.images === undefined ? [] : r.images;
   if (!Array.isArray(media) || !media.every(m => obj(m) && (m.type === "photo" ? secure(m.url) : m.type === "video" && secure(m.preview) && (m.url === undefined || secure(m.url))))) return false;
   for (const k of ["thread_complete","article_complete"]) if (r[k] !== undefined && typeof r[k] !== "boolean") return false;
+  if (r.article_cover_url !== undefined && (r.format!=="article" || !media.some(m=>m.type==="photo" && m.url===r.article_cover_url))) return false;
   if ((r.thread_posts !== undefined || r.thread_complete !== undefined) && r.format !== "thread") return false;
-  if ((r.article_complete !== undefined || r.article_body !== undefined || r.article_url !== undefined) && r.format !== "article") return false;
+  if ((r.article_complete !== undefined || r.article_body !== undefined || r.article_url !== undefined || r.article_title !== undefined) && r.format !== "article") return false;
   const thread = r.thread_posts;
   if (thread !== undefined && (!Array.isArray(thread) || !thread.length || thread[0]?.link !== r.link ||
       !thread.every(p => obj(p) && nonempty(p.text) && typeof p.link === "string" && new RegExp("^https://x\\.com/"+r.handle+"/status/\\d+$").test(p.link)) ||
