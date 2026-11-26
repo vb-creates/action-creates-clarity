@@ -501,3 +501,16 @@ fieldset { min-width: 0; width: 100%; }
   .post-grid, .feed, .hero, .site-row, .toward ol, .log-dates, .log-edit, .pair { grid-template-columns: 1fr; }
   .journey { border-radius: 18px; flex-wrap: wrap; }
 }
+
+.study-write-split { grid-template-columns: minmax(0,1.4fr) minmax(0,.8fr); }
+.study-write-split .card, .writing-controls, .writing-controls label { min-width: 0; overflow-wrap: anywhere; }
+.study-write-split textarea, .writing-controls select, .writing-controls input { width: 100%; max-width: 100%; box-sizing: border-box; }
+.study-write-split textarea[name=draft] { min-height: min(38vh, 26rem); line-height: 1.6; }
+.study-write-split img { max-width: 100%; }
+.content-page:has(.study-write-split) .tool-row { flex-wrap: wrap; }
+.content-page:has(.study-write-split) .pattern-card { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 980px) {
+  .shell:has(.study-write-split) { grid-template-columns: minmax(0,1fr); }
+  .shell:has(.study-write-split) .sidebar { min-width: 0; }
+}
+@media (max-width: 850px) { .study-write-split { grid-template-columns: minmax(0,1fr); } }

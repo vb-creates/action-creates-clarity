@@ -1,0 +1,69 @@
+"use client";
+
+import { useState } from "react";
+import { useFormStatus } from "react-dom";
+import { configureStudyAction } from "@/app/content/actions";
+import type { WritePreferences } from "@/lib/write-controls";
+import type { listIdeas } from "@/lib/content";
+
+import { formatIds, studyFormats, type StudyFormat } from "@/lib/study-formats";
+
+const sourceNames = {
+  own: "My own new idea", auto: "Automatic best match", idea: "My Idea Bank", journal: "My Journal",
+  notion: "My Notion", posts: "My previous published posts", all: "Combine all my knowledge",
+};
+
+function SubmitSettings({again, blocked}:{again:boolean; blocked:boolean}) {
+  const {pending, data} = useFormStatus();
+  return <div className="tool-row">
+    <button type="submit" name="intent" value="save" className="btn" disabled={pending}>Save settings</button>
+    <button type="submit" name="intent" value={again ? "new" : "generate"} className="btn primary" disabled={pending || blocked}>
+      {again ? "New sample" : "Generate draft"}
+    </button>
+    {pending && <span role="status">{data?.get("intent")==="save" ? "Saving settings…" : "Selecting knowledge…"}</span>}
+  </div>;
+}
+
+export function StudyWritingControls({outline, settings, original, ideas, journals, pages, previousRequest, pending, recovery, supported}:{
+  original?:StudyFormat; outline:number; settings:WritePreferences; ideas:ReturnType<typeof listIdeas>;
+  journals:{id:number;label:string}[]; pages:{id:string;title:string}[]; previousRequest:string;
+  pending:boolean; recovery:boolean; supported:boolean;
+}) {
+  const [query,setQuery]=useState("");
+  const [prefs,setPrefs]=useState(settings);
+  const matching=ideas.filter(i=>i.id===prefs.ideaId || [i.text,i.source,i.sourceNote,i.readerProblem,i.know,i.nextAction,i.pattern].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  const idea=ideas.find(i=>i.id===prefs.ideaId);
+  const same=[...new Set([...Object.keys(settings),...Object.keys(prefs)])].every(k=>settings[k as keyof WritePreferences]===prefs[k as keyof WritePreferences]);
+  return <form action={configureStudyAction} className="stack writing-controls" aria-label="Writing settings">
+    <input type="hidden" name="outline" value={outline}/>
+    <input type="hidden" name="previousRequest" value={previousRequest}/>
+    <label>Output format<select name="format" value={prefs.format || original || ""} onChange={e=>setPrefs({...prefs,format:e.target.value===original ? undefined : e.target.value as StudyFormat})}>
+      {formatIds.map(id=><option key={id} value={id}>{studyFormats[id].label}</option>)}
+    </select></label>
+    {prefs.format && prefs.format!==original && <p className="hint">Cross-format adaptation from {original && studyFormats[original].label}. The example supplies the rhetorical moves.</p>}
+    <label>Search ideas<input name="ideaSearch" type="search" value={query} placeholder="Search your Idea Bank" onChange={e=>setQuery(e.target.value)}/></label>
+    <label>Idea<select name="ideaId" disabled={prefs.source==="own"} value={prefs.ideaId} onChange={e=>setPrefs({...prefs,ideaId:Number(e.target.value)})}>
+      <option value="0">Automatic idea selection</option>
+      {matching.map(i=><option key={i.id} value={i.id}>#{i.id} · {i.text}</option>)}
+    </select></label>
+    {idea && <section aria-label="Selected idea">
+      <strong>Idea Bank #{idea.id}</strong><p className="post-copy">{idea.text}</p>
+      {([["Source",idea.sourceNote],["Reader problem",idea.readerProblem],["What I know",idea.know],["Next action",idea.nextAction]]).map(([label,text])=>text && <p key={label}><strong>{label}</strong> · {text}</p>)}
+    </section>}
+    <label>Knowledge source<select name="source" value={prefs.source} onChange={e=>setPrefs({...prefs,ideaId:e.target.value==="own" ? 0 : prefs.ideaId,subject:undefined,source:e.target.value as WritePreferences["source"],journalId:0,notionId:""})}>
+      {Object.entries(sourceNames).map(([value,title])=><option key={value} value={value}>{title}</option>)}
+    </select></label>
+    {prefs.source==="own" && <label>My new idea<textarea rows={3} name="subject" value={prefs.subject || ""} onChange={e=>setPrefs({...prefs,subject:e.target.value})}/></label>}
+    {prefs.source==="journal" && <label>Journal entry<select name="journalId" value={prefs.journalId} onChange={e=>setPrefs({...prefs,journalId:Number(e.target.value)})}>
+      <option value="0">Best matching Journal entries</option>
+      {journals.map(j=><option key={j.id} value={j.id}>{j.label}</option>)}
+    </select></label>}
+    {prefs.source==="notion" && <label>Notion page<select name="notionId" value={prefs.notionId} onChange={e=>setPrefs({...prefs,notionId:e.target.value})}>
+      <option value="">Best matching approved pages</option>
+      {pages.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}
+    </select></label>}
+    <label>Writer instructions<textarea rows={3} name="instructions" value={prefs.instructions} onChange={e=>setPrefs({...prefs,instructions:e.target.value})}/></label>
+    {!supported && (prefs.source!=="auto" || prefs.instructions || prefs.format) && <p role="status">These settings need the Business Buddy controls update. You can save them now.</p>}
+    <SubmitSettings again={Boolean(same && previousRequest)} blocked={pending || (same && recovery)}/>
+  </form>;
+}

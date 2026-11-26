@@ -18,9 +18,10 @@ import {
 } from "@/lib/content";
 import { refreshNotionNotes } from "@/lib/knowledge";
 import { preserveConflictingOutline, saveStudyDraft } from "@/lib/study";
-import { generateStudyDraft, useStudyExample } from "@/lib/study-writer";
+import { generateStudyDraft, selectStudyDraft, useStudyExample } from "@/lib/study-writer";
+import { normalizePreferences } from "@/lib/write-controls";
 import { get, run } from "@/lib/sql";
-import { requestWriteSample, todayJournal } from "@/lib/write-sample";
+import { requestWriteSample, todayJournal, retryStudyStatus, releaseWriteSlot, cachedSample } from "@/lib/write-sample";
 import { getDb } from "@/lib/db";
 import { istDate } from "@/lib/ist";
 import { requestOutliers, requestMyPosts, requestTrending } from "@/lib/network5";
@@ -90,7 +91,10 @@ export async function patternAction(form: FormData) {
       run(db, "UPDATE study_examples SET kept=1 WHERE link=?", [link]);
       back("study");
     }
-    const id = await useStudyExample(db, process.env, fetch, link, Number(form.get("idea") || 0));
+    const ideaId = Number(form.get("idea") || 0);
+    const id = process.env.STUDY_WRITE_V === "3"
+      ? selectStudyDraft(db,process.env,link,normalizePreferences({ideaId}))
+      : await useStudyExample(db,process.env,fetch,link,ideaId);
     back(`write&outline=${id}#write-editor`);
   }
   if (link) saveLibraryPattern(db, link);
@@ -98,9 +102,57 @@ export async function patternAction(form: FormData) {
   back(String(form.get("next") || "") === "stay" ? "study" : "write#write-editor");
 }
 
+function protectDisplayedSample(db: ReturnType<typeof getDb>, id: number, previousRequest: string) {
+  const sample=cachedSample(db,"study-outline:"+id);
+  if (sample && previousRequest===sample.requestId) {
+    run(db,"INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)",["study-editor-sample:"+id,JSON.stringify(sample)]);
+  }
+}
+
+export async function configureStudyAction(form: FormData) {
+  const db=getDb();
+  const original=Number(form.get("outline"));
+  const draft=get(db,"SELECT link FROM study_drafts WHERE id=?",[original]);
+  if (!draft || process.env.STUDY_WRITE_V !== "3") back("write");
+  const prefs=normalizePreferences({
+    format:(String(form.get("format") || "") || undefined) as import("@/lib/study-formats").StudyFormat | undefined,
+    subject:String(form.get("subject") || "").replace(/\r\n/g,"\n"), ideaId:Number(form.get("ideaId")), source:String(form.get("source") || "auto") as import("@/lib/write-controls").WritePreferences["source"],
+    journalId:Number(form.get("journalId")), notionId:String(form.get("notionId") || ""),instructions:String(form.get("instructions") || "").replace(/\r\n/g,"\n"),
+  });
+  const id=selectStudyDraft(db,process.env,String(draft!.link),prefs);
+  const intent=form.get("intent");
+  if (intent==="generate" || intent==="new") {
+    const replace=id===original && intent==="new" ? String(form.get("previousRequest") || "") : "";
+    if (replace) protectDisplayedSample(db,id,replace);
+    await generateStudyDraft(db,process.env,fetch,id,Boolean(replace),replace);
+  }
+  back(`write&outline=${id}#write-editor`);
+}
+
 export async function newSampleAction() {
   await fillSample(true);
   back("write");
+}
+
+export async function retryStudyRequestAction(requestId:string, confirmResend=false) {
+  const db=getDb();
+  const job=get(db,"SELECT draft_id FROM study_writes WHERE request_id=?",[requestId]);
+  if (!job) return "superseded";
+  const id=Number(job.draft_id);
+  const outcome=await retryStudyStatus(db,process.env,fetch,requestId);
+  if (outcome==="ready" || outcome==="superseded") return outcome;
+  if (outcome==="uncertain" && !confirmResend) return outcome;
+  if (!get(db,"SELECT 1 FROM study_writes WHERE draft_id=? AND request_id=?",[id,requestId])) return "superseded";
+  if(outcome==="uncertain") releaseWriteSlot(db,requestId,"Previous request released after explicit resend confirmation.");
+  const old=cachedSample(db,"study-outline:"+id);
+  await generateStudyDraft(db,process.env,fetch,id,true,old?.requestId || "");
+  revalidatePath("/content");
+  return "requested";
+}
+
+export async function cancelWriteRequestAction(requestId:string) {
+  releaseWriteSlot(getDb(),requestId,"Cancelled locally. A late delivery can still be recovered.");
+  revalidatePath("/content");
 }
 
 export async function retrySampleAction() {
@@ -185,13 +237,15 @@ export async function outlineAction(form: FormData) {
 }
 
 export async function saveStudyAction(id: number, revision: number, form: FormData) {
-  const body = String(form.get("draft") || "");
+  // FormData uses CRLF on the wire; the textarea and its recovery buffer use LF.
+  const body = String(form.get("draft") || "").replace(/\r\n/g,"\n");
   const db = getDb();
   if (saveStudyDraft(db, id, revision, body)) back(`write&outline=${id}`);
   back(`write&outline=${preserveConflictingOutline(db, id, body)}&conflict=1`);
 }
 
 export async function newStudyInsightAction(id: number, previousRequest: string) {
+  protectDisplayedSample(getDb(),id,previousRequest);
   await generateStudyDraft(getDb(), process.env, fetch, id, true, previousRequest);
   back(`write&outline=${id}`);
 }

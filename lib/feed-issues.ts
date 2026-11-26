@@ -130,6 +130,7 @@ export function applyFeedIssues(issues: FeedIssue[], root: string, db?: DB): { a
 
 export async function pullAccFeed(options: {
   db?: DB;
+  onWriteDelivery?: (issue: WriteSampleBody) => void;
   env: Partial<NodeJS.ProcessEnv>;
   root?: string;
   fetchImpl?: typeof fetch;
@@ -148,9 +149,19 @@ export async function pullAccFeed(options: {
     if (!response.ok) return { applied: [], error: "Couldn't check GitHub for results." };
     const rows = await response.json() as FeedIssue[];
     if (!Array.isArray(rows)) return { applied: [], error: "Couldn't check GitHub for results." };
-    // Older open feed issues may be beyond GitHub's first page. Only look for Study there.
-    if (options.db && !rows.some(issue=>issue.title==="acc-feed/outliers.json") &&
-        options.db.prepare("SELECT 1 FROM study_requests LIMIT 1").get()) {
+    function reconcileWrite(page: FeedIssue[]) {
+      if (!options.onWriteDelivery) return;
+      const issue = page.find(item=>item.title===WRITE_SAMPLE_ISSUE);
+      const body = issue && parseWriteSample(String(issue.body || ""));
+      if (body) options.onWriteDelivery(body);
+    }
+    reconcileWrite(rows);
+    // Follow subsequent pages only while an outstanding Study or Write delivery is missing.
+    let needStudy=!!options.db && !rows.some(issue=>issue.title==="acc-feed/outliers.json") &&
+      !!options.db.prepare("SELECT 1 FROM study_requests LIMIT 1").get();
+    let needWrite=!!(options.db && options.onWriteDelivery && !rows.some(issue=>issue.title===WRITE_SAMPLE_ISSUE) &&
+      options.db.prepare("SELECT 1 FROM content_sample_requests UNION ALL SELECT 1 FROM released_write_requests WHERE resolved=0 LIMIT 1").get());
+    if (needStudy || needWrite) {
       let page = 1;
       let more = response.headers.get("link")?.includes('rel="next"');
       while (more) {
@@ -162,8 +173,11 @@ export async function pullAccFeed(options: {
           return {...result,error:"Couldn't check the next GitHub page for Study results."};
         }
         const items: FeedIssue[] = await next.json();
+        reconcileWrite(items);
         const study = items.find(issue=>issue.title==="acc-feed/outliers.json");
-        if (study) { rows.push(study); break; }
+        if (study && needStudy) { rows.push(study); needStudy=false; }
+        if (items.some(i=>i.title===WRITE_SAMPLE_ISSUE)) needWrite=false;
+        if (!needWrite && !needStudy) break;
         more = next.headers.get("link")?.includes('rel="next"');
       }
     }

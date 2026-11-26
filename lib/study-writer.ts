@@ -1,11 +1,14 @@
-import { founderPassages, verifiedPost, type NotionRef, type V3Input } from "./study-v3";
+import { originalFormat } from "./study-formats";
+import { loadPreferences, type WriterControls } from "./write-controls";
+import { normalizePreferences, preferenceKey, type WritePreferences } from "./write-controls";
+import { founderPassages, limitedStudyBasis, usableCreatorText, type NotionRef, type V3Input } from "./study-v3";
 import { istDate } from "./ist";
 import type { DB } from "./db";
-import { listIdeas, listJournal, compassOf, placeTheme, readWeeklyTheme } from "./content";
+import { listIdeas, listJournal, savedPosts, compassOf, placeTheme, readWeeklyTheme } from "./content";
 import { listKnowledge } from "./knowledge";
 import { knowledgeIndex, sourceRole } from "./notion-tree";
 import { SEED_PAGES } from "./seed";
-import { get, run, str } from "./sql";
+import { get, run, setSetting, str } from "./sql";
 import { studyDrafts, type StudyExample } from "./study";
 import { bestPassage, buildStudyOutline, findStudyMaterial, studyTerms } from "./study-outline";
 import { cachedSample, requestWriteSample } from "./write-sample";
@@ -19,10 +22,10 @@ const formats: Record<string, [string, string]> = {
   "Image post": ["image_post", "Write the finished caption and suggest an original visual."],
 };
 
-function notionPassages(db: DB, topic: string) {
+function notionPassages(db: DB, topic: string, pinned = "") {
   const index = knowledgeIndex(db);
   const query = studyTerms(topic);
-  return listKnowledge(db).filter(page => page.syncedAt && index.eligible(page.notionId.toLowerCase()) &&
+  return listKnowledge(db).filter(page => page.syncedAt && (!pinned || page.notionId.toLowerCase()===pinned) && index.eligible(page.notionId.toLowerCase()) &&
     !SEED_PAGES.some(seed => seed.notionId === page.notionId && seed.body === page.body))
     .map(page => {
       const node = index.graph[page.notionId];
@@ -33,7 +36,7 @@ function notionPassages(db: DB, topic: string) {
       return { id: "notion:" + page.notionId, label: "Notion · " + titles.join(" / "),
         role: node?.role || sourceRole(page.notionId), url: page.url, ...bestPassage(page.body, query) };
     })
-    .filter(page => page.score > 0).sort((a,b) => b.score-a.score).slice(0, 3)
+    .filter(page => page.score > 0 || !!pinned).sort((a,b) => b.score-a.score).slice(0, 3)
     .map(({id,label,url,text,role}) => ({id,label,url,text,role}));
 }
 
@@ -51,29 +54,42 @@ export function studyWriteNote(db: DB, id: number) {
   return str(get(db, "SELECT note FROM study_writes WHERE draft_id=?", [id])?.note);
 }
 
-// A normal revisit opens the same draft even if new material has since been added.
-export async function useStudyExample(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fetch, link: string, ideaId = 0) {
+// Opening a Study post in the v3 UI is always free. The v2 integration
+// entry point below continues to generate on first use.
+export function selectStudyDraft(db: DB, env: Partial<NodeJS.ProcessEnv>, link: string, prefs: WritePreferences) {
   const row = get(db,"SELECT example FROM study_examples WHERE link=?", [link]);
   if (!row) throw new Error("This Study example is unavailable.");
   const example = JSON.parse(str(row.example)) as StudyExample;
   const v3 = env.STUDY_WRITE_V === "3";
-  const routeKey = (v3 ? "study-selection-v3:" : "study-selection:") + link + ":" + ideaId;
-  const previous = get(db,"SELECT d.id FROM settings s JOIN study_drafts d ON d.id=CAST(s.value AS INTEGER) WHERE s.key=? AND d.link=?", [routeKey, link]);
-  let id = Number(previous?.id);
-  if (!id) {
-    const selection = findStudyMaterial(example, listJournal(db), listIdeas(db), ideaId, "", false);
-    const materialKey = v3 ? "v3:" + (ideaId ? "Idea Bank #" + ideaId : "My own idea") : selection.key;
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      run(db, "INSERT OR IGNORE INTO study_drafts(link,material_key,material,body) VALUES(?,?,?,'')", [link, materialKey, selection.material]);
-      run(db, "INSERT OR IGNORE INTO settings(key,value) SELECT ?,CAST(id AS TEXT) FROM study_drafts WHERE link=? AND material_key=?", [routeKey,link,materialKey]);
-      id = Number(get(db,"SELECT value FROM settings WHERE key=?", [routeKey])?.value);
-      db.exec("COMMIT");
-    } catch (error) { db.exec("ROLLBACK"); throw error; }
-  }
-  const draft = studyDrafts(db).find(d=>d.id===id)!;
-  if (!draft.revision && (!draft.body || draft.body === buildStudyOutline(example,draft.material))) {
-    await generateStudyDraft(db, env, send, id);
+  prefs=normalizePreferences({...prefs,format:prefs.format===originalFormat(example.format) ? undefined : prefs.format});
+  const {ideaId} = prefs;
+  const custom = v3 && (env.STUDY_WRITE_CONTROLS==="1" || prefs.format || prefs.source !== "auto" || prefs.journalId || prefs.notionId || prefs.instructions);
+  const suffix = custom ? "settings:controls1:" + preferenceKey(prefs) : String(ideaId);
+  const routeKey = (v3 ? "study-selection-v3:" : "study-selection:") + link + ":" + suffix;
+  const materialKey = custom ? "v3:" + suffix : v3 ? "v3:" + (ideaId ? "Idea Bank #" + ideaId : "My own idea") : "";
+  const previous = get(db,`SELECT d.id FROM settings s JOIN study_drafts d ON s.value=CAST(d.id AS TEXT)
+    WHERE s.key=? AND d.link=? AND (substr(d.material_key,1,3)='v3:')=?
+    AND (?='' OR d.material_key=?)`, [routeKey,link,Number(v3),materialKey || (ideaId ? "Idea Bank #"+ideaId : ""),materialKey || "Idea Bank #"+ideaId]);
+  if (previous) return Number(previous.id);
+  const selection = findStudyMaterial(example,listJournal(db),listIdeas(db),ideaId,"",false);
+  const key = materialKey || selection.key;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    run(db,"INSERT OR IGNORE INTO study_drafts(link,material_key,material,body) VALUES(?,?,?,'')",[link,key,selection.material]);
+    const id = Number(get(db,"SELECT id FROM study_drafts WHERE link=? AND material_key=?",[link,key])?.id);
+    if (!id) throw new Error("Could not open the selected Study draft.");
+    if (v3) run(db,"INSERT OR IGNORE INTO study_write_preferences(draft_id,settings) VALUES(?,?)",[id,JSON.stringify(prefs)]);
+    setSetting(db,routeKey,String(id));
+    db.exec("COMMIT");
+    return id;
+  } catch(error) {db.exec("ROLLBACK");throw error;}
+}
+
+export async function useStudyExample(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fetch, link:string, ideaId=0) {
+  const id=selectStudyDraft(db,env,link,normalizePreferences({ideaId}));
+  const draft=studyDrafts(db).find(d=>d.id===id)!;
+  if (!draft.revision && (!draft.body || draft.body === buildStudyOutline(draft.example,draft.material))) {
+    await generateStudyDraft(db,env,send,id);
   }
   return id;
 }
@@ -83,12 +99,18 @@ export async function generateStudyDraft(db: DB, env: Partial<NodeJS.ProcessEnv>
   const cached = cachedSample(db,key);
   const regenerate = !!replaceRequestId && env.STUDY_WRITE_V === "3" && cached?.requestId === replaceRequestId &&
     !!get(db,"SELECT 1 FROM study_write_v3 WHERE request_id=?",[replaceRequestId]);
-  if ((cached && !regenerate) || (!retry && get(db,"SELECT 1 FROM study_writes WHERE draft_id=?", [id]))) return;
+  if (cached && !regenerate) return;
+  const previous = get(db,"SELECT note FROM study_writes WHERE draft_id=?", [id]);
+  if (!retry && previous && (env.STUDY_WRITE_V!=="3" || !str(previous.note).startsWith("Another Write request is pending"))) {
+    // Reopen a completed cache hit only after its provenance check above. A
+    // mismatched historical cache row must not mask the explicitly selected post.
+    if (previous.note || !get(db,"SELECT 1 FROM content_samples WHERE cache_key=?", [key])) return;
+  }
   const draft = studyDrafts(db).find(item=>item.id===id);
   if (!draft) throw new Error("This Study draft is unavailable.");
   const example = draft.example;
   const ideaId = Number(/^Idea Bank #(\d+)$/.exec(draft.source)?.[1] || 0);
-  const [format, instructions] = formats[example.format] || formats["Short post"];
+  let [format, instructions] = formats[example.format] || formats["Short post"];
   let v3: V3Input | undefined;
   function stop(note:string) {
     run(db,"INSERT INTO study_writes(draft_id,note) VALUES(?,?) ON CONFLICT(draft_id) DO UPDATE SET note=excluded.note",[id,note]);
@@ -99,23 +121,62 @@ export async function generateStudyDraft(db: DB, env: Partial<NodeJS.ProcessEnv>
       if (!get(db,"SELECT 1 FROM content_sample_requests WHERE cache_key=?", [key])) stop("V3 generation is disabled. Open the pattern again to write with v2.");
       return;
     }
-    const text=verifiedPost(db,example.link);
+    const text=usableCreatorText(db,example.link);
     if (!text || !Object.hasOwn(formats,example.format)) {stop("This example needs verified full text from the Study feed.");return;}
+    const prefs=loadPreferences(db,id);
+    const extended=draft.source.startsWith("settings:controls1:");
+    const enabled=extended && env.STUDY_WRITE_CONTROLS==="1";
+    const creatorFormat=originalFormat(example.format);
+    const basis=limitedStudyBasis(db,example.link);
+    format=prefs.format || format;
+    if (!enabled && (extended || basis || prefs.format || prefs.source!=="auto" || prefs.instructions || prefs.journalId || prefs.notionId)) {
+      stop("These writing controls need the Business Buddy controls update. Your selections are saved. Nothing was sent.");return;
+    }
     const theme=placeTheme(readWeeklyTheme(),istDate()).home;
-    const idea=listIdeas(db).find(i=>i.id===ideaId);
-    const topic=idea?.text || "";
-    const query=[theme,topic,text,idea?.know].filter(Boolean).join(" ");
-    const notes=founderPassages(db,query,ideaId);
-    if (!notes.length) {stop("Choose an idea or add a Journal entry, then retry.");return;}
-    const notion=notionPassages(db,query).filter(n=>/^notion:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(n.id));
+    const idea=listIdeas(db).find(i=>i.id===prefs.ideaId);
+    if (prefs.ideaId && !idea) {stop("The selected Idea Bank item is unavailable.");return;}
+    if (prefs.source==="own" && !prefs.subject?.trim()) {stop("Enter your new idea before generating.");return;}
+    const topic=prefs.subject || idea?.text || "";
+    const journal=prefs.journalId && listJournal(db).find(j=>j.id===prefs.journalId && j.body.trim());
+    if (prefs.journalId && !journal) {stop("The selected Journal entry is unavailable.");return;}
+    const subject=[topic,idea?.know,idea?.readerProblem,idea?.nextAction,prefs.instructions].filter(Boolean).join(" ");
+    const query=subject || [theme,text].filter(Boolean).join(" ");
+    const notes=founderPassages(db,query,prefs.ideaId,prefs.source,prefs.journalId);
+    // The explicit subject must reach the writer in full, even when a detail
+    // elsewhere in the same Idea Bank item scores higher in passage retrieval.
+    if (idea && enabled) {
+      const primary=notes.find(n=>n.source.id==="idea:"+idea.id);
+      if (primary) {primary.source.t=idea.text; primary.source.cut=true;}
+    }
+    const allowNotion=["auto","all","notion"].includes(prefs.source);
+    const notion=allowNotion ? notionPassages(db,query,prefs.notionId).filter(n=>/^notion:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(n.id)) : [];
+    const terms=studyTerms(query);
+    const posts=enabled && ["posts","all","auto"].includes(prefs.source) ? savedPosts(db)
+      .filter(p=>p.textState==="full" && !p.example)
+      .map(p=>({id:"post:"+p.id,score:bestPassage(p.text,terms).score})).filter(p=>p.score>0)
+      .sort((a,b)=>b.score-a.score).slice(0,3).map(p=>p.id) : [];
+    if (prefs.source==="notion" && !notion.length) {stop("No approved synced Notion page matches. Choose a page or change your topic.");return;}
+    if (prefs.source==="posts" && !posts.length) {stop("No matching published post has verified full text. Change the topic or source.");return;}
+    if (prefs.source==="journal" && !notes.some(n=>n.source.id.startsWith("journal:"))) {stop("No Journal passage matches. Choose a saved entry.");return;}
+    if (!prefs.subject && !notes.length && (!enabled || !notion.length && !posts.length)) {stop("Choose an idea or add a relevant source, then retry.");return;}
+    let controls:WriterControls | undefined;
+    if (enabled) {
+      const prior=regenerate && get(db,"SELECT response FROM study_write_v3 WHERE request_id=?",[replaceRequestId]);
+      const result=prior && JSON.parse(str(prior.response));
+      controls={version:1,source:prefs.source,...(prefs.format ? {source_format:creatorFormat}:{}),
+        ...(basis ? {basis}:{}), ...(prefs.subject ? {subject:{id:"subject:"+id,text:prefs.subject}}:{}),...(idea?{idea:"idea:"+idea.id}:{}),
+        ...(journal?{journal:"journal:"+journal.id}:{}),...(prefs.notionId?{notion:"notion:"+prefs.notionId}:{}),
+        ...(prefs.instructions?{instructions:prefs.instructions}:{}),...(posts.length?{posts}:{}),
+        ...(result?{previous:{request_id:replaceRequestId,angle:Array.from(String(result.insight?.insight || result.sample)).slice(0,180).join("")}}:{})};
+    }
     inputs={founder:notes.map(n=>({id:n.source.id,label:n.label,text:n.source.t})),notion};
-    v3={format,post_id:example.link.split("/").at(-1)!,creator:example.handle,theme,topic,voice:compassOf(db).mine,
+    v3={controls,format,post_id:example.link.split("/").at(-1)!,creator:example.handle,theme,topic:prefs.subject ? "" : topic,voice:compassOf(db).mine,
       notion:notion.map(n=>({id:n.id,r:(n.role==="documented founder experience"?"f":n.role==="writing guidance"?"g":"x") as NotionRef["r"]})),founder:notes.map(n=>n.source)};
   } else {
     inputs=findInputs(db,example,ideaId);
   }
   const {founder,notion}=inputs;
-  if (!founder.length && !notion.length) {
+  if (!founder.length && !notion.length && !v3?.controls?.posts?.length && !v3?.controls?.subject) {
     run(db,"INSERT INTO study_writes(draft_id,note) VALUES(?,?) ON CONFLICT(draft_id) DO UPDATE SET note=excluded.note",
       [id,"No relevant saved material found. Choose an idea, add a Journal entry or sync relevant Notion notes, then retry."]);
     return;

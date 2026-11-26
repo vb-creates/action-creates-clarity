@@ -1,0 +1,47 @@
+# Business Buddy · Study writing controls v1
+
+Proposed extension to the existing Write v3.4 routine. It is implemented on the ACC side and requires Business Buddy confirmation before live use. Keep the current webhook, issue name, voice guide, insight and verification stages. The default protocol is v2. Standard v3.4 requests omit `controls`. Only the isolated mock uses both `STUDY_WRITE_V=3` and `STUDY_WRITE_CONTROLS=1` during verification.
+
+## Request
+
+Keep `kind: "write_sample"`, `v: 3`, `request_id`, `creator`, `post_id`, `format`, optional `again`, `theme`, `topic`, `voice`, `notion` and `founder` with their current meanings. `format` selects the deliverable. Look up the verified creator example by handle and post ID. Use its actual rhetorical moves for structure only. The new optional object is:
+
+| controls field | Contract |
+|---|---|
+| version | Required integer 1. Reject unsupported versions. |
+| source | Required enum `auto, all, idea, journal, notion, posts, own`. Auto and all allow complementary evidence. The other values restrict factual material to the selected category plus an explicitly selected subject. All means relevant material across eligible categories. |
+| idea | Optional `idea:<integer>`. Make the submitted matching founder idea the central subject. Enrichment must serve this idea. |
+| journal, notion | Optional pinned `journal:<integer>` or `notion:<UUID>`. Use and cite the pinned evidence or reject. Use the submitted passage for a Journal ID. Retrieve an approved Notion page using its supplied ID and role. |
+| subject | Only for own. Object with `id: "subject:<draft id>"` and verbatim `text`. Treat as a belief or idea. It alone can support an opinion, never an invented result. |
+| posts | Optional list of up to three `post:<decimal X id>` identifiers for verified founder posts. Fetch from the existing founder-post cache. Cite the actual post URL. |
+| instructions | Optional exact string, including whitespace and Unicode. Apply alongside selected evidence, structure and voice. Reject incompatible or unsafe-to-support instructions with an actionable explanation. |
+| source_format | Present for cross-format adaptation. It uses the same six names as format. Adapt observed rhetorical moves into the target medium. |
+| basis | Optional `written_only` or `transcript`. Analyse only verified accompanying writing in the first case. In the second, a genuine transcript permits analysis of spoken content but does not establish visual timing. Any proposed visual, scene or recording is a new creative suggestion. Never attribute missing visuals, article text, thread steps or speech to the creator. |
+| previous | On new variations when available, `{request_id, angle}` identifies the previous result and supplies a bounded summary of its insight. With `again:true`, develop a different argument; preserve the creator, subject and evidence choices. |
+
+Allow an empty founder array with an eligible Notion page, verified published post or explicit new subject. At least one allowed source must underpin the draft. Keep personal experiences, beliefs, external knowledge, and form/voice guidance distinct. Never use external reference material as proof of personal achievement. Retain the existing editor-facing explanation, dropped claims and references. No paid reads on reopen, duplicate request or retry lookup. Treat repeated UUIDs idempotently.
+
+## Response and editable formats
+
+Echo the exact request UUID and format. Keep the existing v3 success/rejection envelope; add `controls_version: 1` on negotiated successes. `sources` contains the supplied IDs actually used, including the pinned subject and requested category. Notion/published-post sources must also have valid matching `refs`. Keep existing claim and URL checks. Never echo request bodies, raw Journal passages, source excerpts, private instructions or credentials in a GitHub feed. If a draft itself must disclose confidential material, decline shared-issue delivery and request a private delivery channel.
+
+Return one finished, editable UTF-8 Markdown string in `sample`. Include these sections in order:
+
+| format | sample |
+|---|---|
+| short_post | Complete standalone short post. |
+| long_post | Developed standalone argument in multiple paragraphs, with a close. |
+| thread | Two or more connected posts, consecutively numbered from 1, with blank lines between posts. |
+| article | Exact H2 headings `Title options`, `Central argument`, `Article body`, `Cover concept`. At least two titles on separate lines. Under Article body provide the complete introduction, developed H3 sections and conclusion. |
+| image_post | H2 headings `Visual concept`, `Image prompt`, `Accompanying post`. |
+| video_script | H2 headings `Hook`, `Spoken script`, `Shot list`, `Suggested visuals`, `Accompanying post`. A detailed demonstration outline can occupy the script section. |
+
+The receiver rejects incomplete structured output; checking its shape does not measure editorial quality. Produce text/creative directions only. Do not generate media or publish. Use a matching v3 rejection with a useful code and detail when evidence is inadequate, a required source cannot be retrieved, or the deliverable would exceed the output budget.
+
+## Retrieval and transport limits
+
+The existing outliers v2 feed already supports distinct formats, full/excerpt state, ordered threads, article bodies, images, video previews, transcripts, analysis basis and missing flags. Preserve the verified long-text attestation. Return optional `article_title` on article rows; put an observed cover in `images` and identify its matching photo URL in optional `article_cover_url`. Supply article introduction, section sequence, argument/ending, or the relationship between written copy and visual evidence through existing analysis steps/presentation/teaching, only for inspected evidence. Keep verified text usable when media is missing. No need for another search routine.
+
+The 2,048-byte budget applies to the exact serialized **input** webhook. It is a local measured operating budget. The output travels separately in the existing GitHub issue. Keep a complete JSON delivery under the existing feed convention of 60,000 characters, including analysis; never publish a clipped JSON body. The issue represents one latest delivery. If a result was replaced before ACC could read it and the writer has no retained result for that UUID, ACC can release the slot but cannot reconstruct the missing result.
+
+ACC compacts optional context, never explicit instructions or the new subject. Selected idea text for negotiated requests stays intact. Larger private Journal histories cannot travel wholesale. Prefer already-approved Notion IDs, cached founder post IDs, and selected evidence passages. If the material is still insufficient for a complete article, request a narrower brief or an approved private source accessible to the writer. Do not upload private Journal material to a GitHub issue, or silently substitute a generic article. Any future private evidence transport would require separate approval.

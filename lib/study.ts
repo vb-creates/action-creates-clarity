@@ -26,6 +26,13 @@ export function ensureStudy(db: DB) {
       material_key TEXT NOT NULL, material TEXT NOT NULL, body TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 0,
       UNIQUE(link, material_key)
     );
+    CREATE TABLE IF NOT EXISTS released_write_requests (
+      request_id TEXT PRIMARY KEY,cache_key TEXT NOT NULL,pattern TEXT NOT NULL,created_at TEXT NOT NULL,
+      format TEXT,sources TEXT,resolved INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS study_write_preferences(
+      draft_id INTEGER PRIMARY KEY REFERENCES study_drafts(id), settings TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS study_write_v3(request_id TEXT PRIMARY KEY, sent TEXT NOT NULL, response TEXT);
     CREATE TABLE IF NOT EXISTS study_writes (
       draft_id INTEGER PRIMARY KEY REFERENCES study_drafts(id), request_id TEXT NOT NULL DEFAULT '',
@@ -171,9 +178,15 @@ export function saveStudyDraft(db: DB, id: number, revision: number, body: strin
 }
 
 export function preserveConflictingOutline(db: DB, id: number, body: string) {
-  const result = db.prepare(`INSERT INTO study_drafts(link, material_key, material, body)
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = db.prepare(`INSERT INTO study_drafts(link, material_key, material, body)
     SELECT link, material_key || ' (recovered ' || ? || ')', material, ? FROM study_drafts WHERE id=?`)
     .run(randomUUID(), body, id);
-  if (!result.changes) throw new Error("The original outline is unavailable.");
-  return Number(result.lastInsertRowid);
+    if (!result.changes) throw new Error("The original outline is unavailable.");
+    const recovered=Number(result.lastInsertRowid);
+    run(db,"INSERT INTO study_write_preferences(draft_id,settings) SELECT ?,settings FROM study_write_preferences WHERE draft_id=?",[recovered,id]);
+    db.exec("COMMIT");
+    return recovered;
+  } catch (error) {db.exec("ROLLBACK");throw error;}
 }
