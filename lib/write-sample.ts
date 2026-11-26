@@ -305,7 +305,9 @@ export async function requestWriteSample(
     const packed = input.v3 ? v3 && {serialized:v3.serialized,
       sources:[...study.brief.founder_sources,...study.brief.notion_sources].filter(s=>ids.has(s.id))} : packStudyWrite(body, study.brief);
     if (!packed && input.v3?.controls) {
-      failSample(db,"Your complete instructions and selected sources exceed the 2,048-byte limit. Shorten the instructions or choose fewer sources. Nothing was sent.");
+      const pins=[input.v3.controls.idea,input.v3.controls.journal,input.v3.controls.notion,input.v3.controls.subject?.id].filter(Boolean);
+      failSample(db,"evidence_budget_exceeded · The instructions and required evidence exceed the 2,048-byte limit"+
+        (pins.length ? " ("+pins.join(", ")+")" : "")+". Shorten instructions or change the selection. Nothing was sent.");
       return empty;
     }
     if (!packed) {
@@ -319,10 +321,16 @@ export async function requestWriteSample(
     if (v3?.body.controls?.subject) labels[v3.body.controls.subject.id]={label:"Your new idea",role:"idea"};
     for (const id of v3?.body.controls?.posts || []) labels[id]={label:"Published X post · "+id.slice(5),role:"published post"};
     if (v3) run(db,"INSERT INTO study_write_v3(request_id,sent) VALUES(?,?)",[requestId,JSON.stringify({
-      controls:v3.body.controls, draft_id:study.id, again:v3.body.again, creator:v3.body.creator,post_id:v3.body.post_id,format:v3.body.format,labels,notion:v3.body.notion,founder:v3.body.founder.map(s=>s.id)
+      ...(v3.body.controls?.editorial ? {wire:v3.serialized,mediaBasis:input.v3?.mediaBasis}:{}),controls:v3.body.controls, draft_id:study.id, again:v3.body.again, creator:v3.body.creator,post_id:v3.body.post_id,format:v3.body.format,labels,notion:v3.body.notion,founder:v3.body.founder.map(s=>s.id)
     })]);
     run(db, "UPDATE study_writes SET sources=? WHERE request_id=?", [JSON.stringify(labels), requestId]);
   }
+  return postSerialized(db,env,fetchImpl,serialized,requestId,Boolean(study));
+}
+
+async function postSerialized(db:DB,env:Partial<NodeJS.ProcessEnv>,fetchImpl:typeof fetch,serialized:string,requestId:string,study:boolean) {
+  const url=env.ACC_ROUTINE_WEBHOOK_URL?.trim() || "", secret=env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
+  const empty={sample:"",cached:false,sent:false,pending:false,requestId:""};
   const header = env.ACC_ROUTINE_WEBHOOK_HEADER?.trim() || "Authorization";
   try {
     const response = await fetchImpl(url, {
@@ -350,6 +358,30 @@ export async function requestWriteSample(
     return { sample: "", sent: false, cached: false, pending: false, requestId: "" };
   }
   return { sample: "", sent: true, cached: false, pending: true, requestId };
+}
+
+// A confirmed resend after an uncertain delivery republishes the original
+// operation. It cannot become a different draft if preferences changed.
+export async function resendEditorial(db:DB,env:Partial<NodeJS.ProcessEnv>,send:typeof fetch,id:string) {
+  const row=get(db,`SELECT s.sent,w.draft_id FROM study_write_v3 s JOIN study_writes w USING(request_id)
+    WHERE s.request_id=? AND json_extract(s.sent,'$.controls.editorial.v')=1`,[id]);
+  if (!row) return false;
+  const sent=JSON.parse(str(row.sent));
+  if (typeof sent.wire!=="string" || JSON.parse(sent.wire).request_id!==id) throw Error("The original request is unavailable.");
+  if (env.STUDY_WRITE_EDITORIAL!=="1" || env.STUDY_WRITE_CONTROLS!=="1" || env.STUDY_WRITE_V!=="3" ||
+      !env.ACC_ROUTINE_WEBHOOK_URL?.trim() || !env.ACC_ROUTINE_WEBHOOK_KEY?.trim()) {run(db,"UPDATE study_writes SET note=? WHERE request_id=?",["Editorial resend is disabled. Check for the original delivery.",id]);return true;}
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const pending=pendingSample(db);
+    const released=get(db,"SELECT * FROM released_write_requests WHERE request_id=? AND resolved=0",[id]);
+    if (pending && pending.requestId!==id || !pending && !released) {db.exec("COMMIT");return true;}
+    const key="study-outline:"+row.draft_id;
+    storePending(db,id,key,pending?.pattern || str(released?.pattern));
+    run(db,"UPDATE study_writes SET note='' WHERE request_id=?",[id]);
+    db.exec("COMMIT");
+  } catch (e) {db.exec("ROLLBACK");throw e;}
+  await postSerialized(db,env,send,sent.wire,id,true);
+  return true;
 }
 
 function hasDraftStructure(format: string, sample: string) {
@@ -381,7 +413,7 @@ export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportM
     const job = currentJob || (released && released.format ? released : null);
     const releaseComplete = () => run(db,"UPDATE released_write_requests SET resolved=1 WHERE request_id=?", [issue.request_id]);
     function reject(message: string) {
-      if (active) failSample(db,message);
+      if (active) {failSample(db,message);releaseComplete();}
       else {
         run(db,"UPDATE study_writes SET note=? WHERE request_id=?",["Failed: "+message,issue!.request_id]);
         releaseComplete();
@@ -453,7 +485,7 @@ export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportM
       VALUES(?,?,?,?,?,0,?)`,[pending.cacheKey,pending.pattern,issue.sample,JSON.stringify(sources),issue.request_id,istStamp()]);
     else saveSample(db,pending.cacheKey,pending.pattern || issue.pattern,issue.sample,sources,false,issue.request_id);
     if (active) clearPending(db);
-    else releaseComplete();
+    releaseComplete();
     db.exec("COMMIT");
     return {matched:true,pending:!!waiting && !active};
   } catch (error) { db.exec("ROLLBACK"); throw error; }

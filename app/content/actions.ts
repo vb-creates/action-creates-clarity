@@ -19,9 +19,10 @@ import {
 import { refreshNotionNotes } from "@/lib/knowledge";
 import { preserveConflictingOutline, saveStudyDraft } from "@/lib/study";
 import { generateStudyDraft, selectStudyDraft, useStudyExample } from "@/lib/study-writer";
+import { editorialEnabled,readScope } from "@/lib/editorial-scope";
 import { normalizePreferences } from "@/lib/write-controls";
 import { get, run } from "@/lib/sql";
-import { requestWriteSample, todayJournal, retryStudyStatus, releaseWriteSlot, cachedSample } from "@/lib/write-sample";
+import { requestWriteSample, todayJournal, resendEditorial, retryStudyStatus, releaseWriteSlot, cachedSample } from "@/lib/write-sample";
 import { getDb } from "@/lib/db";
 import { istDate } from "@/lib/ist";
 import { requestOutliers, requestMyPosts, requestTrending } from "@/lib/network5";
@@ -115,10 +116,14 @@ export async function configureStudyAction(form: FormData) {
   const draft=get(db,"SELECT link FROM study_drafts WHERE id=?",[original]);
   if (!draft || process.env.STUDY_WRITE_V !== "3") back("write");
   const prefs=normalizePreferences({
+    ...(form.has("scope") ? {editorial:{v:1 as const,scope:String(form.get("scope")) as import("@/lib/editorial-scope").Scope,evidence_rev:String(form.get("evidenceRevision")),
+      ...(form.has("members") ? {members:String(form.get("members")).split(",")}:{})}}:{}),
     format:(String(form.get("format") || "") || undefined) as import("@/lib/study-formats").StudyFormat | undefined,
     subject:String(form.get("subject") || "").replace(/\r\n/g,"\n"), ideaId:Number(form.get("ideaId")), source:String(form.get("source") || "auto") as import("@/lib/write-controls").WritePreferences["source"],
     journalId:Number(form.get("journalId")), notionId:String(form.get("notionId") || ""),instructions:String(form.get("instructions") || "").replace(/\r\n/g,"\n"),
   });
+  if (prefs.editorial && (!editorialEnabled(process.env) || readScope(db,String(draft!.link))?.revision!==prefs.editorial.evidence_rev))
+    back(`write&outline=${original}&scopeChanged=1`);
   const id=selectStudyDraft(db,process.env,String(draft!.link),prefs);
   const intent=form.get("intent");
   if (intent==="generate" || intent==="new") {
@@ -143,6 +148,7 @@ export async function retryStudyRequestAction(requestId:string, confirmResend=fa
   if (outcome==="ready" || outcome==="superseded") return outcome;
   if (outcome==="uncertain" && !confirmResend) return outcome;
   if (!get(db,"SELECT 1 FROM study_writes WHERE draft_id=? AND request_id=?",[id,requestId])) return "superseded";
+  if(outcome==="uncertain" && await resendEditorial(db,process.env,fetch,requestId)) {revalidatePath("/content");return "requested";}
   if(outcome==="uncertain") releaseWriteSlot(db,requestId,"Previous request released after explicit resend confirmation.");
   const old=cachedSample(db,"study-outline:"+id);
   await generateStudyDraft(db,process.env,fetch,id,true,old?.requestId || "");

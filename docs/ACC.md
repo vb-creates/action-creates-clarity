@@ -394,3 +394,12 @@ Business Buddy needs the single negotiated image-output branch documented in [th
 All 188 regression tests and the production build passed. Chrome verified one-click card generation, editable caption and card copy, 4:5 preview, optional explanation, save and restart, preserved history and recovery of a released variation without another writer request. The wider mocked Chrome workflow also passed for all six formats.
 
 The finished-card editor includes a local 2160 × 2700 PNG download. Export uses the edited preview's line breaks and typography. Post on X uses the accompanying caption; attach the exported card manually.
+
+
+### Writing Intelligence v1 · 26 November 2026
+
+Editorial requests bind a draft to the selected Study revision, scope, ordered members and output format. ACC suggests scope and format, with manual overrides. Relevant Journal history and current entries compete for space alongside the selected idea and permitted knowledge. The packer reserves space for mandatory evidence and exact instructions before optional context. Confirmed resends of uncertain editorial requests use their original UUID and bytes. Delivery validation uses the stored request and protects existing edits.
+
+Adaptive text cards use a local canvas for preview and PNG export. Generated settings and manual edits persist separately in the existing draft. The editor identifies overflow and supports resetting a saved design. The live capability is disabled by default. Business Buddy must confirm the exact ordered-member echo before activation. See [Writing Intelligence integration and activation](writing-intelligence-v1.md).
+
+Verification passed all 194 regression tests and the production build. The four private positive and negative benchmark fixtures were checked locally. Actual Chrome exercised one loopback writer response, SQLite save and app restart, manual design editing and reset, overflow handling, PNG byte parity, thread subset identity and a root-to-article override. The approved 4:5 reference and the local export have closely matched margins and different line wrapping. Human editorial quality and live writer compatibility await founder review.

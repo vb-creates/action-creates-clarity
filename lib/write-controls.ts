@@ -1,3 +1,4 @@
+import type { Editorial } from "./editorial-scope";
 import { createHash } from "node:crypto";
 import { studyFormats, type StudyFormat } from "./study-formats";
 import type { DB } from "./db";
@@ -6,10 +7,10 @@ import { get, str } from "./sql";
 export const knowledgeSources = ["auto","all","idea","journal","notion","posts","own"] as const;
 export type KnowledgeSource = typeof knowledgeSources[number];
 export type WritePreferences = {
-  ideaId:number; source:KnowledgeSource; journalId:number; notionId:string; instructions:string; format?:StudyFormat; subject?:string;
+  editorial?:Editorial; ideaId:number; source:KnowledgeSource; journalId:number; notionId:string; instructions:string; format?:StudyFormat; subject?:string;
 };
 export type WriterControls = {
-  output?: "text_card"; version:1; source:KnowledgeSource; idea?:string; journal?:string; notion?:string;
+  editorial?:Editorial; output?: "text_card"; version:1; source:KnowledgeSource; idea?:string; journal?:string; notion?:string;
   instructions?:string; source_format?:StudyFormat; basis?:"written_only"|"transcript"; subject?:{id:string;text:string}; posts?:string[]; previous?:{request_id:string;angle:string};
 };
 
@@ -22,7 +23,7 @@ export function normalizePreferences(input:Partial<WritePreferences> = {}):Write
     return n;
   };
   if (input.format && !Object.hasOwn(studyFormats,input.format)) throw new Error("Unknown output format.");
-  return {ideaId:source==="own" ? 0 : id(input.ideaId),source,journalId:source==="journal"?id(input.journalId):0,
+  return {...(input.editorial ? {editorial:input.editorial}:{}),ideaId:source==="own" ? 0 : id(input.ideaId),source,journalId:source==="journal"?id(input.journalId):0,
     notionId:source==="notion"?(input.notionId || "").replace(/^notion:/,"").toLowerCase():"",
     instructions:input.instructions ?? "", ...(input.format ? {format:input.format}:{}), ...(source==="own" ? {subject:input.subject || ""}:{})};
 }

@@ -1,3 +1,4 @@
+import { editorialError } from "./editorial-review";
 import { finishedCard } from "./text-card";
 import { completeOutput } from "./study-formats";
 import type { WriterControls } from "./write-controls";
@@ -6,10 +7,10 @@ const obj=(v:unknown):v is Obj=>!!v && typeof v==="object" && !Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==="string" && !!v.trim();
 const strings=(v:unknown):v is string[]=>Array.isArray(v) && v.every(text);
 const rows=(v:unknown):v is Obj[]=>Array.isArray(v) && v.every(obj);
-export type SentV3={controls?:WriterControls;creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string}[]};
+export type SentV3={mediaBasis?:string[];controls?:WriterControls;creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string}[]};
 type Ref={id:string;label:string;url?:string;use:string};
 export type Details={
-  source_summary?:string; evidence_notes?:string; refs:Ref[];insight?:{insight:string;why_it_matters:string;different:string;by:string[]};
+  source_summary?:string; evidence_notes?:string; refs:Ref[];insight?:{insight:string;why_it_matters:string;different:string;by:string[];steps?:string[];payoff?:string};
   context:{theme:string;topic:string;theme_source:string;topic_source?:string;notion_failed:string[]};
   moves:{n:number;job:string;device:string;creator_line:string;draft_line:string}[];
   claims:{text:string;type:string;by:string[]}[];dropped:string[];
@@ -52,8 +53,11 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   const raw=cardRequest && obj(delivery) ? cardReport(delivery) : delivery;
   const bad="incompatible writer response";
   if(!obj(raw)||raw.v!==3||!text(raw.generated_at)||!Number.isFinite(Date.parse(raw.generated_at)))return bad;
+  if (raw.status==="rejected" && sent.controls?.editorial && ["controls_version","image_kind","caption","card_headline","card_body","card_footer","design","style","editorial"].some(k=>Object.hasOwn(raw,k))) return bad;
   if(raw.status==="rejected")return obj(raw.error)&&text(raw.error.code)&&text(raw.error.detail) && raw.sample===undefined ?
     (cardRequest ? raw.error.code+" · " : "")+(Object.hasOwn(messages,raw.error.code)?messages[raw.error.code]:raw.error.detail):bad;
+  const editorialIssue=editorialError(raw,sent.controls,sent.mediaBasis);
+  if (editorialIssue) return editorialIssue;
   if (cardRequest && [raw.source_summary,raw.evidence_notes].some(s=>s!==undefined && !text(s))) return bad;
   if (cardRequest && (sent.format!=="image_post" || !finishedCard(raw))) return "The writer must return a finished caption, headline and card body. Check the text-card handler before retrying.";
   if (!cardRequest && raw.image_kind==="text_card") return bad;

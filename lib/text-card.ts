@@ -1,7 +1,10 @@
+import { validDesign, type CardDesign } from "./card-design";
 // The existing sample, draft and history columns can all hold the same document.
 // The discriminator is interpreted only for a negotiated image-card outline.
 export type TextCard = {
   image_kind: "text_card";
+  design?:CardDesign;
+  manualDesign?:CardDesign;
   caption: string;
   card_headline: string;
   card_body: string;
@@ -19,7 +22,8 @@ function fields(value:unknown): TextCard | null {
       typeof row.card_headline!=="string" || typeof row.card_body!=="string" ||
       (row.card_footer!==undefined && typeof row.card_footer!=="string") ||
       (row.alt_text!==undefined && typeof row.alt_text!=="string")) return null;
-  return {image_kind:"text_card",caption:row.caption,card_headline:row.card_headline,card_body:row.card_body,
+  if (row.design!==undefined && !validDesign(row.design) || row.manualDesign!==undefined && (!row.design || !validDesign(row.manualDesign))) return null;
+  return {image_kind:"text_card",...(validDesign(row.design)?{design:row.design}:{}),...(validDesign(row.manualDesign)?{manualDesign:row.manualDesign}:{}),caption:row.caption,card_headline:row.card_headline,card_body:row.card_body,
     ...(typeof row.card_footer==="string" ? {card_footer:row.card_footer}:{}),
     ...(typeof row.alt_text==="string" ? {alt_text:row.alt_text}:{})};
 }
@@ -30,7 +34,7 @@ export function parseCardDraft(body:string):TextCard | null {
 
 export function finishedCard(row:Record<string,unknown>):TextCard | null {
   const card=fields(row);
-  if (!card || row.output_format!=="image_post" || row.sample!==undefined ||
+  if (!card || row.manualDesign!==undefined || row.output_format!=="image_post" || row.sample!==undefined ||
       ![card.caption,card.card_headline,card.card_body].every(s=>s.trim()) ||
       [card.caption,card.card_headline,card.card_body,card.card_footer || "",card.alt_text || ""].some(s=>planningHeading.test(s))) return null;
   const style=row.style;
