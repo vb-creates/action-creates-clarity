@@ -1,3 +1,5 @@
+import { cardReport } from "@/lib/study-v3-result";
+import { parseCardDraft, cardCopy } from "@/lib/text-card";
 import { StudyPatternPanel } from "@/components/study-pattern-panel";
 import { StudyWriteDetails } from "@/components/study-write-details";
 import { formatIds, originalFormat, studyFormats, type StudyFormat } from "@/lib/study-formats";
@@ -434,9 +436,11 @@ function Write({ outlineId, conflict, examples, draft, choices, avatar, sends, c
   const steps = patternSteps(how);
   const sent = sends.find((item) => item.text === draft.draft);
   const exampleHref = picked?.link || (picked?.postId ? `https://x.com/VaibhavCreates/status/${picked.postId}` : "");
+  const textCard=outline?.source.startsWith("settings:controls1:text-card:") ?? false;
   const stored = outline ? cachedSample(db, `study-outline:${outline.id}`) : sampleForDraft(db);
   const explanation=stored?.requestId && get(db,"SELECT response,json_extract(sent,'$.labels') AS sources FROM study_write_v3 WHERE request_id=?",[stored.requestId]);
-  const details = explanation ? JSON.parse(String(explanation.response)) : null;
+  const response = explanation ? JSON.parse(String(explanation.response)) : null;
+  const details = textCard && response ? cardReport(response) : response;
   const pending = pendingSample(db);
   const waitingSample = pending && (outline ? pending.cacheKey === `study-outline:${outline.id}` : pending.cacheKey.startsWith(draft.pattern + "\n" + draft.source + "\n")) ? pending : null;
   const controls = Boolean(outline?.v3 && process.env.STUDY_WRITE_V==="3");
@@ -515,19 +519,19 @@ function Write({ outlineId, conflict, examples, draft, choices, avatar, sends, c
           <button className="btn" type="submit">Open outline</button></form>}
         {conflict && <p role="alert">Another tab saved first. Your submitted text is saved here as a separate copy.</p>}
         <form action={saveStudyAction.bind(null, outline.id, outline.revision)}>
-          <PatternDraft managedGeneration={controls} protectedSample={protectedSample ? {sample:protectedSample.sample,sources:builtFrom(protectedSample.sources)} : undefined} key={outline.id + ":" + outline.revision} loadHref={`?tab=write&outline=${outline.id}&load=1`} scope={`study:${outline.id}`} initial={outline.body} prefill={!outline.revision && (!outline.body || outline.body === buildStudyOutline(outline.example,outline.material))} steps={patternSteps(outline.example.how)} lines={notes} avatar={avatar}
+          <PatternDraft textCard={textCard} managedGeneration={controls} protectedSample={protectedSample ? {sample:protectedSample.sample,sources:builtFrom(protectedSample.sources)} : undefined} key={outline.id + ":" + outline.revision} loadHref={`?tab=write&outline=${outline.id}&load=1`} scope={`study:${outline.id}`} initial={outline.body} prefill={!outline.revision && (!outline.body || outline.body === buildStudyOutline(outline.example,outline.material))} steps={patternSteps(outline.example.how)} lines={notes} avatar={avatar}
             newInsight={outline.v3 && process.env.STUDY_WRITE_V === "3" && stored ? newStudyInsightAction.bind(null,outline.id,stored.requestId) : undefined}
             sample={stored?.sample} sources={builtFrom(stored?.sources || [])} generate={studySampleAction.bind(null, outline.id)} send={sendStudyPost}
             requestId={waitingSample?.requestId || str(job?.request_id)} pendingSample={Boolean(waitingSample)} startedAt={waitingSample?.createdAt} note={studyWriteNote(db,outline.id)} />
-          {explanation && <StudyWriteDetails value={details} labels={JSON.parse(String(explanation.sources))} />}
+          {explanation && <StudyWriteDetails card={textCard} value={details} labels={JSON.parse(String(explanation.sources))} />}
           <button className="btn" type="submit">Save draft</button>
         </form>
-        {history.length>0 && <details><summary>Sample history ({history.length})</summary>{history.map((h,i)=><section key={i}>
-          <p className="hint">{str(h.created_at)} · {str(h.request_id)}</p><p className="post-copy">{str(h.sample)}</p>
+        {history.length>0 && <details><summary>Sample history ({history.length})</summary>{history.map((h,i)=>{const card=textCard && parseCardDraft(str(h.sample)); return <section key={i}>
+          <p className="hint">{str(h.created_at)} · {str(h.request_id)}</p><p className="post-copy">{card ? cardCopy(card) : str(h.sample)}</p>
           <p className="hint">{builtFrom(JSON.parse(str(h.sources)))}</p>
-        </section>)}</details>}
+        </section>;})}</details>}
       </section>
-      <StudyPatternPanel db={db} example={outline.example} moves={details?.moves} />
+      <StudyPatternPanel db={db} example={outline.example} moves={details?.moves} collapseMoves={textCard} />
     </section> : <WriteForm action={draftAction}>
       <section className="card stack">
         {draft.pattern ? <p className="field">Pattern I chose <span className="tag">from the card you tapped</span><strong>{draft.pattern}</strong></p> : null}

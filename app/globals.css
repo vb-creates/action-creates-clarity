@@ -514,3 +514,12 @@ fieldset { min-width: 0; width: 100%; }
   .shell:has(.study-write-split) .sidebar { min-width: 0; }
 }
 @media (max-width: 850px) { .study-write-split { grid-template-columns: minmax(0,1fr); } }
+
+.card-copy-editor { display:grid; gap:1rem; }
+.card-copy-editor label { display:grid; gap:.3rem; }
+.card-copy-editor :is(textarea,input:not([type=hidden])) { width:100%; padding:.55rem; border:1px solid var(--line); border-radius:.5rem; }
+.text-card-preview { container-type:inline-size; width:min(100%,27rem); aspect-ratio:4/5; margin:0 auto; display:flex; flex-direction:column; overflow:auto; background:#121212; color:#fafafa; border-radius:.25rem; }
+.text-card-preview > div { margin-block:auto; padding:9%; white-space:pre-wrap; overflow-wrap:anywhere; }
+.text-card-preview strong { display:block; font-size:clamp(1.25rem,8cqi,2.2rem); font-weight:750; line-height:1.12; }
+.text-card-preview p { margin:1em 0 0; font-size:clamp(1rem,4.8cqi,1.35rem); line-height:1.4; }
+.text-card-preview small { display:block; margin-top:1.6em; color:#ddd; }

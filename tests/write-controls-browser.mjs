@@ -50,7 +50,7 @@ export async function verifyWriteControls({db,js,click,until,select,deliver,writ
     assert.equal(writes().length,before+1);
     return writes()[before];
   };
-  const success=(request,sample,sources)=>deliver({v:3,status:"ok",controls_version:1,request_id:request.request_id,generated_at:new Date().toISOString(),
+  const success=(request,sample,sources,finished={})=>deliver({...finished,v:3,status:"ok",controls_version:1,request_id:request.request_id,generated_at:new Date().toISOString(),
     draft_format:request.format,pattern:"A question then a choice",sample,sources,refs:[{id:"x:"+request.post_id,label:"Creator post",use:"structure",url:rows[0].link},
       ...sources.filter(id=>id.startsWith("notion:")).map(id=>({id,label:"Approved welcome email strategy",use:"background",url:"https://app.notion.com/p/"+id.slice(7).replaceAll("-","")}))],
     moves:[],claims:[],dropped:[],context:{theme:"",topic:"Welcome email",theme_source:"none",notion_failed:[]}});
@@ -120,7 +120,7 @@ export async function verifyWriteControls({db,js,click,until,select,deliver,writ
     long_post:"A welcome email opens a conversation.\n\nOne direct question gives readers a reason to reply.",
     article:"## Title options\nAn open question\nThe welcome note\n\n## Central argument\nStart a conversation.\n\n## Article body\nA welcome email is an invitation.\n\n### Ask one question\nInvite a specific reply.\n\nClose by listening.\n\n## Cover concept\nAn envelope beside a question.",
     thread:"1. Choose one question.\n\n2. Invite a reply.\n\n3. Read the responses before writing again.",
-    image_post:"## Visual concept\nAn envelope with a blank reply card.\n\n## Image prompt\nDraw an open envelope and one question.\n\n## Accompanying post\nLeave room for the reader to answer.",
+    image_post:"",
     video_script:"## Hook\nWhat belongs in a welcome email?\n\n## Spoken script\nOpen with one question. Give the reader time to answer.\n\n## Shot list\nShow the email. Cut to the reply field.\n\n## Suggested visuals\nHighlight the question.\n\n## Accompanying post\nOne question starts a conversation.",
   };
   const subjects="Ask the reader what they need. This is my own idea.";
@@ -133,6 +133,16 @@ export async function verifyWriteControls({db,js,click,until,select,deliver,writ
     assert.equal(req.controls.source_format,format==="long_post"?undefined:"long_post");
     assert.deepEqual(req.founder,[]);
     await until(async()=>req.controls.subject.id==="subject:"+await outline(),"destination draft opened for "+format);
+    if (format==="image_post") {
+      assert.equal(req.controls.output,"text_card");
+      const caption="Ask one specific question.";
+      success(req,undefined,[req.controls.subject.id],{output_format:format,image_kind:"text_card",caption,card_headline:"Start with a question",card_body:"Give readers room to answer."});
+      await until(()=>js(named("caption")+"?.value==="+JSON.stringify(caption)),"finished caption");
+      const id=await outline();assert(!produced.has(id));produced.add(id);
+      await change("caption",caption+" Saved edit.");await click("Save draft");
+      await until(()=>JSON.parse(db.prepare("SELECT body FROM study_drafts WHERE id=?").get(id).body).caption===caption+" Saved edit.","saved edited image post");
+      continue;
+    }
     success(req,copy,[req.controls.subject.id]);
     await shown(copy);
     const id=await outline();assert(!produced.has(id));produced.add(id);

@@ -1,3 +1,4 @@
+import { cardCopy, finishedCard, parseCardDraft, writerSample } from "./text-card";
 import { checkV3 } from "./study-v3-result";
 import { packV3, type V3Input } from "./study-v3";
 import { packStudyWrite } from "./study-write-transport";
@@ -84,7 +85,7 @@ export function cachedSample(db: DB, key: string): { sample: string; example: bo
             (sent.draft_id != null && sent.draft_id !== Number(studyKey[1])) ||
             outline.link !== `https://x.com/${sent.creator}/status/${sent.post_id}` ||
             result?.request_id !== str(row?.request_id) || result?.status !== "ok" ||
-            result.draft_format !== sent.format || result.sample?.trim() !== sample) return null;
+            result.draft_format !== sent.format || writerSample(result) !== sample) return null;
       } catch { return null; }
     }
   }
@@ -391,10 +392,17 @@ export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportM
     if (currentJob && pending.cacheKey !== "study-outline:"+currentJob.draft_id)
       return reject("The request ID and destination outline disagree. No draft was changed.");
     let sources = issue.sources;
+    let evidenceText=issue.sample;
     const v3=get(db,"SELECT sent FROM study_write_v3 WHERE request_id=?",[issue.request_id]);
     if (v3 || issue.rawV3) {
       const sent=v3 && JSON.parse(str(v3.sent));
       let reason=sent && issue.rawV3 ? checkV3(issue.rawV3,sent) : "incompatible writer response";
+      if (!reason && sent.controls?.output==="text_card" && issue.rawV3) {
+        const card=finishedCard(issue.rawV3);
+        if (!card || issue.rawV3.request_id!==issue.request_id || JSON.stringify(card)!==issue.sample)
+          reason="The image card does not match its writer delivery.";
+        else evidenceText=[cardCopy(card),card.alt_text].filter(Boolean).join("\n");
+      }
       if (!reason && sent) {
         const owner=Number(/^study-outline:(\d+)$/.exec(pending.cacheKey)?.[1]);
         const draft=get(db,"SELECT link FROM study_drafts WHERE id=?",[owner]);
@@ -407,7 +415,10 @@ export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportM
         const priorInsight=prior && JSON.parse(str(prior.response))?.insight?.insight;
         const nextInsight=issue.rawV3?.insight as {insight?:string} | undefined;
         const normalize=(value:string)=>value.trim().replace(/\s+/g," ").toLowerCase();
-        if (previous && (normalize(issue.sample)===normalize(previous.sample) ||
+        const previousCard=previous && sent.controls?.output==="text_card" ? parseCardDraft(previous.sample) : null;
+        const nextCard=previousCard && issue.rawV3 ? finishedCard(issue.rawV3) : null;
+        const repeatedCard=previousCard && nextCard && normalize(cardCopy(previousCard))===normalize(cardCopy(nextCard));
+        if (previous && (repeatedCard || normalize(issue.sample)===normalize(previous.sample) ||
             priorInsight && nextInsight?.insight && normalize(priorInsight)===normalize(nextInsight.insight))) {
           reason="The writer repeated the previous insight. Choose New sample to try another angle.";
         }
@@ -426,7 +437,7 @@ export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportM
         const source = labels[id];
         return typeof source !== "string" && ["external knowledge","writing guidance"].includes(source.role);
       });
-      if (referencesOnly && /\b(?:i|me|my|mine|myself|we|our|ours|ourselves)\b/i.test(issue.sample)) {
+      if (referencesOnly && /\b(?:i|me|my|mine|myself|we|our|ours|ourselves)\b/i.test(evidenceText)) {
         return reject("The draft uses a personal voice but cites only reference material. Select supporting founder evidence.");
       }
       run(db,"UPDATE study_writes SET note='' WHERE request_id=?", [issue.request_id]);

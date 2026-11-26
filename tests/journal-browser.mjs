@@ -1,7 +1,8 @@
 /* Run against an isolated production build. Uses a fresh Chrome profile and SQLite file. */
 import { verifyV3 } from "./study-v3-browser.mjs";
 const mediaOnly=process.argv.includes("--study-media");
-const controls=mediaOnly || process.argv.includes("--study-controls");
+const cardOnly=process.argv.includes("--study-card");
+const controls=cardOnly || mediaOnly || process.argv.includes("--study-controls");
 const v3=controls || process.argv.includes("--study-v3");
 import { verifyStudy } from "./study-browser.mjs";
 import assert from "node:assert/strict";
@@ -97,14 +98,14 @@ try {
     await exited;
     await boot();
     await call("Page.navigate",{url});
-    await until(()=>js('!!document.querySelector("textarea[name=draft]")'),"restored Write editor");
+    await until(()=>js('!!document.querySelector("textarea[name=draft],textarea[name=caption]")'),"restored Write editor");
   }
   async function editDraft(value) {
     await js('document.querySelector("textarea[name=draft]").focus(); document.querySelector("textarea[name=draft]").select()');
     await call("Input.insertText",{text:value});
   }
   const resize=width=>call("Emulation.setDeviceMetricsOverride",{width,height:800,deviceScaleFactor:1,mobile:false});
-  if (v3) await verifyV3({js,click,until,root,requests,open,controls,mediaOnly,restart:restartAtCurrentPage,resize,editDraft});
+  if (v3) await verifyV3({js,click,until,root,requests,open,controls,mediaOnly,cardOnly,restart:restartAtCurrentPage,resize,editDraft});
   else {
   await open(); await type("First browser entry"); await saved();
   await type("First browser entry continued"); await click("3 Write");

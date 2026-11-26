@@ -1,13 +1,15 @@
 import React from "react";
 import type { Details } from "@/lib/study-v3-result";
 
-export function StudyWriteDetails({value,labels}:{value:Details;labels:Record<string,{label:string}>}) {
+export function StudyWriteDetails({value,labels,card=false}:{value:Details;card?:boolean;labels:Record<string,{label:string}>}) {
   const {insight,context}=value;
   return <details><summary>How this was written</summary>
+    {card && value.source_summary && <p>{value.source_summary}</p>}
+    {card && value.evidence_notes && <p>{value.evidence_notes}</p>}
     {insight && <section><h3>Insight</h3><p>{insight.insight}</p><p>{insight.why_it_matters}</p>
       <p>{insight.different}</p><p>{insight.by.join(", ")}</p></section>}
-    <h3>Context</h3><p>{context.theme_source==="none"?"No theme used":context.theme+" · "+context.theme_source}</p>
-    <p>{[context.topic,context.topic_source].filter(Boolean).join(" · ")}</p>
+    {context.theme_source!=="unspecified" && <><h3>Context</h3><p>{context.theme_source==="none"?"No theme used":context.theme+" · "+context.theme_source}</p>
+    <p>{[context.topic,context.topic_source].filter(Boolean).join(" · ")}</p></>}
     {context.notion_failed.map(id=><p key={id}>Notion page not readable by the writer: {labels[id]?.label || id}</p>)}
     <h3>References</h3>{value.refs.map(r=><p key={r.id}>{r.url?<a href={r.url} target="_blank" rel="noopener noreferrer">{r.label}</a>:r.label} · {r.use}</p>)}
     <h3>Moves</h3>{value.moves.map((m,i)=><p key={i}>{m.n}. {m.job} · {m.device}<br/>{m.creator_line} → {m.draft_line}</p>)}

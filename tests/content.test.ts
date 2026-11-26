@@ -1446,3 +1446,62 @@ test("approved article covers are observed assets; a real transcript is usable w
   assert.equal(usableCreatorText(db,video.link),video.transcript);
   assert.equal(limitedStudyBasis(db,video.link),"transcript");
 });
+
+test("final image cards validate fields, attribution and style and keep explanatory metadata out of editable copy", async()=>{
+  const {writerSample}=await import("../lib/text-card");
+  const sent:SentV3={format:"image_post",creator:"Tim_Denning",post_id:"904",founder:["idea:2"],notion:[],controls:{version:1,source:"idea",idea:"idea:2",output:"text_card"}};
+  const raw={v:3,status:"ok",controls_version:1,request_id:fixtureId,generated_at:"2026-11-26T01:00:00Z",
+    draft_format:"image_post",output_format:"image_post",image_kind:"text_card",caption:"Let readers reply.",card_headline:"Ask one question",
+    card_body:"Make it easy to answer.",source_summary:"Explanation only",style:{theme:"dark_card",ratio:"4:5",align:"left",emphasis:"headline_bold"},
+    sources:["idea:2"],refs:[],claims:[],pattern:"A question",moves:[],dropped:[],context:{theme:"",topic:"",theme_source:"none",notion_failed:[]}};
+  assert.equal(checkV3(raw,sent),"");
+  const {pattern,moves,dropped,context,...minimal}=raw;
+  assert.equal(checkV3(minimal,sent),"");
+  assert.equal(checkV3({...minimal,claims:undefined},sent),"incompatible writer response");
+  assert.match(checkV3({v:3,status:"rejected",generated_at:raw.generated_at,error:{code:"constraints_conflict",detail:"Choose a supported source."}},sent),/constraints_conflict/);
+  const issue=parseWriteSample(JSON.stringify(raw))!;
+  assert.equal(issue.sample,writerSample(raw));
+  assert.deepEqual(JSON.parse(issue.sample),{image_kind:"text_card",caption:raw.caption,card_headline:raw.card_headline,card_body:raw.card_body});
+  assert.equal(issue.rawV3?.source_summary,"Explanation only");
+  for (const invalid of [{caption:" "},{card_headline:null},{card_body:"## Visual concept\nDraw an envelope"},{card_body:"**Image prompt:** make a sketch"},
+    {sources:["journal:3"]},{sample:"## How to design\nUse a marker."},{controls_version:0},{image_kind:"photo"},{style:{backgroundImage:"url(https://example.invalid/)"}}])
+    assert.notEqual(checkV3({...raw,...invalid},sent),"");
+  const legacy={...sent,controls:{version:1 as const,source:"idea" as const}};
+  const old={...raw,image_kind:undefined,output_format:undefined,sample:"## Visual concept\nA sketch\n## Image prompt\nDraw a sketch\n## Accompanying post\nAsk one question."};
+  assert.equal(checkV3(old,legacy),"");
+  assert.notEqual(checkV3(old,sent),"");
+  assert.notEqual(checkV3(raw,legacy),"");
+  assert.equal(parseWriteSample(JSON.stringify(old))?.sample,old.sample);
+});
+
+test("a pending legacy image brief finishes on its original draft and alt-only changes cannot replace a finished card",async()=>{
+  const {preferenceKey}=await import("../lib/write-controls");
+  const db=tempDb();importFixture(db);
+  const env={...v3env,STUDY_WRITE_CONTROLS:"1"};
+  const prefs=normalizePreferences({format:"image_post",source:"own",subject:"Give readers a choice"});
+  const legacyId=Number(db.prepare("INSERT INTO study_drafts(link,material_key,material,body) VALUES(?,?,?,?)")
+    .run(fixtureLink,"v3:settings:controls1:"+preferenceKey(prefs),"","Edited legacy draft").lastInsertRowid);
+  db.prepare("INSERT INTO study_write_preferences(draft_id,settings) VALUES(?,?)").run(legacyId,JSON.stringify(prefs));
+  const sender:typeof fetch=async()=>new Response(null,{status:202});
+  await generateStudyDraft(db,env,sender,legacyId);
+  const legacy=pendingSample(db)!;
+  const modern=selectStudyDraft(db,env,fixtureLink,prefs);
+  assert.notEqual(modern,legacyId);
+  const base={v:3,status:"ok",controls_version:1,draft_format:"image_post",generated_at:new Date().toISOString(),
+    pattern:"A question",refs:[],moves:[],claims:[],dropped:[],context:{theme:"",topic:"",theme_source:"none",notion_failed:[]}};
+  const accept=(raw:object)=>acceptWriteSample(db,parseWriteSample(JSON.stringify(raw))).matched;
+  const sample="## Visual concept\nEnvelope\n## Image prompt\nSketch it\n## Accompanying post\nAsk one question.";
+  assert(accept({...base,request_id:legacy.requestId,sources:["subject:"+legacyId],sample}));
+  assert.equal(cachedSample(db,"study-outline:"+legacyId)?.sample,sample);
+  assert.equal(cachedSample(db,"study-outline:"+modern),null);
+  assert.equal(studyDrafts(db).find(d=>d.id===legacyId)?.body,"Edited legacy draft");
+  await generateStudyDraft(db,env,sender,modern);
+  const first=pendingSample(db)!;
+  const card={...base,output_format:"image_post",image_kind:"text_card",caption:"Make space for a reply.",
+    card_headline:"Start by listening",card_body:"Ask the reader one question.",sources:["subject:"+modern]};
+  assert(accept({...card,request_id:first.requestId}));
+  await generateStudyDraft(db,env,sender,modern,true,first.requestId);
+  const next=pendingSample(db)!;
+  assert(!accept({...card,request_id:next.requestId,alt_text:"White letters on black."}));
+  assert.equal(cachedSample(db,first.cacheKey)?.requestId,first.requestId);
+});

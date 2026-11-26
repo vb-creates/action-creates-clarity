@@ -1,3 +1,4 @@
+import { writerSample } from "./text-card";
 import { spawnSync } from "node:child_process";
 import type { DB } from "./db";
 import { acceptStudyFeed } from "./study-feed";
@@ -203,7 +204,7 @@ export function parseWriteSample(body: string): WriteSampleBody | null {
     const sources = Array.isArray(parsed.sources) ? parsed.sources.map((item) => String(item || "").trim()).filter(Boolean) : [];
     const sample = typeof parsed.sample === "string" ? parsed.sample.trim() : "";
     const requestId = String(parsed.request_id || "").trim();
-    if (requestId && parsed.v === 3) return {rawV3:parsed,request_id:requestId,generated_at:String(parsed.generated_at||""),pattern:String(parsed.pattern||""),sample,sources,draft_format:String(parsed.draft_format||"")};
+    if (requestId && parsed.v === 3) return {rawV3:parsed,request_id:requestId,generated_at:String(parsed.generated_at||""),pattern:String(parsed.pattern||""),sample:writerSample(parsed),sources,draft_format:String(parsed.draft_format||"")};
     if (!sample || !requestId) return null;
     return {
       generated_at: String(parsed.generated_at || ""),

@@ -64,7 +64,8 @@ export function selectStudyDraft(db: DB, env: Partial<NodeJS.ProcessEnv>, link: 
   prefs=normalizePreferences({...prefs,format:prefs.format===originalFormat(example.format) ? undefined : prefs.format});
   const {ideaId} = prefs;
   const custom = v3 && (env.STUDY_WRITE_CONTROLS==="1" || prefs.format || prefs.source !== "auto" || prefs.journalId || prefs.notionId || prefs.instructions);
-  const suffix = custom ? "settings:controls1:" + preferenceKey(prefs) : String(ideaId);
+  const card = (prefs.format || originalFormat(example.format))==="image_post";
+  const suffix = custom ? "settings:controls1:" + (card ? "text-card:" : "") + preferenceKey(prefs) : String(ideaId);
   const routeKey = (v3 ? "study-selection-v3:" : "study-selection:") + link + ":" + suffix;
   const materialKey = custom ? "v3:" + suffix : v3 ? "v3:" + (ideaId ? "Idea Bank #" + ideaId : "My own idea") : "";
   const previous = get(db,`SELECT d.id FROM settings s JOIN study_drafts d ON s.value=CAST(d.id AS TEXT)
@@ -78,7 +79,7 @@ export function selectStudyDraft(db: DB, env: Partial<NodeJS.ProcessEnv>, link: 
     run(db,"INSERT OR IGNORE INTO study_drafts(link,material_key,material,body) VALUES(?,?,?,'')",[link,key,selection.material]);
     const id = Number(get(db,"SELECT id FROM study_drafts WHERE link=? AND material_key=?",[link,key])?.id);
     if (!id) throw new Error("Could not open the selected Study draft.");
-    if (v3) run(db,"INSERT OR IGNORE INTO study_write_preferences(draft_id,settings) VALUES(?,?)",[id,JSON.stringify(prefs)]);
+    if (v3) run(db,"INSERT OR IGNORE INTO study_write_preferences(draft_id,settings) VALUES(?,?)",[id,JSON.stringify(card && custom ? {...prefs,format:"image_post"} : prefs)]);
     setSetting(db,routeKey,String(id));
     db.exec("COMMIT");
     return id;
@@ -163,11 +164,11 @@ export async function generateStudyDraft(db: DB, env: Partial<NodeJS.ProcessEnv>
     if (enabled) {
       const prior=regenerate && get(db,"SELECT response FROM study_write_v3 WHERE request_id=?",[replaceRequestId]);
       const result=prior && JSON.parse(str(prior.response));
-      controls={version:1,source:prefs.source,...(prefs.format ? {source_format:creatorFormat}:{}),
+      controls={version:1,source:prefs.source,...(draft.source.startsWith("settings:controls1:text-card:") ? {output:"text_card" as const}:{}),...(prefs.format && prefs.format!==creatorFormat ? {source_format:creatorFormat}:{}),
         ...(basis ? {basis}:{}), ...(prefs.subject ? {subject:{id:"subject:"+id,text:prefs.subject}}:{}),...(idea?{idea:"idea:"+idea.id}:{}),
         ...(journal?{journal:"journal:"+journal.id}:{}),...(prefs.notionId?{notion:"notion:"+prefs.notionId}:{}),
         ...(prefs.instructions?{instructions:prefs.instructions}:{}),...(posts.length?{posts}:{}),
-        ...(result?{previous:{request_id:replaceRequestId,angle:Array.from(String(result.insight?.insight || result.sample)).slice(0,180).join("")}}:{})};
+        ...(result?{previous:{request_id:replaceRequestId,angle:Array.from(String(result.insight?.insight || result.card_headline || result.sample)).slice(0,180).join("")}}:{})};
     }
     inputs={founder:notes.map(n=>({id:n.source.id,label:n.label,text:n.source.t})),notion};
     v3={controls,format,post_id:example.link.split("/").at(-1)!,creator:example.handle,theme,topic:prefs.subject ? "" : topic,voice:compassOf(db).mine,

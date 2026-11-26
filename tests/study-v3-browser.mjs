@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { verifyImageCard } from "./text-card-browser.mjs";
 import { verifyWriteControls, seedWriteControls } from "./write-controls-browser.mjs";
 import path from "node:path";
 
-export async function verifyV3({js,click,until,root,requests,open,controls,mediaOnly,restart,resize,editDraft}) {
+export async function verifyV3({js,click,until,root,requests,open,controls,mediaOnly,cardOnly,restart,resize,editDraft}) {
   const dir="data/import/feed";
   mkdirSync(dir,{recursive:true});
   const db=new DatabaseSync(path.join(root,"test.sqlite"));
@@ -29,7 +30,7 @@ export async function verifyV3({js,click,until,root,requests,open,controls,media
     const request_id="9d45f39e-dcbf-40a2-93f7-427f0d133f11";
     db.prepare("INSERT INTO study_requests(id,state) VALUES(?,'requested')").run(request_id);
     writeFileSync(path.join(dir,"outliers.json"),JSON.stringify({schema_version:2,request_id,generated_at:now,
-      creator_results:["thedankoe","Tim_Denning","AlexFinn"].map(handle=>({handle,status:"ok"})),rows}));
+      creator_results:["thedankoe","Tim_Denning","AlexFinn"].map(handle=>({handle,status:"ok"})),rows:cardOnly ? [{id:"904",handle:"Tim_Denning",link:"https://x.com/Tim_Denning/status/904",format:"image_post",text_state:"full",text:"A question about reader choice.",created_at:now,missing:["image_asset","image_analysis"]}] : rows}));
     db.prepare("INSERT INTO content_journal(day,body,source,created_at,updated_at) VALUES(?,?,'you',?,?)").run(now.slice(0,10),"Permission to email is important to me.",now,now);
     const fixtures = controls ? seedWriteControls(db, now) : null;
     await open(); await click("2 Study");
@@ -57,6 +58,7 @@ export async function verifyV3({js,click,until,root,requests,open,controls,media
     };
     const writes=()=>requests.filter(r=>r.kind==="write_sample");
     const editor='document.querySelector("textarea[name=draft]")?.value';
+    if (cardOnly) return await verifyImageCard({db,js,click,until,select,deliver,writes,fixtures,restart});
     if (mediaOnly) return await verifyMediaScope({db,js,click,until,select,deliver,writes,rows,dir,editor});
     await select("thedankoe");
     await click("Generate draft");

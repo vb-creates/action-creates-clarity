@@ -37,7 +37,7 @@ export function StudyWritingControls({outline, settings, original, ideas, journa
   return <form action={configureStudyAction} className="stack writing-controls" aria-label="Writing settings">
     <input type="hidden" name="outline" value={outline}/>
     <input type="hidden" name="previousRequest" value={previousRequest}/>
-    <label>Output format<select name="format" value={prefs.format || original || ""} onChange={e=>setPrefs({...prefs,format:e.target.value===original ? undefined : e.target.value as StudyFormat})}>
+    <label>Output format<select name="format" value={prefs.format || original || ""} onChange={e=>setPrefs({...prefs,format:e.target.value===original && settings.format!==original ? undefined : e.target.value as StudyFormat})}>
       {formatIds.map(id=><option key={id} value={id}>{studyFormats[id].label}</option>)}
     </select></label>
     {prefs.format && prefs.format!==original && <p className="hint">Cross-format adaptation from {original && studyFormats[original].label}. The example supplies the rhetorical moves.</p>}
