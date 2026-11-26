@@ -17,6 +17,7 @@ Keep `kind: "write_sample"`, `v: 3`, `request_id`, `creator`, `post_id`, `format
 | instructions | Optional exact string, including whitespace and Unicode. Apply alongside selected evidence, structure and voice. Reject incompatible or unsafe-to-support instructions with an actionable explanation. |
 | source_format | Present for cross-format adaptation. It uses the same six names as format. Adapt observed rhetorical moves into the target medium. |
 | basis | Optional `written_only` or `transcript`. Analyse only verified accompanying writing in the first case. In the second, a genuine transcript permits analysis of spoken content but does not establish visual timing. Any proposed visual, scene or recording is a new creative suggestion. Never attribute missing visuals, article text, thread steps or speech to the creator. |
+| output | `text_card` on new negotiated `image_post` requests. Use the finished-card branch below. Older pending requests continue using the contract they were sent with. |
 | previous | On new variations when available, `{request_id, angle}` identifies the previous result and supplies a bounded summary of its insight. With `again:true`, develop a different argument; preserve the creator, subject and evidence choices. |
 
 Allow an empty founder array with an eligible Notion page, verified published post or explicit new subject. At least one allowed source must underpin the draft. Keep personal experiences, beliefs, external knowledge, and form/voice guidance distinct. Never use external reference material as proof of personal achievement. Retain the existing editor-facing explanation, dropped claims and references. No paid reads on reopen, duplicate request or retry lookup. Treat repeated UUIDs idempotently.
@@ -25,7 +26,7 @@ Allow an empty founder array with an eligible Notion page, verified published po
 
 Echo the exact request UUID and format. Keep the existing v3 success/rejection envelope; add `controls_version: 1` on negotiated successes. `sources` contains the supplied IDs actually used, including the pinned subject and requested category. Notion/published-post sources must also have valid matching `refs`. Keep existing claim and URL checks. Never echo request bodies, raw Journal passages, source excerpts, private instructions or credentials in a GitHub feed. If a draft itself must disclose confidential material, decline shared-issue delivery and request a private delivery channel.
 
-Return one finished, editable UTF-8 Markdown string in `sample`. Include these sections in order:
+Text formats return finished, editable UTF-8 Markdown in `sample`. A final text card uses named fields instead.
 
 | format | sample |
 |---|---|
@@ -33,10 +34,35 @@ Return one finished, editable UTF-8 Markdown string in `sample`. Include these s
 | long_post | Developed standalone argument in multiple paragraphs, with a close. |
 | thread | Two or more connected posts, consecutively numbered from 1, with blank lines between posts. |
 | article | Exact H2 headings `Title options`, `Central argument`, `Article body`, `Cover concept`. At least two titles on separate lines. Under Article body provide the complete introduction, developed H3 sections and conclusion. |
-| image_post | H2 headings `Visual concept`, `Image prompt`, `Accompanying post`. |
+| image_post | `controls.output === "text_card"` selects the structured final card. Preserve the original Markdown response for requests without that marker. |
 | video_script | H2 headings `Hook`, `Spoken script`, `Shot list`, `Suggested visuals`, `Accompanying post`. A detailed demonstration outline can occupy the script section. |
 
 The receiver rejects incomplete structured output; checking its shape does not measure editorial quality. Produce text/creative directions only. Do not generate media or publish. Use a matching v3 rejection with a useful code and detail when evidence is inadequate, a required source cannot be retrieved, or the deliverable would exceed the output budget.
+
+## Smallest Business Buddy handler patch
+
+Inside the existing v3 controls handler, add one branch when `format === "image_post" && controls.version === 1 && controls.output === "text_card"`. Run the existing voice, selected-subject, source, claim-verification and fresh-angle steps. Ask for an original finished caption, punchy card headline and usable card body. The creator supplies rhetorical structure only. Return these as top-level strings. Omit `sample` and planning sections entirely. A footer and alt text are optional. A constraint failure uses the existing matching rejection envelope with an actionable error code and detail.
+
+The following fictional success illustrates the complete minimum envelope with optional footer and styling:
+
+```json
+{
+  "v": 3, "controls_version": 1, "status": "ok",
+  "request_id": "00000000-0000-4000-8000-000000000042",
+  "generated_at": "2026-11-26T01:00:00.000Z",
+  "draft_format": "image_post", "output_format": "image_post", "image_kind": "text_card",
+  "caption": "A welcome email can start with one question. Give readers room to answer.",
+  "card_headline": "Ask one question.",
+  "card_body": "The reply can tell you what the next issue should cover.",
+  "card_footer": "Saturday notes",
+  "style": {"theme":"dark_card","ratio":"4:5","align":"left","emphasis":"headline_bold"},
+  "sources": ["idea:2"], "refs": [], "claims": []
+}
+```
+
+Use the actual request UUID, timestamp and evidence IDs. All fields under `style` are optional and their supported values are shown above. Apply the same factual checks to the caption, card, footer and alt text. Keep substantive claims in `claims` with supporting IDs. Use the existing published-post and Notion URL rules. When available, optional `pattern`, `moves`, `insight`, `context`, `dropped`, and short string fields `source_summary` and `evidence_notes` carry editorial metadata. The founder can open **How this was written** to read it locally. Opening that disclosure sends zero requests.
+
+Use the same webhook and result issue. ACC renders the dark 4:5 portrait locally. This branch requires no rendering service, extra search or second generation.
 
 ## Retrieval and transport limits
 
@@ -45,3 +71,5 @@ The existing outliers v2 feed already supports distinct formats, full/excerpt st
 The 2,048-byte budget applies to the exact serialized **input** webhook. It is a local measured operating budget. The output travels separately in the existing GitHub issue. Keep a complete JSON delivery under the existing feed convention of 60,000 characters, including analysis; never publish a clipped JSON body. The issue represents one latest delivery. If a result was replaced before ACC could read it and the writer has no retained result for that UUID, ACC can release the slot but cannot reconstruct the missing result.
 
 ACC compacts optional context, never explicit instructions or the new subject. Selected idea text for negotiated requests stays intact. Larger private Journal histories cannot travel wholesale. Prefer already-approved Notion IDs, cached founder post IDs, and selected evidence passages. If the material is still insufficient for a complete article, request a narrower brief or an approved private source accessible to the writer. Do not upload private Journal material to a GitHub issue, or silently substitute a generic article. Any future private evidence transport would require separate approval.
+
+ACC exports the rendered card locally as a 2160 × 2700 PNG. The writer supplies copy only. The X composer receives the accompanying caption, and the founder can attach the downloaded PNG manually.

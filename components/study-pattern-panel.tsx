@@ -11,12 +11,14 @@ type Source = {
   article_cover_url?: string; article_title?: string; article_body?: string; article_complete?: boolean; transcript?: string;
 };
 
-export function StudyPatternPanel({db,example,moves}:{db:DB;example:StudyExample;moves?:Details["moves"]}) {
+export function StudyPatternPanel({db,example,moves,collapseMoves=false}:{db:DB;example:StudyExample;moves?:Details["moves"];collapseMoves?:boolean}) {
   const row = get(db,"SELECT raw FROM study_sources WHERE link=?", [example.link]);
   const source: Source = row ? JSON.parse(String(row.raw)) : {};
   const fullText = verifiedPost(db,example.link);
   const text = fullText || source.text || source.excerpt || example.text;
   const analysis = source.analysis;
+  const MovesPanel=collapseMoves ? "details" : "section";
+  const MovesHeading=collapseMoves ? "summary" : "h3";
   return <aside className="card stack" aria-label="Selected creator post and pattern">
     <h2>The pattern</h2>
     <p>{example.name}{example.posted && " · "+example.posted} · <a href={example.link} target="_blank" rel="noopener noreferrer">@{example.handle} · Open original on X</a></p>
@@ -41,7 +43,7 @@ export function StudyPatternPanel({db,example,moves}:{db:DB;example:StudyExample
     {analysis?.presentation && <p><strong>Presentation</strong> · {analysis.presentation}</p>}
     {analysis?.teaching && <p><strong>Teaching technique</strong> · {analysis.teaching}</p>}
     {source.hypothesis && <p>{source.hypothesis}</p>}
-    {moves?.length ? <section><h3>Writer’s analysis of the creator’s moves</h3>
-      <ol>{moves.map((move,i)=><li key={i}><strong>{move.job}</strong> · {move.device}<p className="post-copy">{move.creator_line}</p></li>)}</ol></section> : null}
+    {moves?.length ? <MovesPanel><MovesHeading>Writer’s analysis of the creator’s moves</MovesHeading>
+      <ol>{moves.map((move,i)=><li key={i}><strong>{move.job}</strong> · {move.device}<p className="post-copy">{move.creator_line}</p></li>)}</ol></MovesPanel> : null}
   </aside>;
 }

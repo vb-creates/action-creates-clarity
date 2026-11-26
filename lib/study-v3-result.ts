@@ -1,3 +1,4 @@
+import { finishedCard } from "./text-card";
 import { completeOutput } from "./study-formats";
 import type { WriterControls } from "./write-controls";
 type Obj = Record<string,unknown>;
@@ -8,7 +9,7 @@ const rows=(v:unknown):v is Obj[]=>Array.isArray(v) && v.every(obj);
 export type SentV3={controls?:WriterControls;creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string}[]};
 type Ref={id:string;label:string;url?:string;use:string};
 export type Details={
-  refs:Ref[];insight?:{insight:string;why_it_matters:string;different:string;by:string[]};
+  source_summary?:string; evidence_notes?:string; refs:Ref[];insight?:{insight:string;why_it_matters:string;different:string;by:string[]};
   context:{theme:string;topic:string;theme_source:string;topic_source?:string;notion_failed:string[]};
   moves:{n:number;job:string;device:string;creator_line:string;draft_line:string}[];
   claims:{text:string;type:string;by:string[]}[];dropped:string[];
@@ -41,18 +42,29 @@ function reference(r:Obj,sent:SentV3) {
   if(!/^(?:voice-guide:\d{4}-\d\d-\d\d|weekly-theme:\d{4}-\d\d-\d\d|creator-notes:[\w-]+|signature:v1#\d+|learning:\d+)$/.test(r.id) || r.use==="claim" && !/^(signature:|learning:)/.test(r.id))return false;
   return !url || url.origin==="https://github.com" && url.pathname.startsWith("/vb-creates/action-creates-clarity/");
 }
-export function checkV3(raw:unknown,sent:SentV3):string {
+// A final card needs the same evidence checks as any other result. Its optional
+// editorial commentary can be absent. Keep the original delivery for history.
+export function cardReport(row:Obj) {
+  return {moves:[],dropped:[],context:{theme:"",topic:"",theme_source:"unspecified",notion_failed:[]},...row};
+}
+export function checkV3(delivery:unknown,sent:SentV3):string {
+  const cardRequest=sent.controls?.output==="text_card";
+  const raw=cardRequest && obj(delivery) ? cardReport(delivery) : delivery;
   const bad="incompatible writer response";
   if(!obj(raw)||raw.v!==3||!text(raw.generated_at)||!Number.isFinite(Date.parse(raw.generated_at)))return bad;
   if(raw.status==="rejected")return obj(raw.error)&&text(raw.error.code)&&text(raw.error.detail) && raw.sample===undefined ?
-    (Object.hasOwn(messages,raw.error.code)?messages[raw.error.code]:raw.error.detail):bad;
-  if(raw.status!=="ok"||raw.draft_format!==sent.format||!text(raw.sample)||!text(raw.pattern)||!strings(raw.sources))return bad;
+    (cardRequest ? raw.error.code+" · " : "")+(Object.hasOwn(messages,raw.error.code)?messages[raw.error.code]:raw.error.detail):bad;
+  if (cardRequest && [raw.source_summary,raw.evidence_notes].some(s=>s!==undefined && !text(s))) return bad;
+  if (cardRequest && (sent.format!=="image_post" || !finishedCard(raw))) return "The writer must return a finished caption, headline and card body. Check the text-card handler before retrying.";
+  if (!cardRequest && raw.image_kind==="text_card") return bad;
+  if ((!cardRequest || raw.pattern!==undefined) && !text(raw.pattern)) return bad;
+  if(raw.status!=="ok"||raw.draft_format!==sent.format||(!cardRequest && !text(raw.sample))||!strings(raw.sources))return bad;
   const sources=new Set(raw.sources), pages=sent.notion;
   const controls=sent.controls;
   const allowed=new Set([...sent.founder,...pages.map(p=>p.id),...(controls?.posts || []),...(controls?.subject ? [controls.subject.id] : [])]);
   if (!sources.size || !raw.sources.every(id=>allowed.has(id))) return bad;
   if (controls) {
-    if (raw.controls_version!==1 || !completeOutput(sent.format,raw.sample)) return bad;
+    if (raw.controls_version!==1 || (!cardRequest && !completeOutput(sent.format,String(raw.sample)))) return bad;
     if ([controls.idea,controls.journal,controls.notion,controls.subject?.id].some(id=>id && !sources.has(id))) return bad;
     const prefix={idea:"idea:",journal:"journal:",notion:"notion:",posts:"post:",own:"subject:",all:"",auto:""}[controls.source];
     if (prefix && !raw.sources.some(id=>id.startsWith(prefix))) return bad;

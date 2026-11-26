@@ -9,7 +9,7 @@ export type WritePreferences = {
   ideaId:number; source:KnowledgeSource; journalId:number; notionId:string; instructions:string; format?:StudyFormat; subject?:string;
 };
 export type WriterControls = {
-  version:1; source:KnowledgeSource; idea?:string; journal?:string; notion?:string;
+  output?: "text_card"; version:1; source:KnowledgeSource; idea?:string; journal?:string; notion?:string;
   instructions?:string; source_format?:StudyFormat; basis?:"written_only"|"transcript"; subject?:{id:string;text:string}; posts?:string[]; previous?:{request_id:string;angle:string};
 };
 

@@ -6,6 +6,8 @@ import { markSentAction, newSampleAction } from "@/app/content/actions";
 import { linesForStep, type NoteLine } from "@/lib/pattern-flow";
 import { postIntent } from "@/lib/post-link";
 import { useWriteBuffer } from "./write-buffer";
+import { blankCard, parseCardDraft, cardCopy } from "@/lib/text-card";
+import { TextCardEditor } from "./text-card-editor";
 import { SampleLive } from "@/components/sample-live";
 
 function joinSteps(parts: string[]): string {
@@ -25,6 +27,7 @@ export function PatternDraft({
   initial,
   prefill = false,
   protectedSample,
+  textCard = false,
   managedGeneration = false,
   scope = "main",
   newInsight,
@@ -47,6 +50,7 @@ export function PatternDraft({
   lines: NoteLine[];
   initial: string;
   prefill?: boolean;
+  textCard?:boolean;
   protectedSample?: {sample:string; sources:string};
   managedGeneration?:boolean;
   scope?: string;
@@ -76,8 +80,14 @@ export function PatternDraft({
   const [sentNow, setSentNow] = useState("");
   const [pending, start] = useTransition();
 
-  const same = shown.trim() === sentText.trim() && sentText.trim() !== "";
-  const justSent = sentNow !== "" && shown.trim() === sentNow;
+  const card = textCard ? parseCardDraft(shown) || blankCard : null;
+  const postText = card ? card.caption : shown;
+  function displayCopy(value:string) {
+    const parsed=textCard && parseCardDraft(value);
+    return parsed ? cardCopy(parsed) : value;
+  }
+  const same = postText.trim() === sentText.trim() && sentText.trim() !== "";
+  const justSent = sentNow !== "" && postText.trim() === sentNow;
   const showingSample = Boolean(liveSample.trim()) && shown.trim() === liveSample.trim();
 
   function setPart(index: number, value: string) {
@@ -90,7 +100,7 @@ export function PatternDraft({
   }
 
   function post() {
-    const body = shown.trim();
+    const body = postText.trim();
     if (!body) return;
     window.open(postIntent(body), "_blank", "noopener,noreferrer");
     setSentNow(body);
@@ -108,26 +118,26 @@ export function PatternDraft({
       </div>
       {showingSample ? <p className="tag">Sample, edit before posting</p> : null}
       {example && showingSample ? <p className="tag">Example data</p> : null}
-      <textarea ref={editorRef} id="write-editor" name="draft" aria-label="My draft in my words" rows={8} value={shown} onChange={(event) => { setBase(null); setParts(steps.map(() => "")); edit(event.target.value); }} />
+      {card ? <TextCardEditor card={card} captionRef={editorRef} edit={next=>edit(JSON.stringify(next))}/> : <textarea ref={editorRef} id="write-editor" name="draft" aria-label="My draft in my words" rows={8} value={shown} onChange={(event) => { setBase(null); setParts(steps.map(() => "")); edit(event.target.value); }} />}
       {!showingSample && shown && shown===protectedSample?.sample && <p className="hint">{protectedSample.sources}</p>}
       {showingSample && liveSources ? <p className="hint">{liveSources}</p> : null}
-      {recovery && <details><summary>Recover earlier unsaved text</summary><p className="post-copy">{recovery}</p></details>}
+      {recovery && <details><summary>Recover earlier unsaved text</summary><p className="post-copy">{displayCopy(recovery)}</p></details>}
       {warning ? <p role="alert">{warning}</p> : null}
-      {liveSample ? <details><summary>Review sample</summary><p className="post-copy">{liveSample}</p>
+      {liveSample ? <details><summary>Review sample</summary><p className="post-copy">{displayCopy(liveSample)}</p>
         <p className="hint">{liveSources}</p>
         <button type="button" className="btn" onClick={() => { edit(liveSample); setBase(null); setParts(steps.map(() => "")); }}>Replace editor text</button>
-        <button type="button" className="btn" onClick={() => { edit(joinSteps([shown, liveSample])); setBase(null); setParts(steps.map(() => "")); }}>Append sample to draft</button>
+        {!card && <button type="button" className="btn" onClick={() => { edit(joinSteps([shown, liveSample])); setBase(null); setParts(steps.map(() => "")); }}>Append sample to draft</button>}
       </details> : null}
       <SampleLive loadHref={loadHref} key={requestId || startedAt} retry={newInsight || generate} requestId={requestId} pending={pendingSample} startedAt={startedAt} note={note} onReady={(next, from) => { setLiveSample(next); setLiveSources(from); }} />
       {!managedGeneration && newInsight && !pendingSample && <button className="btn" type="button" disabled={pending} onClick={() => start(newInsight)}>New sample</button>}
-      <p className="hint compose-count">{shown.length} characters · no quota</p>
-      <button className="btn primary" type="button" onClick={post} disabled={!shown.trim() || pending}>Post on X</button>
+      <p className="hint compose-count">{postText.length} characters · no quota</p>
+      <button className="btn primary" type="button" onClick={post} disabled={!postText.trim() || pending}>Post on X</button>
       {!managedGeneration && (!scope.startsWith("study:") || (!liveSample && !pendingSample && !note)) &&
         <button className="btn" type="button" onClick={() => start(async () => { await generate(); })} disabled={pending}>{scope.startsWith("study:") ? "Generate draft" : "New sample"}</button>}
       {!confirmedUrl && (justSent || (waiting && same)) ? <p className="hint">sent to X, waiting for sync</p> : null}
       {confirmedUrl && (same || justSent) ? <a href={confirmedUrl} target="_blank" rel="noopener noreferrer">{confirmedUrl}</a> : null}
       <p className="hint">ACC does not post. This opens X with your words so you can post them.</p>
-      {steps.length ? (
+      {!card && steps.length ? (
         <details className="step-optional">
           <summary>Write by steps</summary>
           {steps.map((step, index) => {
