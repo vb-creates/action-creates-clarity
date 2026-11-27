@@ -1,3 +1,4 @@
+import { recoverStudyScope } from "./feed-issues";
 import { WRITE_PARENT } from "./notion-write";
 import { editorialEnabled, readScope, selectScope } from "./editorial-scope";
 import { originalFormat } from "./study-formats";
@@ -13,7 +14,7 @@ import { SEED_PAGES } from "./seed";
 import { get, run, setSetting, str } from "./sql";
 import { studyDrafts, type StudyExample } from "./study";
 import { bestPassage, buildStudyOutline, findStudyMaterial, studyTerms } from "./study-outline";
-import { cachedSample, requestWriteSample, type SampleRequest } from "./write-sample";
+import { cachedSample, pendingSample, requestWriteSample, type SampleRequest } from "./write-sample";
 
 const formats: Record<string, [string, string]> = {
   "Short post": ["short_post", "One concise standalone post with an opening, explanation and takeaway."],
@@ -52,6 +53,8 @@ function findInputs(db: DB, example: StudyExample, ideaId: number) {
   return { founder, notion };
 }
 
+export const MISSING_LEARNING_SCOPE="ACC could not verify this example’s editorial scope from its original Study delivery. Generation is paused. You can check again or approve one draft without recursive learning.";
+const LEARNING_CONFIG="Recursive learning requires the v3 editorial controls and private Notion transport. Check the writing settings before generating.";
 export function studyWriteNote(db: DB, id: number) {
   return str(get(db, "SELECT note FROM study_writes WHERE draft_id=?", [id])?.note);
 }
@@ -98,19 +101,37 @@ export async function useStudyExample(db: DB, env: Partial<NodeJS.ProcessEnv>, s
   const id=selectStudyDraft(db,env,link,normalizePreferences({ideaId}));
   const draft=studyDrafts(db).find(d=>d.id===id)!;
   if (!draft.revision && (!draft.body || draft.body === buildStudyOutline(draft.example,draft.material))) {
-    await generateStudyDraft(db,env,send,id);
+    return (await generateStudyDraft(db,env,send,id)) ?? id;
   }
   return id;
 }
 
-export async function generateStudyDraft(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fetch, id: number, retry = false, replaceRequestId = "") {
+export async function approveEarlierStudyDraft(db:DB,env:Partial<NodeJS.ProcessEnv>,send:typeof fetch,id:number,previousRequest:string) {
+  if (env.STUDY_WRITE_LEARNING!=="1" || studyWriteNote(db,id)!==MISSING_LEARNING_SCOPE || pendingSample(db)) return id;
+  if ((cachedSample(db,"study-outline:"+id)?.requestId || "")!==previousRequest) return id;
+  const draft=studyDrafts(db).find(d=>d.id===id);
+  if (!draft) return id;
+  const prefs=loadPreferences(db,id);
+  // A scoped outline keeps its exact selection and history. An approved older
+  // result belongs to a different outline if the original evidence is missing.
+  const target=prefs.editorial && !readScope(db,draft.example.link)?.choices.length
+    ? selectStudyDraft(db,env,draft.example.link,{...prefs,editorial:undefined}) : id;
+  const recovered=await generate(db,env,send,target,true,target===id ? previousRequest : "",true);
+  return recovered ?? target;
+}
+
+export function generateStudyDraft(db:DB, env:Partial<NodeJS.ProcessEnv>, send:typeof fetch, id:number, retry=false, replaceRequestId="") {
+  return generate(db,env,send,id,retry,replaceRequestId,false);
+}
+
+async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fetch, id: number, retry: boolean, replaceRequestId: string, approveOlderOnce:boolean):Promise<number|void> {
   const key = "study-outline:" + id;
   const cached = cachedSample(db,key);
   const regenerate = !!replaceRequestId && env.STUDY_WRITE_V === "3" && cached?.requestId === replaceRequestId &&
     !!get(db,"SELECT 1 FROM study_write_v3 WHERE request_id=?",[replaceRequestId]);
   if (cached && !regenerate) return;
-  const previous = get(db,"SELECT note FROM study_writes WHERE draft_id=?", [id]);
-  if (!retry && previous && (env.STUDY_WRITE_V!=="3" || !str(previous.note).startsWith("Another Write request is pending"))) {
+  const previous = get(db,"SELECT request_id,note FROM study_writes WHERE draft_id=?", [id]);
+  if (!retry && previous && previous.note!==MISSING_LEARNING_SCOPE && previous.note!==LEARNING_CONFIG && (env.STUDY_WRITE_V!=="3" || !str(previous.note).startsWith("Another Write request is pending"))) {
     // Reopen a completed cache hit only after its provenance check above. A
     // mismatched historical cache row must not mask the explicitly selected post.
     if (previous.note || !get(db,"SELECT 1 FROM content_samples WHERE cache_key=?", [key])) return;
@@ -126,6 +147,29 @@ export async function generateStudyDraft(db: DB, env: Partial<NodeJS.ProcessEnv>
     run(db,"INSERT INTO study_writes(draft_id,note) VALUES(?,?) ON CONFLICT(draft_id) DO UPDATE SET note=excluded.note",[id,note]);
   }
   let inputs: ReturnType<typeof findInputs>;
+  const prefs=loadPreferences(db,id);
+  if (env.STUDY_WRITE_LEARNING==="1") {
+    if (!approveOlderOnce && pendingSample(db)?.cacheKey===key) return;
+    if (!editorialEnabled(env) || env.STUDY_WRITE_NOTION!=="1") {stop(LEARNING_CONFIG);return;}
+    let scope=readScope(db,example.link);
+    if (!scope && !approveOlderOnce) {
+      await recoverStudyScope(db,example.link,env,send);
+      if (str(get(db,"SELECT request_id FROM study_writes WHERE draft_id=?",[id])?.request_id)!==str(previous?.request_id)) return;
+      scope=readScope(db,example.link);
+    }
+    if (scope?.choices.length && !prefs.editorial) {
+      const next=selectStudyDraft(db,env,example.link,{...prefs,ideaId:prefs.ideaId || ideaId});
+      if (next!==id) {
+        await generateStudyDraft(db,env,send,next);
+        return next;
+      }
+    }
+    if (!scope?.choices.length) {
+      // After an asynchronous lookup another click may already own the writer.
+      if (pendingSample(db)?.cacheKey===key) return;
+      if (!approveOlderOnce || prefs.editorial) {stop(MISSING_LEARNING_SCOPE);return;}
+    }
+  }
   if (draft.v3) {
     if (env.STUDY_WRITE_V !== "3") {
       if (!get(db,"SELECT 1 FROM content_sample_requests WHERE cache_key=?", [key])) stop("V3 generation is disabled. Open the pattern again to write with v2.");
@@ -133,11 +177,11 @@ export async function generateStudyDraft(db: DB, env: Partial<NodeJS.ProcessEnv>
     }
     let text=usableCreatorText(db,example.link);
     if (!text || !Object.hasOwn(formats,example.format)) {stop("This example needs verified full text from the Study feed.");return;}
-    const prefs=loadPreferences(db,id);
     const extended=draft.source.startsWith("settings:controls1:");
     const enabled=extended && env.STUDY_WRITE_CONTROLS==="1";
     if (prefs.editorial && !editorialEnabled(env)) {stop("Editorial generation is disabled. Your saved draft is available.");return;}
     const fullBrief=Boolean(prefs.editorial && enabled && env.STUDY_WRITE_NOTION==="1");
+    if (env.STUDY_WRITE_LEARNING==="1" && !fullBrief && !approveOlderOnce) {stop(MISSING_LEARNING_SCOPE);return;}
     if (fullBrief) {
       const index=knowledgeIndex(db);
       if (index.roots.has(WRITE_PARENT) || index.eligible(WRITE_PARENT) || index.roots.has(index.graph[WRITE_PARENT]?.root)) {

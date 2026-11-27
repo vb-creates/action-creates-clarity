@@ -129,6 +129,61 @@ export function applyFeedIssues(issues: FeedIssue[], root: string, db?: DB): { a
   return { applied, error };
 }
 
+// Replay only a previously accepted delivery for this exact example. Do not run
+// a general feed sync, import newer examples, or reconstruct JSON from fragments.
+export async function recoverStudyScope(db:DB,link:string,env:Partial<NodeJS.ProcessEnv>,send:typeof fetch,root=process.cwd()) {
+  const matching=db.prepare(`SELECT r.id,r.stamp FROM study_sources s JOIN study_requests r ON r.stamp=s.stamp
+    WHERE s.link=? AND s.stamp<>''`).all(link);
+  if (matching.length!==1) return;
+  const {id,stamp}=matching[0];
+  function replay(text:string) {
+    if (!text || text.length>=MAX_BODY) return false;
+    let body;
+    try {body=JSON.parse(text);} catch {return false;}
+    if (body?.request_id!==id || body.generated_at!==stamp || !Array.isArray(body.rows) ||
+        !body.rows.some((r:{link?:string}|null)=>r?.link===link)) return false;
+    acceptStudyFeed(db,body,text.length);
+    return Boolean(db.prepare("SELECT 1 FROM study_sources WHERE link=? AND stamp=? AND json_extract(raw,'$.acc_scope.revision')=?").get(link,stamp,id));
+  }
+  const title="acc-feed/outliers.json";
+  const local=readJson(destination(root,title));
+  if (local && replay(JSON.stringify(local))) return;
+  const token=githubToken(env);
+  if (!token) return;
+  const headers={Accept:"application/vnd.github+json",Authorization:"Bearer "+token,"User-Agent":"acc"};
+  try {
+    for (let page=1; ;page++) {
+      const response=await send(ISSUE_URL+(page===1 ? "" : "&page="+page),{headers,signal:AbortSignal.timeout(10000)});
+      if (!response.ok) return;
+      const issues: (FeedIssue & {number:number})[]=await response.json();
+      const issue=issues.find(i=>i.title===title);
+      if (issue) {
+        if (replay(issue.body || "") || !Number.isSafeInteger(issue.number)) return;
+        // Older bodies can survive as complete JSON lines in GitHub's edit history.
+        const query=`query($number:Int!,$after:String){repository(owner:"vb-creates",name:"action-creates-clarity"){
+          issue(number:$number){userContentEdits(first:10,after:$after){nodes{deletedAt diff} pageInfo{hasNextPage endCursor}}}}}`;
+        let after:string|null=null;
+        do {
+          const history:Response=await send("https://api.github.com/graphql",{method:"POST",headers:{...headers,"Content-Type":"application/json"},
+            signal:AbortSignal.timeout(10000),body:JSON.stringify({query,variables:{number:issue.number,after}})});
+          if (!history.ok) return;
+          const edits:{nodes:{deletedAt:string|null;diff:string|null}[];pageInfo:{hasNextPage:boolean;endCursor:string|null}}|undefined=(await history.json()).data?.repository?.issue?.userContentEdits;
+          if (!edits) return;
+          for (const edit of edits.nodes) {
+            if (edit?.deletedAt || typeof edit?.diff!=="string") continue;
+            if (replay(edit.diff) || edit.diff.split(/\r?\n/).some((line:string)=>replay(line.replace(/^[+-] ?/,"")))) return;
+          }
+          const next=edits.pageInfo.hasNextPage && edits.pageInfo.endCursor;
+          if (!next || next===after) return;
+          after=next;
+        } while (after);
+        return;
+      }
+      if (!response.headers.get("link")?.includes('rel="next"')) return;
+    }
+  } catch { /* Unavailable evidence is handled by the generation guard. */ }
+}
+
 export async function pullAccFeed(options: {
   db?: DB;
   onWriteDelivery?: (issue: WriteSampleBody) => void;

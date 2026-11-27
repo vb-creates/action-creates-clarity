@@ -17,7 +17,7 @@ import {
   draftAction,
   ideaAction,
   outlineAction,
-  saveStudyAction, newStudyInsightAction, studySampleAction, sendStudyPost,
+  saveStudyAction, newStudyInsightAction, studySampleAction, sendStudyPost, approveEarlierStudyAction,
   patternAction,
   profileAction, cancelWriteRequestAction,
   syncNotesAction,
@@ -61,7 +61,7 @@ import { noteLines, patternSteps } from "@/lib/pattern-flow";
 import { acceptWriteSample, cachedSample, builtFrom, failSample, loadPrivateOutline, lookupWriteDelivery, privateDelivery, pendingSample, sampleForDraft, sampleNote } from "@/lib/write-sample";
 import { notionToken } from "@/lib/xguard";
 import { studyExamples, studyDrafts, type StudyExample } from "@/lib/study";
-import { studyWriteNote } from "@/lib/study-writer";
+import { MISSING_LEARNING_SCOPE, studyWriteNote } from "@/lib/study-writer";
 import { buildStudyOutline } from "@/lib/study-outline";
 
 export const metadata = { title: "Content" };
@@ -518,11 +518,17 @@ function Write({ outlineId, conflict, examples, draft, choices, avatar, sends, c
       <section className="card stack"><h2>{outline.example.pattern}</h2>
         <p>{outline.example.format} · {sourceLabel(outline)} · <a href={outline.example.link} target="_blank" rel="noopener noreferrer">@{outline.example.handle} on X</a></p>
         {(outline.revision || stored || job || history.length) ? <p className="hint">Existing draft #{outline.id}</p> : null}
-        {settings && editorialEnabled(process.env) && !settings.editorial && <p className="hint">This draft uses the earlier writing contract. Sync the existing Study feed and reopen the example to use editorial review.</p>}
+        {process.env.STUDY_WRITE_LEARNING!=="1" && settings && editorialEnabled(process.env) && !settings.editorial && <p className="hint">This draft uses the earlier writing contract. Sync the existing Study feed and reopen the example to use editorial review.</p>}
+        {process.env.STUDY_WRITE_LEARNING==="1" && job?.note===MISSING_LEARNING_SCOPE && !pending && <div>
+          <p role="alert">{MISSING_LEARNING_SCOPE}</p>
+          <form action={approveEarlierStudyAction.bind(null,outline.id,stored?.requestId || "")}>
+            <button type="submit" className="btn">Generate once without recursive learning</button>
+          </form>
+        </div>}
         {settings ? <StudyWritingControls evidence={editorialEnabled(process.env) ? readScope(db,outline.example.link) : undefined} original={originalFormat(outline.example.format)} key={outline.id} outline={outline.id} settings={settings} ideas={ideas}
           journals={journal.filter(j=>j.body.trim()).map(j=>({id:j.id,label:j.day+" · "+j.body.slice(0,100)}))}
           pages={knowledge.filter(p=>index.eligible(p.notionId.toLowerCase())).map(p=>({id:p.notionId.toLowerCase(),title:p.title}))}
-          previousRequest={stored?.requestId || ""} pending={Boolean(waitingSample)} recovery={Boolean(job?.note && job?.request_id && !String(job.note).startsWith("Another Write request"))}
+          previousRequest={stored?.requestId || ""} pending={Boolean(waitingSample)} recovery={Boolean(job?.note && job.note!==MISSING_LEARNING_SCOPE && job?.request_id && !String(job.note).startsWith("Another Write request"))}
           supported={process.env.STUDY_WRITE_CONTROLS==="1"} /> : ideas.length > 0 && <form action={patternAction}><input name="link" type="hidden" value={outline.example.link}/>
           <label>Idea for this outline <select name="idea"><option value="">Match my Journal and Idea Bank</option>{ideas.map(item => <option key={item.id} value={item.id}>{item.text}</option>)}</select></label>
           <button className="btn" type="submit">Open outline</button></form>}
@@ -531,7 +537,7 @@ function Write({ outlineId, conflict, examples, draft, choices, avatar, sends, c
           <PatternDraft {...learningProps} revision={outline.revision} textCard={textCard} managedGeneration={controls} protectedSample={protectedSample ? {requestId:protectedSample.requestId,sample:protectedSample.sample,sources:builtFrom(protectedSample.sources)} : undefined} key={outline.id + ":" + outline.revision} loadHref={`?tab=write&outline=${outline.id}&load=1`} scope={`study:${outline.id}`} initial={outline.body} prefill={!outline.revision && (!outline.body || outline.body === buildStudyOutline(outline.example,outline.material))} steps={patternSteps(outline.example.how)} lines={notes} avatar={avatar}
             newInsight={outline.v3 && process.env.STUDY_WRITE_V === "3" && stored ? newStudyInsightAction.bind(null,outline.id,stored.requestId) : undefined}
             sample={stored?.sample} sources={builtFrom(stored?.sources || [])} generate={studySampleAction.bind(null, outline.id)} send={sendStudyPost.bind(null,outline.id)}
-            requestId={waitingSample?.requestId || str(job?.request_id)} pendingSample={Boolean(waitingSample)} startedAt={waitingSample?.createdAt} note={studyWriteNote(db,outline.id)} />
+            requestId={waitingSample?.requestId || str(job?.request_id)} pendingSample={Boolean(waitingSample)} startedAt={waitingSample?.createdAt} note={job?.note===MISSING_LEARNING_SCOPE ? "" : studyWriteNote(db,outline.id)} />
           {explanation && <StudyWriteDetails card={textCard} value={details} labels={JSON.parse(String(explanation.sources))} />}
           <button className="btn" type="submit">Save draft</button>
         </form>

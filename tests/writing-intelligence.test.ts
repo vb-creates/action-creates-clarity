@@ -13,7 +13,7 @@ import { recordSent, applyMyPosts } from "../lib/content";
 import { saveSample } from "../lib/write-sample";
 import { addIdea, saveJournal } from "../lib/content";
 import { scopeEvidence,selectScope,type Editorial } from "../lib/editorial-scope";
-import { selectStudyDraft,generateStudyDraft } from "../lib/study-writer";
+import { approveEarlierStudyDraft,MISSING_LEARNING_SCOPE,studyWriteNote,selectStudyDraft,generateStudyDraft } from "../lib/study-writer";
 import { normalizePreferences } from "../lib/write-controls";
 import { acceptStudyFeed } from "../lib/study-feed";
 import { checkV3,type SentV3 } from "../lib/study-v3-result";
@@ -125,6 +125,89 @@ function notionWritingFixture() {
   return {db,body,settings,id,briefId,resultId,mock,send};
 }
 
+test("missing scope recovers the exact original issue delivery into a separate private learning outline",async()=>{
+  const {db,settings,mock,send}=notionWritingFixture();
+  const learning={...settings,STUDY_WRITE_LEARNING:"1",GITHUB_TOKEN:"fixture"};
+  const original={schema_version:2,request_id:rev,generated_at:"2026-11-20T12:01:00.000Z",
+    creator_results:["thedankoe","Tim_Denning","AlexFinn"].map(handle=>({handle,status:"ok"})),rows:[row]};
+  db.prepare("UPDATE study_sources SET raw=json_remove(raw,'$.acc_scope') WHERE link=?").run(link);
+  const id=selectStudyDraft(db,learning,link,normalizePreferences({source:"journal",format:"long_post"}));
+  assert.ok(saveStudyDraft(db,id,0,"Keep the original correction."));
+  const example=()=>db.prepare("SELECT example FROM study_examples WHERE link=?").get(link)?.example;
+  const before=example();
+  const calls:string[]=[];
+  const fetchMock:typeof fetch=async(url,init)=>{
+    if (new URL(String(url)).hostname!=="api.github.com") return send(url,init);
+    calls.push(String(url));
+    if (String(url).endsWith("/graphql")) return Response.json({data:{repository:{issue:{userContentEdits:{
+      nodes:[{deletedAt:null,diff:"-"+JSON.stringify(original)}],pageInfo:{hasNextPage:false,endCursor:null}}}}}});
+    if (calls.length===1) return Response.json([],{headers:{link:'<next>; rel="next"'}});
+    return Response.json([{title:"acc-feed/outliers.json",number:8,body:JSON.stringify({...original,request_id:"unrelated"})}]);
+  };
+  const target=await generateStudyDraft(db,learning,fetchMock,id);
+  assert.ok(target && target!==id);
+  assert.equal(calls.length,3);
+  const brief=JSON.parse(mock.brief);
+  assert.equal(brief.controls.editorial.evidence_rev,rev);
+  assert.equal(brief.format,"long_post");assert.equal(brief.controls.source,"journal");
+  assert.equal(brief.writing_learning.v,1);assert.equal(mock.wires.length,1);
+  assert.equal(JSON.parse(mock.wires[0]).transport,"notion_write_v1");
+  assert.equal(db.prepare("SELECT body FROM study_drafts WHERE id=?").get(id)?.body,"Keep the original correction.");
+  assert.equal(before,example());
+  await generateStudyDraft(db,learning,fetchMock,id);
+  assert.equal(mock.wires.length,1);
+});
+
+test("each creator and output format requires an explicit per-generation decision when the original scope is unavailable",async()=>{
+  const creators=["thedankoe","Tim_Denning","AlexFinn"];
+  const formats=["short_post","long_post","thread","article","video_script","image_post"] as const;
+  for(const [i,format] of formats.entries()) {
+    const db=tempDb(),handle=creators[i%3],postLink="https://x.com/"+handle+"/status/700";
+    const learning={...env,STUDY_WRITE_NOTION:"1",STUDY_WRITE_LEARNING:"1",GITHUB_TOKEN:"fixture"};
+    const original={schema_version:2,request_id:rev,generated_at:"2026-11-20T12:01:00.000Z",creator_results:creators.map(handle=>({handle,status:"ok"})),
+      rows:[{id:"700",link:postLink,handle,format:"short_post",text_state:"full",text:"Ask a reader.",missing:[],created_at:row.created_at}]};
+    db.prepare("INSERT INTO study_requests(id,state) VALUES(?,'requested')").run(rev);
+    assert.ok(acceptStudyFeed(db,original));
+    db.prepare("UPDATE study_sources SET raw=json_remove(raw,'$.acc_scope')").run();
+    const id=selectStudyDraft(db,learning,postLink,normalizePreferences({source:"journal",format}));
+    saveJournal(db,"Ask the reader a question and listen.");
+    const wires:string[]=[];
+    const mock:typeof fetch=async(url,init)=>{
+      if(String(url)===env.ACC_ROUTINE_WEBHOOK_URL) {wires.push(String(init?.body));return new Response(null,{status:202});}
+      assert.equal(new URL(String(url)).hostname,"api.github.com");
+      return Response.json([{title:"acc-feed/outliers.json",body:JSON.stringify({...original,generated_at:"2026-11-21T00:00:00.000Z"})}]);
+    };
+    await approveEarlierStudyDraft(db,learning,mock,id,"");
+    assert.equal(wires.length,0);
+    await generateStudyDraft(db,learning,mock,id);
+    assert.equal(studyWriteNote(db,id),MISSING_LEARNING_SCOPE);
+    await generateStudyDraft(db,learning,mock,id,true);
+    assert.equal(pendingSample(db),null);assert.deepEqual(wires,[]);
+    assert.equal(db.prepare("SELECT json_extract(raw,'$.acc_scope') scope FROM study_sources").get()?.scope,null);
+    await approveEarlierStudyDraft(db,learning,mock,id,"stale-browser-sample");
+    assert.equal(wires.length,0);
+    await approveEarlierStudyDraft(db,learning,mock,id,"");
+    assert.equal(wires.length,1);assert.equal(JSON.parse(wires[0]).format,format);
+    await approveEarlierStudyDraft(db,learning,mock,id,"");
+    assert.equal(wires.length,1);
+    const request=JSON.parse(wires[0]).request_id;
+    releaseWriteSlot(db,request,"fixture released");
+    await generateStudyDraft(db,learning,mock,id,true);
+    assert.equal(studyWriteNote(db,id),MISSING_LEARNING_SCOPE);
+    assert.equal(wires.length,1);
+  }
+});
+
+test("disabled private transport and resending an earlier editorial wire cannot bypass learning",async()=>{
+  const {db,id,mock,send,settings}=notionWritingFixture();
+  const old={...settings,STUDY_WRITE_NOTION:"0"};
+  await generateStudyDraft(db,{...old,STUDY_WRITE_LEARNING:"1"},send,id);
+  assert.equal(mock.wires.length,0);assert.match(studyWriteNote(db,id),/private Notion transport/);
+  await generateStudyDraft(db,old,send,id,true);
+  const uuid=JSON.parse(mock.wires[0]).request_id;
+  assert.ok(await resendEditorial(db,{...settings,STUDY_WRITE_LEARNING:"1"},send,uuid));
+  assert.equal(mock.wires.length,1);assert.equal(pendingSample(db)?.requestId,uuid);
+});
 test("saved corrections, decisions and independently verified X outcomes shape a later private brief",async()=>{
   const {db,settings,id,send,mock}=notionWritingFixture();
   await generateStudyDraft(db,settings,send,id);
@@ -168,8 +251,8 @@ test("saved corrections, decisions and independently verified X outcomes shape a
   assert.equal(pointer.brief_sha256,createHash("sha256").update(mock.brief).digest("hex"));
   assert.ok(!mock.wires[1].includes("assumption"));
   const byId=(a:{id:string},b:{id:string})=>a.id.localeCompare(b.id);
-  assert.deepEqual({...brief.writing_learning,editorial:brief.writing_learning.editorial.toSorted(byId)},
-    {...knowledge.brief,editorial:knowledge.brief.editorial.toSorted(byId)});
+  assert.deepEqual({...brief.writing_learning,editorial:[...brief.writing_learning.editorial].sort(byId)},
+    {...knowledge.brief,editorial:[...knowledge.brief.editorial].sort(byId)});
   assert.ok(brief.instructions.includes("learning_review"));
   const receipt=JSON.parse(String(db.prepare("SELECT sent FROM study_write_v3 WHERE request_id=?").get(pointer.request_id)?.sent)).learning;
   const sample="Start with the assumption.\n\nAsk which observation would change your answer.";

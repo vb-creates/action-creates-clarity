@@ -18,7 +18,7 @@ import {
 } from "@/lib/content";
 import { refreshNotionNotes } from "@/lib/knowledge";
 import { preserveConflictingOutline, saveStudyDraft } from "@/lib/study";
-import { generateStudyDraft, selectStudyDraft, useStudyExample } from "@/lib/study-writer";
+import { approveEarlierStudyDraft, generateStudyDraft, selectStudyDraft, useStudyExample } from "@/lib/study-writer";
 import { editorialEnabled,readScope } from "@/lib/editorial-scope";
 import { normalizePreferences } from "@/lib/write-controls";
 import { get, run } from "@/lib/sql";
@@ -94,7 +94,7 @@ export async function patternAction(form: FormData) {
       back("study");
     }
     const ideaId = Number(form.get("idea") || 0);
-    const id = process.env.STUDY_WRITE_V === "3"
+    const id = process.env.STUDY_WRITE_V === "3" || process.env.STUDY_WRITE_LEARNING==="1"
       ? selectStudyDraft(db,process.env,link,normalizePreferences({ideaId}))
       : await useStudyExample(db,process.env,fetch,link,ideaId);
     back(`write&outline=${id}#write-editor`);
@@ -130,7 +130,8 @@ export async function configureStudyAction(form: FormData) {
   if (intent==="generate" || intent==="new") {
     const replace=id===original && intent==="new" ? String(form.get("previousRequest") || "") : "";
     if (replace) protectDisplayedSample(db,id,replace);
-    await generateStudyDraft(db,process.env,fetch,id,Boolean(replace),replace);
+    const recovered=await generateStudyDraft(db,process.env,fetch,id,Boolean(replace),replace);
+    if (recovered) back(`write&outline=${recovered}#write-editor`);
   }
   back(`write&outline=${id}#write-editor`);
 }
@@ -153,7 +154,8 @@ export async function retryStudyRequestAction(requestId:string, confirmResend=fa
   if(outcome==="uncertain" && await resendEditorial(db,process.env,fetch,requestId)) {revalidatePath("/content");return "requested";}
   if(outcome==="uncertain") releaseWriteSlot(db,requestId,"Previous request released after explicit resend confirmation.");
   const old=cachedSample(db,"study-outline:"+id);
-  await generateStudyDraft(db,process.env,fetch,id,true,old?.requestId || "");
+  const recovered=await generateStudyDraft(db,process.env,fetch,id,true,old?.requestId || "");
+  if (recovered) back(`write&outline=${recovered}#write-editor`);
   revalidatePath("/content");
   return "requested";
 }
@@ -254,13 +256,20 @@ export async function saveStudyAction(id: number, revision: number, form: FormDa
 
 export async function newStudyInsightAction(id: number, previousRequest: string) {
   protectDisplayedSample(getDb(),id,previousRequest);
-  await generateStudyDraft(getDb(), process.env, fetch, id, true, previousRequest);
-  back(`write&outline=${id}`);
+  const target=await generateStudyDraft(getDb(), process.env, fetch, id, true, previousRequest);
+  back(`write&outline=${target ?? id}`);
 }
 
 export async function studySampleAction(id: number) {
-  await generateStudyDraft(getDb(), process.env, fetch, id, true);
-  back(`write&outline=${id}`);
+  const target=await generateStudyDraft(getDb(), process.env, fetch, id, true);
+  back(`write&outline=${target ?? id}`);
+}
+
+export async function approveEarlierStudyAction(id:number,previousRequest:string) {
+  const db=getDb();
+  protectDisplayedSample(db,id,previousRequest);
+  const target=await approveEarlierStudyDraft(db,process.env,fetch,id,previousRequest);
+  back(`write&outline=${target ?? id}`);
 }
 
 export async function sendStudyPost(id:number,body:string,origin="",revision?:number) {

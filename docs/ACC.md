@@ -418,3 +418,10 @@ All 200 tests passed with disposable databases. The compatibility regressions ex
 ACC records explicit sample reviews and saved revisions locally. Later private writing briefs can carry relevant cross-draft corrections, decisions and previously explored or published arguments. X engagement is reported independently. Capture uses existing sample and edit history with a local event table. Business Buddy receives the new fields only after the private writer capability is explicitly enabled. [Business Buddy integration contract and activation](writing-learning.md)
 
 The full suite passed all 202 tests and the production build passed. A mocked private Notion round trip verified scoped historical evidence, publication attribution, response validation and delivery to a different outline. A focused test also verified the positive approval before a later rejection superseded it. Chrome verified one-click rejection with no reason, approval and saving the correct generated version, with one mocked writer request. Live writer application awaits Business Buddy deployment and founder approval.
+
+
+### Recursive learning and older Study outlines · 28 November 2026
+
+With recursive learning enabled, Study checks the selected example’s editorial scope before dispatch. For a legacy example, it looks for the original v2 Study delivery in the local feed or the existing GitHub issue and its available edit history. Only a complete validated delivery matching the recorded request, timestamp and example can supply the missing scope. Recovery uses the existing importer and opens the corresponding editorial outline, preserving the earlier draft. When the evidence is unavailable, Write pauses and offers **Generate once without recursive learning**. A retry does not grant that approval.
+
+Offline verification passed 33 focused tests and the TypeScript check. Mocked GitHub and Notion requests covered recovery, delivery of the learning brief, all three creators and six output formats, stale approval, repeat clicks and an older editorial resend. This session used disposable databases.
