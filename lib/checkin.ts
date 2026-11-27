@@ -173,7 +173,7 @@ export function searchTerms(db: DB, now = new Date()): string[] {
 }
 
 export function voiceBlock(db: DB): string {
-  const edits = all(db, "SELECT draft, final_text FROM voice_edits ORDER BY id DESC LIMIT 8");
+  const edits = all(db, "SELECT draft, final_text FROM voice_edits WHERE kind <> 'writing_save' ORDER BY id DESC LIMIT 8");
   const notes = refineNotes(edits.map((row) => ({ draft: str(row.draft), final: str(row.final_text) })));
   const past = str(get(db, "SELECT past_posts FROM direction WHERE id = 1")?.past_posts);
   const influences = str(get(db, "SELECT influences FROM direction WHERE id = 1")?.influences);

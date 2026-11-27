@@ -23,6 +23,7 @@ import { editorialEnabled,readScope } from "@/lib/editorial-scope";
 import { normalizePreferences } from "@/lib/write-controls";
 import { get, run } from "@/lib/sql";
 import { requestWriteSample, todayJournal, resendEditorial, retryStudyStatus, releaseWriteSlot, cachedSample } from "@/lib/write-sample";
+import { linkWritingSend, reviewWriting, writingTransaction } from "@/lib/writing-events";
 import { getDb } from "@/lib/db";
 import { istDate } from "@/lib/ist";
 import { requestOutliers, requestMyPosts, requestTrending } from "@/lib/network5";
@@ -188,11 +189,11 @@ export async function draftAction(form: FormData) {
     draft: String(form.get("draft") || ""),
     learn: String(form.get("learn") || ""),
     cta: String(form.get("cta") || "none"),
-  }, checks);
+  }, checks,new Date(),String(form.get("writingOrigin") || ""));
   back("write");
 }
 
-export async function markSentAction(text: string) {
+export async function markSentAction(text: string, origin="") {
   const db = getDb();
   const body = text.trim();
   if (!body) return;
@@ -206,8 +207,8 @@ export async function markSentAction(text: string) {
     draft: body,
     learn: current.learn,
     cta: current.cta || "none",
-  }, current.checks);
-  recordSent(db, body);
+  }, current.checks,new Date(),origin);
+  writingTransaction(db,()=>linkWritingSend(db,"main",null,origin,recordSent(db,body)));
   revalidatePath("/content");
 }
 
@@ -247,7 +248,7 @@ export async function saveStudyAction(id: number, revision: number, form: FormDa
   // FormData uses CRLF on the wire; the textarea and its recovery buffer use LF.
   const body = String(form.get("draft") || "").replace(/\r\n/g,"\n");
   const db = getDb();
-  if (saveStudyDraft(db, id, revision, body)) back(`write&outline=${id}`);
+  if (saveStudyDraft(db, id, revision, body,String(form.get("writingOrigin") || ""))) back(`write&outline=${id}`);
   back(`write&outline=${preserveConflictingOutline(db, id, body)}&conflict=1`);
 }
 
@@ -262,6 +263,13 @@ export async function studySampleAction(id: number) {
   back(`write&outline=${id}`);
 }
 
-export async function sendStudyPost(body: string) {
-  if (body.trim()) recordSent(getDb(), body.trim());
+export async function sendStudyPost(id:number,body:string,origin="",revision?:number) {
+  const db=getDb();
+  if (body.trim()) writingTransaction(db,()=>linkWritingSend(db,"study-outline:"+id,revision ?? null,origin,recordSent(db,body)));
+}
+
+export async function reviewWritingAction(scope:string,requestId:string,decision:"approved"|"rejected",reason="") {
+  const key=scope==="main" ? scope : "study-outline:"+Number(/^study:(\d+)$/.exec(scope)?.[1]);
+  reviewWriting(getDb(),key,requestId,decision,reason);
+  revalidatePath("/content");
 }

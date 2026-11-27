@@ -2,6 +2,7 @@ import { acceptStudyFeed } from "./study-feed";
 import { ensureStudy, importStudy, studyCreator } from "./study";
 import fs from "node:fs";
 import path from "node:path";
+import { recordWritingSave, writingTransaction } from "./writing-events";
 import type { DB } from "./db";
 import liveBundle from "../content-engine/library_8_live.json";
 import { LIBRARY_ROWS } from "./content-library";
@@ -492,16 +493,16 @@ function stampMs(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-export function recordSent(db: DB, text: string, now = new Date()): void {
+export function recordSent(db: DB, text: string, now = new Date()): number {
   const body = text.trim();
-  if (!body) return;
+  if (!body) return 0;
   const at = istStamp(now);
   const existing = db.prepare("SELECT id FROM content_sends WHERE status = 'waiting' AND text = ?").get(body);
   if (existing) {
     run(db, "UPDATE content_sends SET sent_at = ? WHERE id = ?", [at, existing.id]);
-    return;
+    return Number(existing.id);
   }
-  run(db, "INSERT INTO content_sends (text, sent_at, status, post_id, url) VALUES (?, ?, 'waiting', '', '')", [body, at]);
+  return run(db, "INSERT INTO content_sends (text, sent_at, status, post_id, url) VALUES (?, ?, 'waiting', '', '')", [body, at]);
 }
 
 export function listSends(db: DB) {
@@ -812,12 +813,16 @@ export function draftOf(db: DB) {
   };
 }
 
-export function saveDraft(db: DB, input: Record<string, string>, checks: boolean[], now = new Date()): void {
-  const previous = draftOf(db);
-  run(db, `UPDATE content_draft SET reader = ?, thought = ?, source = ?, pattern = ?, opening = ?, draft = ?, learn = ?, cta = ?, checks = ? WHERE id = 1`, [
-    input.reader || "", input.thought || "", input.source || "", input.pattern || "", input.opening || "", input.draft || "", input.learn || "", input.cta || "none", JSON.stringify(checks),
-  ]);
-  if ((input.draft || "") !== previous.draft) rememberEdit(db, "content", 1, previous.draft, input.draft || "", now);
+export function saveDraft(db: DB, input: Record<string, string>, checks: boolean[], now = new Date(), learningOrigin?: string): void {
+  writingTransaction(db, () => {
+    const previous = draftOf(db);
+    const body = (input.draft || "").replace(/\r\n/g,"\n");
+    run(db, `UPDATE content_draft SET reader = ?, thought = ?, source = ?, pattern = ?, opening = ?, draft = ?, learn = ?, cta = ?, checks = ? WHERE id = 1`, [
+      input.reader || "", input.thought || "", input.source || "", input.pattern || "", input.opening || "", body, input.learn || "", input.cta || "none", JSON.stringify(checks),
+    ]);
+    if (learningOrigin !== undefined) recordWritingSave(db,"main",null,learningOrigin,previous.draft,body,!previous.draft);
+    else if (body !== previous.draft) rememberEdit(db,"content",1,previous.draft,body,now);
+  });
 }
 
 export function saveLibraryPattern(db: DB, link: string): void {

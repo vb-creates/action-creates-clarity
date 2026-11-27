@@ -1,5 +1,6 @@
 import { cardCopy, finishedCard, parseCardDraft, writerSample } from "./text-card";
 import { prepareNotionWrite, PRIVATE_WRITE, readNotionWrite } from "./notion-write";
+import { writingLearning } from "./writing-learning";
 import { checkV3 } from "./study-v3-result";
 import { packV3, type V3Input } from "./study-v3";
 import { packStudyWrite } from "./study-write-transport";
@@ -349,14 +350,19 @@ export async function requestWriteSample(
     for (const id of controls.posts || []) labels[id]={label:"Published X post · "+id.slice(5),role:"published post"};
     if (controls.subject) labels[controls.subject.id]={label:"Your new idea",role:"idea"};
     const again=input.newInsight===true;
-    const identity={transport:PRIVATE_WRITE,controls,draft_id:study.id,again,creator:v3.creator,post_id:v3.post_id,
+    const learning=env.STUDY_WRITE_LEARNING==="1" ? writingLearning(db,{
+      mode:controls.source, allowed:new Set(Object.keys(labels)), format:v3.format,
+      query:[v3.topic,controls.subject?.text,controls.instructions,v3.theme,study.brief.structure,input.privateContext.creator_text].filter(Boolean).join(" "),
+      focus:[controls.idea,controls.journal,controls.notion].filter((s):s is string=>Boolean(s))
+    }) : undefined;
+    const identity={...(learning ? {learning:learning.receipt} : {}),transport:PRIVATE_WRITE,controls,draft_id:study.id,again,creator:v3.creator,post_id:v3.post_id,
       format:v3.format,labels,notion:v3.notion,founder:v3.founder.map(s=>s.id),mediaBasis:v3.mediaBasis};
     run(db,"INSERT INTO study_write_v3(request_id,sent) VALUES(?,?)",[requestId,JSON.stringify(identity)]);
     run(db,"UPDATE study_writes SET sources=? WHERE request_id=?",[JSON.stringify(labels),requestId]);
     const {creator,format,structure,observations,missing_evidence,instructions,founder_sources,notion_sources}=study.brief;
     const document={kind:"write_sample",v:3,request_id:requestId,transport:PRIVATE_WRITE,again,
       post_id:v3.post_id,theme:v3.theme,topic:v3.topic,voice:v3.voice,controls,media_basis:v3.mediaBasis,
-      creator,format,structure,observations,missing_evidence,instructions,founder_sources,notion_sources,...input.privateContext};
+      creator,format,structure,observations,missing_evidence,instructions:learning ? instructions+" Apply the relevant writing_learning evidence. Preserve source restrictions. Editorial decisions and corrections guide craft; audience metrics are descriptive only. Distinguish explored from published. Take a genuinely different angle on earlier arguments. Return learning_review v1 with editorial_id, argument_id, application, new_perspective and an exact draft_quote as specified in the writing-learning contract." : instructions,founder_sources,notion_sources,...input.privateContext,...(learning ? {writing_learning:learning.brief} : {})};
     try {
       const pointer=await prepareNotionWrite(env,fetchImpl,requestId,document);
       if (pendingSample(db)?.requestId!==requestId) return empty;

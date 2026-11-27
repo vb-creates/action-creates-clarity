@@ -1,3 +1,4 @@
+import { ensureWritingEvents, recordWritingSave, writingTransaction } from "./writing-events";
 import { buildStudyOutline, findStudyMaterial } from "./study-outline";
 import { createHash, randomUUID } from "node:crypto";
 import type { DB } from "./db";
@@ -15,6 +16,7 @@ export function studyCreator(handle: unknown, link: unknown) {
 }
 
 export function ensureStudy(db: DB) {
+  ensureWritingEvents(db);
   db.exec(`
     CREATE TABLE IF NOT EXISTS study_requests(id TEXT PRIMARY KEY,state TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',stamp TEXT NOT NULL DEFAULT '');
     CREATE TABLE IF NOT EXISTS study_sources(id TEXT PRIMARY KEY,link TEXT NOT NULL UNIQUE,stamp TEXT NOT NULL,raw TEXT NOT NULL);
@@ -172,9 +174,14 @@ export function studyDrafts(db: DB) {
   }));
 }
 
-export function saveStudyDraft(db: DB, id: number, revision: number, body: string) {
-  return db.prepare("UPDATE study_drafts SET body=?,revision=revision+1 WHERE id=? AND revision=?")
-    .run(body, id, revision).changes === 1;
+export function saveStudyDraft(db: DB, id: number, revision: number, body: string, requestId="") {
+  return writingTransaction(db,()=>{
+    const prior=get(db,"SELECT body FROM study_drafts WHERE id=? AND revision=?",[id,revision]);
+    if (!prior) return false;
+    db.prepare("UPDATE study_drafts SET body=?,revision=revision+1 WHERE id=? AND revision=?").run(body,id,revision);
+    recordWritingSave(db,"study-outline:"+id,revision+1,requestId,str(prior.body),body,revision===0);
+    return true;
+  });
 }
 
 export function preserveConflictingOutline(db: DB, id: number, body: string) {
@@ -186,6 +193,7 @@ export function preserveConflictingOutline(db: DB, id: number, body: string) {
     if (!result.changes) throw new Error("The original outline is unavailable.");
     const recovered=Number(result.lastInsertRowid);
     run(db,"INSERT INTO study_write_preferences(draft_id,settings) SELECT ?,settings FROM study_write_preferences WHERE draft_id=?",[recovered,id]);
+    recordWritingSave(db,"study-outline:"+recovered,1,"","",body,true);
     db.exec("COMMIT");
     return recovered;
   } catch (error) {db.exec("ROLLBACK");throw error;}

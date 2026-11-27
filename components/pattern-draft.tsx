@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
-import { markSentAction, newSampleAction } from "@/app/content/actions";
+import { markSentAction, newSampleAction, reviewWritingAction } from "@/app/content/actions";
 import { linesForStep, type NoteLine } from "@/lib/pattern-flow";
 import { postIntent } from "@/lib/post-link";
 import { useWriteBuffer } from "./write-buffer";
@@ -27,6 +27,7 @@ export function PatternDraft({
   initial,
   prefill = false,
   protectedSample,
+  sampleId="",savedOrigin="",decision="",revision,
   textCard = false,
   managedGeneration = false,
   scope = "main",
@@ -51,12 +52,13 @@ export function PatternDraft({
   initial: string;
   prefill?: boolean;
   textCard?:boolean;
-  protectedSample?: {sample:string; sources:string};
+  protectedSample?: {sample:string; sources:string; requestId?:string};
+  sampleId?:string; savedOrigin?:string; decision?:string; revision?:number;
   managedGeneration?:boolean;
   scope?: string;
   newInsight?: () => Promise<void>;
   generate?: () => Promise<void>;
-  send?: (body: string) => Promise<void>;
+  send?: (body: string, origin?:string, revision?:number) => Promise<void>;
   loadHref?: string;
   requestId?: string;
   sample?: string;
@@ -71,11 +73,17 @@ export function PatternDraft({
   confirmedUrl?: string;
 }) {
   const [parts, setParts] = useState<string[]>(() => steps.map(() => ""));
-  const { editorRef, text, edited, edit, warning, recovery } = useWriteBuffer(scope, initial);
+  const { editorRef, text, edited, edit:updateBuffer, origin:bufferOrigin, warning, recovery } = useWriteBuffer(scope, initial);
   const [base, setBase] = useState<string | null>(null);
   const [liveSample, setLiveSample] = useState(sample);
+  const [liveId,setLiveId]=useState(sampleId);
+  const [reason,setReason]=useState("");
+  const [review,setReview]=useState(decision);
+  useEffect(()=>{setLiveId(sampleId);setReview(decision);setReason("");},[sampleId,decision]);
   const [liveSources, setLiveSources] = useState(sources);
   const shown = prefill && !edited ? protectedSample?.sample || liveSample : text;
+  const origin=edited ? bufferOrigin : prefill ? (protectedSample ? protectedSample.requestId || "" : liveId) : savedOrigin;
+  const edit=(value:string)=>updateBuffer(value,origin);
   useEffect(() => { setLiveSample(sample); setLiveSources(sources); }, [sample, sources]);
   const [sentNow, setSentNow] = useState("");
   const [pending, start] = useTransition();
@@ -99,16 +107,23 @@ export function PatternDraft({
     edit(joinSteps([original, ...next]));
   }
 
+  function decide(value:"approved"|"rejected") {
+    start(async()=>{
+      await reviewWritingAction(scope,liveId,value,reason);
+      setReview(value);
+    });
+  }
   function post() {
     const body = postText.trim();
     if (!body) return;
     window.open(postIntent(body), "_blank", "noopener,noreferrer");
     setSentNow(body);
-    start(() => { void send(body); });
+    start(() => { void send(body,origin,shown===initial ? revision : undefined); });
   }
 
   return (
     <div className="x-compose">
+      <input type="hidden" name="writingOrigin" value={origin} />
       <div className="identity">
         {avatar ? <img className="avatar" src={avatar} alt="" /> : <span className="avatar">V</span>}
         <div>
@@ -125,10 +140,16 @@ export function PatternDraft({
       {warning ? <p role="alert">{warning}</p> : null}
       {liveSample ? <details><summary>Review sample</summary><p className="post-copy">{displayCopy(liveSample)}</p>
         <p className="hint">{liveSources}</p>
-        <button type="button" className="btn" onClick={() => { edit(liveSample); setBase(null); setParts(steps.map(() => "")); }}>Replace editor text</button>
-        {!card && <button type="button" className="btn" onClick={() => { edit(joinSteps([shown, liveSample])); setBase(null); setParts(steps.map(() => "")); }}>Append sample to draft</button>}
+        {liveId && !example && <div className="tool-row">
+          <button type="button" className="btn" aria-pressed={review==="approved"} disabled={pending} onClick={()=>decide("approved")}>Approve</button>
+          <button type="button" className="btn" aria-pressed={review==="rejected"} disabled={pending} onClick={()=>decide("rejected")}>Reject</button>
+          <input aria-label="Optional rejection reason" placeholder="Reason (optional)" maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} />
+          {review && <small role="status">{review==="approved" ? "Sample approved" : "Sample rejected"}</small>}
+        </div>}
+        <button type="button" className="btn" onClick={() => { updateBuffer(liveSample,liveId); setBase(null); setParts(steps.map(() => "")); }}>Replace editor text</button>
+        {!card && <button type="button" className="btn" onClick={() => { updateBuffer(joinSteps([shown, liveSample]),shown && origin!==liveId ? "" : liveId); setBase(null); setParts(steps.map(() => "")); }}>Append sample to draft</button>}
       </details> : null}
-      <SampleLive loadHref={loadHref} key={requestId || startedAt} retry={newInsight || generate} requestId={requestId} pending={pendingSample} startedAt={startedAt} note={note} onReady={(next, from) => { setLiveSample(next); setLiveSources(from); }} />
+      <SampleLive loadHref={loadHref} key={requestId || startedAt} retry={newInsight || generate} requestId={requestId} pending={pendingSample} startedAt={startedAt} note={note} onReady={(next, from) => { setLiveSample(next); setLiveSources(from); setLiveId(requestId || ""); setReview(""); setReason(""); }} />
       {!managedGeneration && newInsight && !pendingSample && <button className="btn" type="button" disabled={pending} onClick={() => start(newInsight)}>New sample</button>}
       <p className="hint compose-count">{postText.length} characters · no quota</p>
       <button className="btn primary" type="button" onClick={post} disabled={!postText.trim() || pending}>Post on X</button>

@@ -23,6 +23,12 @@ export async function verifyEditorialCard({db,js,click,until,select,deliver,writ
       review:Object.fromEntries(["intent","pattern","intellectual_value","synthesis","originality","voice","evidence","presentation","instructions"].map(k=>[k,"pass"]))}});
   const canvas='document.querySelector("canvas[aria-label]")';
   await until(()=>js(canvas+"?.clientWidth>0"),"adaptive preview");
+  await js('[...document.querySelectorAll("summary")].find(e=>e.textContent==="Review sample").closest("details").open=true');
+  await click("Reject");
+  const decision=()=>db.prepare("SELECT action,reason FROM writing_events WHERE request_id=? AND action IN ('approved','rejected') ORDER BY id DESC LIMIT 1").get(req.request_id);
+  await until(()=>decision()?.action==="rejected","one-click rejection");
+  assert.equal(decision().reason,"");
+  await click("Approve"); await until(()=>decision()?.action==="approved","one-click approval");
   const initial=await js(canvas+'.toDataURL("image/png")');
   await js(`window.exportBytes=new Promise(resolve=>{const old=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=async function(){
     HTMLAnchorElement.prototype.click=old;const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.readAsDataURL(await(await fetch(this.href)).blob());};});void 0`);
@@ -58,6 +64,7 @@ export async function verifyEditorialCard({db,js,click,until,select,deliver,writ
   }
   const id=await js('Number(new URLSearchParams(location.search).get("outline"))');
   await click("Save draft");await until(()=>JSON.parse(db.prepare("SELECT body FROM study_drafts WHERE id=?").get(id).body).manualDesign?.ratio==="16:9","persisted manual design in SQLite");
+  assert.equal(db.prepare("SELECT request_id FROM writing_events WHERE action='saved' ORDER BY id DESC LIMIT 1").get()?.request_id,req.request_id);
   await restart();await until(()=>js('document.querySelector("input[name=draft]")?.value.includes("manualDesign")'),"saved manual design after restart");
   await until(()=>js(canvas+"?.width===2160"),"painted saved design after hydration");
   await js(summary+".click()");await click("Reset to generated design");
