@@ -6,6 +6,11 @@ import { WRITE_PARENT } from "../lib/notion-write";
 import { loadPrivateOutline, pendingSample, readSampleLive, releaseWriteSlot, retryStudyStatus } from "../lib/write-sample";
 import assert from "node:assert/strict";
 import { tempDb } from "./helpers";
+import { writingLearning, learningError } from "../lib/writing-learning";
+import { reviewWriting, linkWritingSend } from "../lib/writing-events";
+import { saveStudyDraft } from "../lib/study";
+import { recordSent, applyMyPosts } from "../lib/content";
+import { saveSample } from "../lib/write-sample";
 import { addIdea, saveJournal } from "../lib/content";
 import { scopeEvidence,selectScope,type Editorial } from "../lib/editorial-scope";
 import { selectStudyDraft,generateStudyDraft } from "../lib/study-writer";
@@ -100,7 +105,7 @@ function notionWritingFixture() {
     assert.equal(new Headers(init?.headers).get("Authorization"),"Bearer mock-notion");
     const path=new URL(String(url)).pathname;
     if (path.endsWith("/pages/"+WRITE_PARENT)) return page(WRITE_PARENT);
-    if (path.endsWith("/pages")) return page(++mock.created===1 ? briefId : resultId);
+    if (path.endsWith("/pages")) return page(++mock.created%2===1 ? briefId : resultId);
     if (path.endsWith("/"+briefId+"/children")) {
       const blocks=JSON.parse(String(init?.body)).children;
       for (const block of blocks) for (const span of block.code.rich_text) {
@@ -120,6 +125,79 @@ function notionWritingFixture() {
   return {db,body,settings,id,briefId,resultId,mock,send};
 }
 
+test("saved corrections, decisions and independently verified X outcomes shape a later private brief",async()=>{
+  const {db,settings,id,send,mock}=notionWritingFixture();
+  await generateStudyDraft(db,settings,send,id);
+  const uuid=JSON.parse(mock.wires[0]).request_id,scope="study-outline:"+id;
+  const first="Ask a reader.\nExplain the solution.\nStop there.";
+  mock.complete=uuid; mock.result=JSON.stringify({...delivery(sequence,"short_post",first),request_id:uuid});
+  assert.equal((await readSampleLive(db,settings,send)).phase,"ready");
+  const deeper=first.replace("Explain the solution.","Find the assumption behind their question.");
+  const saved=deeper.replace("Stop there.","Ask what would change their mind.");
+  assert.ok(saveStudyDraft(db,id,0,deeper,uuid)); assert.ok(saveStudyDraft(db,id,1,saved,uuid));
+  assert.equal(saveStudyDraft(db,id,0,"Stale",uuid),false);
+  assert.ok(saveStudyDraft(db,id,2,saved,uuid));
+  assert.deepEqual(db.prepare("SELECT draft,final_text FROM voice_edits WHERE kind='writing_save' ORDER BY id").all().map(r=>[r.draft,r.final_text]),[[first,deeper],[deeper,saved]]);
+  assert.throws(()=>reviewWriting(db,"study-outline:999",uuid,"approved"));
+  reviewWriting(db,scope,uuid,"approved"); reviewWriting(db,scope,uuid,"approved");
+  const approved=writingLearning(db,{mode:"all",allowed:new Set(["journal:1"]),query:"reader",format:"article"});
+  assert.ok(approved.brief.editorial.some(e=>e.signal==="approved" && e.sample===first));
+  reviewWriting(db,scope,uuid,"rejected","The middle prescribes a solution too early.");
+  const eventCount=()=>db.prepare("SELECT count(*) AS n FROM writing_events").get()?.n;
+  assert.equal(eventCount(),4);
+  linkWritingSend(db,scope,3,uuid,recordSent(db,saved));
+  const selection={mode:"all",query:"reader assumption",format:"article",allowed:new Set(["journal:1","post:901"])};
+  assert.equal(writingLearning(db,selection).brief.audience.length,0);
+  applyMyPosts(db,{posts:[{id:"901",text:saved,text_state:"full",created_at:new Date().toISOString(),likes:0,replies:12}]});
+  const knowledge=writingLearning(db,selection);
+  assert.deepEqual(knowledge.brief.audience,[{post_id:"post:901",metrics:{likes:0,replies:12}}]);
+  assert.equal(knowledge.brief.arguments.find(a=>a.state==="published")?.associated_request,uuid);
+  assert.equal(knowledge.brief.arguments.find(a=>a.state==="explored")?.decision,"rejected");
+  assert.ok(knowledge.brief.editorial.some(e=>e.after?.includes("assumption")));
+  assert.ok(!knowledge.brief.editorial.some(e=>e.signal==="approved"));
+  const restricted=writingLearning(db,{...selection,mode:"idea",allowed:new Set(["idea:1"])});
+  assert.ok(!JSON.stringify(restricted.brief).includes("assumption"));
+  assert.equal(restricted.brief.arguments.length,0);
+  const revoked=writingLearning(db,{...selection,allowed:new Set<string>()});
+  assert.ok(!JSON.stringify(revoked.brief).includes("prescribes"));
+  // The next real entry point is a different outline and output format. All I/O is mocked.
+  mock.brief="";mock.result="";mock.complete="";
+  const next=selectStudyDraft(db,settings,link,normalizePreferences({source:"all",format:"long_post",editorial:sequence}));
+  await generateStudyDraft(db,{...settings,STUDY_WRITE_LEARNING:"1"},send,next);
+  const pointer=JSON.parse(mock.wires[1]),brief=JSON.parse(mock.brief);
+  assert.equal(pointer.brief_sha256,createHash("sha256").update(mock.brief).digest("hex"));
+  assert.ok(!mock.wires[1].includes("assumption"));
+  const byId=(a:{id:string},b:{id:string})=>a.id.localeCompare(b.id);
+  assert.deepEqual({...brief.writing_learning,editorial:brief.writing_learning.editorial.toSorted(byId)},
+    {...knowledge.brief,editorial:knowledge.brief.editorial.toSorted(byId)});
+  assert.ok(brief.instructions.includes("learning_review"));
+  const receipt=JSON.parse(String(db.prepare("SELECT sent FROM study_write_v3 WHERE request_id=?").get(pointer.request_id)?.sent)).learning;
+  const sample="Start with the assumption.\n\nAsk which observation would change your answer.";
+  const applied={v:1,editorial_id:receipt.editorial[0],argument_id:receipt.arguments[0],application:"Replaced prescription with a test.",new_perspective:"Identify evidence that could disprove the first answer.",draft_quote:"Start with the assumption."};
+  const result={...delivery(sequence,"long_post",sample),request_id:pointer.request_id,learning_review:applied};
+  assert.ok(learningError({...result,learning_review:undefined},receipt));
+  assert.ok(learningError({...result,learning_review:{...applied,editorial_id:"review:wrong"}},receipt));
+  assert.ok(learningError({...result,learning_review:{...applied,application:4}},receipt));
+  assert.ok(learningError({...result,learning_review:{...applied,draft_quote:"Fabricated quote."}},receipt));
+  assert.ok(learningError({...result,sample:saved},receipt));
+  mock.complete=pointer.request_id; mock.result=JSON.stringify(result);
+  assert.equal((await readSampleLive(db,settings,send)).phase,"ready");
+  assert.equal(cachedSample(db,"study-outline:"+next)?.sample,sample);
+  assert.equal(mock.wires.length,2);
+});
+
+test("identical generated versions keep independent decisions and untouched versions remain neutral",()=>{
+  const db=tempDb(),key="study-outline:42";
+  for (const id of ["old","new"]) {
+    saveSample(db,key,"Hook","Same original",[],false,id);
+    db.prepare("INSERT INTO study_write_v3(request_id,sent,response) VALUES(?,?,?)").run(id,'{"format":"article"}','{"sources":["journal:1"]}');
+  }
+  reviewWriting(db,key,"old","rejected");reviewWriting(db,key,"old","rejected");
+  const knowledge=writingLearning(db,{mode:"all",query:"Same original",format:"short_post",allowed:new Set(["journal:1"])});
+  assert.equal(knowledge.brief.editorial.length,1);
+  assert.ok(knowledge.brief.arguments.some(a=>a.id==="draft:new" && a.decision==="no recorded decision" && a.usage==="no recorded use"));
+  assert.ok(knowledge.brief.arguments.some(a=>a.id==="draft:old" && a.decision==="rejected"));
+});
 test("private Study generation carries full scoped evidence, recovers a completed C10 draft after rollback and protects edits",async()=>{
   const {db,body,settings,id,briefId,resultId,mock,send}=notionWritingFixture();
   await generateStudyDraft(db,settings,send,id);

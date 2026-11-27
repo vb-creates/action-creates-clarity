@@ -1,0 +1,162 @@
+import { createHash } from "node:crypto";
+import type { DB } from "./db";
+import { all, str } from "./sql";
+import { studyTerms } from "./study-outline";
+import { cardCopy, parseCardDraft } from "./text-card";
+import { originalsSQL } from "./writing-events";
+
+type Selection = {mode:string; allowed:ReadonlySet<string>; query:string; format:string; focus?:string[]};
+type Preference = {id:string; signal:string; observations?:number; before?:string; after?:string; sample?:string; reason?:string};
+type Argument = {id:string; state:"published"|"explored"; text:string; source_ids:string[]; topic?:string; decision?:string; usage?:string; saved_excerpt?:string; associated_request?:string};
+type Ranked<T> = {value:T;score:number;order:number};
+const clip=(s:string,n:number)=>Array.from(s).slice(0,n).join("");
+function copy(s:string) { const card=parseCardDraft(s);return card ? cardCopy(card) : s; }
+function signature(s:string) {return createHash("sha256").update(s.normalize("NFKC").toLowerCase().replace(/\s+/gu," ").trim()).digest("hex");}
+function top<T>(items:Ranked<T>[],limit:number) {
+  return items.sort((a,b)=>b.score-a.score || b.order-a.order).slice(0,limit).map(r=>r.value);
+}
+
+// Locate the changed span even when the edit is buried in a long article.
+// Both ends of a long replacement are retained. Full revisions stay in SQLite.
+function comparison(before:string,after:string) {
+  const a=Array.from(before),b=Array.from(after);
+  let head=0,tail=0;
+  while(head<a.length && head<b.length && a[head]===b[head]) head++;
+  while(tail<a.length-head && tail<b.length-head && a[a.length-1-tail]===b[b.length-1-tail]) tail++;
+  const excerpt=(chars:string[])=>{
+    const change=chars.slice(Math.max(0,head-60),Math.min(chars.length,chars.length-tail+60));
+    return change.length<=440 ? change.join("") : change.slice(0,220).join("")+" … "+change.slice(-219).join("");
+  };
+  const signals=[];
+  if (before.split("\n")[0]!==after.split("\n")[0]) signals.push("opening changed");
+  if (before.split("\n").at(-1)!==after.split("\n").at(-1)) signals.push("ending changed");
+  if (before.split("\n").length!==after.split("\n").length) signals.push("line structure changed");
+  signals.push(a.length===b.length ? "reworded" : a.length>b.length ? "shortened" : "expanded");
+  return {signal:signals.join(", "),before:excerpt(a),after:excerpt(b)};
+}
+
+export function writingLearning(db:DB,selection:Selection) {
+  const combined=["all","auto"].includes(selection.mode);
+  const terms=studyTerms(selection.query);
+  const overlap=(s:string)=>[...studyTerms(s)].filter(t=>terms.has(t)).length;
+  const rows=all(db,`SELECT o.*,v.response,v.sent FROM (${originalsSQL}) o
+    LEFT JOIN study_write_v3 v ON v.request_id=o.request_id ORDER BY o.created_at,o.request_id`);
+  const samples=new Map(rows.map(r=>[str(r.request_id),r]));
+  function readContext(id:string) {
+    const row=samples.get(id);
+    const response=JSON.parse(str(row?.response)||"null");
+    const sent=JSON.parse(str(row?.sent)||"null");
+    const sources:string[]=Array.isArray(response?.sources) ? response.sources : [];
+    // Historical Notion/post references also have to belong to today's eligible set.
+    const referenced:string[]=(Array.isArray(response?.refs) ? response.refs : []).map((r:{id:string})=>r.id).filter((ref:string)=>/^(notion:|post:)/.test(ref));
+    const admissible=combined && sources.length>0 && [...sources,...referenced].every(s=>selection.allowed.has(s));
+    return {row,response,sources,admissible,format:str(sent?.format)};
+  }
+  const contexts=new Map([...samples.keys()].map(id=>[id,readContext(id)]));
+  const unknown=readContext("");
+  const context=(id:string)=>contexts.get(id) || unknown;
+  const editorial:Ranked<Preference>[]=[];
+  const explored:Ranked<Argument>[]=[];
+  const published:Ranked<Argument>[]=[];
+  const hashes=new Map<string,string>();
+  const latest=new Map<string,string>();
+  const counts=new Map<string,number>();
+  const usage=new Map<string,string>();
+  const savedVersions=new Map<string,string>();
+  const events=all(db,`SELECT e.*,v.draft,v.final_text FROM writing_events e LEFT JOIN voice_edits v ON v.id=e.edit_id ORDER BY e.id DESC`);
+  for(const e of events) {
+    const id=str(e.request_id), action=str(e.action);
+    if (id && e.edit_id!=null && !savedVersions.has(id)) savedVersions.set(id,copy(str(e.final_text)));
+    if (id && (action==="saved" || action==="send_opened") && !usage.has(id)) usage.set(id,action);
+    const ctx=context(id);
+    const formatBoost=Number(ctx.format===selection.format);
+    if(action==="approved" || action==="rejected") {
+      if(latest.has(id)) continue;
+      latest.set(id,action);
+      const sample=copy(str(ctx.row?.sample));
+      const value:Preference={id:"review:"+e.id,signal:action};
+      if(ctx.admissible) {
+        value.sample=clip(sample,440);
+        if(e.reason) value.reason=clip(str(e.reason),320);
+      }
+      editorial.push({value,score:formatBoost+overlap(value.reason||"")+overlap(value.sample||""),order:Number(e.id)});
+    } else if(e.edit_id!=null) {
+      const before=copy(str(e.draft)),after=copy(str(e.final_text));
+      const delta=comparison(before,after);
+      if(before===after) delta.signal="card presentation changed";
+      const value:Preference={id:"edit:"+e.id,signal:delta.signal};
+      if(ctx.admissible || selection.mode==="all" && e.authored===1) Object.assign(value,{before:delta.before,after:delta.after});
+      counts.set(delta.signal,(counts.get(delta.signal)||0)+1);
+      editorial.push({value,score:formatBoost+overlap(value.before||"")+overlap(value.after||""),order:Number(e.id)});
+    }
+  }
+  // Older content edits lack request/source lineage. Reuse their form without exposing their text.
+  for (const e of all(db,"SELECT id,draft,final_text FROM voice_edits WHERE kind='content' AND draft<>final_text AND NOT EXISTS (SELECT 1 FROM writing_events e WHERE e.edit_id=voice_edits.id) ORDER BY id")) {
+    const {signal}=comparison(str(e.draft),str(e.final_text));
+    counts.set(signal,(counts.get(signal)||0)+1);
+    editorial.push({value:{id:"legacy-edit:"+e.id,signal},score:0,order:-1});
+  }
+  for(const e of editorial) if(counts.has(e.value.signal)) e.value.observations=counts.get(e.value.signal);
+  let order=0;
+  for(const [id,row] of samples) {
+    const ctx=context(id);
+    if(!ctx.admissible) continue;
+    const text=copy(str(row.sample)),insight=str(ctx.response?.insight?.insight)||text;
+    const topic=str(ctx.response?.context?.topic);
+    const value:Argument={id:"draft:"+id,state:"explored",text:clip(insight,480),topic:clip(topic,140),
+      source_ids:ctx.sources,decision:latest.get(id)||"no recorded decision",usage:usage.get(id)||"no recorded use"};
+    const saved=savedVersions.get(id);
+    if (saved) value.saved_excerpt=clip(saved,480);
+    const focus=selection.focus || [];
+    explored.push({value,score:overlap(insight+" "+topic+" "+(saved||""))+Number(ctx.format===selection.format)+2*focus.filter(s=>ctx.sources.includes(s)).length,order:++order});
+    hashes.set(value.id,signature(text));
+    if(saved) hashes.set("saved:"+id,signature(saved));
+  }
+  const metrics=new Map<string,Record<string,number>>();
+  const links=all(db,`SELECT s.post_id,e.request_id,e.scope,e.revision,s.text FROM content_sends s
+    JOIN writing_events e ON e.send_id=s.id WHERE s.status='confirmed' AND s.post_id<>''
+    AND NOT EXISTS (SELECT 1 FROM content_sends other WHERE other.id<>s.id AND other.text=s.text)`);
+  const posts=all(db,"SELECT * FROM content_posts WHERE example=0 AND removed=0 AND text_state='full' ORDER BY created_at,id");
+  const identical=new Map<string,number>();
+  for(const p of posts) identical.set(str(p.text),(identical.get(str(p.text))||0)+1);
+  for(const p of posts) {
+    const id="post:"+p.id, text=str(p.text);
+    if(!selection.allowed.has(id) || !["all","auto","posts"].includes(selection.mode) || !text.trim()) continue;
+    const linksForPost=links.filter(l=>l.post_id===p.id && l.text===p.text);
+    const value:Argument={id,state:"published",text:clip(text,480),source_ids:[id]};
+    if(combined && identical.get(text)===1 && linksForPost.length===1 && linksForPost[0].request_id)
+      value.associated_request=str(linksForPost[0].request_id);
+    published.push({value,score:overlap(text),order:++order});
+    hashes.set(id,signature(text));
+    const observed:Record<string,number>={};
+    for(const k of ["views","likes","replies","reposts","bookmarks","signups"])
+      if(typeof p[k]==="number") observed[k]=Number(p[k]);
+    if(Object.keys(observed).length) metrics.set(id,observed);
+  }
+  // Keep an explicit decision visible even after a long editing session, and vice versa.
+  const decisions=editorial.filter(e=>e.value.id.startsWith("review:"));
+  const edits=editorial.filter(e=>!e.value.id.startsWith("review:"));
+  const first=[...top(decisions,1),...top(edits,1)];
+  const preferences=[...first,...top(editorial.filter(e=>!first.includes(e.value)),6-first.length)];
+  const argumentsUsed=[...top(explored,4),...top(published,4)];
+  const audience=argumentsUsed.filter(a=>metrics.has(a.id)).map(a=>({post_id:a.id,metrics:metrics.get(a.id)!}));
+  const brief={v:1,editorial:preferences,arguments:argumentsUsed,audience};
+  const receipt={editorial:preferences.map(e=>e.id),arguments:argumentsUsed.map(a=>a.id),hashes:[...new Set(hashes.values())]};
+  return {brief,receipt};
+}
+
+export type LearningReceipt=ReturnType<typeof writingLearning>["receipt"];
+export function learningError(raw:Record<string,unknown>,receipt:LearningReceipt|undefined) {
+  if(!receipt) return "";
+  const review=raw.learning_review as {v?:number;editorial_id?:string|null;argument_id?:string|null;application?:string;new_perspective?:string;draft_quote?:string}|undefined;
+  const output=raw.image_kind==="text_card" ? [raw.caption,raw.card_headline,raw.card_body,raw.card_footer].filter(Boolean).join("\n\n") : str(raw.sample);
+  if(receipt.hashes.includes(signature(output))) return "The draft repeats a previously explored or published argument verbatim.";
+  if(!review || review.v!==1 || !(receipt.editorial.length ? receipt.editorial.includes(review.editorial_id || "") : review.editorial_id===null) ||
+    !(receipt.arguments.length ? receipt.arguments.includes(review.argument_id || "") : review.argument_id===null))
+    return "The writer did not return a matching writing-learning review.";
+  const written=(value:unknown):value is string=>typeof value==="string" && Boolean(value.trim());
+  if ((receipt.editorial.length && !written(review.application)) || (receipt.arguments.length && !written(review.new_perspective)) ||
+    ((receipt.editorial.length || receipt.arguments.length) && (!written(review.draft_quote) || !output.includes(review.draft_quote))))
+    return "The learning review needs a concrete explanation and an exact line from this draft.";
+  return "";
+}

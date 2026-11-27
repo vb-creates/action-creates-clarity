@@ -1,3 +1,4 @@
+import { learningError, type LearningReceipt } from "./writing-learning";
 import { editorialError } from "./editorial-review";
 import { finishedCard } from "./text-card";
 import { completeOutput } from "./study-formats";
@@ -7,7 +8,7 @@ const obj=(v:unknown):v is Obj=>!!v && typeof v==="object" && !Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==="string" && !!v.trim();
 const strings=(v:unknown):v is string[]=>Array.isArray(v) && v.every(text);
 const rows=(v:unknown):v is Obj[]=>Array.isArray(v) && v.every(obj);
-export type SentV3={mediaBasis?:string[];controls?:WriterControls;creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string}[]};
+export type SentV3={learning?:LearningReceipt;mediaBasis?:string[];controls?:WriterControls;creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string}[]};
 type Ref={id:string;label:string;url?:string;use:string};
 export type Details={
   source_summary?:string; evidence_notes?:string; refs:Ref[];insight?:{insight:string;why_it_matters:string;different:string;by:string[];steps?:string[];payoff?:string};
@@ -56,6 +57,8 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   if (raw.status==="rejected" && sent.controls?.editorial && ["controls_version","image_kind","caption","card_headline","card_body","card_footer","design","style","editorial"].some(k=>Object.hasOwn(raw,k))) return bad;
   if(raw.status==="rejected")return obj(raw.error)&&text(raw.error.code)&&text(raw.error.detail) && raw.sample===undefined ?
     (cardRequest ? raw.error.code+" · " : "")+(Object.hasOwn(messages,raw.error.code)?messages[raw.error.code]:raw.error.detail):bad;
+  const learningIssue=learningError(raw,sent.learning);
+  if (learningIssue) return learningIssue;
   const editorialIssue=editorialError(raw,sent.controls,sent.mediaBasis);
   if (editorialIssue) return editorialIssue;
   if (cardRequest && [raw.source_summary,raw.evidence_notes].some(s=>s!==undefined && !text(s))) return bad;
