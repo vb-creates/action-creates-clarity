@@ -447,6 +447,10 @@ export async function resendEditorial(db:DB,env:Partial<NodeJS.ProcessEnv>,send:
   if (!row) return false;
   const sent=JSON.parse(str(row.sent));
   if (sent.transport===PRIVATE_WRITE && pendingSample(db)?.requestId===id) return true;
+  if (env.STUDY_WRITE_LEARNING==="1" && !sent.learning) {
+    run(db,"UPDATE study_writes SET note=? WHERE request_id=?",["This original request has no recursive learning evidence. Check its existing result or release it and use Generate draft to check the Study scope.",id]);
+    return true;
+  }
   if (sent.transport===PRIVATE_WRITE && !sent.wire) {
     // No pointer was persisted, so preparation could never have dispatched.
     return false;
