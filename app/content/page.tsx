@@ -4,6 +4,7 @@ import { StudyPatternPanel } from "@/components/study-pattern-panel";
 import { StudyWriteDetails } from "@/components/study-write-details";
 import { formatIds, originalFormat, studyFormats, type StudyFormat } from "@/lib/study-formats";
 import { verifiedPost, usableCreatorText } from "@/lib/study-v3";
+import { editorialEnabled, readScope } from "@/lib/editorial-scope";
 import { StudyWritingControls } from "@/components/study-writing-controls";
 import { loadPreferences } from "@/lib/write-controls";
 import { knowledgeIndex } from "@/lib/notion-tree";
@@ -101,7 +102,7 @@ const OUTLINE_LABELS: Record<string, string[]> = {
   video: ["open", "the story", "the line to say", "close"],
 };
 
-export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string; load?: string; outline?: string; conflict?: string; format?:string }> }) {
+export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string; load?: string; outline?: string; conflict?: string; scopeChanged?:string; format?:string }> }) {
   const params = await searchParams;
   const tab = TABS.some(([key]) => key === params.tab) ? params.tab || "home" : "home";
   const view = params.view === "creators" || params.view === "topics" ? params.view : "posts";
@@ -156,6 +157,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       {tab === "home" ? <Home posts={posts} draft={draft} compass={compass} journalCount={journal.length} ideas={listIdeas(db).length} sends={listSends(db)} checks={profileChecks(db)} /> : null}
       {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} /> : null}
       {tab === "study" ? <Study format={formatIds.find(f=>f===params.format)} feedError={feed.error} examples={examples} today={today} view={view} sort={sort} /> : null}
+      {tab === "write" && params.scopeChanged==="1" && <p role="alert">The example revision or writing mode changed. Reopen the example from Study to generate. Your draft is available below.</p>}
       {tab === "write" ? <Write outlineId={Number(params.outline || 0)} conflict={params.conflict === "1"} examples={examples} draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} compass={compass} ideas={listIdeas(db)} journal={journal} /> : null}
       {tab === "share" ? <Sent sends={listSends(db)} /> : null}
       {tab === "measure" ? <Measure /> : null}
@@ -510,7 +512,8 @@ function Write({ outlineId, conflict, examples, draft, choices, avatar, sends, c
       <section className="card stack"><h2>{outline.example.pattern}</h2>
         <p>{outline.example.format} · {sourceLabel(outline)} · <a href={outline.example.link} target="_blank" rel="noopener noreferrer">@{outline.example.handle} on X</a></p>
         {(outline.revision || stored || job || history.length) ? <p className="hint">Existing draft #{outline.id}</p> : null}
-        {settings ? <StudyWritingControls original={originalFormat(outline.example.format)} key={outline.id} outline={outline.id} settings={settings} ideas={ideas}
+        {settings && editorialEnabled(process.env) && !settings.editorial && <p className="hint">This draft uses the earlier writing contract. Sync the existing Study feed and reopen the example to use editorial review.</p>}
+        {settings ? <StudyWritingControls evidence={editorialEnabled(process.env) ? readScope(db,outline.example.link) : undefined} original={originalFormat(outline.example.format)} key={outline.id} outline={outline.id} settings={settings} ideas={ideas}
           journals={journal.filter(j=>j.body.trim()).map(j=>({id:j.id,label:j.day+" · "+j.body.slice(0,100)}))}
           pages={knowledge.filter(p=>index.eligible(p.notionId.toLowerCase())).map(p=>({id:p.notionId.toLowerCase(),title:p.title}))}
           previousRequest={stored?.requestId || ""} pending={Boolean(waitingSample)} recovery={Boolean(job?.note && job?.request_id && !String(job.note).startsWith("Another Write request"))}

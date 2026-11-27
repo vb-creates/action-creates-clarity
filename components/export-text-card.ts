@@ -34,6 +34,9 @@ export async function exportTextCard(figure:HTMLElement) {
     }
     flush();
   }
+  await downloadCanvas(canvas);
+}
+export async function downloadCanvas(canvas:HTMLCanvasElement) {
   const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/png"));
   if (!blob) throw new Error("Could not encode the PNG. Please try again.");
   const url=URL.createObjectURL(blob);

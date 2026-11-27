@@ -1,3 +1,4 @@
+import { AdaptiveCard } from "./adaptive-card";
 import { exportTextCard } from "./export-text-card";
 import { useRef,useState,type RefObject } from "react";
 import type { TextCard } from "@/lib/text-card";
@@ -17,7 +18,7 @@ export function TextCardEditor({card,edit,captionRef}:{card:TextCard;edit:(card:
       onChange={e=>edit({...card,card_footer:e.target.value})}/></label>}
     {card.alt_text!==undefined && <label>Alt text<textarea rows={2} value={card.alt_text}
       onChange={e=>edit({...card,alt_text:e.target.value})}/></label>}
-    <figure ref={preview} className="text-card-preview" aria-label="Text card preview">
+    {card.design ? <AdaptiveCard card={{...card,design:card.design}} edit={edit}/> : <><figure ref={preview} className="text-card-preview" aria-label="Text card preview">
       <div><strong>{card.card_headline}</strong><p>{card.card_body}</p>
       {card.card_footer && <small>{card.card_footer}</small>}</div>
     </figure>
@@ -25,7 +26,7 @@ export function TextCardEditor({card,edit,captionRef}:{card:TextCard;edit:(card:
       if (!preview.current) return;
       setError("");
       try {await exportTextCard(preview.current);} catch(e){setError(e instanceof Error ? e.message : "PNG export failed.");}
-    }}>Download PNG · 2160 × 2700</button>
+    }}>Download PNG · 2160 × 2700</button></> }
     {error && <p role="alert">{error}</p>}
   </div>;
 }

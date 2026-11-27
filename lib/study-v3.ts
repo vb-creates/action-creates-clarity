@@ -1,13 +1,14 @@
 import type { KnowledgeSource, WriterControls } from "./write-controls";
 import type { DB } from "./db";
-import { get } from "./sql";
+import { istDate } from "./ist";
+import { all, get } from "./sql";
 import { bestPassage, studyTerms } from "./study-outline";
 import { listIdeas, listJournal } from "./content";
 import { STUDY_WRITE_BYTES } from "./study-write-transport";
 
 export type Founder = {id:string; d?:string; t:string; cut?:true};
 export type NotionRef = {id:string; r:"g"|"f"|"x"};
-export type V3Input = {controls?:WriterControls;format:string; post_id:string; creator:string; theme:string; topic:string; voice:string; notion:NotionRef[]; founder:Founder[]};
+export type V3Input = {mediaBasis?:string[];controls?:WriterControls;format:string; post_id:string; creator:string; theme:string; topic:string; voice:string; notion:NotionRef[]; founder:Founder[]};
 export function verifiedPost(db:DB,link:string):string {
   const row=get(db,"SELECT raw FROM study_sources WHERE link=?",[link]);
   if (!row) return "";
@@ -44,18 +45,46 @@ export function limitedStudyBasis(db:DB,link:string):"written_only"|"transcript"
   }
 }
 
-export function founderPassages(db:DB,query:string,ideaId:number,source:KnowledgeSource="auto",journalId=0) {
+export function founderPassages(db:DB,query:string,ideaId:number,source:KnowledgeSource="auto",journalId=0,today=istDate()) {
   const terms=studyTerms(query);
   const notes=[...listJournal(db).map(j=>({id:"journal:"+j.id,d:j.day,label:"Journal #"+j.id+" · "+j.day,body:j.body})),
     ...listIdeas(db).map(i=>({id:"idea:"+i.id,d:"",label:"Idea Bank #"+i.id,body:[i.text,i.know,i.readerProblem,i.nextAction].filter(Boolean).join("\n")}))];
-  return notes.filter(n=>{
+  const recent=new Set(all(db,"SELECT sent FROM study_write_v3 ORDER BY rowid DESC LIMIT 4")
+    .flatMap(row=>JSON.parse(String(row.sent)).founder || []));
+  const words=[...terms];
+  const phrases=words.slice(1).map((word,i)=>words[i]+" "+word);
+  const ranked=notes.filter(n=>{
     if(n.id==="idea:"+ideaId) return true;
     if(source==="journal") return n.id.startsWith("journal:") && (!journalId || n.id==="journal:"+journalId);
     if(source==="idea") return n.id.startsWith("idea:");
     return source==="auto" || source==="all";
-  }).map(n=>({...n,...bestPassage(n.body,terms),selected:n.id==="idea:"+ideaId, pinned:n.id==="journal:"+journalId}))
-    .filter(n=>n.text && (n.selected || n.pinned || n.score>0)).sort((a,b)=>Number(b.selected)-Number(a.selected)||Number(b.pinned)-Number(a.pinned)||b.score-a.score)
-    .slice(0,3).map(n=>{
+  }).map(n=>{
+    const p=bestPassage(n.body,terms);
+    const tokens=studyTerms(p.text);
+    const related=phrases.filter(phrase=>p.text.toLowerCase().includes(phrase)).length;
+    return {...n,...p,tokens,score:p.score+Math.min(2,related),selected:n.id==="idea:"+ideaId,pinned:n.id==="journal:"+journalId};
+  }).filter(n=>n.text && (n.selected || n.pinned || n.score>0))
+    .sort((a,b)=>Number(b.selected)-Number(a.selected)||Number(b.pinned)-Number(a.pinned)||b.score-a.score||
+      Number(b.d===today)-Number(a.d===today)||Number(recent.has(a.id))-Number(recent.has(b.id)));
+  const chosen:typeof ranked=[];
+  function add(n:typeof ranked[number] | undefined) {
+    if (!n || chosen.length>=3 || chosen.includes(n)) return;
+    if (!n.selected && !n.pinned && chosen.some(old=>{
+      const common=[...n.tokens].filter(t=>old.tokens.has(t)).length;
+      return common/Math.max(1,n.tokens.size+old.tokens.size-common)>=.8 || n.text===old.text;
+    })) return;
+    chosen.push(n);
+  }
+  ranked.filter(n=>n.selected || n.pinned).forEach(add);
+  if (source==="auto" || source==="all") {
+    add(ranked.find(n=>n.d===today));
+    for (const n of ranked.filter(n=>n.d && n.d!==today)) {
+      const count=chosen.length; add(n); if (chosen.length>count) break;
+    }
+  }
+  for (const n of ranked) if (!n.d || !chosen.some(old=>old.d===n.d)) add(n);
+  ranked.forEach(add);
+  return chosen.map(n=>{
       const t=Array.from(n.text).slice(0,850).join("");
       return {label:n.label,source:{id:n.id,...(n.d?{d:n.d}:{}),t,...(t!==n.body.trim()?{cut:true as const}:{})}};
     });
@@ -70,8 +99,51 @@ export function packV3(input:V3Input,request_id:string,again:boolean) {
   const founder=input.founder.map(s=>({...s}));
   const body={kind:"write_sample",request_id,v:3,format,post_id,creator,...(again?{again:true}:{}),
     ...(input.theme?{theme:limit(input.theme,160)}:{}),...(input.topic?{topic:limit(input.topic,160)}:{}),
-    ...(input.voice?{voice:limit(input.voice,120)}:{}),notion:input.notion.slice(0,3),...(input.controls?{controls:input.controls}:{}),founder};
+    ...(input.voice?{voice:limit(input.voice,120)}:{}),notion:input.notion.slice(0,3),...(input.controls?{controls:{...input.controls}}:{}),founder};
   const fits=()=>Buffer.byteLength(JSON.stringify(body))<=STUDY_WRITE_BYTES;
+  if (body.controls) {
+    const controls=body.controls;
+    const pins=new Set([controls.idea,controls.journal].filter(Boolean));
+    const pages=body.notion;
+    const posts=controls.posts || [];
+    if (controls.source==="posts" && posts.length) controls.posts=posts.slice(0,1);
+    else delete controls.posts;
+    const optional=founder.filter(f=>!pins.has(f.id));
+    body.founder=founder.filter(f=>pins.has(f.id));
+    body.notion=pages.filter(p=>p.id===controls.notion || controls.source==="notion" && !controls.notion && p===pages[0]);
+    const {theme,voice,topic}=body;
+    delete body.theme;delete body.voice;delete body.topic;
+    if (!fits() || [...pins].some(id=>!body.founder.some(f=>f.id===id)) || controls.notion && !body.notion.some(p=>p.id===controls.notion)) return null;
+    // Share remaining space between evidence sources before adding optional
+    // hints. Every shortened source still carries its own ID and excerpt flag.
+    for (const [i,f] of optional.entries()) {
+      const remaining=STUDY_WRITE_BYTES-Buffer.byteLength(JSON.stringify(body));
+      const allowance=Math.max(0,Math.floor(remaining/(optional.length-i))-Buffer.byteLength(JSON.stringify({...f,t:"",cut:true}))-2);
+      let excerpt="",bytes=0;
+      for (const c of f.t) {
+        bytes+=Buffer.byteLength(JSON.stringify(c))-2;
+        if (bytes>allowance) break;
+        excerpt+=c;
+      }
+      excerpt=excerpt.trimEnd();
+      if (!excerpt) continue;
+      body.founder.push(excerpt===f.t?f:{...f,t:excerpt,cut:true});
+      if (!fits()) body.founder.pop();
+    }
+    for (const page of pages.filter(p=>!body.notion.includes(p))) {body.notion.push(page);if (!fits()) body.notion.pop();}
+    for (const post of posts) {
+      if (controls.posts?.includes(post)) continue;
+      const previous=controls.posts;
+      controls.posts=[...(previous || []),post];
+      if (!fits()) {if (previous) controls.posts=previous;else delete controls.posts;break;}
+    }
+    for (const [key,value] of [["topic",topic],["theme",theme],["voice",voice]] as const) {
+      if (value) {body[key]=value;if (!fits()) delete body[key];}
+    }
+    if (controls.source==="journal" && !body.founder.some(f=>f.id.startsWith("journal:")) ||
+        controls.source==="idea" && !body.founder.some(f=>f.id.startsWith("idea:"))) return null;
+    return (body.founder.length || body.notion.length || controls.posts?.length || controls.subject) ? {serialized:JSON.stringify(body),body}:null;
+  }
   function shorten(source:Founder,min:number) {
     const ends=[...source.t.matchAll(/[.!?。！？](?=\s|$)/gu)].map(m=>m.index!+m[0].length).reverse();
     for(const end of ends){
@@ -85,7 +157,6 @@ export function packV3(input:V3Input,request_id:string,again:boolean) {
   if(!fits())body.notion=body.notion.slice(0,1);
   if(!fits())delete body.voice;
   if(!fits() && body.topic)body.topic=limit(body.topic,80);
-  if(!fits() && founder.length && founder[0].id!==body.controls?.idea)shorten(founder[0],400);
-  const remoteEvidence = body.controls && (body.notion.length || body.controls.posts?.length || body.controls.subject);
-  return (founder.length || remoteEvidence) && fits()?{serialized:JSON.stringify(body),body}:null;
+  if(!fits() && founder.length)shorten(founder[0],400);
+  return founder.length && fits()?{serialized:JSON.stringify(body),body}:null;
 }

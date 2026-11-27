@@ -1,3 +1,4 @@
+import { scopeEvidence } from "./editorial-scope";
 import type { DB } from "./db";
 import { importStudy, STUDY_CREATORS } from "./study";
 import { get, run } from "./sql";
@@ -84,9 +85,18 @@ export function acceptStudyFeed(db: DB, body: Row, size = JSON.stringify(body).l
       db.exec("COMMIT"); return false;
     }
     const stamp = String(body.generated_at);
-    if (String(req.stamp) >= stamp) { db.exec("ROLLBACK"); return false; }
+    // Replaying an already accepted feed can safely attest legacy rows at the
+    // identical stamp. Never infer a revision from retained historical text.
+    if (String(req.stamp)===stamp) {
+      for (const row of body.rows as Row[]) {
+        run(db,"UPDATE study_sources SET raw=json_set(raw,'$.acc_scope',json(?)) WHERE id=? AND stamp=? AND json_extract(raw,'$.acc_scope') IS NULL AND (SELECT count(*) FROM study_requests WHERE stamp=?)=1",
+          [JSON.stringify(scopeEvidence(row,id,body.longpost_rule===2)),String(row.id),stamp,stamp]);
+      }
+      db.exec("COMMIT"); return false;
+    }
+    if (String(req.stamp) > stamp) { db.exec("ROLLBACK"); return false; }
     const rows = body.rows as Row[];
-    for (const row of rows) mergeRow(db,row,stamp,body.longpost_rule === 2);
+    for (const row of rows) mergeRow(db,row,stamp,body.longpost_rule === 2,id);
     const errors = (body.creator_results as Row[]).filter(r=>r.status==="error");
     const state = errors.length===3 ? "failed" : errors.length ? "partial" : rows.length ? "imported" : "empty";
     const note = [rows.length+" examples", ...errors.map(r=>r.handle+" ("+r.error_code+")")].join(" · ");
@@ -95,7 +105,7 @@ export function acceptStudyFeed(db: DB, body: Row, size = JSON.stringify(body).l
   } catch(e) { db.exec("ROLLBACK"); throw e; }
 }
 
-function mergeRow(db: DB, row: Row, stamp: string, longpostRule: boolean) {
+function mergeRow(db: DB, row: Row, stamp: string, longpostRule: boolean, revision:string) {
   const id = String(row.id);
   const prior = get(db,"SELECT link,raw,stamp FROM study_sources WHERE id=?", [id]);
   if (prior && String(prior.stamp) >= stamp) return;
@@ -107,6 +117,7 @@ function mergeRow(db: DB, row: Row, stamp: string, longpostRule: boolean) {
   }
   const merged = {...previous};
   for (const [key,value] of Object.entries(row)) if (value != null && !(Array.isArray(value) && !value.length && key==="images")) merged[key]=value;
+  merged.acc_scope=scopeEvidence(row,revision,longpostRule);
   merged.verified_full = row.text_state === "full" || previous.verified_full === true ||
     previous.text_state === "full" && Array.isArray(previous.missing) && !previous.missing.includes("full_post_text");
   // Bind the attestation to the text it describes. A newer unmarked full row

@@ -7,6 +7,7 @@ export function StudyWriteDetails({value,labels,card=false}:{value:Details;card?
     {card && value.source_summary && <p>{value.source_summary}</p>}
     {card && value.evidence_notes && <p>{value.evidence_notes}</p>}
     {insight && <section><h3>Insight</h3><p>{insight.insight}</p><p>{insight.why_it_matters}</p>
+      {Array.isArray(insight.steps) && insight.steps.every(s=>typeof s==="string") && <ol>{insight.steps.map((step,i)=><li key={i}>{step}</li>)}</ol>}{typeof insight.payoff==="string" && insight.payoff && <p>{insight.payoff}</p>}
       <p>{insight.different}</p><p>{insight.by.join(", ")}</p></section>}
     {context.theme_source!=="unspecified" && <><h3>Context</h3><p>{context.theme_source==="none"?"No theme used":context.theme+" · "+context.theme_source}</p>
     <p>{[context.topic,context.topic_source].filter(Boolean).join(" · ")}</p></>}

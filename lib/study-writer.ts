@@ -1,3 +1,4 @@
+import { editorialEnabled, readScope, selectScope } from "./editorial-scope";
 import { originalFormat } from "./study-formats";
 import { loadPreferences, type WriterControls } from "./write-controls";
 import { normalizePreferences, preferenceKey, type WritePreferences } from "./write-controls";
@@ -61,7 +62,13 @@ export function selectStudyDraft(db: DB, env: Partial<NodeJS.ProcessEnv>, link: 
   if (!row) throw new Error("This Study example is unavailable.");
   const example = JSON.parse(str(row.example)) as StudyExample;
   const v3 = env.STUDY_WRITE_V === "3";
-  prefs=normalizePreferences({...prefs,format:prefs.format===originalFormat(example.format) ? undefined : prefs.format});
+  if (editorialEnabled(env)) {
+    const evidence=readScope(db,link);
+    if (evidence?.choices.length || prefs.editorial) {
+      const selection=selectScope(evidence,prefs.editorial);
+      prefs=normalizePreferences({...prefs,editorial:selection.marker,format:prefs.format || selection.format});
+    }
+  } else prefs=normalizePreferences({...prefs,editorial:undefined,format:prefs.format===originalFormat(example.format) ? undefined : prefs.format});
   const {ideaId} = prefs;
   const custom = v3 && (env.STUDY_WRITE_CONTROLS==="1" || prefs.format || prefs.source !== "auto" || prefs.journalId || prefs.notionId || prefs.instructions);
   const card = (prefs.format || originalFormat(example.format))==="image_post";
@@ -122,13 +129,24 @@ export async function generateStudyDraft(db: DB, env: Partial<NodeJS.ProcessEnv>
       if (!get(db,"SELECT 1 FROM content_sample_requests WHERE cache_key=?", [key])) stop("V3 generation is disabled. Open the pattern again to write with v2.");
       return;
     }
-    const text=usableCreatorText(db,example.link);
+    let text=usableCreatorText(db,example.link);
     if (!text || !Object.hasOwn(formats,example.format)) {stop("This example needs verified full text from the Study feed.");return;}
     const prefs=loadPreferences(db,id);
     const extended=draft.source.startsWith("settings:controls1:");
     const enabled=extended && env.STUDY_WRITE_CONTROLS==="1";
+    if (prefs.editorial && !editorialEnabled(env)) {stop("Editorial generation is disabled. Your saved draft is available.");return;}
+    const scope=readScope(db,example.link);
+    if (prefs.editorial) {
+      if (scope?.revision!==prefs.editorial.evidence_rev) {stop("This Study revision has changed. Reopen the example to generate with its latest evidence.");return;}
+      const raw=JSON.parse(str(get(db,"SELECT raw FROM study_sources WHERE link=?",[example.link])?.raw));
+      if (prefs.editorial.scope==="root" || prefs.editorial.scope==="accompanying_text") text=raw.text;
+      if (prefs.editorial.scope==="sequence") {
+        const members=prefs.editorial.members;
+        text=raw.thread_posts.filter((p:{link:string})=>!members || members.includes(p.link.split("/").at(-1)!)).map((p:{text:string})=>p.text).join("\n\n");
+      }
+    }
     const creatorFormat=originalFormat(example.format);
-    const basis=limitedStudyBasis(db,example.link);
+    const basis=prefs.editorial?.scope==="accompanying_text" ? "written_only" : limitedStudyBasis(db,example.link);
     format=prefs.format || format;
     if (!enabled && (extended || basis || prefs.format || prefs.source!=="auto" || prefs.instructions || prefs.journalId || prefs.notionId)) {
       stop("These writing controls need the Business Buddy controls update. Your selections are saved. Nothing was sent.");return;
@@ -164,14 +182,14 @@ export async function generateStudyDraft(db: DB, env: Partial<NodeJS.ProcessEnv>
     if (enabled) {
       const prior=regenerate && get(db,"SELECT response FROM study_write_v3 WHERE request_id=?",[replaceRequestId]);
       const result=prior && JSON.parse(str(prior.response));
-      controls={version:1,source:prefs.source,...(draft.source.startsWith("settings:controls1:text-card:") ? {output:"text_card" as const}:{}),...(prefs.format && prefs.format!==creatorFormat ? {source_format:creatorFormat}:{}),
+      controls={version:1,source:prefs.source,...(prefs.editorial ? {editorial:prefs.editorial}:{}),...(draft.source.startsWith("settings:controls1:text-card:") ? {output:"text_card" as const}:{}),...(prefs.format && prefs.format!==creatorFormat ? {source_format:creatorFormat}:{}),
         ...(basis ? {basis}:{}), ...(prefs.subject ? {subject:{id:"subject:"+id,text:prefs.subject}}:{}),...(idea?{idea:"idea:"+idea.id}:{}),
         ...(journal?{journal:"journal:"+journal.id}:{}),...(prefs.notionId?{notion:"notion:"+prefs.notionId}:{}),
         ...(prefs.instructions?{instructions:prefs.instructions}:{}),...(posts.length?{posts}:{}),
         ...(result?{previous:{request_id:replaceRequestId,angle:Array.from(String(result.insight?.insight || result.card_headline || result.sample)).slice(0,180).join("")}}:{})};
     }
     inputs={founder:notes.map(n=>({id:n.source.id,label:n.label,text:n.source.t})),notion};
-    v3={controls,format,post_id:example.link.split("/").at(-1)!,creator:example.handle,theme,topic:prefs.subject ? "" : topic,voice:compassOf(db).mine,
+    v3={controls,...(prefs.editorial ? {mediaBasis:scope?.basis}:{}),format,post_id:example.link.split("/").at(-1)!,creator:example.handle,theme,topic:prefs.subject ? "" : topic,voice:compassOf(db).mine,
       notion:notion.map(n=>({id:n.id,r:(n.role==="documented founder experience"?"f":n.role==="writing guidance"?"g":"x") as NotionRef["r"]})),founder:notes.map(n=>n.source)};
   } else {
     inputs=findInputs(db,example,ideaId);

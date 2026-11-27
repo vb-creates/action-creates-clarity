@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { configureStudyAction } from "@/app/content/actions";
+import { scopeLabels, type ScopeEvidence, type Scope } from "@/lib/editorial-scope";
 import type { WritePreferences } from "@/lib/write-controls";
 import type { listIdeas } from "@/lib/content";
 
@@ -24,8 +25,8 @@ function SubmitSettings({again, blocked}:{again:boolean; blocked:boolean}) {
   </div>;
 }
 
-export function StudyWritingControls({outline, settings, original, ideas, journals, pages, previousRequest, pending, recovery, supported}:{
-  original?:StudyFormat; outline:number; settings:WritePreferences; ideas:ReturnType<typeof listIdeas>;
+export function StudyWritingControls({outline, settings, evidence, original, ideas, journals, pages, previousRequest, pending, recovery, supported}:{
+  evidence?:ScopeEvidence; original?:StudyFormat; outline:number; settings:WritePreferences; ideas:ReturnType<typeof listIdeas>;
   journals:{id:number;label:string}[]; pages:{id:string;title:string}[]; previousRequest:string;
   pending:boolean; recovery:boolean; supported:boolean;
 }) {
@@ -37,7 +38,26 @@ export function StudyWritingControls({outline, settings, original, ideas, journa
   return <form action={configureStudyAction} className="stack writing-controls" aria-label="Writing settings">
     <input type="hidden" name="outline" value={outline}/>
     <input type="hidden" name="previousRequest" value={previousRequest}/>
-    <label>Output format<select name="format" value={prefs.format || original || ""} onChange={e=>setPrefs({...prefs,format:e.target.value===original && settings.format!==original ? undefined : e.target.value as StudyFormat})}>
+    {prefs.editorial && evidence && <>
+      <p>{scopeLabels[prefs.editorial.scope]} · {studyFormats[prefs.format || original || "short_post"].label}</p>
+      {evidence.ambiguous && <small>The self-reply may be promotional. Check the example scope if you want to include it.</small>}
+      <details><summary>Example scope</summary>
+        <input type="hidden" name="evidenceRevision" value={prefs.editorial.evidence_rev}/>
+        <select aria-label="Example scope" name="scope" value={prefs.editorial.scope} onChange={e=>{
+          const scope=e.target.value as Scope;
+          setPrefs({...prefs,editorial:{v:1,scope,evidence_rev:evidence.revision},format:evidence.choices.find(c=>c.scope===scope)!.format});
+        }}>{evidence.choices.map(c=><option key={c.scope} value={c.scope}>{scopeLabels[c.scope]}</option>)}</select>
+        {prefs.editorial.scope==="sequence" && <fieldset><legend>Thread posts</legend>
+          {evidence.members.map(m=><label key={m.id}><input type="checkbox" value={m.id}
+            checked={!prefs.editorial?.members || prefs.editorial.members.includes(m.id)} onChange={e=>{
+              const selected=evidence.members.filter(x=>x.id===m.id ? e.target.checked : !prefs.editorial?.members || prefs.editorial.members.includes(x.id)).map(x=>x.id);
+              setPrefs({...prefs,editorial:{...prefs.editorial!,members:selected}});
+            }}/>{m.label}</label>)}
+          {prefs.editorial.members && <input type="hidden" name="members" value={prefs.editorial.members.join(",")}/>}
+        </fieldset>}
+      </details>
+    </>}
+    <label>Output format<select name="format" value={prefs.format || original || ""} onChange={e=>setPrefs({...prefs,format:!prefs.editorial && e.target.value===original && settings.format!==original ? undefined : e.target.value as StudyFormat})}>
       {formatIds.map(id=><option key={id} value={id}>{studyFormats[id].label}</option>)}
     </select></label>
     {prefs.format && prefs.format!==original && <p className="hint">Cross-format adaptation from {original && studyFormats[original].label}. The example supplies the rhetorical moves.</p>}
@@ -64,6 +84,6 @@ export function StudyWritingControls({outline, settings, original, ideas, journa
     </select></label>}
     <label>Writer instructions<textarea rows={3} name="instructions" value={prefs.instructions} onChange={e=>setPrefs({...prefs,instructions:e.target.value})}/></label>
     {!supported && (prefs.source!=="auto" || prefs.instructions || prefs.format) && <p role="status">These settings need the Business Buddy controls update. You can save them now.</p>}
-    <SubmitSettings again={Boolean(same && previousRequest)} blocked={pending || (same && recovery)}/>
+    <SubmitSettings again={Boolean(same && previousRequest)} blocked={Boolean(prefs.editorial?.members && prefs.editorial.members.length<2) || pending || (same && recovery)}/>
   </form>;
 }
