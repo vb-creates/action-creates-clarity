@@ -1,7 +1,12 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
+import { VOICE_PAGE_ID } from "../lib/seed";
+import { saveAllowlist } from "../lib/knowledge";
+import { WRITE_PARENT } from "../lib/notion-write";
+import { loadPrivateOutline, pendingSample, readSampleLive, releaseWriteSlot, retryStudyStatus } from "../lib/write-sample";
 import assert from "node:assert/strict";
 import { tempDb } from "./helpers";
-import { saveJournal } from "../lib/content";
+import { addIdea, saveJournal } from "../lib/content";
 import { scopeEvidence,selectScope,type Editorial } from "../lib/editorial-scope";
 import { selectStudyDraft,generateStudyDraft } from "../lib/study-writer";
 import { normalizePreferences } from "../lib/write-controls";
@@ -74,6 +79,201 @@ test("editorial reply validates exact sequence, dimensions, insight, and rejects
   assert.ok(checkV3({...ok,insight:{...ok.insight,steps:["One"]}},sent));
   assert.equal(checkV3({...ok,editorial:{...ok.editorial,review:{...review,voice:{outcome:"revised",reason:"Removed boilerplate."}}}},sent),"");
 });
+function notionWritingFixture() {
+  const db=tempDb();
+  db.prepare("INSERT INTO study_requests(id,state) VALUES(?,'requested')").run(rev);
+  assert.ok(acceptStudyFeed(db,{schema_version:2,request_id:rev,generated_at:"2026-11-20T12:01:00.000Z",
+    creator_results:["thedankoe","Tim_Denning","AlexFinn"].map(handle=>({handle,status:"ok"})),rows:[row]}));
+  const body="Listen 📚 to one reader.\n".repeat(3600)+"The last sentence.";
+  saveJournal(db,body,undefined,new Date("2024-01-20T12:00:00Z"));
+  addIdea(db,"EXCLUDED IDEA","you");
+  const settings={...env,ACC_NOTION_TOKEN:"mock-notion",STUDY_WRITE_NOTION:"1"};
+  const id=selectStudyDraft(db,settings,link,normalizePreferences({source:"journal",format:"short_post",editorial:sequence}));
+  const briefId="65555555-aaaa-bbbb-cccc-111111111111", resultId="65555555-aaaa-bbbb-cccc-222222222222";
+  const mock={brief:"",wires:[] as string[],result:"",complete:"",reads:0,created:0,published:false,markdown:"",http:202,loseAck:false};
+  function page(id:string) {
+    return Response.json({id,public_url:mock.published?"https://example.org/published":null,archived:false,parent:{page_id:WRITE_PARENT}});
+  }
+  const send:typeof fetch=async(url,init)=>{
+    if (String(url)===env.ACC_ROUTINE_WEBHOOK_URL) {mock.wires.push(String(init?.body));if(mock.loseAck) throw new Error("Lost acknowledgement");return new Response(null,{status:mock.http});}
+    assert.equal(new URL(String(url)).origin,"https://api.notion.com");
+    assert.equal(new Headers(init?.headers).get("Authorization"),"Bearer mock-notion");
+    const path=new URL(String(url)).pathname;
+    if (path.endsWith("/pages/"+WRITE_PARENT)) return page(WRITE_PARENT);
+    if (path.endsWith("/pages")) return page(++mock.created===1 ? briefId : resultId);
+    if (path.endsWith("/"+briefId+"/children")) {
+      const blocks=JSON.parse(String(init?.body)).children;
+      for (const block of blocks) for (const span of block.code.rich_text) {
+        assert.ok(span.text.content.length<=1800); mock.brief+=span.text.content;
+      }
+      return Response.json({});
+    }
+    if (path.endsWith("/pages/"+resultId)) return page(resultId);
+    assert.ok(path.endsWith("/"+resultId+"/children")); mock.reads++;
+    if (mock.markdown) return Response.json({results:[{type:"paragraph",paragraph:{rich_text:[
+      {plain_text:mock.markdown.slice(0,17)},{plain_text:mock.markdown.slice(17)}]}}],has_more:false,next_cursor:null});
+    const last=String(url).includes("start_cursor");
+    const code={type:"code",code:{language:"json",rich_text:[{plain_text:mock.result}]}};
+    const marker={type:"paragraph",paragraph:{rich_text:[{plain_text:"ACC COMPLETE "+mock.complete}]}};
+    return Response.json({results:last?[marker]:mock.result?[code]:[],next_cursor:!last && mock.complete?"next":null,has_more:!last && !!mock.complete});
+  };
+  return {db,body,settings,id,briefId,resultId,mock,send};
+}
+
+test("private Study generation carries full scoped evidence, recovers a completed C10 draft after rollback and protects edits",async()=>{
+  const {db,body,settings,id,briefId,resultId,mock,send}=notionWritingFixture();
+  await generateStudyDraft(db,settings,send,id);
+  await generateStudyDraft(db,settings,send,id);
+  assert.equal(mock.wires.length,1);
+  const pointer=JSON.parse(mock.wires[0]);
+  assert.deepEqual(Object.keys(pointer).sort(),["brief_bytes","brief_page_id","brief_sha256","kind","request_id","result_page_id","transport"].sort());
+  assert.ok(Buffer.byteLength(mock.wires[0])<2048);
+  assert.equal(pointer.brief_page_id,briefId);assert.equal(pointer.result_page_id,resultId);
+  assert.equal(pointer.brief_sha256,createHash("sha256").update(mock.brief).digest("hex"));
+  assert.equal(pointer.brief_bytes,Buffer.byteLength(mock.brief));
+  const brief=JSON.parse(mock.brief);
+  assert.deepEqual(Object.keys(brief).sort(),["kind","v","request_id","transport","again","post_id","theme","topic","voice","controls",
+    "media_basis","creator","format","structure","observations","missing_evidence","instructions","founder_sources","notion_sources",
+    "creator_text","creator_link","sequence","posts"].sort());
+  assert.deepEqual([pointer.transport,pointer.kind,brief.transport,brief.kind,brief.v,brief.creator_link,brief.format],
+    ["notion_write_v1","write_sample","notion_write_v1","write_sample",3,link,"short_post"]);
+  assert.equal(brief.request_id,pointer.request_id);
+  assert.deepEqual(brief.controls.editorial,sequence);
+  assert.deepEqual(brief.sequence.map((post:{link:string})=>post.link),[link,row.thread_posts[2].link]);
+  assert.equal(brief.creator_text,"Ask a reader.\n\nExplain the next step.");
+  assert.equal(brief.founder_sources[0].text,body);
+  assert.ok(!mock.brief.includes("EXCLUDED IDEA"));
+  const uuid=pointer.request_id;
+  const result={...delivery(sequence),request_id:uuid};
+  const rollback={...settings,STUDY_WRITE_NOTION:"0"};
+  assert.equal(acceptWriteSample(db,parseWriteSample(JSON.stringify(result))).matched,false);
+  mock.result=JSON.stringify(result);
+  assert.match((await readSampleLive(db,rollback,send)).phase,/^(sent|writing)$/);
+  mock.complete=uuid;
+  db.prepare("UPDATE study_drafts SET body='Saved manual edit',revision=1 WHERE id=?").run(id);
+  const live=await readSampleLive(db,rollback,send);
+  assert.equal(live.phase,"ready");assert.equal(live.sample,result.sample);assert.match(live.sources,/Journal #1/);
+  assert.equal(cachedSample(db,"study-outline:"+id)?.requestId,uuid);
+  assert.equal(db.prepare("SELECT body FROM study_drafts WHERE id=?").get(id)?.body,"Saved manual edit");
+  await generateStudyDraft(db,settings,send,id);
+  assert.equal(mock.wires.length,1);
+});
+
+test("enabling private transport while a legacy job is active preserves the existing request",async()=>{
+  const {db,settings,id,send,mock}=notionWritingFixture();
+  await generateStudyDraft(db,{...settings,STUDY_WRITE_NOTION:"0"},send,id);
+  const legacy=JSON.parse(mock.wires[0]);
+  assert.equal(legacy.transport,undefined);
+  db.prepare("UPDATE content_sample_requests SET created_at='2020-01-01T00:00:00Z'").run();
+  const other=selectStudyDraft(db,settings,link,normalizePreferences({source:"all",format:"article",editorial:sequence}));
+  await generateStudyDraft(db,settings,send,other,true);
+  assert.equal(pendingSample(db)?.requestId,legacy.request_id);
+  assert.equal(mock.created,0);
+  assert.equal(mock.wires.length,1);
+});
+
+test("Markdown writer output must contain only complete JSON fences and the matching final paragraph",async()=>{
+  const {db,settings,send,id,mock}=notionWritingFixture();
+  await generateStudyDraft(db,settings,send,id);
+  const uuid=JSON.parse(mock.wires[0]).request_id;
+  const sample="Use the literal ```json token.\nThen ask a question.";
+  const result={...delivery(sequence,"short_post",sample),request_id:uuid};
+  const fence="`".repeat(4);
+  const json=JSON.stringify(result,null,2);
+  const body=[fence+"json",json,fence].join("\n");
+  mock.markdown=body;
+  assert.match((await readSampleLive(db,settings,send)).phase,/^(sent|writing)$/);
+  mock.markdown=body+"\n\nACC COMPLETE "+rev;
+  assert.match((await readSampleLive(db,settings,send)).note,/different request/);
+  mock.markdown="Unrelated prose\n"+body+"\n\nACC COMPLETE "+uuid;
+  assert.match((await readSampleLive(db,settings,send)).note,/JSON fences/);
+  mock.markdown=body+"\n\nACC COMPLETE "+uuid;
+  const state=await readSampleLive(db,settings,send);
+  assert.equal(state.phase,"ready");
+  assert.equal(state.sample,sample);
+  assert.equal(mock.wires.length,1);
+});
+
+test("private transport rejects through fenced Markdown even when the webhook loses its acknowledgement",async()=>{
+  for (const lost of [false,true]) {
+    const {db,settings,send,id,mock}=notionWritingFixture();
+    mock.http=403;
+    mock.loseAck=lost;
+    await Promise.all([generateStudyDraft(db,settings,send,id),generateStudyDraft(db,settings,send,id,true)]);
+    assert.equal(mock.wires.length,1);
+    const requestId=JSON.parse(mock.wires[0]).request_id;
+    assert.equal(pendingSample(db)?.requestId,requestId);
+    db.prepare("UPDATE content_sample_requests SET created_at='2020-01-01T00:00:00Z'").run();
+    assert.equal((await readSampleLive(db,settings,send)).phase,"slow");
+    assert.equal(await retryStudyStatus(db,settings,send,requestId),"pending");
+    await Promise.all([resendEditorial(db,settings,send,requestId), generateStudyDraft(db,settings,send,id,true)]);
+    const other=selectStudyDraft(db,settings,link,normalizePreferences({source:"all",format:"article",editorial:sequence}));
+    await generateStudyDraft(db,settings,send,other);
+    assert.equal(pendingSample(db)?.requestId,requestId);
+    assert.equal(mock.wires.length,1);
+    assert.equal(mock.created,2);
+    const detail="Brief integrity check failed. Check the source page.";
+    const rejection={v:3,request_id:requestId,generated_at:row.created_at,status:"rejected",error:{code:"transport_error",detail}};
+    const json=JSON.stringify(rejection,null,2);
+    const split=json.indexOf('"generated_at"');
+    const fence="`".repeat(3);
+    mock.markdown=[fence+"json",json.slice(0,split),fence,"",fence+"json",json.slice(split),fence,"","ACC COMPLETE "+requestId].join("\r\n");
+    await generateStudyDraft(db,settings,send,id,true);
+    assert.equal(mock.wires.length,1);
+    if (lost) {
+      assert.equal(await retryStudyStatus(db,settings,send,requestId),"rejected");
+      assert.ok(String(db.prepare("SELECT note FROM study_writes WHERE draft_id=?").get(id)?.note).includes(detail));
+    } else {
+      const state=await readSampleLive(db,settings,send);
+      assert.equal(state.phase,"failed");
+      assert.ok(state.note.includes(detail));
+    }
+    assert.equal(cachedSample(db,"study-outline:"+id),null);
+    assert.equal(pendingSample(db),null);
+  }
+});
+
+test("combined private source selection includes complete approved knowledge with roles and excludes unsynced notes",async()=>{
+  const {db,body,settings,mock,send}=notionWritingFixture();
+  const unsynced="60000000-1111-2222-3333-444444444444";
+  saveAllowlist(db,VOICE_PAGE_ID+"\n"+unsynced);
+  const knowledge="Only for voice. ".repeat(2000)+"Final correction.";
+  const insert=db.prepare(`INSERT INTO knowledge_pages(notion_id,title,url,kind,body,synced_at) VALUES(?,'Voice',?,'note',?,?)
+    ON CONFLICT(notion_id) DO UPDATE SET body=excluded.body,synced_at=excluded.synced_at`);
+  insert.run(VOICE_PAGE_ID,"https://www.notion.so/"+VOICE_PAGE_ID,knowledge,row.created_at);
+  insert.run(unsynced,"https://www.notion.so/"+unsynced,"UNSYNCED KNOWLEDGE",null);
+  const id=selectStudyDraft(db,settings,link,normalizePreferences({source:"all",format:"short_post",editorial:sequence}));
+  await generateStudyDraft(db,settings,send,id);
+  const brief=JSON.parse(mock.brief);
+  assert.equal(brief.notion_sources.length,1);
+  assert.equal(brief.notion_sources[0].text,knowledge);
+  assert.equal(brief.notion_sources[0].role,"writing guidance");
+  assert.equal(brief.notion_sources[0].id,"notion:"+VOICE_PAGE_ID);
+  assert.ok(brief.founder_sources.some((s:{text:string})=>s.text===body));
+  assert.ok(brief.founder_sources.some((s:{text:string})=>s.text==="EXCLUDED IDEA"));
+  assert.equal(mock.wires.length,1);
+});
+
+test("private writes reject public destinations and cannot consume a mismatched or invalid private response",async()=>{
+  const {db,id,settings,mock,send}=notionWritingFixture();
+  mock.published=true;
+  await generateStudyDraft(db,settings,send,id);
+  assert.equal(mock.created,0);assert.equal(mock.wires.length,0);assert.equal(pendingSample(db),null);
+  mock.published=false;
+  await generateStudyDraft(db,settings,send,id,true);
+  const uuid=JSON.parse(mock.wires[0]).request_id;
+  mock.complete=uuid;
+  mock.result=JSON.stringify(delivery(sequence));
+  assert.match((await readSampleLive(db,settings,send)).note,/request ID/);
+  assert.equal(pendingSample(db)?.requestId,uuid);
+  mock.result=JSON.stringify({...delivery(sequence),request_id:uuid,sources:["idea:1"]});
+  assert.ok(releaseWriteSlot(db,uuid,"Released for fixture"));
+  await loadPrivateOutline(db,settings,send,id);
+  assert.match(String(db.prepare("SELECT note FROM study_writes WHERE draft_id=?").get(id)?.note),/incompatible/);
+  assert.equal(cachedSample(db,"study-outline:"+id),null);
+  assert.equal(mock.wires.length,1);
+});
+
 const sizes={v:1,layout:"inline_editorial",ratio:"4:5",font:"sans",body_px:40,lead_weight:700,body_weight:400,lead_scale:1,align:"justify",bg:"#000000",fg:"#ffffff",padding_pct:9,line_height:1.3,para_em:0,basis:"fallback"};
 test("all six deliverables pass their original validators with a negotiated review; design is strictly bounded",()=>{
   const samples={short_post:"Notice the obstacle.\nName the obstacle.\nTest the obstacle.\n\nThe experiment gives the reader a decision.",long_post:"A meaningful distinction.\n\nA general conclusion follows.",

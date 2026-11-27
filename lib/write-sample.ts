@@ -1,4 +1,5 @@
 import { cardCopy, finishedCard, parseCardDraft, writerSample } from "./text-card";
+import { prepareNotionWrite, PRIVATE_WRITE, readNotionWrite } from "./notion-write";
 import { checkV3 } from "./study-v3-result";
 import { packV3, type V3Input } from "./study-v3";
 import { packStudyWrite } from "./study-write-transport";
@@ -8,7 +9,7 @@ import type { DB } from "./db";
 import { localWriteSample, pullWriteSample, type WriteSampleBody } from "./feed-issues";
 import { istDate, istStamp } from "./ist";
 import { elapsedSeconds, SAMPLE_NOT_READY, SAMPLE_POST_FAILED, SAMPLE_SETUP, SAMPLE_SLOW_SECONDS, statusText } from "./sample-clock";
-import { get, getSetting, run, setSetting, str } from "./sql";
+import { all, get, getSetting, run, setSetting, str } from "./sql";
 
 export { SAMPLE_NOT_READY, SAMPLE_POST_FAILED, SAMPLE_SETUP } from "./sample-clock";
 
@@ -20,6 +21,7 @@ export type SampleRequest = {
   contextKey?: string;
   flow?: string;
   idea?: string;
+  privateContext?: {creator_text:string; creator_link:string; sequence?:{link:string;text:string}[]; media?:unknown; previous_edit?:string; posts:{id:string;text:string}[]};
   newInsight?: boolean;
   v3?: V3Input;
   study?: {id: number; brief: {
@@ -139,10 +141,42 @@ export function releaseWriteSlot(db: DB, requestId: string, reason: string): boo
   } catch (err) { db.exec("ROLLBACK"); throw err; }
 }
 
+// An empty result ID means preparation was claimed but the webhook has not been dispatched.
+export function privateDelivery(db: DB, id: string) {
+  return get(db, "SELECT json_extract(sent,'$.result_page_id') AS page FROM study_write_v3 WHERE request_id=? AND json_extract(sent,'$.transport')=?", [id, PRIVATE_WRITE]);
+}
+export async function lookupWriteDelivery(db:DB, id:string, options:Parameters<typeof pullWriteSample>[0]) {
+  const privateRow=privateDelivery(db,id);
+  if (!privateRow) return pullWriteSample(options);
+  try {
+    const issue=privateRow.page ? await readNotionWrite(options.env,options.fetchImpl || fetch,id,str(privateRow.page)) : null;
+    return {issue,error:""};
+  } catch (err) {
+    return {issue:null,error:err instanceof Error ? err.message : "Could not read the private result page."};
+  }
+}
+
+// Manual Load sample also reconciles a late private delivery after its outline
+// acquired a newer request. The normal acceptance path keeps such a result in history.
+export async function loadPrivateOutline(db:DB, env:Partial<NodeJS.ProcessEnv>, send:typeof fetch, outline:number) {
+  const current=get(db,"SELECT request_id FROM study_writes WHERE draft_id=?",[outline]);
+  const released=all(db,"SELECT request_id FROM released_write_requests WHERE cache_key=? AND resolved=0",["study-outline:"+outline]);
+  const ids=new Set(released.map(row=>str(row.request_id)));
+  const currentId=str(current?.request_id);
+  if (pendingSample(db)?.requestId===currentId) ids.add(currentId);
+  for (const id of ids) {
+    if (!privateDelivery(db,id)) continue;
+    const delivery=await lookupWriteDelivery(db,id,{env,fetchImpl:send});
+    if (delivery.issue) acceptWriteSample(db,delivery.issue,false,true);
+    else if (delivery.error) run(db,"UPDATE study_writes SET note=? WHERE request_id=?",["Could not check private delivery. "+delivery.error,id]);
+  }
+  return Boolean(currentId && privateDelivery(db,currentId));
+}
+
 // Recovery is a delivery lookup only. Keep the caller's observed UUID across
 // every await so a second click can never resend a replacement generation.
 export async function retryStudyStatus(db:DB, env:Partial<NodeJS.ProcessEnv>, reader:typeof fetch,
-  id:string, root=process.cwd()):Promise<"ready"|"failed"|"uncertain"|"superseded"> {
+  id:string, root=process.cwd()):Promise<"ready"|"failed"|"uncertain"|"superseded"|"pending"|"rejected"> {
   function state() {
     const job=get(db,"SELECT draft_id FROM study_writes WHERE request_id=?",[id]);
     if (job && cachedSample(db,"study-outline:"+job.draft_id)?.requestId===id) return "ready" as const;
@@ -152,12 +186,16 @@ export async function retryStudyStatus(db:DB, env:Partial<NodeJS.ProcessEnv>, re
   }
   const initial=state();
   if(initial==="ready" || initial==="superseded") return initial;
-  const local=localWriteSample(root);
+  const privateRow=privateDelivery(db,id);
+  const local=privateRow ? null : localWriteSample(root);
   if(local?.request_id===id) acceptWriteSample(db,local);
   if(state()==="ready") return "ready";
-  const remote=await pullWriteSample({env,fetchImpl:reader,root});
-  if(remote.issue) acceptWriteSample(db,remote.issue);
-  return state();
+  const remote=await lookupWriteDelivery(db,id,{env,fetchImpl:reader,root});
+  if(remote.issue) acceptWriteSample(db,remote.issue,false,Boolean(privateRow));
+  if(privateRow && remote.error) run(db,"UPDATE study_writes SET note=? WHERE request_id=?",["Could not check private delivery. "+remote.error,id]);
+  const outcome=state();
+  if (privateRow && initial==="uncertain" && outcome==="failed") return "rejected";
+  return privateRow && outcome==="uncertain" && pendingSample(db)?.requestId===id ? "pending" : outcome;
 }
 
 export function sampleNote(db: DB): string {
@@ -222,12 +260,15 @@ export async function requestWriteSample(
   const empty = { sample: "", sent: false, cached: false, pending: false, requestId: "" };
   const requestId = randomUUID();
   const study = input.study;
+  const privateIntent=Boolean(input.privateContext && input.v3?.controls?.editorial);
   const prior = pendingSample(db);
-  if (prior) {
+  // Reconciliation of a private result is a separate, read-only action.
+  // A click that finds an active UUID cannot consume its rejection and then submit again.
+  if (prior && !privateIntent && !privateDelivery(db,prior.requestId)) {
     const local = localWriteSample();
     if (local) acceptWriteSample(db,local);
     if (elapsedSeconds(prior.createdAt) >= SAMPLE_SLOW_SECONDS && pendingSample(db)?.requestId === prior.requestId) {
-      const pulled = await pullWriteSample({env,fetchImpl});
+      const pulled = await lookupWriteDelivery(db,prior.requestId,{env,fetchImpl});
       if (pulled.issue) acceptWriteSample(db,pulled.issue);
     }
   }
@@ -239,11 +280,12 @@ export async function requestWriteSample(
       db.exec("COMMIT");
       return {...empty, cached:true, sample:hit.sample, requestId:hit.requestId};
     }
-    if (waiting && elapsedSeconds(waiting.createdAt) >= SAMPLE_SLOW_SECONDS && (waiting.cacheKey !== key || again)) {
+    const keepActive=privateIntent || (waiting && privateDelivery(db,waiting.requestId));
+    if (waiting && !keepActive && elapsedSeconds(waiting.createdAt) >= SAMPLE_SLOW_SECONDS && (waiting.cacheKey !== key || again)) {
       releasePending(db,waiting);
       waiting = null;
     }
-    if (waiting && waiting.cacheKey === key && (!again || (study && elapsedSeconds(waiting.createdAt) < SAMPLE_SLOW_SECONDS))) {
+    if (waiting && waiting.cacheKey === key && (keepActive || !again || (study && elapsedSeconds(waiting.createdAt) < SAMPLE_SLOW_SECONDS))) {
       db.exec("COMMIT");
       return {...empty, pending:true, requestId:waiting.requestId};
     }
@@ -299,7 +341,32 @@ export async function requestWriteSample(
   };
   if (again) body.again = true;
   let serialized = JSON.stringify(body);
-  if (study) {
+  if (study && input.privateContext && input.v3?.controls?.editorial) {
+    const v3=input.v3, controls=input.v3.controls!;
+    const labels:Record<string,{label:string;role:string}>={};
+    for (const source of study.brief.founder_sources) labels[source.id]={label:source.label,role:source.id.startsWith("journal:")?"journal":"idea"};
+    for (const source of study.brief.notion_sources) labels[source.id]={label:source.label,role:source.role};
+    for (const id of controls.posts || []) labels[id]={label:"Published X post · "+id.slice(5),role:"published post"};
+    if (controls.subject) labels[controls.subject.id]={label:"Your new idea",role:"idea"};
+    const again=input.newInsight===true;
+    const identity={transport:PRIVATE_WRITE,controls,draft_id:study.id,again,creator:v3.creator,post_id:v3.post_id,
+      format:v3.format,labels,notion:v3.notion,founder:v3.founder.map(s=>s.id),mediaBasis:v3.mediaBasis};
+    run(db,"INSERT INTO study_write_v3(request_id,sent) VALUES(?,?)",[requestId,JSON.stringify(identity)]);
+    run(db,"UPDATE study_writes SET sources=? WHERE request_id=?",[JSON.stringify(labels),requestId]);
+    const {creator,format,structure,observations,missing_evidence,instructions,founder_sources,notion_sources}=study.brief;
+    const document={kind:"write_sample",v:3,request_id:requestId,transport:PRIVATE_WRITE,again,
+      post_id:v3.post_id,theme:v3.theme,topic:v3.topic,voice:v3.voice,controls,media_basis:v3.mediaBasis,
+      creator,format,structure,observations,missing_evidence,instructions,founder_sources,notion_sources,...input.privateContext};
+    try {
+      const pointer=await prepareNotionWrite(env,fetchImpl,requestId,document);
+      if (pendingSample(db)?.requestId!==requestId) return empty;
+      serialized=JSON.stringify(pointer);
+      run(db,"UPDATE study_write_v3 SET sent=? WHERE request_id=?",[JSON.stringify({...identity,wire:serialized,result_page_id:pointer.result_page_id}),requestId]);
+    } catch (err) {
+      if (pendingSample(db)?.requestId===requestId) failSample(db,"Private brief preparation failed. No writer request was sent. "+(err instanceof Error ? err.message : "Check Notion access."));
+      return empty;
+    }
+  } else if (study) {
     const v3 = input.v3 && packV3(input.v3,requestId,input.newInsight === true);
     const ids = new Set(v3 ? [...v3.body.founder,...v3.body.notion].map(s=>s.id) : []);
     const packed = input.v3 ? v3 && {serialized:v3.serialized,
@@ -331,6 +398,8 @@ export async function requestWriteSample(
 async function postSerialized(db:DB,env:Partial<NodeJS.ProcessEnv>,fetchImpl:typeof fetch,serialized:string,requestId:string,study:boolean) {
   const url=env.ACC_ROUTINE_WEBHOOK_URL?.trim() || "", secret=env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
   const empty={sample:"",cached:false,sent:false,pending:false,requestId:""};
+  const privateRequest=Boolean(privateDelivery(db,requestId));
+  const awaitingPage={...empty,pending:true,requestId};
   const header = env.ACC_ROUTINE_WEBHOOK_HEADER?.trim() || "Authorization";
   try {
     const response = await fetchImpl(url, {
@@ -340,12 +409,16 @@ async function postSerialized(db:DB,env:Partial<NodeJS.ProcessEnv>,fetchImpl:typ
       body: serialized,
     });
     if (!response.ok) {
+      if (privateRequest) return awaitingPage;
       if (study && (response.status>=500 || response.status===408) && pendingSample(db)?.requestId===requestId) {
         releaseWriteSlot(db,requestId,`Failed to confirm delivery (HTTP ${response.status}). Delivery is uncertain. Check for a matching response before resending.`);
       } else if (pendingSample(db)?.requestId === requestId) failSample(db, study ? `Writer webhook returned HTTP ${response.status}. Check the routine before retrying.` : SAMPLE_POST_FAILED);
       return { sample: "", sent: false, cached: false, pending: false, requestId: "" };
     }
   } catch (error) {
+    // A lost HTTP acknowledgement cannot establish whether Buddy started.
+    // Its matching private result page is authoritative for success and failure.
+    if (privateRequest) return awaitingPage;
     if (error instanceof Error && error.name === "TimeoutError" && pendingSample(db)?.requestId === requestId) {
       const note = "Webhook acknowledgement timed out. Use Load sample to check for a result before retrying.";
       if (study) run(db, "UPDATE study_writes SET note=? WHERE request_id=?", [note,requestId]);
@@ -367,6 +440,15 @@ export async function resendEditorial(db:DB,env:Partial<NodeJS.ProcessEnv>,send:
     WHERE s.request_id=? AND json_extract(s.sent,'$.controls.editorial.v')=1`,[id]);
   if (!row) return false;
   const sent=JSON.parse(str(row.sent));
+  if (sent.transport===PRIVATE_WRITE && pendingSample(db)?.requestId===id) return true;
+  if (sent.transport===PRIVATE_WRITE && !sent.wire) {
+    // No pointer was persisted, so preparation could never have dispatched.
+    return false;
+  }
+  if (sent.transport===PRIVATE_WRITE && env.STUDY_WRITE_NOTION!=="1") {
+    run(db,"UPDATE study_writes SET note=? WHERE request_id=?",["Private resend unavailable. Check for the original result or start a new request after releasing this one.",id]);
+    return true;
+  }
   if (typeof sent.wire!=="string" || JSON.parse(sent.wire).request_id!==id) throw Error("The original request is unavailable.");
   if (env.STUDY_WRITE_EDITORIAL!=="1" || env.STUDY_WRITE_CONTROLS!=="1" || env.STUDY_WRITE_V!=="3" ||
       !env.ACC_ROUTINE_WEBHOOK_URL?.trim() || !env.ACC_ROUTINE_WEBHOOK_KEY?.trim()) {run(db,"UPDATE study_writes SET note=? WHERE request_id=?",["Editorial resend is disabled. Check for the original delivery.",id]);return true;}
@@ -374,7 +456,7 @@ export async function resendEditorial(db:DB,env:Partial<NodeJS.ProcessEnv>,send:
   try {
     const pending=pendingSample(db);
     const released=get(db,"SELECT * FROM released_write_requests WHERE request_id=? AND resolved=0",[id]);
-    if (pending && pending.requestId!==id || !pending && !released) {db.exec("COMMIT");return true;}
+    if (pending && (pending.requestId!==id || sent.transport===PRIVATE_WRITE) || !pending && !released) {db.exec("COMMIT");return true;}
     const key="study-outline:"+row.draft_id;
     storePending(db,id,key,pending?.pattern || str(released?.pattern));
     run(db,"UPDATE study_writes SET note='' WHERE request_id=?",[id]);
@@ -392,12 +474,14 @@ function hasDraftStructure(format: string, sample: string) {
   return true;
 }
 
-export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportMiss = false): { matched: boolean; pending: boolean } {
+export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportMiss = false, fromNotion = false): { matched: boolean; pending: boolean } {
   if (!issue) {
     const waiting = pendingSample(db);
     if (reportMiss && waiting && !waiting.cacheKey.startsWith("study-outline:")) setSetting(db,"write_sample_note",SAMPLE_NOT_READY);
     return {matched:false,pending:!!waiting};
   }
+  if (Boolean(privateDelivery(db,issue.request_id)) !== fromNotion)
+    return {matched:false,pending:Boolean(pendingSample(db))};
   db.exec("BEGIN IMMEDIATE");
   try {
     const waiting = pendingSample(db);
@@ -519,12 +603,13 @@ export async function readSampleLive(
   if (elapsed >= SAMPLE_SLOW_SECONDS && !pending.cacheKey.startsWith("study-outline:")) {
     return { phase: "slow", elapsed, startedAt: pending.createdAt, note: "", sample: "", sources: "" };
   }
-  const local = localWriteSample(root);
+  const privateRow=privateDelivery(db,pending.requestId);
+  const local = privateRow ? null : localWriteSample(root);
   if (local && local.request_id === pending.requestId) {
     return finishSample(db, pending.createdAt, elapsed, local);
   }
   if (local) acceptWriteSample(db,local);
-  const pulled = await pullWriteSample({
+  const pulled = await lookupWriteDelivery(db,pending.requestId,{
     env,
     fetchImpl,
     root,
@@ -532,10 +617,10 @@ export async function readSampleLive(
   });
   if (pendingSample(db)?.requestId !== pending.requestId) return { phase: "idle", elapsed, startedAt: pending.createdAt, note: "", sample: "", sources: "" };
   if (pulled.issue && pulled.issue.request_id === pending.requestId) {
-    return finishSample(db, pending.createdAt, elapsed, pulled.issue);
+    return finishSample(db, pending.createdAt, elapsed, pulled.issue,Boolean(privateRow));
   }
   if (pulled.issue) acceptWriteSample(db,pulled.issue);
-  if (elapsed >= SAMPLE_SLOW_SECONDS) {
+  if (!privateRow && elapsed >= SAMPLE_SLOW_SECONDS) {
     db.exec("BEGIN IMMEDIATE");
     try {
       if (pendingSample(db)?.requestId === pending.requestId) releasePending(db,pending);
@@ -550,12 +635,14 @@ export async function readSampleLive(
     failSample(db, pulled.error);
     return { phase: "failed", elapsed, startedAt: pending.createdAt, note: sampleNote(db), sample: "", sources: "" };
   }
+  if (privateRow && elapsed >= SAMPLE_SLOW_SECONDS)
+    return {phase:"slow",elapsed,startedAt:pending.createdAt,note:"Awaiting the private result. Use Load sample to check again, or release the request explicitly.",sample:"",sources:""};
   const phase = elapsed < 20 ? "sent" : "writing";
   return { phase, elapsed, startedAt: pending.createdAt, note: "", sample: "", sources: "" };
 }
 
-function finishSample(db: DB, startedAt: string, elapsed: number, issue: WriteSampleBody): SampleLive {
-  if (!acceptWriteSample(db, issue).matched) {
+function finishSample(db: DB, startedAt: string, elapsed: number, issue: WriteSampleBody, fromNotion=false): SampleLive {
+  if (!acceptWriteSample(db, issue,false,fromNotion).matched) {
     const note = str(get(db,"SELECT note FROM study_writes WHERE request_id=?", [issue.request_id])?.note) || sampleNote(db);
     return {phase:note ? "failed" : "idle", elapsed, startedAt, note, sample:"", sources:""};
   }

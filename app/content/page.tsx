@@ -53,11 +53,11 @@ import {
   weeklyOf,
 } from "@/lib/content";
 import { getDb } from "@/lib/db";
-import { localWriteSample, pullAccFeed, pullWriteSample } from "@/lib/feed-issues";
+import { localWriteSample, pullAccFeed } from "@/lib/feed-issues";
 import { istDate } from "@/lib/ist";
 import { listKnowledge } from "@/lib/knowledge";
 import { noteLines, patternSteps } from "@/lib/pattern-flow";
-import { acceptWriteSample, cachedSample, builtFrom, failSample, pendingSample, sampleForDraft, sampleNote } from "@/lib/write-sample";
+import { acceptWriteSample, cachedSample, builtFrom, failSample, loadPrivateOutline, lookupWriteDelivery, privateDelivery, pendingSample, sampleForDraft, sampleNote } from "@/lib/write-sample";
 import { notionToken } from "@/lib/xguard";
 import { studyExamples, studyDrafts, type StudyExample } from "@/lib/study";
 import { studyWriteNote } from "@/lib/study-writer";
@@ -116,10 +116,13 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   const feed = await pullAccFeed({ db, env: process.env, fetchImpl: fetch,
     onWriteDelivery: isWriting ? issue => { acceptWriteSample(db,issue); } : undefined,
   });
-  if (tab === "write" && params.load === "1") {
+  const loadSample=tab === "write" && params.load === "1";
+  const loadedPrivate=loadSample && Number(params.outline)>0 &&
+    await loadPrivateOutline(db,process.env,fetch,Number(params.outline));
+  if (loadSample && !loadedPrivate) {
     const expected = pendingSample(db)?.requestId;
-    const pulled = await pullWriteSample({ env: process.env, fetchImpl: fetch });
-    if (pulled.issue) acceptWriteSample(db,pulled.issue);
+    const pulled = await lookupWriteDelivery(db,expected || "",{ env: process.env, fetchImpl: fetch });
+    if (pulled.issue) acceptWriteSample(db,pulled.issue,false,Boolean(expected && privateDelivery(db,expected)));
     if (expected && pendingSample(db)?.requestId === expected) {
       const job = get(db,"SELECT draft_id FROM study_writes WHERE request_id=?", [expected]);
       if (pulled.error && job) run(db,"UPDATE study_writes SET note=? WHERE request_id=?", ["Could not read the result. Use Load sample to check again.",expected]);

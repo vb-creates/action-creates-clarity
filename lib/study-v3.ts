@@ -45,10 +45,10 @@ export function limitedStudyBasis(db:DB,link:string):"written_only"|"transcript"
   }
 }
 
-export function founderPassages(db:DB,query:string,ideaId:number,source:KnowledgeSource="auto",journalId=0,today=istDate()) {
+export function founderPassages(db:DB,query:string,ideaId:number,source:KnowledgeSource="auto",journalId=0,today=istDate(),complete=false):{label:string;source:Founder}[] {
   const terms=studyTerms(query);
   const notes=[...listJournal(db).map(j=>({id:"journal:"+j.id,d:j.day,label:"Journal #"+j.id+" · "+j.day,body:j.body})),
-    ...listIdeas(db).map(i=>({id:"idea:"+i.id,d:"",label:"Idea Bank #"+i.id,body:[i.text,i.know,i.readerProblem,i.nextAction].filter(Boolean).join("\n")}))];
+    ...listIdeas(db).map(i=>({id:"idea:"+i.id,d:"",label:"Idea Bank #"+i.id,body:[i.text,i.know,i.readerProblem,i.nextAction,...(complete ? [i.sourceNote,i.pattern] : [])].filter(Boolean).join("\n")}))];
   const recent=new Set(all(db,"SELECT sent FROM study_write_v3 ORDER BY rowid DESC LIMIT 4")
     .flatMap(row=>JSON.parse(String(row.sent)).founder || []));
   const words=[...terms];
@@ -63,9 +63,10 @@ export function founderPassages(db:DB,query:string,ideaId:number,source:Knowledg
     const tokens=studyTerms(p.text);
     const related=phrases.filter(phrase=>p.text.toLowerCase().includes(phrase)).length;
     return {...n,...p,tokens,score:p.score+Math.min(2,related),selected:n.id==="idea:"+ideaId,pinned:n.id==="journal:"+journalId};
-  }).filter(n=>n.text && (n.selected || n.pinned || n.score>0))
+  }).filter(n=>n.text && (n.selected || n.pinned || n.score>0 || complete))
     .sort((a,b)=>Number(b.selected)-Number(a.selected)||Number(b.pinned)-Number(a.pinned)||b.score-a.score||
       Number(b.d===today)-Number(a.d===today)||Number(recent.has(a.id))-Number(recent.has(b.id)));
+  if (complete) return ranked.map(n=>({label:n.label,source:{id:n.id,...(n.d ? {d:n.d} : {}),t:n.body}}));
   const chosen:typeof ranked=[];
   function add(n:typeof ranked[number] | undefined) {
     if (!n || chosen.length>=3 || chosen.includes(n)) return;
