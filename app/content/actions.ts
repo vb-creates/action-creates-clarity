@@ -145,6 +145,7 @@ export async function retryStudyRequestAction(requestId:string, confirmResend=fa
   if (!job) return "superseded";
   const id=Number(job.draft_id);
   const outcome=await retryStudyStatus(db,process.env,fetch,requestId);
+  if (outcome==="pending" || outcome==="rejected") {revalidatePath("/content");return outcome;}
   if (outcome==="ready" || outcome==="superseded") return outcome;
   if (outcome==="uncertain" && !confirmResend) return outcome;
   if (!get(db,"SELECT 1 FROM study_writes WHERE draft_id=? AND request_id=?",[id,requestId])) return "superseded";
