@@ -55,7 +55,7 @@ export async function verifyWriteControls({db,js,click,until,select,deliver,writ
       ...sources.filter(id=>id.startsWith("notion:")).map(id=>({id,label:"Approved welcome email strategy",use:"background",url:"https://app.notion.com/p/"+id.slice(7).replaceAll("-","")}))],
     moves:[],claims:[],dropped:[],context:{theme:"",topic:"Welcome email",theme_source:"none",notion_failed:[]}});
   const shown=text=>until(()=>js(editor+"?.value === "+JSON.stringify(text)), "editor displays mock response");
-  await click("2 Study"); await select(rows[0].handle);
+  await click("Study"); await select(rows[0].handle);
   const defaultOutline=await until(async()=>await js('location.search.includes("outline=") && !!document.querySelector("textarea[name=draft]")') && await outline(),"default Dan outline");
   const options=await js(named("ideaId")+".options.length");
   assert.ok(options>=352,"full idea bank is selectable");

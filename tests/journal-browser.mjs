@@ -7,6 +7,7 @@ const controls=cardOnly || mediaOnly || process.argv.includes("--study-controls"
 const v3=controls || process.argv.includes("--study-v3");
 import { verifyStudy } from "./study-browser.mjs";
 import assert from "node:assert/strict";
+import { verifyNavigation } from "./navigation-browser.mjs";
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import net from "node:net";
@@ -109,9 +110,9 @@ try {
   if (v3) await verifyV3({js,click,until,root,requests,open,controls,mediaOnly,cardOnly,editorial,restart:restartAtCurrentPage,resize,editDraft});
   else {
   await open(); await type("First browser entry"); await saved();
-  await type("First browser entry continued"); await click("3 Write");
+  await type("First browser entry continued"); await click("Write");
   await until(() => js('location.search.includes("tab=write") && !!document.querySelector("h1")'), "Write navigation");
-  await click("1 Journal"); await ready();
+  await click("Journal"); await ready();
   assert.equal(await js(area + ".value"), "First browser entry continued");
   async function reload() {
     const previous = await js("performance.timeOrigin");
@@ -137,6 +138,7 @@ try {
   assert.deepEqual((await read()).map(r => r.body).sort(), ["Retained after failed save", "Second browser entry"]);
   console.log("PASS: autosave, rapid navigation, reload, separate entries, past editing, failed save/retry and ACC restart.");
   await verifyStudy({ js, click, until, root, reload, requests });
+  await verifyNavigation({ root, js, click, until, resize, navigate: pathname => call("Page.navigate", {url: origin + pathname}) });
   }
 } finally {
   socket?.close(); browser?.kill(); app?.kill();

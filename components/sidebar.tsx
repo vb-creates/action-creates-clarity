@@ -4,14 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const links = [
-  { href: "/", label: "Today" },
   { href: "/content", label: "Content" },
-  { href: "/discover", label: "Discover" },
-  { href: "/replies", label: "Replies" },
-  { href: "/find", label: "Find" },
   { href: "/people", label: "People" },
-  { href: "/ledger", label: "Ledger" },
-  { href: "/settings", label: "Settings" },
 ];
 
 export function Sidebar({ ai, name, handle }: { ai: boolean; name: string; handle: string }) {
@@ -24,10 +18,11 @@ export function Sidebar({ ai, name, handle }: { ai: boolean; name: string; handl
       <div className="brand">
         <span className="mark" aria-hidden="true">A</span>
         <strong>ACC</strong>
+        <Link className="settings-gear" href="/settings" aria-label="Settings" title="Settings" aria-current={pathname === "/settings" ? "page" : undefined}><span aria-hidden="true">⚙</span></Link>
       </div>
       <nav className="nav" aria-label="Primary">
         {links.map((link) => {
-          const active = link.href === "/" ? pathname === "/" : pathname.startsWith(link.href);
+          const active = pathname === link.href || pathname.startsWith(link.href + "/");
           return (
             <Link key={link.href} href={link.href} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
               {link.label}

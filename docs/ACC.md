@@ -429,3 +429,9 @@ Offline verification passed 33 focused tests and the TypeScript check. Mocked Gi
 ### Quotation attribution · 28 November 2026
 
 PR #29 added the original URL to the authorized Notion reference. A replay of a private delivery showed that changing the quoted words or credited X handle could still pass. ACC now checks direct quotations against the passage supplied with the request and checks the credited handle against the linked X post. The writer uses the existing response fields. The recovered sample was verified in the running editor with its original wording and link.
+
+### Content and People navigation
+
+Onboarded users enter Content on the Journal tab. The primary navigation contains Content and People, with a Settings gear beside the ACC name. Content has four tabs: Journal, Study, Write and History. History searches saved outlines across creator, format, ID and text, shows eight at a time, and links to the original editor. Publishing history retains the waiting or confirmed state.
+
+Existing bookmarks for Share and Measure open History. Home, Weekly and Repurpose remain available through their explicit Content tab URLs. Today remains at /today, including compatibility for its older query links. Other standalone pages remain directly accessible. This change uses existing records and requires no database migration.

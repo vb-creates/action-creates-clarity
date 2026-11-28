@@ -51,7 +51,7 @@ export default async function OnboardingPage({
         </form>
         <form action={onboardingAction}>
           <input type="hidden" name="step" value={step} />
-          <button className="text-btn" type="submit" name="intent" value="skip">Skip to Today</button>
+          <button className="text-btn" type="submit" name="intent" value="skip">Skip to Content</button>
         </form>
       </div>
     </section>
@@ -217,7 +217,7 @@ function SummaryStep({
         <p><span className="meta">Plan</span> {direction.duration || 90} days · {direction.pace || "Modest"}</p>
         <p><span className="meta">X</span> {connected ? "Connected, read only" : "Not connected"}</p>
       </div>
-      <button className="btn primary" type="submit" name="intent" value="next">Enter Today</button>
+      <button className="btn primary" type="submit" name="intent" value="next">Enter Content</button>
     </form>
   );
 }
