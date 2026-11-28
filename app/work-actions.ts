@@ -40,7 +40,7 @@ export async function chatAction(formData: FormData) {
     bail("/", error);
   }
   revalidatePath("/");
-  redirect("/#chat");
+  redirect("/today#chat");
 }
 
 export async function draftSlotsAction() {

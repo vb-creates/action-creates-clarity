@@ -71,7 +71,7 @@ export async function verifyEditorialCard({db,js,click,until,select,deliver,writ
   await until(()=>js(canvas+"?.height===2700 && "+canvas+".width===2160 && "+canvas+".clientWidth>0"),"restored design");
   assert.ok(await js(canvas+'.toDataURL("image/png")')===initial,"reset restores the initial raster");
   assert.equal(writes().length,1);
-  await click("2 Study");await select("thedankoe");
+  await click("Study");await select("thedankoe");
   const named=n=>'document.querySelector("[name='+n+']")';
   await until(()=>js(named("scope")+'?.value==="sequence"'),"substantive thread suggested");
   const original=await js("location.search");

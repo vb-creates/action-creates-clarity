@@ -17,10 +17,10 @@ export async function verifyStudy({ js, click, until, root, reload, requests }) 
     const field = 'document.querySelector("textarea[name=draft]")';
     const setBody = text => js(`Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(${field},${JSON.stringify(text)}); ${field}.dispatchEvent(new Event("input",{bubbles:true}))`);
     const hasBody = text => until(() => js(`${field}?.value.includes(${JSON.stringify(text)})`), text);
-    await click("3 Write");
+    await click("Write");
     await until(() => js(field + " != null"), "main Write editor");
     await setBody("Unsaved founder draft");
-    await click("2 Study");
+    await click("Study");
     await until(() => js('document.querySelectorAll(".study-card").length === 3'), "only three real-source fixture cards");
     assert.deepEqual((await js('[...document.querySelectorAll(".study-card")].map(c=>c.dataset.person)')).sort(), rows.slice(0,3).map(r=>r.handle).sort());
     const select = () => js('[...document.querySelectorAll("[data-person=AlexFinn] button")].find(b=>b.textContent==="Use this pattern").click()');
@@ -43,7 +43,7 @@ export async function verifyStudy({ js, click, until, root, reload, requests }) 
     await until(() => db.prepare("SELECT body FROM study_drafts WHERE id=?").get(id).body === "Saved outline", "explicit save");
     await click("Main draft");
     await hasBody("Unsaved founder draft");
-    await click("2 Study");
+    await click("Study");
     await until(() => js('!!document.querySelector("[data-person=AlexFinn]")'), "return to Study");
     await select();
     await hasBody("Saved outline");
@@ -51,7 +51,7 @@ export async function verifyStudy({ js, click, until, root, reload, requests }) 
     assert.equal(deliveries().length,1);
     await reload();
     await hasBody("Saved outline");
-    await click("2 Study");
+    await click("Study");
     await until(() => js('!!document.querySelector("[data-person=thedankoe]")'), "another Study example");
     await js('[...document.querySelectorAll("[data-person=thedankoe] button")].find(b=>b.textContent==="Use this pattern").click()');
     await until(() => js('location.search.includes("outline=") && !!document.querySelector("textarea[name=draft]")'), "separate draft pending");

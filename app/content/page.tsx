@@ -11,6 +11,7 @@ import { lastSavedRequest, reviewState } from "@/lib/writing-events";
 import { knowledgeIndex } from "@/lib/notion-tree";
 import { all, get, getSetting, run, str } from "@/lib/sql";
 import Link from "next/link";
+import { DraftHistory } from "@/components/draft-history";
 import {
   compassAction,
   discardDraftAction,
@@ -68,14 +69,10 @@ export const metadata = { title: "Content" };
 export const dynamic = "force-dynamic";
 
 const TABS = [
-  ["home", "Home"],
-  ["journal", "1 Journal"],
-  ["study", "2 Study"],
-  ["write", "3 Write"],
-  ["share", "4 Share"],
-  ["measure", "5 Measure"],
-  ["weekly", "6 Weekly"],
-  ["repurpose", "Repurpose"],
+  ["journal", "Journal"],
+  ["study", "Study"],
+  ["write", "Write"],
+  ["history", "History"],
 ] as const;
 
 const CHECKS = [
@@ -103,9 +100,10 @@ const OUTLINE_LABELS: Record<string, string[]> = {
   video: ["open", "the story", "the line to say", "close"],
 };
 
-export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string; load?: string; outline?: string; conflict?: string; scopeChanged?:string; format?:string }> }) {
+export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string; load?: string; outline?: string; conflict?: string; scopeChanged?:string; format?:string; q?:string; page?:string }> }) {
   const params = await searchParams;
-  const tab = TABS.some(([key]) => key === params.tab) ? params.tab || "home" : "home";
+  const requested = params.tab === "share" || params.tab === "measure" ? "history" : params.tab;
+  const tab = requested && (TABS.some(([key]) => key === requested) || ["home", "weekly", "repurpose"].includes(requested)) ? requested : "journal";
   const view = params.view === "creators" || params.view === "topics" ? params.view : "posts";
   const sort = params.sort === "recent" || params.sort === "liked" || params.sort === "breakouts" ? params.sort : "useful";
   const db = getDb();
@@ -150,11 +148,10 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
           <h1>{heading(tab)}</h1>
           <p className="lede">{lede(tab)}</p>
         </div>
-        <p className="hint">{tab === "measure" ? "not built yet" : tab === "journal" || tab === "write" ? "" : "Auto-save is on"}</p>
       </header>
       <nav className="tab-row" aria-label="Content">
         {TABS.map(([key, label]) => (
-          <Link key={key} className="tab-pill" href={key === "home" ? "/content" : `/content?tab=${key}`} aria-current={key === tab ? "page" : undefined}>{label}</Link>
+          <Link key={key} className="tab-pill" href={`/content?tab=${key}`} aria-current={key === tab ? "page" : undefined}>{label}</Link>
         ))}
       </nav>
       {tab === "home" || tab === "journal" || tab === "write" ? <ThemeBanner theme={theme.home} missing={theme.missing} /> : null}
@@ -163,8 +160,10 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       {tab === "study" ? <Study format={formatIds.find(f=>f===params.format)} feedError={feed.error} examples={examples} today={today} view={view} sort={sort} /> : null}
       {tab === "write" && params.scopeChanged==="1" && <p role="alert">The example revision or writing mode changed. Reopen the example from Study to generate. Your draft is available below.</p>}
       {tab === "write" ? <Write outlineId={Number(params.outline || 0)} conflict={params.conflict === "1"} examples={examples} draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} compass={compass} ideas={listIdeas(db)} journal={journal} /> : null}
-      {tab === "share" ? <Sent sends={listSends(db)} /> : null}
-      {tab === "measure" ? <Measure /> : null}
+      {tab === "history" && <div className="stack">
+        <DraftHistory query={typeof params.q === "string" ? params.q : ""} page={Number(params.page)} />
+        <Sent sends={listSends(db)} />
+      </div>}
       {tab === "weekly" ? <Weekly facts={weeklyFacts(db, today, theme.home)} saved={weeklyOf(db, today)} next={theme.next} /> : null}
       {tab === "repurpose" ? <Repurpose post={posts[0]} /> : null}
       <p className="content-foot">ACC never posts, replies, DMs, likes or follows. You edit and post every word yourself. Post as often as you like.</p>
@@ -176,8 +175,7 @@ function heading(tab: string): string {
   if (tab === "journal") return "Journal";
   if (tab === "study") return "Study";
   if (tab === "write") return "Write";
-  if (tab === "share") return "Share";
-  if (tab === "measure") return "Measure";
+  if (tab === "history") return "History";
   if (tab === "weekly") return "Weekly learning";
   if (tab === "repurpose") return "Repurpose";
   return "Content";
@@ -188,8 +186,7 @@ function lede(tab: string): string {
   if (tab === "journal") return "Dump anything on your mind. No length limit. Pull the ideas out later.";
   if (tab === "study") return "Your saved posts, and what made the best ones work.";
   if (tab === "write") return "The pattern from your best post, your idea, your words.";
-  if (tab === "share") return "Posts you already sent. Sync confirms them. Nothing to paste.";
-  if (tab === "measure") return "Attention is not conversion.";
+  if (tab === "history") return "Reopen a draft or check which posts were confirmed on X.";
   if (tab === "weekly") return "Decide the next test.";
   return "Turn a winning post into something new. Structure only.";
 }
@@ -217,8 +214,7 @@ function Home({ posts, draft, compass, journalCount, ideas, sends, checks }: { p
           ["Step 2", "Study patterns", `${posts.length} saved posts`],
           ["Step 3", "Write in your words", draft.draft ? "1 draft open" : "No draft yet"],
           ["Step 4", "Posted from Write", posted],
-          ["Step 5", "Measure", "comes in the measurement step"],
-          ["Step 6", "Weekly learning", "next review when you set one"],
+          ["Step 5", "Weekly learning", "next review when you set one"],
         ].map(([step, title, detail]) => (
           <article key={step} className={step === "Step 3" && draft.draft ? "card step on" : "card step"}>
             <p className="kicker">{step}</p>
@@ -279,7 +275,7 @@ function Journal({ entry, past, ideas }: { entry?: ReturnType<typeof listJournal
       <section className="card wide">
         <h2>Idea Bank</h2>
         <p className="hint">Filled from your journal · you finish each row. Tags are from journal or you.</p>
-        <table className="sheet">
+        <div className="table-scroll" role="region" aria-label="Idea Bank entries" tabIndex={0}><table className="sheet">
           <thead><tr><th>Idea</th><th>Source</th><th>Reader problem</th><th>What I know</th><th>Pattern</th><th>Next</th></tr></thead>
           <tbody>
             {ideas.map((idea) => (
@@ -293,7 +289,7 @@ function Journal({ entry, past, ideas }: { entry?: ReturnType<typeof listJournal
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </section>
     </div>
   );
@@ -507,14 +503,14 @@ function Write({ outlineId, conflict, examples, draft, choices, avatar, sends, c
       </section>
     {outlines.length > 0 && <nav className="tool-row" aria-label="Write drafts">
       <Link className="text-link" href="/content?tab=write">Main draft</Link>
-      {outlines.map(item => <Link key={item.id} className="text-link" href={`/content?tab=write&outline=${item.id}`}>@{item.example.handle} · {item.example.format} · {sourceLabel(item)} (#{item.id})</Link>)}
+      <Link className="text-link" href="/content?tab=history">Draft history</Link>
     </nav>}
     {pending && !waitingSample && <div className="tool-row" role="status">
       <span>{otherOwner ? `Waiting for writer for @${otherOwner.example.handle}, draft #${otherOwner.id} · ${otherOwner.example.format} · ${sourceLabel(otherOwner)}` : "Another Write request is waiting"} · {pending.createdAt}</span>
       <Link href={otherOwner ? `/content?tab=write&outline=${otherOwner.id}#write-editor` : "/content?tab=write&load=1"}>Inspect pending request</Link>
       <form action={cancelWriteRequestAction.bind(null,pending.requestId)}><button className="btn" type="submit">Release pending request</button></form>
     </div>}
-    {outlineId && !outline ? <p role="alert">This outline is unavailable. Open a saved draft above.</p> : outline ? <section key={outline.id} className="split study-write-split">
+    {outlineId && !outline ? <p role="alert">This outline is unavailable. <Link href="/content?tab=history">Find a saved draft</Link>.</p> : outline ? <section key={outline.id} className="split study-write-split">
       <section className="card stack"><h2>{outline.example.pattern}</h2>
         <p>{outline.example.format} · {sourceLabel(outline)} · <a href={outline.example.link} target="_blank" rel="noopener noreferrer">@{outline.example.handle} on X</a></p>
         {(outline.revision || stored || job || history.length) ? <p className="hint">Existing draft #{outline.id}</p> : null}
@@ -611,7 +607,7 @@ function Write({ outlineId, conflict, examples, draft, choices, avatar, sends, c
 function Sent({ sends }: { sends: ReturnType<typeof listSends> }) {
   return (
     <section className="card stack">
-      <h2>Posts you sent</h2>
+      <h2>Publishing history</h2>
       {!sends.length ? <p>Nothing sent yet. Write the post, then tap Post on X.</p> : null}
       {sends.map((send) => (
         <article key={send.id} className="stack">
@@ -619,17 +615,6 @@ function Sent({ sends }: { sends: ReturnType<typeof listSends> }) {
           {send.status === "confirmed" && send.url ? <a href={send.url} target="_blank" rel="noopener noreferrer">{send.url}</a> : <p className="hint">sent to X, waiting for sync</p>}
         </article>
       ))}
-    </section>
-  );
-}
-
-function Measure() {
-  return (
-    <section className="card measure-hold">
-      <p className="kicker">Placeholder</p>
-      <h2>Click and subscriber tracking comes in the measurement step.</h2>
-      <p>Nothing is measured yet, so nothing is shown. No charts, no signup numbers, no guesses.</p>
-      <p className="hint">Do not treat a blank as zero. If Beehiiv attribution is missing, it says unknown.</p>
     </section>
   );
 }

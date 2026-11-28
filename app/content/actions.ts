@@ -30,7 +30,7 @@ import { requestOutliers, requestMyPosts, requestTrending } from "@/lib/network5
 
 function back(tab: string) {
   revalidatePath("/content");
-  redirect(tab === "home" ? "/content" : `/content?tab=${tab}`);
+  redirect(`/content?tab=${tab}`);
 }
 
 export async function compassAction(form: FormData) {

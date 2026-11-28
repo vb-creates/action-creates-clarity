@@ -42,7 +42,7 @@ export async function verifyV3({js,click,until,root,requests,open,controls,media
       writeFileSync(file,JSON.stringify(data));
     }
     const fixtures = controls ? seedWriteControls(db, now) : null;
-    await open(); await click("2 Study");
+    await open(); await click("Study");
     const select=async(handle)=>until(()=>js(`(()=>{const b=[...document.querySelectorAll("[data-person="+${JSON.stringify(handle)}+"] button")].find(b=>b.textContent==="Use this pattern");if(!b)return false;b.click();return true})()`),"select "+handle);
     async function checkPanel(row) {
       const source = await js(`(() => {
@@ -93,7 +93,7 @@ export async function verifyV3({js,click,until,root,requests,open,controls,media
     // Expire only this disposable request; the writer will deliver it after Alex's draft.
     assert.equal(db.prepare("UPDATE content_sample_requests SET created_at=? WHERE request_id=?")
       .run("2020-01-01T00:00:00+05:30",next.request_id).changes,1);
-    await click("2 Study"); await select("AlexFinn");
+    await click("Study"); await select("AlexFinn");
     await click("Generate draft");
     await until(()=>writes().length===3,"second mock request");
     deliver({v:3,status:"rejected",request_id:writes()[2].request_id,generated_at:now,error:{code:"spec_unavailable",detail:"Missing spec"}});
@@ -118,7 +118,7 @@ export async function verifyV3({js,click,until,root,requests,open,controls,media
     await checkPanel(rows[1]);
     const variation="A different angle."+(controls ? "\n\nStart with the choice." : "");
     deliver({v:3,status:"ok",generated_at:now,request_id:next.request_id,draft_format:next.format,pattern:"Question",sample:variation,sources:[next.founder[0].id],refs,moves:[],claims:[],dropped:[],context:{theme:"",topic:"",theme_source:"none",notion_failed:[]}});
-    await click("2 Study"); await select(rows[0].handle);
+    await click("Study"); await select(rows[0].handle);
     await until(()=>js(editor+' === "My unsaved revision"'),"first creator's unsaved edit recovered");
     const firstId = await js('new URLSearchParams(location.search).get("outline")');
     assert.notEqual(firstId,secondId);
@@ -129,7 +129,7 @@ export async function verifyV3({js,click,until,root,requests,open,controls,media
       await click("Replace editor text");
       await until(()=>js(editor+" === "+JSON.stringify(variation)),"explicitly applied the alternative to the editor");
     }
-    await click("2 Study"); await select(rows[1].handle);
+    await click("Study"); await select(rows[1].handle);
     await until(()=>js(editor+" === "+JSON.stringify(secondText)),"second creator's cached draft recovered");
     assert.equal(await js('new URLSearchParams(location.search).get("outline")'),secondId);
     await checkPanel(rows[1]);
@@ -160,7 +160,7 @@ async function verifyMediaScope({db,js,click,until,select,deliver,writes,rows,di
   delete clip.analysis;
   writeFileSync(path.join(dir,"outliers.json"),JSON.stringify({schema_version:2,request_id:id,generated_at:stamp,
     creator_results:["thedankoe","Tim_Denning","AlexFinn"].map(handle=>({handle,status:"ok"})),rows:[clip]}));
-  await click("2 Study");
+  await click("Study");
   await until(()=>js('location.search.includes("tab=study") && !!document.querySelector("select[name=format] option[value=video_script]")'),"Study format filter");
   await js('(()=>{const s=document.querySelector("select[name=format]");s.value="video_script";s.dispatchEvent(new Event("change",{bubbles:true}));s.form.requestSubmit(s.form.querySelector("button"));})()');
   await until(()=>js('location.search.includes("format=video_script") && document.querySelectorAll(".study-card").length===1'),"only the video example remains");
