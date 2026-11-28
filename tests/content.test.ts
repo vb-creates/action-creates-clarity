@@ -1173,17 +1173,20 @@ test("v3 structured result validates reference destinations, source IDs and evid
     insight:{insight:"Angle",why_it_matters:"Reason",different:"Departure",by:["journal:3"]},
     context:{theme:"",topic:"Permission",theme_source:"none",notion_failed:[]},moves:[{n:1,job:"ask",device:"question",creator_line:"Why?",draft_line:"Who?"}],
     claims:[{text:"Framing",type:"framing",by:[]}],dropped:["Unsupported number"]};
-  for(const patch of [{draft_format:"article"},{sources:[n]},{sources:["journal:99"]},{refs:[{...ref,url:"javascript:alert(1)"}]},
-    {refs:[{...ref,url:"https://app.notion.com/p/unrelated"}]},{refs:[{id:"post:123",label:"VB",use:"claim",url:"https://x.com/other/status/123"}]},
-    {claims:[{type:"number",text:"10",by:[n]}]},{claims:[{type:"experience",text:"I built it",by:["idea:2"]}]}])
+  for(const patch of [{draft_format:"article"},{sources:[n]},{sources:["journal:99"]}])
     assert.equal(checkV3({...result,...patch},sent),"incompatible writer response");
+  assert.match(checkV3({...result,refs:[{...ref,url:"javascript:alert(1)"}]},sent),/plain https URL/);
+  assert.match(checkV3({...result,refs:[{...ref,url:"https://app.notion.com/p/unrelated"}]},sent),/Notion URL/);
+  assert.match(checkV3({...result,refs:[{id:"post:123",label:"VB",use:"claim",url:"https://x.com/other/status/123"}]},sent),/VaibhavCreates\/status\/123/);
+  assert.match(checkV3({...result,claims:[{type:"number",text:"10",by:[n]}]},sent),/external-knowledge/);
+  assert.match(checkV3({...result,claims:[{type:"experience",text:"I built it",by:["idea:2"]}]},sent),/claims\[0\] \(experience\) by idea:2 is not supported/);
   const learning={id:"learning:8",label:"Learning",url:ref.url,use:"insight"};
   const interpretation={text:"A new synthesis",type:"interpretation",by:[learning.id,"journal:3"]};
   const synthesis={...result,refs:[learning],claims:[interpretation]};
   assert.equal(checkV3(synthesis,sent),"");
   for(const url of ["https://notion.so.example.com/"+fixtureId,"https://user@notion.so/"+fixtureId,"https://notion.so/login"])
-    assert.equal(checkV3({...synthesis,refs:[{...learning,url}]},sent),"incompatible writer response");
-  assert.equal(checkV3({...synthesis,claims:[{...interpretation,type:"number"}]},sent),"incompatible writer response");
+    assert.match(checkV3({...synthesis,refs:[{...learning,url}]},sent),/Notion page URL|plain https URL/);
+  assert.match(checkV3({...synthesis,claims:[{...interpretation,type:"number"}]},sent),/not supported/);
   assert.equal(checkV3(result,sent),"");assert.equal(checkV3({...result,insight:undefined},sent),"");
   const render=(value:Details)=>renderToStaticMarkup(React.createElement(StudyWriteDetails,{value,labels:{[n]:{label:"Local title"}}}));
   const html=render(result);

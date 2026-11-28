@@ -11,7 +11,19 @@ type Argument = {id:string; state:"published"|"explored"; text:string; source_id
 type Ranked<T> = {value:T;score:number;order:number};
 const clip=(s:string,n:number)=>Array.from(s).slice(0,n).join("");
 function copy(s:string) { const card=parseCardDraft(s);return card ? cardCopy(card) : s; }
-function signature(s:string) {return createHash("sha256").update(s.normalize("NFKC").toLowerCase().replace(/\s+/gu," ").trim()).digest("hex");}
+export function argumentSignature(value:string) {
+  return createHash("sha256").update(value.normalize("NFKC").toLowerCase().replace(/\s+/gu," ").trim()).digest("hex");
+}
+function signature(s:string) {return argumentSignature(s);}
+// The brief stores the passages the writer was given. Their hashes are the
+// replayable part of the receipt saved with the request.
+export function receiptForLearning(learning:unknown): LearningReceipt | undefined {
+  if (!learning || typeof learning!=="object" || Array.isArray(learning)) return;
+  const row=learning as {editorial?:{id?:string}[];arguments?:{id?:string;text?:string}[]};
+  const editorial=Array.isArray(row.editorial)?row.editorial.map(item=>String(item?.id||"")).filter(Boolean):[];
+  const args=Array.isArray(row.arguments)?row.arguments:[];
+  return {editorial,arguments:args.map(item=>String(item?.id||"")).filter(Boolean),hashes:args.map(item=>argumentSignature(typeof item?.text==="string"?item.text:""))};
+}
 function top<T>(items:Ranked<T>[],limit:number) {
   return items.sort((a,b)=>b.score-a.score || b.order-a.order).slice(0,limit).map(r=>r.value);
 }

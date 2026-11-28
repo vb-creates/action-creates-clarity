@@ -1,4 +1,4 @@
-import { learningError, type LearningReceipt } from "./writing-learning";
+import { learningError, receiptForLearning, type LearningReceipt } from "./writing-learning";
 import { editorialError } from "./editorial-review";
 import { finishedCard } from "./text-card";
 import { completeOutput } from "./study-formats";
@@ -8,8 +8,8 @@ const obj=(v:unknown):v is Obj=>!!v && typeof v==="object" && !Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==="string" && !!v.trim();
 const strings=(v:unknown):v is string[]=>Array.isArray(v) && v.every(text);
 const rows=(v:unknown):v is Obj[]=>Array.isArray(v) && v.every(obj);
-export type SentV3={learning?:LearningReceipt;mediaBasis?:string[];controls?:WriterControls;creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string}[]};
-type Ref={id:string;label:string;url?:string;use:string};
+export type SentV3={learning?:LearningReceipt;mediaBasis?:string[];controls?:WriterControls;creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string;text?:string}[]};
+type Ref={id:string;label:string;url?:string;use:string;origin_url?:string};
 export type Details={
   source_summary?:string; evidence_notes?:string; refs:Ref[];insight?:{insight:string;why_it_matters:string;different:string;by:string[];steps?:string[];payoff?:string};
   context:{theme:string;topic:string;theme_source:string;topic_source?:string;notion_failed:string[]};
@@ -25,24 +25,91 @@ const messages:Record<string,string>={
   spec_unavailable:"The writer's Write spec is missing. Tell Business Buddy.",
   insight_repackaged:"Couldn't find a fresh angle that isn't one of your past posts. Try again with a different Journal entry."
 };
-function reference(r:Obj,sent:SentV3) {
-  if(!text(r.id)||!text(r.label)||!text(r.use)||!["structure","voice","claim","background","context","insight"].includes(r.use))return false;
-  const url=typeof r.url==="string" && URL.canParse(r.url)?new URL(r.url):null;
-  if(r.url!==undefined && (!url || url.protocol!=="https:" || url.username || url.password || url.port))return false;
-  if(r.id.startsWith("x:"))return r.id==="x:"+sent.post_id && r.use==="structure" && r.url==="https://x.com/"+sent.creator+"/status/"+sent.post_id;
-  if(/^post:\d+$/.test(r.id))return r.url==="https://x.com/VaibhavCreates/status/"+r.id.slice(5);
+const REF_USES=["structure","voice","claim","background","context","insight"];
+const NOTION_HOSTS=["www.notion.so","notion.so","app.notion.com","www.notion.com","notion.com"];
+const TOKEN_EDGE=/[\s<>"'()[\]{},;!?]/;
+function plainHttps(value:unknown):value is string {
+  if(typeof value!=="string" || !value || !URL.canParse(value))return false;
+  const url=new URL(value);
+  return url.protocol==="https:" && !url.username && !url.password && !url.port;
+}
+// The exact origin_url string must occur in the brief passage. A shorter prefix
+// of a longer URL does not count. A following period counts only as sentence
+// punctuation, when the character after that period ends the token.
+export function quotedUrl(passage:string,url:string) {
+  let from=0;
+  while(from<=passage.length){
+    const at=passage.indexOf(url,from);
+    if(at<0)return false;
+    const before=at===0?"":passage[at-1];
+    if(before && !TOKEN_EDGE.test(before)){from=at+1;continue;}
+    const end=at+url.length;
+    const after=end>=passage.length?"":passage[end];
+    if(!after || TOKEN_EDGE.test(after))return true;
+    if(after==="."){
+      const next=passage[end+1]??"";
+      if(!next || TOKEN_EDGE.test(next))return true;
+    }
+    from=at+1;
+  }
+  return false;
+}
+function roleLetter(value:unknown) {
+  return value==="documented founder experience"||value==="f"?"f":value==="writing guidance"||value==="g"?"g":"x";
+}
+// Rebuild the validator context from a private brief. Notion passage text stays
+// here so a quotation URL can be checked against the text the writer received.
+export function contextFromBrief(brief:Record<string,unknown>):SentV3 {
+  const pages=Array.isArray(brief.notion_sources)?brief.notion_sources.filter(obj):[];
+  const founders=Array.isArray(brief.founder_sources)?brief.founder_sources.filter(obj):[];
+  const media=Array.isArray(brief.media_basis)&&brief.media_basis.every(item=>typeof item==="string")?brief.media_basis as string[]:undefined;
+  const learning=receiptForLearning(brief.writing_learning);
+  return {...(learning?{learning}:{}),...(media?{mediaBasis:media}:{}),...(obj(brief.controls)?{controls:brief.controls as SentV3["controls"]}:{}),
+    creator:String(brief.creator||""),post_id:String(brief.post_id||""),format:String(brief.format||""),
+    founder:founders.map(item=>String(item.id)),
+    notion:pages.map(item=>({id:String(item.id),r:roleLetter(item.role??item.r),...(typeof item.text==="string"&&item.text?{text:item.text}:{})}))};
+}
+function refReason(r:Obj,sent:SentV3):string {
+  const id=text(r.id)?r.id:"?";
+  if(!text(r.id)||!text(r.label)||!text(r.use)||!REF_USES.includes(r.use))return `ref ${id}: id, label and use must be set and use must be one of ${REF_USES.join(", ")}`;
+  const url=typeof r.url==="string"&&URL.canParse(r.url)?new URL(r.url):null;
+  if(r.url!==undefined&&(!url||url.protocol!=="https:"||url.username||url.password||url.port))return `ref ${id}: url must be a plain https URL`;
+  if("origin_url" in r && !r.id.startsWith("notion:"))return `ref ${id}: origin_url is only allowed on a notion: ref. Attribute the quotation through that page and keep url as its Notion URL.`;
+  if(r.id.startsWith("x:")){
+    const want="x:"+sent.post_id, wantUrl="https://x.com/"+sent.creator+"/status/"+sent.post_id;
+    if(r.id!==want)return `ref ${id}: x: is reserved for the selected creator example (${want}); attribute third-party material through its notion: source ref`;
+    if(r.use!=="structure")return `ref ${id}: the creator example ref must have use structure`;
+    if(r.url!==wantUrl)return `ref ${id}: the creator example url must be exactly ${wantUrl}`;
+    return "";
+  }
+  if(/^post:\d+$/.test(r.id))return r.url==="https://x.com/VaibhavCreates/status/"+r.id.slice(5)?"":`ref ${id}: url must be https://x.com/VaibhavCreates/status/${r.id.slice(5)}`;
   if(r.id.startsWith("notion:")){
     const page=sent.notion.find(n=>n.id===r.id);
-    return !!page && (r.use!=="claim" || page.r==="f") && !!url &&
-      ["www.notion.so","notion.so","app.notion.com","www.notion.com","notion.com"].includes(url.hostname) &&
-      url.pathname.replaceAll("-","").replace(/\/$/,"").toLowerCase().endsWith(page.id.slice(7).replaceAll("-","").toLowerCase());
+    if(!page)return `ref ${id}: not a notion source in this request`;
+    if(r.use==="claim"&&page.r!=="f")return `ref ${id}: use claim needs a documented founder experience page; use background or context for external knowledge`;
+    const pid=r.id.slice(7).replaceAll("-","").toLowerCase();
+    if(!url||!NOTION_HOSTS.includes(url.hostname)||!url.pathname.replaceAll("-","").replace(/\/$/,"").toLowerCase().endsWith(pid))
+      return `ref ${id}: url must be that page's Notion URL (the original external URL cannot go here)`;
+    if(!("origin_url" in r))return "";
+    if(!plainHttps(r.origin_url))return `ref ${id}: origin_url must be a plain https URL with no username, password, or port`;
+    if(typeof page.text!=="string"||!quotedUrl(page.text,r.origin_url))return `ref ${id}: origin_url must occur verbatim in that Notion source's brief text, as its own URL token`;
+    return "";
   }
-  if (/^learning:\d+$/.test(r.id) && url) {
-    return ["www.notion.so","notion.so","app.notion.com","www.notion.com","notion.com"].includes(url.hostname)
-      && /(?:^|[/-])(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/i.test(url.pathname);
+  if(/^learning:\d+$/.test(r.id)&&url){
+    return NOTION_HOSTS.includes(url.hostname)&&/(?:^|[/-])(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/i.test(url.pathname)?"":`ref ${id}: url must be a Notion page URL`;
   }
-  if(!/^(?:voice-guide:\d{4}-\d\d-\d\d|weekly-theme:\d{4}-\d\d-\d\d|creator-notes:[\w-]+|signature:v1#\d+|learning:\d+)$/.test(r.id) || r.use==="claim" && !/^(signature:|learning:)/.test(r.id))return false;
-  return !url || url.origin==="https://github.com" && url.pathname.startsWith("/vb-creates/action-creates-clarity/");
+  if(!/^(?:voice-guide:\d{4}-\d\d-\d\d|weekly-theme:\d{4}-\d\d-\d\d|creator-notes:[\w-]+|signature:v1#\d+|learning:\d+)$/.test(r.id))return `ref ${id}: id prefix is not allowed in refs`;
+  if(r.use==="claim"&&!/^(signature:|learning:)/.test(r.id))return `ref ${id}: use claim is not allowed for this ref`;
+  if(url&&!(url.origin==="https://github.com"&&url.pathname.startsWith("/vb-creates/action-creates-clarity/")))return `ref ${id}: url is not allowed for this ref`;
+  return "";
+}
+function claimSupported(type:string,id:string,sources:Set<string>,refs:Obj[],pages:SentV3["notion"]) {
+  const known=sources.has(id)||refs.some(r=>r.id===id);
+  if(!known)return false;
+  if(type==="framing")return true;
+  if(["interpretation","belief","story","decision"].includes(type)&&refs.some(r=>r.id===id&&(r.use==="insight"||r.use==="claim")&&(/^(learning:|signature:|post:)/.test(id)||pages.some(p=>p.id===id&&p.r==="f"))))return true;
+  if(sources.has(id)&&(id.startsWith("journal:")||(id.startsWith("idea:")||id.startsWith("subject:"))&&["belief","idea","opinion","interpretation"].includes(type)))return true;
+  return refs.some(r=>r.id===id&&r.use==="claim"&&(id.startsWith("post:")||pages.some(p=>p.id===id&&p.r==="f")));
 }
 // A final card needs the same evidence checks as any other result. Its optional
 // editorial commentary can be absent. Keep the original delivery for history.
@@ -76,22 +143,29 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
     const prefix={idea:"idea:",journal:"journal:",notion:"notion:",posts:"post:",own:"subject:",all:"",auto:""}[controls.source];
     if (prefix && !raw.sources.some(id=>id.startsWith(prefix))) return bad;
   } else if(!sent.founder.some(id=>sources.has(id))) return bad;
-  if(!rows(raw.refs)||!raw.refs.every(r=>reference(r,sent))||new Set(raw.refs.map(r=>r.id)).size!==raw.refs.length)return bad;
+  if(!rows(raw.refs))return bad;
   const refs=raw.refs;
-  if (controls && raw.sources.some(id=>(id.startsWith("post:") || id.startsWith("notion:")) && !refs.some(r=>r.id===id))) return bad;
-  if (controls && controls.source!=="auto" && controls.source!=="all") {
+  const issues=refs.map(ref=>refReason(ref,sent)).filter(Boolean);
+  if(new Set(refs.map(ref=>ref.id)).size!==refs.length)issues.push("refs contain a duplicate id");
+  if(controls)for(const id of raw.sources)if((id.startsWith("post:")||id.startsWith("notion:"))&&!refs.some(ref=>ref.id===id))issues.push(`source ${id} has no matching ref`);
+  if(controls&&controls.source!=="auto"&&controls.source!=="all"){
     // Structure, voice and theme stay available in every mode. A restricted
     // evidence choice cannot be bypassed by citing other facts as references.
-    if (refs.some(r=>["claim","background","insight"].includes(String(r.use)) && !allowed.has(String(r.id)))) return bad;
+    for(const ref of refs)if(["claim","background","insight"].includes(String(ref.use))&&!allowed.has(String(ref.id)))
+      issues.push(`ref ${ref.id}: use ${ref.use} cites evidence outside the selected source`);
   }
+  if(!rows(raw.moves)||!raw.moves.every(m=>Number.isSafeInteger(m.n)&&Number(m.n)>0&&[m.job,m.device,m.draft_line,m.creator_line].every(text)&&Array.from(String(m.creator_line)).length<=80))return issues.join("; ")||bad;
+  if(!rows(raw.claims))return issues.join("; ")||bad;
+  raw.claims.forEach((claim,index)=>{
+    if(!text(claim.text)||!text(claim.type)||!strings(claim.by)){issues.push(`claims[${index}] needs text, a type, and a by array of source ids`);return;}
+    if(!claim.by.length&&claim.type!=="framing"){issues.push(`claims[${index}] (${claim.type}) needs a supporting id. Use type framing when the sentence is not a founder claim.`);return;}
+    for(const id of claim.by)if(!claimSupported(String(claim.type),id,sources,refs,pages)){
+      const external=pages.some(page=>page.id===id&&page.r!=="f");
+      issues.push(`claims[${index}] (${claim.type}) by ${id} is not supported${external?": material from an external-knowledge or guidance Notion page is attributed as framing (a quoted or reference statement, never VB's fact), by that notion: id":""}`);
+    }
+  });
+  if(issues.length)return issues.join("; ");
   const known=(id:string)=>sources.has(id)||refs.some(r=>r.id===id);
-  if(!rows(raw.moves)||!raw.moves.every(m=>Number.isSafeInteger(m.n)&&Number(m.n)>0&&[m.job,m.device,m.draft_line,m.creator_line].every(text)&&Array.from(String(m.creator_line)).length<=80))return bad;
-  if(!rows(raw.claims)||!raw.claims.every(c=>text(c.text)&&text(c.type)&&strings(c.by)&&
-    (c.by.length>0||c.type==="framing")&&c.by.every(id=>known(id) && (c.type==="framing" ||
-      ["interpretation","belief","story","decision"].includes(String(c.type)) && refs.some(r=>r.id===id &&
-        (r.use==="insight" || r.use==="claim") && (/^(learning:|signature:|post:)/.test(id) || pages.some(p=>p.id===id && p.r==="f"))) ||
-      sources.has(id) && (id.startsWith("journal:") || (id.startsWith("idea:") || id.startsWith("subject:")) && ["belief","idea","opinion","interpretation"].includes(String(c.type))) ||
-      refs.some(r=>r.id===id && r.use==="claim" && (id.startsWith("post:")||pages.some(p=>p.id===id && p.r==="f")))))))return bad;
   if(!strings(raw.dropped)||!obj(raw.context)||typeof raw.context.theme!=="string"||typeof raw.context.topic!=="string"||
      !text(raw.context.theme_source)||raw.context.topic_source!==undefined && !text(raw.context.topic_source)||!strings(raw.context.notion_failed)||
      !raw.context.notion_failed.every(id=>pages.some(p=>p.id===id)&&!sources.has(id)&&!refs.some(r=>r.id===id)))return bad;
