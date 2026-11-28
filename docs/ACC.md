@@ -425,3 +425,7 @@ The full suite passed all 202 tests and the production build passed. A mocked pr
 With recursive learning enabled, Study checks the selected example’s editorial scope before dispatch. For a legacy example, it looks for the original v2 Study delivery in the local feed or the existing GitHub issue and its available edit history. Only a complete validated delivery matching the recorded request, timestamp and example can supply the missing scope. Recovery uses the existing importer and opens the corresponding editorial outline, preserving the earlier draft. When the evidence is unavailable, Write pauses and offers **Generate once without recursive learning**. A retry does not grant that approval.
 
 Offline verification passed 33 focused tests and the TypeScript check. Mocked GitHub and Notion requests covered recovery, delivery of the learning brief, all three creators and six output formats, stale approval, repeat clicks and an older editorial resend. This session used disposable databases.
+
+### Quotation attribution · 28 November 2026
+
+PR #29 added the original URL to the authorized Notion reference. A replay of a private delivery showed that changing the quoted words or credited X handle could still pass. ACC now checks direct quotations against the passage supplied with the request and checks the credited handle against the linked X post. The writer uses the existing response fields. The recovered sample was verified in the running editor with its original wording and link.

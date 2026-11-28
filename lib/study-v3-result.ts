@@ -1,4 +1,5 @@
 import { learningError, receiptForLearning, type LearningReceipt } from "./writing-learning";
+import { quotationIssue } from "./notion-quotation";
 import { editorialError } from "./editorial-review";
 import { finishedCard } from "./text-card";
 import { completeOutput } from "./study-formats";
@@ -165,6 +166,8 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
     }
   });
   if(issues.length)return issues.join("; ");
+  const quotation = quotationIssue(raw, refs, raw.claims, pages);
+  if (quotation) return quotation;
   const known=(id:string)=>sources.has(id)||refs.some(r=>r.id===id);
   if(!strings(raw.dropped)||!obj(raw.context)||typeof raw.context.theme!=="string"||typeof raw.context.topic!=="string"||
      !text(raw.context.theme_source)||raw.context.topic_source!==undefined && !text(raw.context.topic_source)||!strings(raw.context.notion_failed)||
