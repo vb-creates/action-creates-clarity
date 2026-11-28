@@ -26,6 +26,38 @@ Allow an empty founder array with an eligible Notion page, verified published po
 
 Echo the exact request UUID and format. Keep the existing v3 success/rejection envelope; add `controls_version: 1` on negotiated successes. `sources` contains the supplied IDs actually used, including the pinned subject and requested category. Notion/published-post sources must also have valid matching `refs`. Keep existing claim and URL checks. Never echo request bodies, raw Journal passages, source excerpts, private instructions or credentials in a GitHub feed. If a draft itself must disclose confidential material, decline shared-issue delivery and request a private delivery channel.
 
+### Third-party quotation attribution
+
+A `notion:` ref keeps that page's Notion URL in `url`. To attribute a third-party quotation found in the page, put the author and work in the existing `label` and add optional `origin_url` on that same ref. `origin_url` is the quotation's original `https` URL. Omit the key when there is no separate original URL. A result that omits it is validated exactly as before. Do not send `null` or `""`.
+
+ACC accepts `origin_url` only when every rule below holds:
+
+1. The ref `id` is `notion:<page id>` for a Notion source in this request.
+2. The ref already satisfies the Notion ref rules. `url` is that page's Notion URL on `www.notion.so`, `notion.so`, `app.notion.com`, `www.notion.com`, or `notion.com`, and the path ends with the page id. `use` is `claim` only when the page role is documented founder experience (`f`). External knowledge and writing guidance keep `background`, `context`, `voice`, `structure`, or `insight`.
+3. `origin_url` is one plain `https` URL: scheme `https`, empty username, empty password, and empty port.
+4. The exact `origin_url` character string occurs in that source's brief text. Private Notion Write uses `notion_sources[].text`. ACC stores that same passage with the request and checks it when the result returns. Case, trailing slash, and percent-encoding are compared as written. ACC does not decode or trim the URL.
+5. The match is a whole URL token. The character before it is the start of the text, whitespace, or one of `<>"'()[]{},;!?`. The character after it is the end of the text, one of those characters, or a period used as sentence punctuation. Sentence punctuation means the period is followed by the end of the text, whitespace, or one of those characters. A period followed by another URL character keeps the token going, so a shorter prefix of a longer URL fails.
+
+These safeguards stay in force. `origin_url` does not relax them:
+
+- An `x:` ref is the selected creator example: `id` is `x:<post_id>`, `use` is `structure`, and `url` is `https://x.com/<creator>/status/<post_id>`. A quoted post by someone else stays on the `notion:` ref.
+- A `fact` or `interpretation` claim cites the founder's own evidence: a Journal id in `sources`, a documented founder experience page (`f`) with ref `use` `claim` or `insight`, or an eligible `post:`, `learning:`, or `signature:` ref. An external-knowledge or writing-guidance page supports claim type `framing`.
+- `sources` and ref ids still match this request. Ref ids stay unique. One `notion:` ref carries at most one `origin_url`.
+
+```json
+{
+  "id": "notion:11111111-1111-4111-8111-111111111111",
+  "label": "Naval Ravikant, quoted post",
+  "url": "https://www.notion.so/11111111111141118111111111111111",
+  "use": "background",
+  "origin_url": "https://x.com/naval/status/123"
+}
+```
+
+The brief text for that page contains the exact string `https://x.com/naval/status/123`. A claim that rests on the quotation uses `"type": "framing"` and `"by": ["notion:11111111-1111-4111-8111-111111111111"]`.
+
+When a ref or claim breaks these rules, ACC rejects the delivery and leaves the saved draft unchanged. The editor note names each failing ref id or `claims[n]`, the rule, and the correction. Several failures are joined with `; `. A result that omits `origin_url` is not asked to satisfy that rule.
+
 Text formats return finished, editable UTF-8 Markdown in `sample`. A final text card uses named fields instead.
 
 | format | sample |

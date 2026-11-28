@@ -56,6 +56,14 @@ function completedResult(blocks: Block[], requestId: string) {
   return content.map(block => plain(block.code)).join("");
 }
 
+// The writer returns one Markdown page: JSON fences, then `ACC COMPLETE <id>`.
+// This is the paragraph form of the same check readNotionWrite uses.
+export function notionResultJson(markdown: string, requestId: string): string | null {
+  const lines = markdown.replace(/\r\n/g, "\n").trimEnd().split("\n");
+  const blocks: Block[] = lines.map(line => ({type: "paragraph", paragraph: {rich_text: [{plain_text: line}]}}));
+  return completedResult(blocks, requestId);
+}
+
 function client(env: Env, send: typeof fetch) {
   const token = notionToken({ACC_NOTION_TOKEN:env.ACC_NOTION_TOKEN});
   if (!token) throw Error("Configure the existing ACC Notion connection.");

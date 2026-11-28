@@ -60,6 +60,17 @@ function exampleText(db: DB, example: string): string {
   return post ? (post.text_state === "full" ? "" : "[Preview only] ") + str(post.text) : "";
 }
 
+// Keep the brief passage with the request. A later result may name a quotation's
+// original URL only when that exact string appears in this text. The webhook
+// body stays the packed request and does not gain this field.
+function notionForValidation(pages: {id:string;r:string}[], sources: {id:string;text:string}[]) {
+  const passages = new Map(sources.map(source => [source.id, source.text]));
+  return pages.map(page => {
+    const text = passages.get(page.id);
+    return text ? {...page, text} : page;
+  });
+}
+
 function compassPayload(db: DB): { reader: string; struggle: string; proof: string; voice: string } {
   const compass = compassOf(db);
   return {
@@ -356,7 +367,7 @@ export async function requestWriteSample(
       focus:[controls.idea,controls.journal,controls.notion].filter((s):s is string=>Boolean(s))
     }) : undefined;
     const identity={...(learning ? {learning:learning.receipt} : {}),transport:PRIVATE_WRITE,controls,draft_id:study.id,again,creator:v3.creator,post_id:v3.post_id,
-      format:v3.format,labels,notion:v3.notion,founder:v3.founder.map(s=>s.id),mediaBasis:v3.mediaBasis};
+      format:v3.format,labels,notion:notionForValidation(v3.notion,study.brief.notion_sources),founder:v3.founder.map(s=>s.id),mediaBasis:v3.mediaBasis};
     run(db,"INSERT INTO study_write_v3(request_id,sent) VALUES(?,?)",[requestId,JSON.stringify(identity)]);
     run(db,"UPDATE study_writes SET sources=? WHERE request_id=?",[JSON.stringify(labels),requestId]);
     const {creator,format,structure,observations,missing_evidence,instructions,founder_sources,notion_sources}=study.brief;
@@ -394,7 +405,7 @@ export async function requestWriteSample(
     if (v3?.body.controls?.subject) labels[v3.body.controls.subject.id]={label:"Your new idea",role:"idea"};
     for (const id of v3?.body.controls?.posts || []) labels[id]={label:"Published X post · "+id.slice(5),role:"published post"};
     if (v3) run(db,"INSERT INTO study_write_v3(request_id,sent) VALUES(?,?)",[requestId,JSON.stringify({
-      ...(v3.body.controls?.editorial ? {wire:v3.serialized,mediaBasis:input.v3?.mediaBasis}:{}),controls:v3.body.controls, draft_id:study.id, again:v3.body.again, creator:v3.body.creator,post_id:v3.body.post_id,format:v3.body.format,labels,notion:v3.body.notion,founder:v3.body.founder.map(s=>s.id)
+      ...(v3.body.controls?.editorial ? {wire:v3.serialized,mediaBasis:input.v3?.mediaBasis}:{}),controls:v3.body.controls, draft_id:study.id, again:v3.body.again, creator:v3.body.creator,post_id:v3.body.post_id,format:v3.body.format,labels,notion:notionForValidation(v3.body.notion,study.brief.notion_sources),founder:v3.body.founder.map(s=>s.id)
     })]);
     run(db, "UPDATE study_writes SET sources=? WHERE request_id=?", [JSON.stringify(labels), requestId]);
   }
