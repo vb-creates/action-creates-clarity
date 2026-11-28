@@ -110,6 +110,38 @@ test("synthetic jobs with the stored result shapes pass or fail through the real
   assert.equal(issue?.rawV3 && checkV3(issue.rawV3, sent), "");
 });
 
+test("outline 29 quotation attribution binds the visible words, claim, post and author", () => {
+  // Minimized from the rejected delivery; no founder writing or private page IDs.
+  const words = "Code is cheap now. Attention isn't.";
+  const url = "https://x.com/DealsDhamaka/status/2120210523237318955";
+  const other = "https://x.com/Other/status/222";
+  const source = (text: string) => contextFromBrief(brief({
+    writing_learning: undefined,
+    notion_sources: [{id: notionId, role: "external knowledge", text}],
+  }));
+  const sent = source(`${other} 'Another post.' 25 views. ${url} '${words}' 40 views.`);
+  const reference = {...external, label: "@DealsDhamaka, original post", origin_url: url};
+  const claim = {type: "framing", by: [notionId], text: `@DealsDhamaka posted the sentence '${words}'`};
+  const sample = `A sentence from @DealsDhamaka:\n\n“${words}”`;
+  const result = envelope({sample, refs: [creator, reference], claims: [claim], sources: ["journal:1", notionId]});
+  assert.equal(checkV3(result, sent), "");
+  assert.equal(checkV3(result, source(`“${words}”\n${url}`)), "");
+  const bad = /quotation or credited author/;
+  assert.equal(checkV3({...result, sample: sample + ' The word “rent” is mine.'}, sent), "");
+  assert.match(checkV3({...result, sample: sample + `\n@Wrong said: “${words}”`}, sent), bad);
+  assert.match(checkV3({...result, sample: sample.replace("cheap", "free")}, sent), bad);
+  assert.match(checkV3({...result, sample: sample.replace("cheap", "free"), claims: [{...claim, text: claim.text.replace("cheap", "free")}]}, sent), bad);
+  assert.match(checkV3({...result, sample: sample.replace("@DealsDhamaka", "@Wrong")}, sent), bad);
+  assert.match(checkV3({...result, sample: `“${words}” — @Wrong`}, sent), bad);
+  assert.match(checkV3({...result, claims: [{...claim, text: claim.text.replace("@DealsDhamaka", "@Wrong")}]}, sent), bad);
+  assert.match(checkV3({...result, refs: [creator, {...reference, label: "@Wrong"}]}, sent), bad);
+  assert.match(checkV3(result, source(`${url} 'Different words.' 20 views. ${other} '${words}'`)), bad);
+  assert.match(checkV3({...result, claims: [{...claim, type: "fact"}]}, sent), /not supported/);
+  const {origin_url: _origin, ...pageRef} = reference;
+  assert.equal(checkV3({...result, refs: [creator, pageRef]}, sent), "");
+  assert.match(checkV3({...result, refs: [creator, pageRef], sample: sample.replace("cheap", "free")}, sent), bad);
+});
+
 test("an accepted result is stored and the references panel shows the original URL", async () => {
   const db = tempDb();
   const link = "https://x.com/thedankoe/status/1043";

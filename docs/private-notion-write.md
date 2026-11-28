@@ -57,6 +57,8 @@ The current editorial details are in [Writing Intelligence v1](writing-intellige
 
 ## Third-party quotation attribution
 
+For a direct quotation, keep the exact words and credit the original author in the draft. ACC can verify a quoted passage immediately after its original URL, or a standalone quotation followed by its URL. In a page containing multiple posts, a link to a different passage cannot substantiate the quotation. A quoted X post’s credited handle must match its original post link. This check uses the source text delivered for the request.
+
 Attribute a quotation from an authorized Notion page with that page's `notion:<id>` ref. Keep `url` as the page's Notion URL. Put the author and work in `label`. When the quotation's original post or article URL is written in that page's `notion_sources[].text`, add optional `origin_url` with that exact `https` string. The acceptance rules are the [Study write controls contract](study-write-controls.md#third-party-quotation-attribution): plain `https` with no username, password, or port; the exact string occurs in the brief text as a whole URL token; a following period counts only when it is sentence punctuation. Omit `origin_url` when the text does not contain that URL. Results that omit it validate as before.
 
 An `x:` ref remains only the selected creator example (`x:<post_id>`, `use` `structure`, `url` `https://x.com/<creator>/status/<post_id>`). A `fact` or `interpretation` claim still cites the founder's own evidence. External knowledge supports `framing`. A documented founder experience page (`f`) can still use `claim`. `origin_url` does not add a source id and does not change those checks.
