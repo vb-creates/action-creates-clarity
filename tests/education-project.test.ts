@@ -1,0 +1,140 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+import os from "node:os";
+import path from "node:path";
+import { openDatabase } from "../lib/db";
+import { parseArticleDelivery } from "../lib/article-contract";
+import { buildArticleBrief, buildProjectBrief, dispatchArticle } from "../lib/article-jobs";
+import { retrieve } from "../lib/knowledge";
+import { PRIVATE_WRITE, WRITE_PARENT } from "../lib/notion-write";
+import {
+  activeEducation,
+  articleKnowledge,
+  confirmArticleKnowledge,
+  createArticleProject,
+  educationHistory,
+  educationPrompt,
+  mergeArticleKnowledge,
+  recordArticleKnowledge,
+  saveEducation,
+  setArticleEducation,
+  setArticleFeedback,
+  setArticleTopic,
+  approveArticle,
+  addArticleVersion,
+} from "../lib/article-store";
+
+const env = {
+  ARTICLE_WORKFLOW: "1",
+  ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook",
+  ACC_ROUTINE_WEBHOOK_KEY: "fixture-key",
+  ACC_NOTION_TOKEN: "fixture-notion",
+};
+
+function database() {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "acc-edu-")), "acc.sqlite");
+  return { file, db: openDatabase(file) };
+}
+
+test("an educational project can be edited, associated, and reopened", () => {
+  const { db, file } = database();
+  const first = saveEducation(db, 0, { title: "Short reviews", reader: "Someone who rewrites the plan", readerProblem: "The review takes the week.", transformation: "They stop at three lines.", asset: "a one-page sheet", areas: "weekly reviews", gaps: "What happens on Monday\nHow to tell a review is done", status: "exploring", active: true });
+  const second = saveEducation(db, first, { title: "Short weekly reviews", reader: "Someone who rewrites the plan", readerProblem: "The review takes the week.", transformation: "They stop at three lines.", asset: "workbook", areas: "weekly reviews", gaps: "What happens on Monday", status: "exploring", active: true });
+  assert.equal(second, first);
+  assert.equal(educationHistory(db, first).length, 1);
+  const other = saveEducation(db, 0, { title: "Another project", reader: "", readerProblem: "", transformation: "", asset: "course", areas: "", gaps: "", status: "paused", active: true });
+  assert.equal(activeEducation(db)?.id, other);
+  assert.equal(activeEducation(db)?.title, "Another project");
+  const article = createArticleProject(db);
+  setArticleTopic(db, article, "A short weekly review", "His own topic.");
+  assert.equal(setArticleEducation(db, article, first), true);
+  assert.equal(setArticleEducation(db, article, 0), true);
+  assert.equal(setArticleEducation(db, article, first), true);
+  db.close();
+  const reopened = openDatabase(file);
+  assert.equal(activeEducation(reopened)?.id, other);
+  const linked = reopened.prepare("SELECT education_id, topic FROM article_projects WHERE id=?").get(article) as { education_id: number; topic: string };
+  assert.equal(linked.education_id, first);
+  assert.equal(linked.topic, "A short weekly review");
+});
+
+test("topic and interview briefs carry the active project without requiring it", () => {
+  const { db } = database();
+  const article = createArticleProject(db);
+  setArticleTopic(db, article, "A short weekly review", "");
+  const plain = buildArticleBrief(db, article, "topic_suggestions", "00000000-0000-4000-8000-000000000301", 3);
+  assert.equal(plain?.education_active, null);
+  assert.equal("education_note" in (plain || {}), false);
+  const project = saveEducation(db, 0, { title: "Short reviews", reader: "A planner", readerProblem: "The review takes the week.", transformation: "Stop at three lines.", asset: "sheet", areas: "reviews", gaps: "What happens on Monday", status: "exploring", active: true });
+  setArticleEducation(db, article, project);
+  setArticleFeedback(db, article, "A reader said the Monday line helped.");
+  const topics = buildArticleBrief(db, article, "topic_suggestions", "00000000-0000-4000-8000-000000000302", 3)!;
+  assert.ok(topics.education_active);
+  assert.equal(topics.education_active.gaps.includes("Monday"), true);
+  assert.equal(topics.education_for_article?.id, project);
+  assert.match(topics.education_note || "", /curiosity/);
+  const interview = buildArticleBrief(db, article, "interview_questions", "00000000-0000-4000-8000-000000000303", 1)!;
+  assert.match(interview.education_note || "", /Do not force the project/);
+  assert.match(interview.education_note || "", /framework/);
+  setArticleTopic(db, article, "A topic he typed himself", "");
+  assert.equal(db.prepare("SELECT topic FROM article_projects WHERE id=?").get(article)?.topic, "A topic he typed himself");
+});
+
+test("approved article knowledge is stored once and a project review runs only when asked", async () => {
+  const { db } = database();
+  const project = saveEducation(db, 0, { title: "Short reviews", reader: "A planner", readerProblem: "The review takes the week.", transformation: "Stop.", asset: "sheet", areas: "reviews", gaps: "Monday", status: "exploring", active: true });
+  const article = createArticleProject(db);
+  setArticleTopic(db, article, "A short weekly review", "");
+  setArticleEducation(db, article, project);
+  const version = addArticleVersion(db, article, "founder_edited_draft", "", "Three lines", "The approved article says the Monday line is the whole point.", 0, true);
+  assert.equal(approveArticle(db, article, version), true);
+  const stored = articleKnowledge(db, article);
+  assert.equal(stored?.full_text.includes("Monday line"), true);
+  assert.equal(stored?.education_id, project);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM article_requests").get()?.n, 0);
+  mergeArticleKnowledge(db, article, { key_insights: ["A perfect plan is the stall."], practical_implications: ["Write the Monday line before opening the week."] });
+  assert.equal(articleKnowledge(db, article)?.key_insights[0].source, "ai_proposed");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM article_projects WHERE knowledge_json != ''").get()?.n, 1);
+  const found = retrieve(db, "Monday line whole point");
+  assert.ok(found.some((hit) => hit.notionId === `article:${article}`));
+  assert.equal(retrieve(db, "perfect plan is the stall").some((hit) => hit.excerpt.includes("perfect plan is the stall")), false);
+  confirmArticleKnowledge(db, article);
+  assert.equal(articleKnowledge(db, article)?.key_insights[0].source, "founder_approved");
+  assert.equal(educationPrompt(7).includes("Review your body of work"), true);
+  assert.equal(educationPrompt(15).includes("Assess asset readiness"), true);
+  assert.equal(educationPrompt(6), "");
+
+  let posts = 0;
+  let pages = 20;
+  const send: typeof fetch = async (url, init) => {
+    const target = String(url);
+    const method = init?.method || "GET";
+    if (method === "GET" && target.endsWith(WRITE_PARENT)) return Response.json({ id: WRITE_PARENT, public_url: null, archived: false, in_trash: false, parent: {} });
+    if (method === "POST" && target === "https://api.notion.com/v1/pages") {
+      const id = `00000000-0000-4000-8000-${String(++pages).padStart(12, "0")}`;
+      return Response.json({ id, public_url: null, archived: false, in_trash: false, parent: { page_id: WRITE_PARENT } });
+    }
+    if (method === "PATCH") return Response.json({});
+    if (target === env.ACC_ROUTINE_WEBHOOK_URL) {
+      posts += 1;
+      const pointer = JSON.parse(String(init?.body));
+      assert.equal(pointer.purpose, "project_synthesis");
+      assert.equal(pointer.transport, PRIVATE_WRITE);
+      const fixture = JSON.parse(fs.readFileSync(new URL("./fixtures/article/project-synthesis.json", import.meta.url), "utf8"));
+      fixture.request_id = pointer.request_id;
+      const parsed = parseArticleDelivery({ purpose: "project_synthesis", requestId: pointer.request_id, count: 0, raw: fixture, asked: [], passages: [], articleIds: [1, 2] });
+      assert.equal(parsed.ok, true);
+      return new Response("ok");
+    }
+    return new Response("missing", { status: 404 });
+  };
+  recordArticleKnowledge(db, article);
+  assert.equal(posts, 0);
+  const sent = await dispatchArticle(db, env, send, { projectId: 0, educationId: project, purpose: "project_synthesis" });
+  assert.equal(sent.ok, true);
+  assert.equal(posts, 1);
+  const brief = buildProjectBrief(db, project, "00000000-0000-4000-8000-000000000399");
+  assert.equal(brief?.articles[0].id, article);
+  assert.equal(brief?.articles[0].full_text.includes("Monday line"), true);
+});

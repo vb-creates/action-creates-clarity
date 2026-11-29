@@ -10,6 +10,7 @@ import type { DB } from "./db";
 import { localWriteSample, pullWriteSample, type WriteSampleBody } from "./feed-issues";
 import { istDate, istStamp } from "./ist";
 import { elapsedSeconds, SAMPLE_NOT_READY, SAMPLE_POST_FAILED, SAMPLE_SETUP, SAMPLE_SLOW_SECONDS, statusText } from "./sample-clock";
+import { articleRequestOpen } from "./article-store";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
 
 export { SAMPLE_NOT_READY, SAMPLE_POST_FAILED, SAMPLE_SETUP } from "./sample-clock";
@@ -287,6 +288,14 @@ export async function requestWriteSample(
   db.exec("BEGIN IMMEDIATE");
   try {
     let waiting = pendingSample(db);
+    if (articleRequestOpen(db)) {
+      const note = "A daily article request is still open. Wait for it to finish before starting another writer request.";
+      if (study) run(db, `INSERT INTO study_writes(draft_id,note) VALUES(?,?)
+        ON CONFLICT(draft_id) DO UPDATE SET note=excluded.note`, [study.id, note]);
+      else setSetting(db, "write_sample_note", note);
+      db.exec("COMMIT");
+      return empty;
+    }
     const hit = cachedSample(db,key);
     if (hit && ((!again || study) && !input.newInsight || hit.requestId === prior?.requestId && prior.cacheKey === key)) {
       db.exec("COMMIT");

@@ -432,6 +432,8 @@ fieldset { min-width: 0; width: 100%; }
 .site-foot .btn.primary { display: inline-flex; }
 
 .content-page h1 { font-size: 48px; }
+.article-editor, .article-banner textarea { width: 100%; min-height: 8rem; line-height: 1.55; box-sizing: border-box; }
+.article-q { white-space: pre-wrap; }
 .content-foot { margin-top: 18px; color: var(--muted); font-size: 13px; }
 .content-page .page-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; }
 .theme-banner { background: var(--green); color: #f6f1e8; border-radius: 16px; padding: 16px 18px; margin: 12px 0; }
