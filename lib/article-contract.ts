@@ -89,7 +89,15 @@ const obj = (value: unknown): value is Record<string, unknown> => !!value && typ
 const text = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 
 function fail(code: string, detail: string, usageLimit = code === USAGE_LIMIT_CODE): ArticleDelivery {
-  return { ok: false, code, detail: detail.slice(0, LIMITS.detail), usageLimit };
+  return { ok: false, code, detail, usageLimit };
+}
+
+function externalSource(passage: Passage | undefined) {
+  return !!passage && (passage.id.startsWith("notion:") || passage.id.startsWith("note:")) && roleLetter(passage.role) !== "f";
+}
+
+function questionKey(value: string) {
+  return value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
 }
 
 function words(value: string) {
@@ -155,6 +163,10 @@ function refIssues(refs: Ref[], passages: Passage[]): string[] {
       if (ref.url !== want) issues.push(`ref ${ref.id}: url must be ${want}`);
       return;
     }
+    if (/^note:\d+$/.test(ref.id)) {
+      if (ref.use === "claim" && roleLetter(passage.role) !== "f") issues.push(`ref ${ref.id}: use claim needs a documented founder experience page. A pasted note supports framing only.`);
+      return;
+    }
     if (!/^(?:answer|argument):\d+:\d+$/.test(ref.id) && !/^(?:journal|idea|note):\d+$/.test(ref.id)) {
       issues.push(`ref ${ref.id}: id prefix is not allowed`);
     }
@@ -175,8 +187,7 @@ function citationIssues(sample: string, refs: Ref[], claims: Claim[], passages: 
     for (const id of claim.by) {
       const passage = passages.find((item) => item.id === id);
       if (!passage && !refs.some((ref) => ref.id === id)) return `claims[${index}] cites ${id}, which was not in this request`;
-      const external = passage?.id.startsWith("notion:") && roleLetter(passage.role) !== "f";
-      if (external && claim.type !== "framing") return `claims[${index}] (${claim.type}) by ${id} is not supported: external knowledge is framing`;
+      if (externalSource(passage) && claim.type !== "framing") return `claims[${index}] (${claim.type}) by ${id} is not supported: external knowledge is framing`;
     }
   }
   return "";
@@ -219,6 +230,7 @@ export function parseArticleDelivery(input: {
   raw: unknown;
   asked: string[];
   passages: Passage[];
+  articleIds?: number[];
 }): ArticleDelivery {
   if (typeof input.raw === "string" && Buffer.byteLength(input.raw) > RESULT_BYTES) return fail("invalid_result", "The result is larger than the allowed response.");
   const raw = input.raw;
@@ -226,10 +238,15 @@ export function parseArticleDelivery(input: {
   if (raw.v !== 1 || raw.job !== input.purpose || raw.request_id !== input.requestId) return fail("invalid_result", "The result job, version or request id does not match.");
   if (typeof raw.generated_at !== "string" || !Number.isFinite(Date.parse(raw.generated_at))) return fail("invalid_result", "The result needs an ISO generated_at.");
   if (raw.status === "rejected") {
-    const error = obj(raw.error) ? raw.error : {};
-    const code = typeof error.code === "string" ? error.code.trim() : "";
-    const detail = typeof error.detail === "string" ? error.detail.trim() : "";
+    const extra = Object.keys(raw).filter((key) => !["v", "job", "request_id", "status", "generated_at", "error"].includes(key));
+    if (extra.length) return fail("invalid_result", `A rejection cannot include ${extra.join(", ")}. Send only v, job, request_id, status, generated_at and error.`);
+    if (!obj(raw.error)) return fail("invalid_result", "A rejection needs error.code and error.detail.");
+    const errorExtra = Object.keys(raw.error).filter((key) => key !== "code" && key !== "detail");
+    if (errorExtra.length) return fail("invalid_result", `error cannot include ${errorExtra.join(", ")}. Send only code and detail.`);
+    const code = typeof raw.error.code === "string" ? raw.error.code.trim() : "";
+    const detail = typeof raw.error.detail === "string" ? raw.error.detail.trim() : "";
     if (!code || !detail) return fail("invalid_result", "A rejection needs error.code and error.detail.");
+    if (detail.length > LIMITS.detail) return fail("invalid_result", "error.detail is longer than 500 characters. Shorten it and send the rejection again.");
     return fail(code, detail);
   }
   if (raw.status !== "ok") return fail("invalid_result", "Status must be ok or rejected.");
@@ -252,12 +269,16 @@ export function parseArticleDelivery(input: {
   if (input.purpose === "interview_questions") {
     const questions = Array.isArray(raw.questions) ? raw.questions : null;
     if (!questions || questions.length < 1 || questions.length > input.count) return fail("too_many_questions", `Return at most ${input.count} question${input.count === 1 ? "" : "s"}, and at least one.`);
-    const asked = new Set(input.asked.map((item) => item.trim()));
+    const asked = new Set(input.asked.map(questionKey));
     const next: string[] = [];
+    const seen = new Set<string>();
     for (const question of questions) {
       if (!obj(question) || !text(question.text) || question.text.length > LIMITS.question) return fail("invalid_result", "Each question needs short text.");
       const body = question.text.trim();
-      if (asked.has(body) || next.includes(body)) return fail("repeated_question", "A question repeats one that was already asked.");
+      const key = questionKey(body);
+      if (!key) return fail("invalid_result", "A question needs words, not only punctuation.");
+      if (asked.has(key) || seen.has(key)) return fail("repeated_question", "A question repeats one that was already asked.");
+      seen.add(key);
       next.push(body);
     }
     return { ok: true, kind: "questions", questions: next };
@@ -302,8 +323,12 @@ export function parseArticleDelivery(input: {
       return fail("invalid_result", "Project synthesis needs the review lists and a readiness note.");
     }
     for (const item of related) {
-      if (!obj(item) || !text(item.how) || !Array.isArray(item.ids) || item.ids.some((id) => !Number.isSafeInteger(id) || Number(id) <= 0)) return fail("invalid_result", "Each related group needs article ids and a how.");
-      pairs.push({ ids: item.ids.map(Number), how: item.how.trim() });
+      const allowedArticles = new Set(input.articleIds || []);
+      if (!obj(item) || !text(item.how) || !Array.isArray(item.ids) || item.ids.some((id) => !Number.isSafeInteger(Number(id)) || Number(id) <= 0)) return fail("invalid_result", "Each related group needs article ids and a how.");
+      const ids = item.ids.map(Number);
+      const unknown = ids.filter((id) => !allowedArticles.has(id));
+      if (input.articleIds && unknown.length) return fail("invalid_result", `related_articles cites ${unknown.join(", ")}, which is not an article in this brief.`);
+      pairs.push({ ids, how: item.how.trim() });
     }
     const topics = Array.isArray(raw.next_topics) ? raw.next_topics : null;
     if (!topics || topics.length > 6) return fail("invalid_result", "next_topics must be a short list.");
@@ -328,7 +353,8 @@ export function parseArticleDelivery(input: {
       if (!title || title.length > LIMITS.topicTitle) return fail("invalid_result", "The draft needs a title.");
       return { ok: true, kind: "draft", title, body, refs, claims };
     }
-    const note = typeof raw.note === "string" ? raw.note.slice(0, LIMITS.note) : "";
+    if (typeof raw.note === "string" && raw.note.length > LIMITS.note) return fail("invalid_result", "The revision note is longer than 500 characters. Shorten it.");
+    const note = typeof raw.note === "string" ? raw.note : "";
     return { ok: true, kind: "revision", body, note, refs, claims };
   }
 

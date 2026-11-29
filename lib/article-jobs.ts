@@ -15,7 +15,7 @@ import {
   USAGE_LIMIT_CODE,
   type ArticlePurpose,
 } from "./article-status";
-import { HARD_BRIEF_BYTES, INTERVIEW_BRIEF_BYTES, LARGE_BRIEF_BYTES, LIMITS, parseArticleDelivery, type Passage } from "./article-contract";
+import { HARD_BRIEF_BYTES, INTERVIEW_BRIEF_BYTES, LARGE_BRIEF_BYTES, LIMITS, RESULT_BYTES, parseArticleDelivery, type Passage } from "./article-contract";
 import {
   addArticleQuestions,
   activeEducation,
@@ -463,7 +463,7 @@ export async function refreshArticleRequest(db: DB, env: Env, fetchImpl: typeof 
     }
     return articleRequest(db, requestId);
   }
-  if (Buffer.byteLength(json) > 120_000) {
+  if (Buffer.byteLength(json) > RESULT_BYTES) {
     updateArticleRequest(db, requestId, { status: "rejected", errorCode: "invalid_result", errorDetail: "The result is larger than the allowed response.", resultJson: "" });
     return articleRequest(db, requestId);
   }
@@ -473,6 +473,11 @@ export async function refreshArticleRequest(db: DB, env: Env, fetchImpl: typeof 
   updateArticleRequest(db, requestId, { status: "response_received", resultJson: json });
   const delivery = parseArticleDelivery({
     purpose: current.purpose, requestId, count: current.count || 1, raw, asked: askedQuestions(db, current.projectId), passages: passagesFromBrief(brief),
+    articleIds: Array.isArray(brief.articles) ? brief.articles.flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const id = Number((item as { id?: unknown }).id);
+      return Number.isInteger(id) && id > 0 ? [id] : [];
+    }) : [],
   });
   if (delivery.ok) {
     updateArticleRequest(db, requestId, { status: "validated" });

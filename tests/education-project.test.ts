@@ -123,7 +123,7 @@ test("approved article knowledge is stored once and a project review runs only w
       assert.equal(pointer.transport, PRIVATE_WRITE);
       const fixture = JSON.parse(fs.readFileSync(new URL("./fixtures/article/project-synthesis.json", import.meta.url), "utf8"));
       fixture.request_id = pointer.request_id;
-      const parsed = parseArticleDelivery({ purpose: "project_synthesis", requestId: pointer.request_id, count: 0, raw: fixture, asked: [], passages: [] });
+      const parsed = parseArticleDelivery({ purpose: "project_synthesis", requestId: pointer.request_id, count: 0, raw: fixture, asked: [], passages: [], articleIds: [1, 2] });
       assert.equal(parsed.ok, true);
       return new Response("ok");
     }
