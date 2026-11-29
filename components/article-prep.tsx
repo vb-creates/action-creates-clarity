@@ -9,6 +9,7 @@ import {
   chooseArticleTopicAction,
   finishArticlePrepAction,
   setArticleDateAction,
+  setArticleEducationAction,
   skipArticleQuestionAction,
   startArticleAction,
   suggestArticleTopicsAction,
@@ -20,7 +21,7 @@ function Submit({ children, disabled, primary = false }: { children: string; dis
   return <button className={primary ? "btn primary" : "btn"} disabled={pending || disabled}>{pending ? "Sending…" : children}</button>;
 }
 
-export function ArticlePrep({ view, resumes }: { view: ArticleView | null; resumes: ArticleResume[] }) {
+export function ArticlePrep({ view, resumes, education = [] }: { view: ArticleView | null; resumes: ArticleResume[]; education?: { id: number; title: string }[] }) {
   const router = useRouter();
   const requestId = view?.pending?.requestId || "";
   const status = view?.pending?.status || "";
@@ -132,6 +133,16 @@ export function ArticlePrep({ view, resumes }: { view: ArticleView | null; resum
         <Submit primary disabled={busy}>{pairs.length === 0 ? "Ask the first question" : view.showBatch ? "Ask 5 more questions" : "Ask the next question"}</Submit>
         <button className="btn" formAction={finishArticlePrepAction} disabled={busy}>{view.showBatch ? "Enough for today — prepare tomorrow's article" : "Stop early — prepare tomorrow's article"}</button>
       </div>
+    </form>}
+    {education.length > 0 && <form action={setArticleEducationAction} className="tool-row">
+      <input type="hidden" name="projectId" value={view.id} />
+      <label className="field">Educational project
+        <select name="educationId" defaultValue={String(view.educationId)}>
+          <option value="0">None</option>
+          {education.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+        </select>
+      </label>
+      <Submit>Save association</Submit>
     </form>}
     <form action={setArticleDateAction} className="tool-row">
       <input type="hidden" name="projectId" value={view.id} />

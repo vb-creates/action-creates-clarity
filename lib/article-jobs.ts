@@ -18,13 +18,20 @@ import {
 import { HARD_BRIEF_BYTES, INTERVIEW_BRIEF_BYTES, LARGE_BRIEF_BYTES, LIMITS, parseArticleDelivery, type Passage } from "./article-contract";
 import {
   addArticleQuestions,
+  activeEducation,
   addArticleVersion,
+  articleKnowledge,
   articleRequest,
   claimArticleRequest,
   decisionsOf,
+  educationArticles,
+  listEducation,
   markArticleDeveloping,
+  mergeArticleKnowledge,
   projectTopic,
   rememberKnowledge,
+  saveEducationSynthesis,
+  setEducationNote,
   setWriterNote,
   storeSupport,
   storeSynthesis,
@@ -35,6 +42,8 @@ import {
 } from "./article-store";
 
 const GUIDANCE = "Use the founder's answers as his words. AI questions, summaries, proposed arguments and drafts are not his beliefs. Do not promote ACC unless his answers do. The pillars are building yourself, your audience and your business; use one only when his material supports it. Do not repeat an argument he has already published. Do not ask a question he has already answered.";
+const EDUCATION_QUESTION = "This topic contributes to the educational project in this brief. Where it serves the topic, ask about a framework, an exercise, an example, a method, a mistake, a mechanism, a gap or an original view. Do not force the project into the question.";
+const EDUCATION_TOPIC = "Weigh this project's knowledge gaps, arguments already explored, missing perspectives, reader problem, audience feedback, and educational or commercial value, together with curiosity. He may ignore every suggestion and write his own topic.";
 
 type Env = Partial<NodeJS.ProcessEnv>;
 type Ranked = Passage & { score: number };
@@ -141,6 +150,52 @@ function compactLearning(learning: { editorial?: { id: string; signal: string }[
   };
 }
 
+function educationCard(db: DB, id: number) {
+  const project = listEducation(db).find((item) => item.id === id);
+  if (!project) return null;
+  const articles = educationArticles(db, id);
+  const explored = articles.map((article) => {
+    const knowledge = articleKnowledge(db, article.id);
+    const argument = knowledge?.central_argument.source === "founder_approved" ? knowledge.central_argument.text : "";
+    return clip([article.topic, argument].filter(Boolean).join(" — "), 160);
+  }).filter(Boolean).slice(0, 6);
+  const feedback = articles.map((article) => articleKnowledge(db, article.id)?.audience_feedback || "").map((item) => clip(item, 160)).filter(Boolean).slice(0, 4);
+  return {
+    id: project.id, title: clip(project.title, 160), reader: clip(project.reader, 200), reader_problem: clip(project.readerProblem, 300),
+    transformation: clip(project.transformation, 300), asset: clip(project.asset, 120), areas: clip(project.areas, 400), gaps: clip(project.gaps, 500),
+    active: project.active, article_count: articles.length, explored, feedback,
+  };
+}
+
+export function buildProjectBrief(db: DB, educationId: number, requestId: string) {
+  const card = educationCard(db, educationId);
+  if (!card) return null;
+  const articles = educationArticles(db, educationId).map((article) => {
+    const knowledge = articleKnowledge(db, article.id);
+    const version = versionsOf(db, article.id).find((item) => item.sourceType !== "ai_summary" && item.body.trim());
+    return {
+      id: article.id, topic: article.topic, status: article.status,
+      central_argument: knowledge?.central_argument.text || "",
+      central_argument_source: knowledge?.central_argument.source || "",
+      reader_problem: knowledge?.reader_problem.text || "",
+      full_text: knowledge?.full_text || version?.body || "",
+      insights: (knowledge?.key_insights || []).map((item) => ({ text: item.text, source: item.source })),
+      experiences: (knowledge?.personal_experiences || []).filter((item) => item.source === "founder_approved").map((item) => item.text),
+      feedback: knowledge?.audience_feedback || "",
+      publication_status: knowledge?.publication_status || article.status,
+      publication_url: knowledge?.publication_url || "",
+    };
+  }).filter((article) => article.topic || article.full_text);
+  if (!articles.length) return null;
+  const base = { v: 1, job: "project_synthesis" as const, request_id: requestId, transport: PRIVATE_WRITE, education_id: educationId, education: card, guidance: "Review only these articles. Do not produce a course, file or asset. Readiness is a judgment for him to accept or ignore." };
+  let full = articles;
+  const document = () => ({ ...base, articles: full });
+  while (Buffer.byteLength(JSON.stringify(document())) > LARGE_BRIEF_BYTES && full.some((article) => article.full_text.length > 700)) {
+    full = full.map((article) => ({ ...article, full_text: clip(article.full_text, 700) }));
+  }
+  return Buffer.byteLength(JSON.stringify(document())) > HARD_BRIEF_BYTES ? null : document();
+}
+
 export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePurpose, requestId: string, count: number, extra: { refine?: { title: string; note: string }; section?: string; revisionNote?: string } = {}) {
   const project = projectTopic(db, projectId);
   if (!project) return null;
@@ -159,11 +214,19 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
     .flatMap((row) => {
       try { return (JSON.parse(str(row.result_json)).topics || []).map((topic: { title?: string }) => topic.title || ""); } catch { return []; }
     }).filter(Boolean);
+  const active = activeEducation(db);
+  const linked = project.educationId ? educationCard(db, project.educationId) : null;
+  const aware = purpose === "topic_suggestions" || purpose === "interview_questions";
   const base = {
     v: 1, job: purpose, request_id: requestId, transport: PRIVATE_WRITE, project_id: projectId,
     pillars: BRAND_PILLARS, guidance: GUIDANCE, topic: project.topic, topic_why: "",
     compass: { reader: clip(compass.reach, 300), struggle: clip(compass.struggle, 300), voice: clip(compass.mine, 300) },
     session: sessionOf(db, projectId), notes: project.notes, custom_instruction: project.instructions, count,
+    ...(aware ? {
+      education_active: active ? educationCard(db, active.id) : null,
+      education_for_article: linked ? { id: linked.id, title: linked.title } : null,
+      ...(active || linked ? { education_note: purpose === "interview_questions" ? EDUCATION_QUESTION : EDUCATION_TOPIC } : {}),
+    } : {}),
     ...(purpose === "topic_suggestions" ? { avoid_topics: priorTopics, ...(extra.refine ? { refine: extra.refine } : {}) } : {}),
     ...(purpose === "article_synthesis" || purpose === "article_draft" || purpose === "article_revision" ? { decisions } : {}),
     ...(purpose === "article_revision" && current ? { current_title: current.title, current_body: current.body, section: extra.section || "", revision_note: extra.revisionNote || "" } : {}),
@@ -207,7 +270,12 @@ export function passagesFromBrief(brief: Record<string, unknown>): Passage[] {
   return [...knowledge, ...answers, ...published];
 }
 
-function preconditions(db: DB, projectId: number, purpose: ArticlePurpose, count: number) {
+function preconditions(db: DB, projectId: number, purpose: ArticlePurpose, count: number, educationId = 0) {
+  if (purpose === "project_synthesis") {
+    if (!educationCard(db, educationId)) return "That educational project is not on this machine.";
+    if (!educationArticles(db, educationId).some((article) => article.topic.trim())) return "Associate an article that has a topic before asking for a review.";
+    return "";
+  }
   const project = projectTopic(db, projectId);
   if (!project) return "That article project is not on this machine.";
   if (project.status === "posted" && purpose !== "topic_suggestions") return "This article was already marked as posted.";
@@ -223,33 +291,38 @@ function preconditions(db: DB, projectId: number, purpose: ArticlePurpose, count
 export type DispatchResult = { ok: true; requestId: string; duplicate: boolean } | { ok: false; message: string };
 
 export async function dispatchArticle(db: DB, env: Env, fetchImpl: typeof fetch, input: {
-  projectId: number; purpose: ArticlePurpose; count?: number; refine?: { title: string; note: string }; section?: string; revisionNote?: string;
+  projectId: number; educationId?: number; purpose: ArticlePurpose; count?: number; refine?: { title: string; note: string }; section?: string; revisionNote?: string;
 }, now = new Date()): Promise<DispatchResult> {
   const count = input.purpose === "topic_suggestions" ? (input.refine ? 1 : 3) : input.purpose === "interview_questions" ? input.count || 1 : 0;
-  const blocked = preconditions(db, input.projectId, input.purpose, count);
+  const educationId = input.educationId || 0;
+  const blocked = preconditions(db, input.projectId, input.purpose, count, educationId);
   if (blocked) return { ok: false, message: blocked };
+  const note = (message: string) => {
+    if (educationId && input.purpose === "project_synthesis") setEducationNote(db, educationId, message);
+    else if (input.projectId) setWriterNote(db, input.projectId, message);
+  };
   if (env.ARTICLE_WORKFLOW !== "1") {
     const message = "The article writer is not switched on (ARTICLE_WORKFLOW=1). Nothing was sent. Your answers are still saved.";
-    setWriterNote(db, input.projectId, message);
+    note(message);
     return { ok: false, message };
   }
   const url = env.ACC_ROUTINE_WEBHOOK_URL?.trim() || "";
   const secret = env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
   if (!url || !secret || !notionToken({ ACC_NOTION_TOKEN: env.ACC_NOTION_TOKEN })) {
     const message = "Writer settings are missing. Nothing was sent. Your answers are still saved.";
-    setWriterNote(db, input.projectId, message);
+    note(message);
     return { ok: false, message };
   }
   if (pendingSample(db)) {
     const message = "A Study write is still open. Wait for it, or release it in Write, before sending an article request.";
-    setWriterNote(db, input.projectId, message);
+    note(message);
     return { ok: false, message };
   }
   const requestId = randomUUID();
   let claimed: { request: StoredRequest; fresh: boolean };
   db.exec("BEGIN IMMEDIATE");
   try {
-    claimed = claimArticleRequest(db, input.projectId, input.purpose, count, requestId);
+    claimed = claimArticleRequest(db, input.purpose === "project_synthesis" ? 0 : input.projectId, input.purpose, count, requestId, educationId);
     db.exec("COMMIT");
   } catch (error) {
     db.exec("ROLLBACK");
@@ -258,12 +331,12 @@ export async function dispatchArticle(db: DB, env: Env, fetchImpl: typeof fetch,
   if (!claimed.fresh) {
     if (claimed.request.projectId !== input.projectId) {
       const message = "Another article request is still open. Wait for it to finish before sending a new one.";
-      setWriterNote(db, input.projectId, message);
+      note(message);
       return { ok: false, message };
     }
     return { ok: true, requestId: claimed.request.requestId, duplicate: true };
   }
-  const brief = buildArticleBrief(db, input.projectId, input.purpose, requestId, count, input);
+  const brief = input.purpose === "project_synthesis" ? buildProjectBrief(db, educationId, requestId) : buildArticleBrief(db, input.projectId, input.purpose, requestId, count, input);
   if (!brief) {
     updateArticleRequest(db, requestId, { status: "provider_unavailable", errorCode: "brief_too_large", errorDetail: "The session is too large to send without cutting your answers. Nothing was sent." });
     return { ok: false, message: "The session is too large to send without cutting your answers. Nothing was sent." };
@@ -356,8 +429,14 @@ function applyDelivery(db: DB, request: StoredRequest, delivery: ReturnType<type
     updateArticleRequest(db, request.requestId, { status: "completed", resultJson: JSON.stringify({ body: delivery.body, note: delivery.note }), completedAt: new Date().toISOString() });
     return;
   }
+  if (delivery.kind === "project_synthesis") {
+    saveEducationSynthesis(db, request.educationId, delivery.synthesis);
+    updateArticleRequest(db, request.requestId, { status: "completed", resultJson: JSON.stringify(delivery.synthesis), completedAt: new Date().toISOString() });
+    return;
+  }
   const approved = projectTopic(db, request.projectId)?.approvedVersionId || 0;
   storeSupport(db, request.projectId, approved, request.requestId, delivery.script, delivery.cues, delivery.caption, delivery.posts);
+  if (delivery.knowledge) mergeArticleKnowledge(db, request.projectId, delivery.knowledge);
   updateArticleRequest(db, request.requestId, { status: "completed", resultJson: JSON.stringify({ script: delivery.script, x_caption: delivery.caption, posts: delivery.posts, cues: delivery.cues }), completedAt: new Date().toISOString() });
 }
 

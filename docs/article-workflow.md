@@ -6,7 +6,7 @@ The live path stays off until `ARTICLE_WORKFLOW=1`. With the flag unset, ACC sto
 
 ## Transport
 
-Reuse the authenticated webhook and the private Notion delivery in [private-notion-write.md](private-notion-write.md). The webhook body is the existing pointer plus `purpose`. `kind` stays `write_sample` and `transport` stays `notion_write_v1` so the current receiver can see the pointer. Branch on `purpose` before any study-draft handler. If `purpose` is one of the six jobs below, do not run the v3 study writer. An unknown `purpose` fails closed: write a rejection to the result page, do not generate.
+Reuse the authenticated webhook and the private Notion delivery in [private-notion-write.md](private-notion-write.md). The webhook body is the existing pointer plus `purpose`. `kind` stays `write_sample` and `transport` stays `notion_write_v1` so the current receiver can see the pointer. Branch on `purpose` before any study-draft handler. If `purpose` is one of the seven jobs below, do not run the v3 study writer. An unknown `purpose` fails closed: write a rejection to the result page, do not generate.
 
 ```json
 {
@@ -66,6 +66,9 @@ Every brief has:
 | `count` | How many items to return for this job |
 | `knowledge` | Small scored selection: `id`, `label`, `role`, `url`, `text`. Not the whole knowledge base |
 | `published` | `{id, excerpt}` of posts already published, so the argument is not repeated. `id` is `post:<digits>` |
+| `education_active` | On `topic_suggestions` and `interview_questions` only. The active educational project, or `null`. Compact: title, reader, reader problem, transformation, asset, areas, gaps, article count, up to six explored arguments, up to four audience-feedback lines |
+| `education_for_article` | `{id, title}` when this article is associated, otherwise `null` |
+| `education_note` | Present only when an active project or an association exists. For questions: the topic contributes to that project, so a question may probe a framework, exercise, example, method, mistake, mechanism, gap or original view when it serves the topic. Do not force it. For topics: weigh gaps, explored arguments, missing perspectives, the reader problem, feedback, and educational or commercial value, together with curiosity. He may ignore every suggestion |
 
 Cite only ids present in `knowledge`, `published`, or `session[].cite`. Founder answers, journals, ideas and approved arguments can support his experience. A Notion page supports `claim` only when `role` is documented founder experience. External knowledge and writing guidance are `background`, `context`, `voice`, `structure` or `insight`, and a factual claim that rests on them uses type `framing`.
 
@@ -130,6 +133,36 @@ Sent only after he approves, and only with `approved_version_id` and the exact `
 `script` is spoken, not a read-through of the article, 60–180 words (about 30–60 seconds). `cues` is 0–8 items of `{at, show}`, each max 300, naming which part of the article to put on screen. `x_caption` max 600. `posts` is 1 or 2 items of `{angle, text}`. Angles must differ. Each post max 500. Optional `refs` and `claims` cover the script, caption and posts together.
 
 ACC does not record video and does not publish. He edits each piece and copies it. "I posted this" uses the existing sent-post row, which later matches a synced X post.
+
+Optional `article_knowledge` may ride along. It does not replace the script or posts. When it is missing or not an object, ignore it. When present:
+
+```json
+{"central_argument":"","reader_problem":"","key_insights":[],"personal_experiences":[],"practical_implications":[]}
+```
+
+ACC stores those strings on the same article record as AI-proposed, and does not overwrite a founder-approved field. He can confirm them later. This is not a separate request.
+
+### `project_synthesis`
+
+He triggers this from the educational project. Do not run it because an article was approved, because a count of articles crossed 7 or 15, or on a timer. Those counts are only labels in ACC.
+
+The brief has `education_id`, a compact `education` object (same fields as `education_active`, plus `active`), and `articles`: one object per associated article with a topic or approved text. Each article has `id`, `topic`, `status`, `central_argument`, `central_argument_source` (`founder_approved` or `ai_proposed`), `reader_problem`, `full_text` (shortened only if the brief would pass 160,000 bytes), `insights` (`text` and `source`), founder `experiences`, `feedback`, `publication_status` and `publication_url`.
+
+Return this shape. Lists may be empty. `readiness.level` is `early`, `forming`, `ready_to_review` or `asset_possible`. `readiness.note` is required. Do not return a generated asset.
+
+```json
+{
+  "recurring_themes": ["A short review beats a perfect plan."],
+  "original_arguments": ["Three lines are enough to choose the next action."],
+  "related_articles": [{"ids": [1, 2], "how": "Both are about stopping the rewrite."}],
+  "repeated_material": [],
+  "contradictions": [],
+  "missing_knowledge": ["What the reader does on Monday."],
+  "potential_assets": ["A one-page weekly review sheet."],
+  "next_topics": [{"title": "The Monday line", "why": "The review still does not name the first action."}],
+  "readiness": {"level": "forming", "note": "Two articles agree. It is early for a guide."}
+}
+```
 
 ## Status words ACC shows
 

@@ -112,7 +112,39 @@ export function ensureArticleTables(db: DB) {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS education_projects (
+      id INTEGER PRIMARY KEY,
+      title TEXT NOT NULL DEFAULT '',
+      reader TEXT NOT NULL DEFAULT '',
+      reader_problem TEXT NOT NULL DEFAULT '',
+      transformation TEXT NOT NULL DEFAULT '',
+      asset TEXT NOT NULL DEFAULT '',
+      areas TEXT NOT NULL DEFAULT '',
+      gaps TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'exploring',
+      active INTEGER NOT NULL DEFAULT 0,
+      synthesis_json TEXT NOT NULL DEFAULT '',
+      writer_note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS education_history (
+      id INTEGER PRIMARY KEY,
+      project_id INTEGER NOT NULL,
+      before_json TEXT NOT NULL,
+      after_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
+  addColumn(db, "article_projects", "education_id", "INTEGER NOT NULL DEFAULT 0");
+  addColumn(db, "article_projects", "knowledge_json", "TEXT NOT NULL DEFAULT ''");
+  addColumn(db, "article_projects", "audience_feedback", "TEXT NOT NULL DEFAULT ''");
+  addColumn(db, "article_requests", "education_id", "INTEGER NOT NULL DEFAULT 0");
+}
+
+function addColumn(db: DB, table: string, column: string, definition: string) {
+  const names = all(db, `PRAGMA table_info(${table})`).map((row) => str(row.name));
+  if (!names.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
 }
 
 type ProjectRow = {
@@ -120,6 +152,7 @@ type ProjectRow = {
   intended_edited: number; custom_instructions: string; notes: string; synthesis_json: string; emerging_json: string;
   knowledge_refs: string; decisions_json: string; batch_checkpoint: number; current_version_id: number;
   approved_version_id: number; writer_note: string; created_at: string; updated_at: string;
+  education_id: number; knowledge_json: string; audience_feedback: string;
 };
 
 function projectRow(db: DB, id: number): ProjectRow | undefined {
@@ -293,7 +326,7 @@ export function addArticleQuestions(db: DB, projectId: number, questions: string
 }
 
 export type StoredRequest = {
-  id: number; requestId: string; projectId: number; purpose: ArticlePurpose; status: ArticleRequestStatus;
+  id: number; requestId: string; projectId: number; educationId: number; purpose: ArticlePurpose; status: ArticleRequestStatus;
   count: number; briefJson: string; resultJson: string; errorCode: string; errorDetail: string;
   briefPage: string; resultPage: string; wireJson: string; createdAt: string; sentAt: string;
 };
@@ -301,7 +334,7 @@ export type StoredRequest = {
 function requestFrom(row: Record<string, unknown> | undefined): StoredRequest | null {
   if (!row) return null;
   return {
-    id: Number(row.id), requestId: str(row.request_id), projectId: Number(row.project_id), purpose: str(row.purpose) as ArticlePurpose,
+    id: Number(row.id), requestId: str(row.request_id), projectId: Number(row.project_id), educationId: Number(row.education_id || 0), purpose: str(row.purpose) as ArticlePurpose,
     status: str(row.status) as ArticleRequestStatus, count: Number(row.count_requested), briefJson: str(row.brief_json),
     resultJson: str(row.result_json), errorCode: str(row.error_code), errorDetail: str(row.error_detail),
     briefPage: str(row.notion_brief_page), resultPage: str(row.notion_result_page), wireJson: str(row.wire_json),
@@ -321,13 +354,14 @@ export function articleRequest(db: DB, requestId: string) {
   return requestFrom(get(db, "SELECT * FROM article_requests WHERE request_id=?", [requestId]));
 }
 
-export function claimArticleRequest(db: DB, projectId: number, purpose: ArticlePurpose, count: number, requestId: string) {
+export function claimArticleRequest(db: DB, projectId: number, purpose: ArticlePurpose, count: number, requestId: string, educationId = 0) {
   const existing = openArticleRequest(db);
   if (existing) return { request: existing, fresh: false };
   const stamp = istStamp();
-  run(db, `INSERT INTO article_requests(request_id,project_id,purpose,status,count_requested,created_at,updated_at)
-    VALUES(?,?,?,'prepared',?,?,?)`, [requestId, projectId, purpose, count, stamp, stamp]);
-  db.prepare("UPDATE article_projects SET writer_note='' WHERE id=?").run(projectId);
+  run(db, `INSERT INTO article_requests(request_id,project_id,education_id,purpose,status,count_requested,created_at,updated_at)
+    VALUES(?,?,?,?,'prepared',?,?,?)`, [requestId, projectId, educationId, purpose, count, stamp, stamp]);
+  if (projectId) db.prepare("UPDATE article_projects SET writer_note='' WHERE id=?").run(projectId);
+  if (educationId) db.prepare("UPDATE education_projects SET writer_note='' WHERE id=?").run(educationId);
   return { request: articleRequest(db, requestId)!, fresh: true };
 }
 
@@ -433,6 +467,7 @@ export function approveArticle(db: DB, projectId: number, versionId: number) {
   recordArticleCorrection(db, projectId, str(version.request_id), after, after, "approved");
   db.prepare("UPDATE article_projects SET status='approved', approved_version_id=?, current_version_id=?, updated_at=? WHERE id=?")
     .run(versionId, versionId, istStamp(), projectId);
+  recordArticleKnowledge(db, projectId);
   return true;
 }
 
@@ -510,6 +545,8 @@ export function articleView(db: DB, id: number): ArticleView | null {
     currentVersionId: row.current_version_id, approvedVersionId: row.approved_version_id, support: supportView(db, id),
     sendStatus: str(sent?.status) === "confirmed" ? "confirmed" : sent ? "waiting" : "",
     sendUrl: /^https:\/\/x\.com\/VaibhavCreates\/status\/\d+$/.test(str(sent?.url)) ? str(sent?.url) : "",
+    educationId: Number(row.education_id || 0), feedback: str(row.audience_feedback),
+    proposedInsights: articleKnowledge(db, id)?.key_insights.filter((item) => item.source === "ai_proposed").map((item) => item.text) || [],
   };
 }
 
@@ -541,5 +578,218 @@ export function searchArticles(db: DB, query: string) {
 
 export function projectTopic(db: DB, id: number) {
   const row = projectRow(db, id);
-  return row ? { id: row.id, topic: row.topic, status: row.status, approvedVersionId: row.approved_version_id, currentVersionId: row.current_version_id, instructions: row.custom_instructions, notes: row.notes } : null;
+  return row ? { id: row.id, topic: row.topic, status: row.status, approvedVersionId: row.approved_version_id, currentVersionId: row.current_version_id, instructions: row.custom_instructions, notes: row.notes, educationId: Number(row.education_id || 0) } : null;
+}
+
+export type SourcedText = { text: string; source: "founder_approved" | "ai_proposed" };
+export type ArticleKnowledge = {
+  full_text: string;
+  central_argument: SourcedText;
+  key_insights: SourcedText[];
+  personal_experiences: SourcedText[];
+  supporting_sources: string[];
+  reader_problem: SourcedText;
+  practical_implications: SourcedText[];
+  education_id: number;
+  publication_status: "approved" | "waiting" | "confirmed";
+  publication_url: string;
+  audience_feedback: string;
+};
+
+const sourced = (text: string, source: SourcedText["source"]): SourcedText => ({ text, source });
+
+export function articleKnowledge(db: DB, id: number): ArticleKnowledge | null {
+  const row = projectRow(db, id);
+  if (!row || !str(row.knowledge_json)) return null;
+  const parsed = json<ArticleKnowledge>(row.knowledge_json, null as unknown as ArticleKnowledge);
+  if (!parsed || typeof parsed !== "object") return null;
+  const publication = publicationOf(db, row);
+  return { ...parsed, education_id: Number(row.education_id || 0), audience_feedback: str(row.audience_feedback), ...publication };
+}
+
+function publicationOf(db: DB, row: ProjectRow): Pick<ArticleKnowledge, "publication_status" | "publication_url"> {
+  const approved = versionsOf(db, row.id).find((version) => version.id === row.approved_version_id);
+  const sent = approved ? get(db, "SELECT status, url FROM content_sends WHERE text=? ORDER BY id DESC LIMIT 1", [approved.body.trim()]) : undefined;
+  const url = /^https:\/\/x\.com\/VaibhavCreates\/status\/\d+$/.test(str(sent?.url)) ? str(sent?.url) : "";
+  if (str(sent?.status) === "confirmed") return { publication_status: "confirmed", publication_url: url };
+  if (row.status === "posted" || sent) return { publication_status: "waiting", publication_url: url };
+  return { publication_status: "approved", publication_url: "" };
+}
+
+export function recordArticleKnowledge(db: DB, id: number) {
+  const row = projectRow(db, id);
+  if (!row || !row.approved_version_id) return;
+  const version = versionsOf(db, id).find((item) => item.id === row.approved_version_id);
+  if (!version) return;
+  const decisions = decisionsOf(db, id);
+  const pick = (key: PieceKey): SourcedText => {
+    const item = decisions.find((decision) => decision.key === key);
+    if (!item || !item.proposed && !item.founder) return sourced("", "ai_proposed");
+    if (item.state === "accepted" || item.state === "edited") return sourced(item.founder || item.proposed, "founder_approved");
+    return sourced(item.proposed, "ai_proposed");
+  };
+  const lines = (value: SourcedText) => value.text.split("\n").map((line) => line.trim()).filter(Boolean).map((text) => sourced(text, value.source));
+  const previous = articleKnowledge(db, id);
+  const publication = publicationOf(db, row);
+  const next: ArticleKnowledge = {
+    full_text: version.body,
+    central_argument: previous?.central_argument.source === "founder_approved" && previous.central_argument.text ? previous.central_argument : pick("central_argument"),
+    reader_problem: previous?.reader_problem.source === "founder_approved" && previous.reader_problem.text ? previous.reader_problem : pick("reader_problem"),
+    personal_experiences: previous?.personal_experiences.length ? previous.personal_experiences : lines(pick("supports")),
+    practical_implications: previous?.practical_implications || [],
+    key_insights: previous?.key_insights || [],
+    supporting_sources: json<string[]>(row.knowledge_refs, []),
+    education_id: Number(row.education_id || 0),
+    audience_feedback: str(row.audience_feedback),
+    ...publication,
+  };
+  db.prepare("UPDATE article_projects SET knowledge_json=? WHERE id=?").run(JSON.stringify(next), id);
+}
+
+export function mergeArticleKnowledge(db: DB, id: number, extract: { central_argument?: string; reader_problem?: string; key_insights?: string[]; personal_experiences?: string[]; practical_implications?: string[] }) {
+  if (!articleKnowledge(db, id)) recordArticleKnowledge(db, id);
+  const current = articleKnowledge(db, id);
+  if (!current) return;
+  const fill = (field: SourcedText, proposed = ""): SourcedText => field.source === "founder_approved" && field.text.trim() || !proposed.trim() ? field : sourced(proposed.trim(), "ai_proposed");
+  const add = (existing: SourcedText[], proposed: string[] = []) => {
+    const seen = new Set(existing.map((item) => item.text));
+    return [...existing, ...proposed.map((item) => item.trim()).filter((item) => item && !seen.has(item)).map((text) => sourced(text, "ai_proposed" as const))];
+  };
+  const next: ArticleKnowledge = {
+    ...current,
+    central_argument: fill(current.central_argument, extract.central_argument),
+    reader_problem: fill(current.reader_problem, extract.reader_problem),
+    key_insights: add(current.key_insights, extract.key_insights),
+    personal_experiences: add(current.personal_experiences, extract.personal_experiences),
+    practical_implications: add(current.practical_implications, extract.practical_implications),
+  };
+  db.prepare("UPDATE article_projects SET knowledge_json=? WHERE id=?").run(JSON.stringify(next), id);
+}
+
+export function confirmArticleKnowledge(db: DB, id: number) {
+  const current = articleKnowledge(db, id);
+  if (!current) return false;
+  const confirm = (item: SourcedText): SourcedText => item.text.trim() ? { ...item, source: "founder_approved" } : item;
+  const next: ArticleKnowledge = {
+    ...current,
+    central_argument: confirm(current.central_argument),
+    reader_problem: confirm(current.reader_problem),
+    key_insights: current.key_insights.map(confirm),
+    personal_experiences: current.personal_experiences.map(confirm),
+    practical_implications: current.practical_implications.map(confirm),
+  };
+  db.prepare("UPDATE article_projects SET knowledge_json=? WHERE id=?").run(JSON.stringify(next), id);
+  return true;
+}
+
+export function setArticleFeedback(db: DB, id: number, feedback: string) {
+  db.prepare("UPDATE article_projects SET audience_feedback=?, updated_at=? WHERE id=?").run(feedback, istStamp(), id);
+  const current = articleKnowledge(db, id);
+  if (current) db.prepare("UPDATE article_projects SET knowledge_json=? WHERE id=?").run(JSON.stringify({ ...current, audience_feedback: feedback }), id);
+}
+
+export function setArticleEducation(db: DB, articleId: number, educationId: number) {
+  if (educationId && !get(db, "SELECT id FROM education_projects WHERE id=?", [educationId])) return false;
+  db.prepare("UPDATE article_projects SET education_id=?, updated_at=? WHERE id=?").run(educationId, istStamp(), articleId);
+  const current = articleKnowledge(db, articleId);
+  if (current) db.prepare("UPDATE article_projects SET knowledge_json=? WHERE id=?").run(JSON.stringify({ ...current, education_id: educationId }), articleId);
+  return true;
+}
+
+export type EducationInput = {
+  title: string; reader: string; readerProblem: string; transformation: string; asset: string; areas: string; gaps: string;
+  status: string; active: boolean;
+};
+
+const EDUCATION_STATUSES = ["exploring", "paused", "ready"];
+
+export function listEducation(db: DB) {
+  return all(db, "SELECT * FROM education_projects ORDER BY active DESC, updated_at DESC, id DESC").map(educationFrom);
+}
+
+export function activeEducation(db: DB) {
+  const row = get(db, "SELECT * FROM education_projects WHERE active=1 ORDER BY id DESC LIMIT 1");
+  return row ? educationFrom(row) : null;
+}
+
+function educationFrom(row: Record<string, unknown>) {
+  return {
+    id: Number(row.id), title: str(row.title), reader: str(row.reader), readerProblem: str(row.reader_problem),
+    transformation: str(row.transformation), asset: str(row.asset), areas: str(row.areas), gaps: str(row.gaps),
+    status: str(row.status), active: Number(row.active) === 1, synthesis: str(row.synthesis_json), note: str(row.writer_note),
+    updatedAt: str(row.updated_at),
+  };
+}
+
+export function saveEducation(db: DB, id: number, input: EducationInput) {
+  const title = input.title.trim();
+  if (!title) return 0;
+  const status = EDUCATION_STATUSES.includes(input.status) ? input.status : "exploring";
+  const stamp = istStamp();
+  const next = { title, reader: input.reader, readerProblem: input.readerProblem, transformation: input.transformation, asset: input.asset, areas: input.areas, gaps: input.gaps, status, active: input.active };
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    if (input.active) db.prepare("UPDATE education_projects SET active=0").run();
+    if (!id) {
+      id = run(db, `INSERT INTO education_projects(title,reader,reader_problem,transformation,asset,areas,gaps,status,active,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?)`, [title, input.reader, input.readerProblem, input.transformation, input.asset, input.areas, input.gaps, status, input.active ? 1 : 0, stamp, stamp]);
+    } else {
+      const before = educationFrom(get(db, "SELECT * FROM education_projects WHERE id=?", [id]) || {});
+      if (!before.id) { db.exec("ROLLBACK"); return 0; }
+      const changed: Record<string, string> = {};
+      const prior: Record<string, string> = {};
+      for (const key of Object.keys(next) as (keyof typeof next)[]) {
+        if (String(before[key as keyof typeof before] ?? "") !== String(next[key])) {
+          prior[key] = String(before[key as keyof typeof before] ?? "");
+          changed[key] = String(next[key]);
+        }
+      }
+      db.prepare(`UPDATE education_projects SET title=?, reader=?, reader_problem=?, transformation=?, asset=?, areas=?, gaps=?, status=?, active=?, updated_at=? WHERE id=?`)
+        .run(title, input.reader, input.readerProblem, input.transformation, input.asset, input.areas, input.gaps, status, input.active ? 1 : 0, stamp, id);
+      if (Object.keys(changed).length) {
+        run(db, "INSERT INTO education_history(project_id,before_json,after_json,created_at) VALUES(?,?,?,?)", [id, JSON.stringify(prior), JSON.stringify(changed), stamp]);
+        db.prepare(`DELETE FROM education_history WHERE project_id=? AND id NOT IN (SELECT id FROM education_history WHERE project_id=? ORDER BY id DESC LIMIT 30)`).run(id, id);
+      }
+    }
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+  return id;
+}
+
+export function educationHistory(db: DB, id: number) {
+  return all(db, "SELECT id, before_json, after_json, created_at FROM education_history WHERE project_id=? ORDER BY id DESC LIMIT 30", [id]).map((row) => ({
+    id: Number(row.id), before: str(row.before_json), after: str(row.after_json), at: str(row.created_at),
+  }));
+}
+
+export function educationArticles(db: DB, id: number) {
+  return all(db, "SELECT id, topic, status FROM article_projects WHERE education_id=? ORDER BY id", [id]).map((row) => ({
+    id: Number(row.id), topic: str(row.topic), status: str(row.status),
+  }));
+}
+
+export function postedEducationCount(db: DB, id: number) {
+  return Number(get(db, "SELECT COUNT(*) AS n FROM article_projects WHERE education_id=? AND status='posted'", [id])?.n || 0);
+}
+
+export function educationPrompt(posted: number) {
+  if (posted >= 15) return "15 articles are posted. Assess asset readiness when you want a review.";
+  if (posted >= 7) return "7 articles are posted. Review your body of work when you want a review.";
+  return "";
+}
+
+export function setEducationNote(db: DB, id: number, note: string) {
+  db.prepare("UPDATE education_projects SET writer_note=? WHERE id=?").run(note, id);
+}
+
+export function saveEducationSynthesis(db: DB, id: number, synthesis: unknown) {
+  db.prepare("UPDATE education_projects SET synthesis_json=?, writer_note='', updated_at=? WHERE id=?").run(JSON.stringify(synthesis), istStamp(), id);
+}
+
+export function openEducationRequest(db: DB, id: number) {
+  const marks = OPEN_ARTICLE_STATUSES.map(() => "?").join(",");
+  return requestFrom(get(db, `SELECT * FROM article_requests WHERE education_id=? AND purpose='project_synthesis' AND status IN (${marks}) ORDER BY id DESC LIMIT 1`, [id, ...OPEN_ARTICLE_STATUSES]));
 }

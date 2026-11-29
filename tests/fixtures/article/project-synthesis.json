@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "job": "project_synthesis",
+  "request_id": "00000000-0000-4000-8000-000000000107",
+  "status": "ok",
+  "generated_at": "2026-11-29T05:00:00.000Z",
+  "recurring_themes": ["A short review beats a perfect plan."],
+  "original_arguments": ["Three lines are enough to choose the next action."],
+  "related_articles": [{"ids": [1, 2], "how": "Both are about stopping the rewrite."}],
+  "repeated_material": [],
+  "contradictions": [],
+  "missing_knowledge": ["What the reader does on Monday."],
+  "potential_assets": ["A one-page weekly review sheet."],
+  "next_topics": [{"title": "The Monday line", "why": "The review still does not name the first action."}],
+  "readiness": {"level": "forming", "note": "Two articles agree. It is early for a guide."}
+}

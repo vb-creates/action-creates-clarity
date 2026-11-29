@@ -131,6 +131,15 @@ export function retrieve(db: DB, question: string, limit = 4): SourceHit[] {
       if (!terms.length || points <= 0) continue;
       hits.push({ title: "Your answer", notionId: `answer:${row.project_id}:${row.id}`, kind: "founder", excerpt: clipText(str(row.text), 400), score: points } as SourceHit & { score: number });
     }
+    const stored = all(db, "SELECT id, topic, knowledge_json FROM article_projects WHERE knowledge_json != ''");
+    for (const row of stored) {
+      let parsed: { full_text?: string; central_argument?: { text?: string; source?: string }; reader_problem?: { text?: string; source?: string }; key_insights?: { text?: string; source?: string }[]; personal_experiences?: { text?: string; source?: string }[] } = {};
+      try { parsed = JSON.parse(str(row.knowledge_json)); } catch { continue; }
+      const founder = [parsed.full_text, parsed.central_argument?.source === "founder_approved" ? parsed.central_argument.text : "", parsed.reader_problem?.source === "founder_approved" ? parsed.reader_problem.text : "", ...(parsed.key_insights || []).filter((item) => item.source === "founder_approved").map((item) => item.text), ...(parsed.personal_experiences || []).filter((item) => item.source === "founder_approved").map((item) => item.text)].filter(Boolean).join("\n");
+      const points = terms.reduce((sum, term) => sum + (founder.toLowerCase().includes(term) ? 1 : 0), 0);
+      if (!terms.length || points <= 0) continue;
+      hits.push({ title: str(row.topic) || "Article", notionId: `article:${row.id}`, kind: "article", excerpt: clipText(parsed.full_text || founder, 400), score: points } as SourceHit & { score: number });
+    }
     for (const row of argumentsKept) {
       const points = terms.reduce((sum, term) => sum + (str(row.body).toLowerCase().includes(term) ? 1 : 0), 0);
       if (!terms.length || points <= 0) continue;

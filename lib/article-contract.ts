@@ -55,13 +55,34 @@ export type Synthesis = {
   knowledge_used: string[];
 };
 
+export type KnowledgeExtract = {
+  central_argument: string;
+  reader_problem: string;
+  key_insights: string[];
+  personal_experiences: string[];
+  practical_implications: string[];
+};
+
+export type ProjectSynthesis = {
+  recurring_themes: string[];
+  original_arguments: string[];
+  related_articles: { ids: number[]; how: string }[];
+  repeated_material: string[];
+  contradictions: string[];
+  missing_knowledge: string[];
+  potential_assets: string[];
+  next_topics: { title: string; why: string }[];
+  readiness: { level: "early" | "forming" | "ready_to_review" | "asset_possible"; note: string };
+};
+
 export type ArticleDelivery =
   | { ok: true; kind: "topics"; topics: { title: string; why: string }[] }
   | { ok: true; kind: "questions"; questions: string[] }
   | { ok: true; kind: "synthesis"; synthesis: Synthesis }
   | { ok: true; kind: "draft"; title: string; body: string; refs: Ref[]; claims: Claim[] }
   | { ok: true; kind: "revision"; body: string; note: string; refs: Ref[]; claims: Claim[] }
-  | { ok: true; kind: "support"; script: string; cues: { at: string; show: string }[]; caption: string; posts: { angle: string; text: string }[] }
+  | { ok: true; kind: "support"; script: string; cues: { at: string; show: string }[]; caption: string; posts: { angle: string; text: string }[]; knowledge?: KnowledgeExtract }
+  | { ok: true; kind: "project_synthesis"; synthesis: ProjectSynthesis }
   | { ok: false; code: string; detail: string; usageLimit: boolean };
 
 const obj = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
@@ -264,6 +285,36 @@ export function parseArticleDelivery(input: {
     };
   }
 
+  if (input.purpose === "project_synthesis") {
+    const themes = looseText(raw.recurring_themes, 12, 400);
+    const original = looseText(raw.original_arguments, 12, 400);
+    const repeated = looseText(raw.repeated_material, 12, 400);
+    const contradictions = looseText(raw.contradictions, 12, 400);
+    const missing = looseText(raw.missing_knowledge, 12, 400);
+    const assets = looseText(raw.potential_assets, 8, 400);
+    const levels = ["early", "forming", "ready_to_review", "asset_possible"];
+    const readiness = obj(raw.readiness) && levels.includes(String(raw.readiness.level)) && text(raw.readiness.note) && raw.readiness.note.length <= 800
+      ? { level: String(raw.readiness.level) as ProjectSynthesis["readiness"]["level"], note: raw.readiness.note.trim() }
+      : null;
+    const related = Array.isArray(raw.related_articles) ? raw.related_articles : null;
+    const pairs: { ids: number[]; how: string }[] = [];
+    if (!themes || !original || !repeated || !contradictions || !missing || !assets || !readiness || !related || related.length > 12) {
+      return fail("invalid_result", "Project synthesis needs the review lists and a readiness note.");
+    }
+    for (const item of related) {
+      if (!obj(item) || !text(item.how) || !Array.isArray(item.ids) || item.ids.some((id) => !Number.isSafeInteger(id) || Number(id) <= 0)) return fail("invalid_result", "Each related group needs article ids and a how.");
+      pairs.push({ ids: item.ids.map(Number), how: item.how.trim() });
+    }
+    const topics = Array.isArray(raw.next_topics) ? raw.next_topics : null;
+    if (!topics || topics.length > 6) return fail("invalid_result", "next_topics must be a short list.");
+    const next: { title: string; why: string }[] = [];
+    for (const topic of topics) {
+      if (!obj(topic) || !text(topic.title) || !text(topic.why)) return fail("invalid_result", "Each next topic needs a title and a why.");
+      next.push({ title: topic.title.trim(), why: topic.why.trim() });
+    }
+    return { ok: true, kind: "project_synthesis", synthesis: { recurring_themes: themes, original_arguments: original, related_articles: pairs, repeated_material: repeated, contradictions, missing_knowledge: missing, potential_assets: assets, next_topics: next, readiness } };
+  }
+
   if (input.purpose === "article_draft" || input.purpose === "article_revision") {
     const refs = asRefs(raw.refs);
     const claims = asClaims(raw.claims);
@@ -306,5 +357,24 @@ export function parseArticleDelivery(input: {
   const visible = [raw.script, raw.x_caption, ...posts.map((post) => post.text)].join("\n\n");
   const issue = citationIssues(visible, supportRefs, supportClaims, passages);
   if (issue) return fail("attribution", issue);
-  return { ok: true, kind: "support", script: raw.script.trim(), cues, caption: raw.x_caption.trim(), posts };
+  const knowledge = optionalKnowledge(raw);
+  return { ok: true, kind: "support", script: raw.script.trim(), cues, caption: raw.x_caption.trim(), posts, ...(knowledge ? { knowledge } : {}) };
+}
+
+function looseText(value: unknown, max: number, itemMax: number): string[] | null {
+  if (!Array.isArray(value) || value.length > max || value.some((item) => typeof item !== "string" || item.length > itemMax)) return null;
+  return value.map((item) => item.trim()).filter(Boolean);
+}
+
+function optionalKnowledge(raw: Record<string, unknown>): KnowledgeExtract | undefined {
+  if (!obj(raw.article_knowledge)) return;
+  const item = raw.article_knowledge;
+  const list = (value: unknown) => Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0).map((entry) => entry.trim()).slice(0, 12) : [];
+  return {
+    central_argument: typeof item.central_argument === "string" ? item.central_argument.trim() : "",
+    reader_problem: typeof item.reader_problem === "string" ? item.reader_problem.trim() : "",
+    key_insights: list(item.key_insights),
+    personal_experiences: list(item.personal_experiences),
+    practical_implications: list(item.practical_implications),
+  };
 }

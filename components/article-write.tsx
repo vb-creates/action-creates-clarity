@@ -7,11 +7,13 @@ import { ARTICLE_POLL_MS, type ArticleView } from "@/lib/article-status";
 import {
   approveArticleAction,
   chooseArticleVersionAction,
+  confirmArticleKnowledgeAction,
   decideArticlePieceAction,
   generateArticleDraftAction,
   postArticleAction,
   requestSupportingAction,
   reviseArticleAction,
+  setArticleFeedbackAction,
 } from "@/app/content/article-actions";
 import { CopyButton } from "./copy-button";
 import { ExactField } from "./exact-field";
@@ -120,6 +122,18 @@ export function ArticleWrite({ view }: { view: ArticleView }) {
       </form>
       {view.sendStatus === "waiting" && <p className="hint">sent to X, waiting for sync</p>}
       {view.sendStatus === "confirmed" && view.sendUrl && <a href={view.sendUrl}>{view.sendUrl}</a>}
+      <form action={setArticleFeedbackAction} className="stack">
+        <input type="hidden" name="projectId" value={view.id} />
+        <label className="field">Audience feedback
+          <textarea name="feedback" rows={2} defaultValue={view.feedback} placeholder="What you heard after it was published" />
+        </label>
+        <Submit>Save feedback</Submit>
+      </form>
+      {view.proposedInsights.length > 0 && <form action={confirmArticleKnowledgeAction}>
+        <input type="hidden" name="projectId" value={view.id} />
+        <p className="hint">Proposed insights, not confirmed: {view.proposedInsights.join(" · ")}</p>
+        <Submit>These insights are mine</Submit>
+      </form>}
       {view.status === "approved" && !view.support && <form action={requestSupportingAction}>
         <input type="hidden" name="projectId" value={view.id} />
         <Submit disabled={busy}>Prepare supporting content from this version</Submit>

@@ -4,16 +4,21 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { recordSent } from "@/lib/content";
 import { getDb } from "@/lib/db";
-import { dispatchArticle } from "@/lib/article-jobs";
+import { dispatchArticle, refreshArticleRequest } from "@/lib/article-jobs";
 import {
   addArticleVersion,
   approveArticle,
   articleView,
   chooseArticleVersion,
+  confirmArticleKnowledge,
   createArticleProject,
   markArticleDeveloping,
   markArticleReady,
+  recordArticleKnowledge,
   saveArticleDecision,
+  saveEducation,
+  setArticleEducation,
+  setArticleFeedback,
   setArticleInstructions,
   setArticleIntended,
   setArticleTopic,
@@ -132,7 +137,55 @@ export async function postArticleAction(form: FormData) {
   if (view.status === "approved") {
     addArticleVersion(db, id, "confirmed_published", "", view.topic, body, view.approvedVersionId, false);
     db.prepare("UPDATE article_projects SET status='posted', updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='approved'").run(id);
+    recordArticleKnowledge(db, id);
   }
   revalidatePath("/content");
   redirect(`/content?tab=write&article=${id}`);
+}
+
+export async function saveEducationAction(form: FormData) {
+  const id = saveEducation(getDb(), Number(form.get("id") || 0), {
+    title: String(form.get("title") || ""),
+    reader: String(form.get("reader") || ""),
+    readerProblem: String(form.get("readerProblem") || ""),
+    transformation: String(form.get("transformation") || ""),
+    asset: String(form.get("asset") || ""),
+    areas: String(form.get("areas") || ""),
+    gaps: String(form.get("gaps") || ""),
+    status: String(form.get("status") || "exploring"),
+    active: form.get("active") === "on",
+  });
+  revalidatePath("/content");
+  redirect(`/content?tab=journal${id ? `&education=${id}` : ""}`);
+}
+
+export async function setArticleEducationAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  setArticleEducation(getDb(), id, Number(form.get("educationId") || 0));
+  stay("journal", id);
+}
+
+export async function reviewEducationAction(form: FormData) {
+  const id = Number(form.get("id"));
+  await dispatchArticle(getDb(), process.env, fetch, { projectId: 0, educationId: id, purpose: "project_synthesis" });
+  revalidatePath("/content");
+  redirect("/content?tab=journal");
+}
+
+export async function checkEducationReviewAction(form: FormData) {
+  await refreshArticleRequest(getDb(), process.env, fetch, String(form.get("requestId") || ""));
+  revalidatePath("/content");
+  redirect("/content?tab=journal");
+}
+
+export async function setArticleFeedbackAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  setArticleFeedback(getDb(), id, String(form.get("feedback") ?? ""));
+  stay("write", id);
+}
+
+export async function confirmArticleKnowledgeAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  confirmArticleKnowledge(getDb(), id);
+  stay("write", id);
 }

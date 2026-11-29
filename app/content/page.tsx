@@ -32,10 +32,11 @@ import { SampleLive } from "@/components/sample-live";
 import { WeekChoices } from "@/components/week-choices";
 import { JournalPad } from "@/components/journal-pad";
 import { ArticlePrep } from "@/components/article-prep";
+import { EducationPanel } from "@/components/education-panel";
 import { ArticleWrite } from "@/components/article-write";
 import { ArticleHistory } from "@/components/article-history";
 import { openArticleAction } from "@/app/content/article-actions";
-import { articleView, morningArticle, openArticles } from "@/lib/article-store";
+import { articleView, listEducation, morningArticle, openArticles } from "@/lib/article-store";
 import { XStudyCard } from "@/components/x-post-card";
 import {
   compassOf,
@@ -105,7 +106,7 @@ const OUTLINE_LABELS: Record<string, string[]> = {
   video: ["open", "the story", "the line to say", "close"],
 };
 
-export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string; load?: string; outline?: string; conflict?: string; scopeChanged?:string; format?:string; q?:string; page?:string; article?: string }> }) {
+export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string; load?: string; outline?: string; conflict?: string; scopeChanged?:string; format?:string; q?:string; page?:string; article?: string; education?: string }> }) {
   const params = await searchParams;
   const requested = params.tab === "share" || params.tab === "measure" ? "history" : params.tab;
   const tab = requested && (TABS.some(([key]) => key === requested) || ["home", "weekly", "repurpose"].includes(requested)) ? requested : "journal";
@@ -164,7 +165,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       </nav>
       {tab === "home" || tab === "journal" || tab === "write" ? <ThemeBanner theme={theme.home} missing={theme.missing} /> : null}
       {tab === "home" ? <Home posts={posts} draft={draft} compass={compass} journalCount={journal.length} ideas={listIdeas(db).length} sends={listSends(db)} checks={profileChecks(db)} /> : null}
-      {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} article={article} today={today} /> : null}
+      {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} article={article} today={today} education={params.education} /> : null}
       {tab === "study" ? <Study format={formatIds.find(f=>f===params.format)} feedError={feed.error} examples={examples} today={today} view={view} sort={sort} /> : null}
       {tab === "write" && params.scopeChanged==="1" && <p role="alert">The example revision or writing mode changed. Reopen the example from Study to generate. Your draft is available below.</p>}
       {tab === "write" ? <Write article={article} outlineId={Number(params.outline || 0)} conflict={params.conflict === "1"} examples={examples} draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} compass={compass} ideas={listIdeas(db)} journal={journal} /> : null}
@@ -274,7 +275,7 @@ function Home({ posts, draft, compass, journalCount, ideas, sends, checks }: { p
   );
 }
 
-function Journal({ entry, past, ideas, article, today }: { entry?: ReturnType<typeof listJournal>[number]; past: ReturnType<typeof listJournal>; ideas: ReturnType<typeof listIdeas>; article: ReturnType<typeof articleView>; today: string }) {
+function Journal({ entry, past, ideas, article, today, education }: { entry?: ReturnType<typeof listJournal>[number]; past: ReturnType<typeof listJournal>; ideas: ReturnType<typeof listIdeas>; article: ReturnType<typeof articleView>; today: string; education?: string }) {
   const db = getDb();
   const morning = morningArticle(db, today);
   const developing = openArticles(db).filter((item) => item.status === "developing");
@@ -290,7 +291,8 @@ function Journal({ entry, past, ideas, article, today }: { entry?: ReturnType<ty
         </form>
       </section>}
       {developing.map((item) => <p key={item.id} className="hint">Still writing · {item.topic || "Untitled"} · <a href={`/content?tab=write&article=${item.id}`}>Continue writing</a></p>)}
-      <ArticlePrep view={article} resumes={openArticles(db).filter((item) => item.status === "preparing")} />
+      <EducationPanel editing={education === "new" ? 0 : Number(education || 0)} fresh={education === "new"} />
+      <ArticlePrep view={article} resumes={openArticles(db).filter((item) => item.status === "preparing")} education={listEducation(db).map((item) => ({ id: item.id, title: item.title }))} />
       <div className="split">
       <JournalPad past={past} requestedId={entry?.id} ideaForm={<form action={ideaAction} className="tool-row">
         <input name="text" aria-label="Add an idea yourself" placeholder="Add an idea yourself" />
@@ -493,6 +495,7 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
   notes.unshift(...ideas.map(idea=>({source:"idea" as const,title:`Idea Bank #${idea.id}`,url:"",text:idea.text})));
   return (
     <div className="stack">
+      {article && <EducationPanel />}
       {article && <ArticleWrite view={article} />}
       <section className="pattern-picker" aria-label="Patterns">
         <h2>Pick a pattern</h2>
