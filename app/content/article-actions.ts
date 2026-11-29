@@ -1,0 +1,138 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { recordSent } from "@/lib/content";
+import { getDb } from "@/lib/db";
+import { dispatchArticle } from "@/lib/article-jobs";
+import {
+  addArticleVersion,
+  approveArticle,
+  articleView,
+  chooseArticleVersion,
+  createArticleProject,
+  markArticleDeveloping,
+  markArticleReady,
+  saveArticleDecision,
+  setArticleInstructions,
+  setArticleIntended,
+  setArticleTopic,
+  skipArticleQuestion,
+} from "@/lib/article-store";
+import type { PieceKey } from "@/lib/article-status";
+import { PIECE_KEYS } from "@/lib/article-status";
+
+function stay(tab: string, id: number): never {
+  revalidatePath("/content");
+  redirect(`/content?tab=${tab}&article=${id}`);
+}
+
+export async function startArticleAction() {
+  const id = createArticleProject(getDb());
+  stay("journal", id);
+}
+
+export async function suggestArticleTopicsAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  const mode = String(form.get("mode") || "new");
+  const refine = mode === "refine" ? { title: String(form.get("title") || ""), note: String(form.get("note") || "") } : undefined;
+  await dispatchArticle(getDb(), process.env, fetch, { projectId: id, purpose: "topic_suggestions", refine });
+  stay("journal", id);
+}
+
+export async function chooseArticleTopicAction(form: FormData) {
+  setArticleTopic(getDb(), Number(form.get("projectId")), String(form.get("topic") || ""), String(form.get("why") || ""));
+  stay("journal", Number(form.get("projectId")));
+}
+
+export async function askArticleQuestionsAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  const count = Math.min(8, Math.max(1, Number(form.get("count") || 1)));
+  setArticleInstructions(getDb(), id, String(form.get("instruction") ?? ""));
+  await dispatchArticle(getDb(), process.env, fetch, { projectId: id, purpose: "interview_questions", count });
+  stay("journal", id);
+}
+
+export async function skipArticleQuestionAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  skipArticleQuestion(getDb(), id, Number(form.get("questionId")));
+  stay("journal", id);
+}
+
+export async function finishArticlePrepAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  const db = getDb();
+  setArticleInstructions(db, id, String(form.get("instruction") ?? ""));
+  if (markArticleReady(db, id)) await dispatchArticle(db, process.env, fetch, { projectId: id, purpose: "article_synthesis" });
+  stay("journal", id);
+}
+
+export async function setArticleDateAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  setArticleIntended(getDb(), id, String(form.get("day") || ""));
+  stay("journal", id);
+}
+
+export async function openArticleAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  markArticleDeveloping(getDb(), id);
+  stay("write", id);
+}
+
+export async function decideArticlePieceAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  const key = String(form.get("key") || "");
+  const state = String(form.get("state") || "");
+  if (!PIECE_KEYS.includes(key as PieceKey)) stay("write", id);
+  if (state !== "accepted" && state !== "edited" && state !== "challenged") stay("write", id);
+  saveArticleDecision(getDb(), id, key as PieceKey, state, String(form.get("founder") ?? ""), String(form.get("challenge") ?? ""));
+  stay("write", id);
+}
+
+export async function generateArticleDraftAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  await dispatchArticle(getDb(), process.env, fetch, { projectId: id, purpose: "article_draft" });
+  stay("write", id);
+}
+
+export async function reviseArticleAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  await dispatchArticle(getDb(), process.env, fetch, {
+    projectId: id, purpose: "article_revision", section: String(form.get("section") || ""), revisionNote: String(form.get("note") || ""),
+  });
+  stay("write", id);
+}
+
+export async function chooseArticleVersionAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  chooseArticleVersion(getDb(), id, Number(form.get("versionId")));
+  stay("write", id);
+}
+
+export async function approveArticleAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  const versionId = Number(form.get("versionId"));
+  approveArticle(getDb(), id, versionId);
+  stay("write", id);
+}
+
+export async function requestSupportingAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  await dispatchArticle(getDb(), process.env, fetch, { projectId: id, purpose: "supporting_content" });
+  stay("write", id);
+}
+
+export async function postArticleAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  const db = getDb();
+  const view = articleView(db, id);
+  const body = String(form.get("text") || "").trim();
+  if (!view || !body) stay("write", id);
+  recordSent(db, body);
+  if (view.status === "approved") {
+    addArticleVersion(db, id, "confirmed_published", "", view.topic, body, view.approvedVersionId, false);
+    db.prepare("UPDATE article_projects SET status='posted', updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='approved'").run(id);
+  }
+  revalidatePath("/content");
+  redirect(`/content?tab=write&article=${id}`);
+}

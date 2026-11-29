@@ -123,6 +123,20 @@ export function retrieve(db: DB, question: string, limit = 4): SourceHit[] {
       } as SourceHit & { score: number });
     }
   }
+  try {
+    const answers = all(db, "SELECT id, project_id, text FROM article_turns WHERE source_type='founder_answer' AND length(trim(text))>0");
+    const argumentsKept = all(db, "SELECT id, project_id, body FROM article_versions WHERE source_type='founder_approved_argument'");
+    for (const row of answers) {
+      const points = terms.reduce((sum, term) => sum + (str(row.text).toLowerCase().includes(term) ? 1 : 0), 0);
+      if (!terms.length || points <= 0) continue;
+      hits.push({ title: "Your answer", notionId: `answer:${row.project_id}:${row.id}`, kind: "founder", excerpt: clipText(str(row.text), 400), score: points } as SourceHit & { score: number });
+    }
+    for (const row of argumentsKept) {
+      const points = terms.reduce((sum, term) => sum + (str(row.body).toLowerCase().includes(term) ? 1 : 0), 0);
+      if (!terms.length || points <= 0) continue;
+      hits.push({ title: "Approved argument", notionId: `argument:${row.project_id}:${row.id}`, kind: "founder", excerpt: clipText(str(row.body), 400), score: points } as SourceHit & { score: number });
+    }
+  } catch { /* Article tables are created with the content schema. */ }
   const today = getLog(db, istDate());
   if (today && !hits.some((hit) => hit.notionId === `log:${today.day}`)) {
     hits.push({

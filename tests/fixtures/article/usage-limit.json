@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "job": "interview_questions",
+  "request_id": "00000000-0000-4000-8000-000000000102",
+  "status": "rejected",
+  "generated_at": "2026-11-29T04:10:00.000Z",
+  "error": {"code": "usage_limit", "detail": "no Grok Bot usage available"}
+}

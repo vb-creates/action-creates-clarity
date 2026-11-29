@@ -7,6 +7,7 @@ import type { DB } from "./db";
 import liveBundle from "../content-engine/library_8_live.json";
 import { LIBRARY_ROWS } from "./content-library";
 import { postsFromBundle } from "../scripts/content/x-read.mjs";
+import { ensureArticleTables } from "./article-store";
 import { dayOffset, istDate, istStamp, shiftDay } from "./ist";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
 import { rememberEdit } from "./checkin";
@@ -253,6 +254,7 @@ export function ensureContent(db: DB): void {
     && !get(db, "SELECT 1 FROM study_examples WHERE link = ? COLLATE NOCASE", [row.link]));
   importStudy(db, historical);
   importSlotJournal(db);
+  ensureArticleTables(db);
 }
 
 function addColumn(db: DB, table: string, column: string, definition: string): void {

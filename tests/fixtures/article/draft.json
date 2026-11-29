@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "job": "article_draft",
+  "request_id": "00000000-0000-4000-8000-000000000105",
+  "status": "ok",
+  "generated_at": "2026-11-29T04:40:00.000Z",
+  "title": "Three lines, then stop",
+  "body": "The draft starts from the founder's three-line review.\n\nA weekly review can stay short.",
+  "refs": [
+    {
+      "id": "notion:11111111-1111-4111-8111-111111111111",
+      "label": "Weekly review note",
+      "url": "https://www.notion.so/11111111111141118111111111111111",
+      "use": "background",
+      "origin_url": "https://example.com/weekly-review"
+    }
+  ],
+  "claims": []
+}

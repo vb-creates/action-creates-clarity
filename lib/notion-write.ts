@@ -132,7 +132,8 @@ export async function prepareNotionWrite(env: Env, send: typeof fetch, requestId
     brief_bytes: Buffer.byteLength(json), brief_sha256: createHash("sha256").update(json).digest("hex")};
 }
 
-export async function readNotionWrite(env: Env, send: typeof fetch, requestId: string, resultId: string) {
+// Raw JSON inside the completion marker. Null means the result page is still pending.
+export async function readNotionDocument(env: Env, send: typeof fetch, requestId: string, resultId: string) {
   if (!pageId.test(resultId)) throw Error("Invalid stored Notion result page ID.");
   const api = client(env, send);
   checkPage(await api<Page>("pages/" + resultId), resultId, true);
@@ -147,7 +148,11 @@ export async function readNotionWrite(env: Env, send: typeof fetch, requestId: s
     if (page.has_more !== Boolean(cursor) || cursor && seen.has(cursor)) throw Error("Incomplete Notion pagination. Check again.");
     seen.add(cursor);
   } while (cursor);
-  const json = completedResult(blocks,requestId);
+  return completedResult(blocks, requestId);
+}
+
+export async function readNotionWrite(env: Env, send: typeof fetch, requestId: string, resultId: string) {
+  const json = await readNotionDocument(env, send, requestId, resultId);
   if (json === null) return null;
   const issue = parseWriteSample(json);
   if (!issue?.rawV3 || issue.rawV3.request_id !== requestId) throw Error("Completed Notion result has invalid JSON, version or request ID. Check the result page.");

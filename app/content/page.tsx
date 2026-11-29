@@ -31,6 +31,11 @@ import { PatternDraft, UsePatternButton } from "@/components/pattern-draft";
 import { SampleLive } from "@/components/sample-live";
 import { WeekChoices } from "@/components/week-choices";
 import { JournalPad } from "@/components/journal-pad";
+import { ArticlePrep } from "@/components/article-prep";
+import { ArticleWrite } from "@/components/article-write";
+import { ArticleHistory } from "@/components/article-history";
+import { openArticleAction } from "@/app/content/article-actions";
+import { articleView, morningArticle, openArticles } from "@/lib/article-store";
 import { XStudyCard } from "@/components/x-post-card";
 import {
   compassOf,
@@ -100,7 +105,7 @@ const OUTLINE_LABELS: Record<string, string[]> = {
   video: ["open", "the story", "the line to say", "close"],
 };
 
-export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string; load?: string; outline?: string; conflict?: string; scopeChanged?:string; format?:string; q?:string; page?:string }> }) {
+export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string; load?: string; outline?: string; conflict?: string; scopeChanged?:string; format?:string; q?:string; page?:string; article?: string }> }) {
   const params = await searchParams;
   const requested = params.tab === "share" || params.tab === "measure" ? "history" : params.tab;
   const tab = requested && (TABS.some(([key]) => key === requested) || ["home", "weekly", "repurpose"].includes(requested)) ? requested : "journal";
@@ -141,6 +146,8 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   const journal = listJournal(db);
   const examples = tab === "study" || tab === "write" ? studyExamples(db) : [];
   const entry = journal.find((item) => item.id === Number(params.entry || 0));
+  const articleId = Number(params.article || 0);
+  const article = articleId > 0 ? articleView(db, articleId) : null;
   return (
     <div className="content-page">
       <header className="page-head">
@@ -150,17 +157,19 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
         </div>
       </header>
       <nav className="tab-row" aria-label="Content">
-        {TABS.map(([key, label]) => (
-          <Link key={key} className="tab-pill" href={`/content?tab=${key}`} aria-current={key === tab ? "page" : undefined}>{label}</Link>
-        ))}
+        {TABS.map(([key, label]) => {
+          const href = articleId > 0 && (key === "journal" || key === "write") ? `/content?tab=${key}&article=${articleId}` : `/content?tab=${key}`;
+          return <Link key={key} className="tab-pill" href={href} aria-current={key === tab ? "page" : undefined}>{label}</Link>;
+        })}
       </nav>
       {tab === "home" || tab === "journal" || tab === "write" ? <ThemeBanner theme={theme.home} missing={theme.missing} /> : null}
       {tab === "home" ? <Home posts={posts} draft={draft} compass={compass} journalCount={journal.length} ideas={listIdeas(db).length} sends={listSends(db)} checks={profileChecks(db)} /> : null}
-      {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} /> : null}
+      {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} article={article} today={today} /> : null}
       {tab === "study" ? <Study format={formatIds.find(f=>f===params.format)} feedError={feed.error} examples={examples} today={today} view={view} sort={sort} /> : null}
       {tab === "write" && params.scopeChanged==="1" && <p role="alert">The example revision or writing mode changed. Reopen the example from Study to generate. Your draft is available below.</p>}
-      {tab === "write" ? <Write outlineId={Number(params.outline || 0)} conflict={params.conflict === "1"} examples={examples} draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} compass={compass} ideas={listIdeas(db)} journal={journal} /> : null}
+      {tab === "write" ? <Write article={article} outlineId={Number(params.outline || 0)} conflict={params.conflict === "1"} examples={examples} draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} compass={compass} ideas={listIdeas(db)} journal={journal} /> : null}
       {tab === "history" && <div className="stack">
+        <ArticleHistory query={typeof params.q === "string" ? params.q : ""} />
         <DraftHistory query={typeof params.q === "string" ? params.q : ""} page={Number(params.page)} />
         <Sent sends={listSends(db)} />
       </div>}
@@ -265,9 +274,24 @@ function Home({ posts, draft, compass, journalCount, ideas, sends, checks }: { p
   );
 }
 
-function Journal({ entry, past, ideas }: { entry?: ReturnType<typeof listJournal>[number]; past: ReturnType<typeof listJournal>; ideas: ReturnType<typeof listIdeas> }) {
+function Journal({ entry, past, ideas, article, today }: { entry?: ReturnType<typeof listJournal>[number]; past: ReturnType<typeof listJournal>; ideas: ReturnType<typeof listIdeas>; article: ReturnType<typeof articleView>; today: string }) {
+  const db = getDb();
+  const morning = morningArticle(db, today);
+  const developing = openArticles(db).filter((item) => item.status === "developing");
   return (
-    <div className="split">
+    <div className="stack">
+      {morning && <section className="card stack">
+        <p className="kicker">Ready for this morning</p>
+        <h2>Your article is ready to develop.</h2>
+        <p>Topic: {morning.topic || "Untitled"}. {morning.answered} questions answered.</p>
+        <form action={openArticleAction}>
+          <input type="hidden" name="projectId" value={morning.id} />
+          <button className="btn primary" type="submit">Continue writing</button>
+        </form>
+      </section>}
+      {developing.map((item) => <p key={item.id} className="hint">Still writing · {item.topic || "Untitled"} · <a href={`/content?tab=write&article=${item.id}`}>Continue writing</a></p>)}
+      <ArticlePrep view={article} resumes={openArticles(db).filter((item) => item.status === "preparing")} />
+      <div className="split">
       <JournalPad past={past} requestedId={entry?.id} ideaForm={<form action={ideaAction} className="tool-row">
         <input name="text" aria-label="Add an idea yourself" placeholder="Add an idea yourself" />
         <button className="btn" type="submit">Add · you</button>
@@ -291,6 +315,7 @@ function Journal({ entry, past, ideas }: { entry?: ReturnType<typeof listJournal
           </tbody>
         </table></div>
       </section>
+      </div>
     </div>
   );
 }
@@ -425,7 +450,7 @@ function GridCard({ card }: { card: StudyCard }) {
   );
 }
 
-function Write({ outlineId, conflict, examples, draft, choices, avatar, sends, compass, ideas, journal }: { outlineId: number; conflict: boolean; examples: StudyExample[]; draft: ReturnType<typeof draftOf>; choices: ReturnType<typeof patternChoices>; avatar: string; sends: ReturnType<typeof listSends>; compass: ReturnType<typeof compassOf>; ideas: ReturnType<typeof listIdeas>; journal: ReturnType<typeof listJournal> }) {
+function Write({ article, outlineId, conflict, examples, draft, choices, avatar, sends, compass, ideas, journal }: { article: ReturnType<typeof articleView>; outlineId: number; conflict: boolean; examples: StudyExample[]; draft: ReturnType<typeof draftOf>; choices: ReturnType<typeof patternChoices>; avatar: string; sends: ReturnType<typeof listSends>; compass: ReturnType<typeof compassOf>; ideas: ReturnType<typeof listIdeas>; journal: ReturnType<typeof listJournal> }) {
   const db = getDb();
   const outlines = studyDrafts(db);
   const outline = outlines.find(item => item.id === outlineId);
@@ -468,6 +493,7 @@ function Write({ outlineId, conflict, examples, draft, choices, avatar, sends, c
   notes.unshift(...ideas.map(idea=>({source:"idea" as const,title:`Idea Bank #${idea.id}`,url:"",text:idea.text})));
   return (
     <div className="stack">
+      {article && <ArticleWrite view={article} />}
       <section className="pattern-picker" aria-label="Patterns">
         <h2>Pick a pattern</h2>
         <p className="hint">Tap a card to open its pattern in Write.</p>

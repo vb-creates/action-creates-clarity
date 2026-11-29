@@ -1,0 +1,142 @@
+# Article workflow contract
+
+ACC prepares one article project per sitting and sends it to Business Buddy only when Vaibhav asks. This document is the handler contract. Synthetic examples live in `tests/fixtures/article/`. Do not copy private founder material into fixtures, logs, or replies.
+
+The live path stays off until `ARTICLE_WORKFLOW=1`. With the flag unset, ACC stores the project and does not call Notion or the webhook.
+
+## Transport
+
+Reuse the authenticated webhook and the private Notion delivery in [private-notion-write.md](private-notion-write.md). The webhook body is the existing pointer plus `purpose`. `kind` stays `write_sample` and `transport` stays `notion_write_v1` so the current receiver can see the pointer. Branch on `purpose` before any study-draft handler. If `purpose` is one of the six jobs below, do not run the v3 study writer. An unknown `purpose` fails closed: write a rejection to the result page, do not generate.
+
+```json
+{
+  "kind": "write_sample",
+  "transport": "notion_write_v1",
+  "purpose": "interview_questions",
+  "request_id": "00000000-0000-4000-8000-000000000103",
+  "brief_page_id": "00000000-0000-4000-8000-000000000201",
+  "result_page_id": "00000000-0000-4000-8000-000000000202",
+  "brief_bytes": 4200,
+  "brief_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}
+```
+
+`request_id`, `brief_page_id` and `result_page_id` are UUIDs. `brief_bytes` is the UTF-8 length of the brief JSON. `brief_sha256` is the hex SHA-256 of those exact bytes. Idempotency key is `request_id`. A repeated pointer for the same id must acknowledge the existing job and must not generate again. A different page id or digest for the same id is a rejection. ACC does not resend an id. A later try is a new id. "Check for a response" only reads the result page.
+
+The brief is one JSON document in the brief page's JSON code blocks, concatenated with no added characters, same rules as private Notion Write. Verify the bytes and digest before generation. The result page uses the same fenced JSON plus a final paragraph `ACC COMPLETE <request_id>`. No other Markdown. Absence of the marker means still pending. Do not send the brief or the result to GitHub, chat, or logs.
+
+ACC will not start a second article job while one is open, and it will not start a Study write while an article job is open. There are no automatic retries and no background generation.
+
+## What ACC measured about latency
+
+| Step | Where | Bound |
+| --- | --- | --- |
+| Notion call timeout | `lib/notion-write.ts` | 15s each, up to two extra tries on HTTP 429 when `retry-after` is 0–10s |
+| Brief write before the webhook | `prepareNotionWrite` | parent read, two page creates, then one PATCH per JSON block. A block holds 32 spans of 1,800 characters |
+| Webhook acknowledgement | `ARTICLE_ACK_TIMEOUT_MS` | 15s, same as the existing writer POST |
+| Poll | `ARTICLE_POLL_MS` | 12s, the same `SAMPLE_POLL_MS` as Study |
+| Article timeout | `ARTICLE_RESPONSE_TIMEOUT_MS` | 8 minutes from `sent_at` with an empty result page |
+
+The time from webhook acceptance to the Buddy run starting is not in this repository. Buddy's own note, not re-measured here: claim to generated about 65–85s, generated to delivered about 11–14s, on briefs around 170KB. A normal article turn is therefore minutes. The Study "slow" line at 3 minutes is the wrong clock for this workflow, which is why article jobs wait 8 minutes and then say timed out.
+
+No response is `timed_out`. ACC shows `usage_limit` only when the result's `error.code` is exactly `usage_limit`. A mention of usage in `detail` under any other code stays `rejected`.
+
+## Brief limits
+
+Interview briefs target 48,000 bytes. Topic discovery, synthesis, drafts and revisions target 160,000. The hard stop is 180,000 bytes. ACC drops optional knowledge, then published excerpts, then the long writing-learning passages. It never truncates founder answers, the topic, or the custom instruction. If the session alone exceeds 180,000 bytes, ACC does not send.
+
+`writing_learning`, when present, is the existing v1 object from [writing-learning.md](writing-learning.md). It is evidence about craft. It is not a belief and it does not authorize a personal claim.
+
+Every brief has:
+
+| Field | Rule |
+| --- | --- |
+| `v` | `1` |
+| `job` | The `purpose` |
+| `request_id` | The pointer UUID |
+| `transport` | `notion_write_v1` |
+| `project_id` | Integer id of the article project |
+| `pillars` | `building yourself`, `building your audience`, `building your business` |
+| `guidance` | Do not promote ACC unless his answers do. Do not treat AI text as his belief. Do not repeat a published argument. Do not repeat an answered question |
+| `topic`, `topic_why` | His chosen topic. `topic_why` may be the suggestion he picked |
+| `compass` | `reader`, `struggle`, `voice`, each clipped |
+| `session` | Ordered turns. Founder answers are exact, including whitespace. An answer may include `cite` (`answer:<project id>:<turn id>`). A question may include `skipped` |
+| `notes` | His scratch notes, exact. Not an answer |
+| `custom_instruction` | Exact text, may be empty |
+| `count` | How many items to return for this job |
+| `knowledge` | Small scored selection: `id`, `label`, `role`, `url`, `text`. Not the whole knowledge base |
+| `published` | `{id, excerpt}` of posts already published, so the argument is not repeated. `id` is `post:<digits>` |
+
+Cite only ids present in `knowledge`, `published`, or `session[].cite`. Founder answers, journals, ideas and approved arguments can support his experience. A Notion page supports `claim` only when `role` is documented founder experience. External knowledge and writing guidance are `background`, `context`, `voice`, `structure` or `insight`, and a factual claim that rests on them uses type `framing`.
+
+`origin_url` is allowed only on a `notion:` ref. It is a plain `https` URL with empty username, password and port. The exact string must occur in that page's `text` as its own URL token, same rule as [study-write-controls.md](study-write-controls.md). `url` on that ref stays the Notion page URL. Do not use an `x:` ref on these jobs. A founder post uses `post:<id>` and `url` `https://x.com/VaibhavCreates/status/<id>`.
+
+## Result envelope
+
+Success:
+
+```json
+{"v":1,"job":"<purpose>","request_id":"<same uuid>","status":"ok","generated_at":"2026-11-29T04:00:00.000Z"}
+```
+
+Rejection, and nothing else:
+
+```json
+{"v":1,"job":"<purpose>","request_id":"<same uuid>","status":"rejected","generated_at":"2026-11-29T04:00:00.000Z","error":{"code":"usage_limit","detail":"no Grok Bot usage available"}}
+```
+
+`generated_at` is ISO-8601. `error.code` and `error.detail` are non-empty strings. `detail` max 500 characters. `usage_limit` is the only code ACC treats as a confirmed usage limit. Any other code, including a detail that mentions usage, is a normal rejection. Suggested codes: `invalid_brief`, `evidence_insufficient`, `unsupported`.
+
+ACC also rejects a well-formed success that breaks the job rules below. The project, including the latest answer, stays. No automatic resend.
+
+## Jobs
+
+### `topic_suggestions`
+
+`count` is 3, or 1 when `refine` is present. `refine` is `{title, note}`. `avoid_topics` lists titles already suggested for this project.
+
+Return exactly `count` topics. Titles unique, max 200 characters. `why` max 500. Each `why` is one or two sentences on why it is worth exploring now.
+
+```json
+{"topics":[{"title":"A short weekly review beats a perfect plan","why":"People stall when the review needs an hour."}]}
+```
+
+### `interview_questions`
+
+`count` is 1 to 8. Normally 1. A batch asks for 5. Return at least 1 and at most `count` questions. Each `text` max 2,000 characters. Do not repeat a question already in `session`, and do not repeat inside the array. The next question has to follow the topic, the exact answers, the instruction, and the small `knowledge` selection. One run returns the whole batch. Do not ask ACC to call again for the rest.
+
+```json
+{"questions":[{"text":"What did the three-line review change the next morning?"}]}
+```
+
+### `article_synthesis`
+
+Stored separately from the answers. It must not rewrite them.
+
+Required: `central_argument` (max 2,000), `reader_problem` (max 1,000), `title_options` (2–6, each max 200), `outline` (2–12 items, each max 400), `emerging_arguments`, `personal_examples`, `unresolved_questions`, `gaps` (each 0–12 items, max 400), `knowledge_used` (ids that appear in this brief, or empty).
+
+### `article_draft`
+
+`title` max 200. `body` is the full article, max 60,000 characters. Optional `refs` and `claims` follow the citation rules. A bad ref or quotation rejects the delivery and leaves any saved draft untouched.
+
+### `article_revision`
+
+`current_body` is his chosen text. `revision_note` is his instruction. `section` is empty or one outline line. Return a full `body` for a new version, plus optional `note` (max 500), `refs` and `claims`. Do not return a patch. ACC keeps his current text selected until he picks the new version.
+
+### `supporting_content`
+
+Sent only after he approves, and only with `approved_version_id` and the exact `approved_body`.
+
+`script` is spoken, not a read-through of the article, 60–180 words (about 30–60 seconds). `cues` is 0–8 items of `{at, show}`, each max 300, naming which part of the article to put on screen. `x_caption` max 600. `posts` is 1 or 2 items of `{angle, text}`. Angles must differ. Each post max 500. Optional `refs` and `claims` cover the script, caption and posts together.
+
+ACC does not record video and does not publish. He edits each piece and copies it. "I posted this" uses the existing sent-post row, which later matches a synced X post.
+
+## Status words ACC shows
+
+`prepared`, `sent`, `awaiting_acknowledgement`, `awaiting_response`, `response_received`, `validated`, `completed`, `rejected`, `timed_out`, `provider_unavailable`, `usage_limit`.
+
+`awaiting_acknowledgement` means the webhook POST timed out or the connection dropped after ACC had already created the result page. The run may still start. `provider_unavailable` means ACC could not prepare the brief, the settings are missing, or the webhook returned HTTP 408 or 5xx. `rejected` with `webhook_http` means HTTP 4xx. None of those are a usage limit.
+
+## Source types ACC stores
+
+Founder answers, AI questions, custom instructions, founder notes, AI summaries, proposed arguments, founder-approved arguments, AI drafts, founder-edited drafts, and confirmed-published text are separate rows. Interview answers are read back through the existing `retrieve` path as `answer:<project id>:<turn id>`. They are not copied into Notion or the Idea Bank. AI suggestions are not retrieved as beliefs. A saved draft is not a published post. An edit or challenge of a proposal or draft is a `writing_events` row on scope `article:<project id>`, which the existing writing-learning selection can see.
