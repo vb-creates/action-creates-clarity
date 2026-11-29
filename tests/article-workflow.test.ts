@@ -20,6 +20,7 @@ import {
   morningArticle,
   saveArticleAnswer,
   saveArticleDecision,
+  setArticleInstructions,
   setArticleIntended,
   setArticleTopic,
   turnsOf,
@@ -223,36 +224,40 @@ test("daily article flow keeps exact answers and recovers without a second run",
   const suggestions = articleView(db, id)!.suggestions;
   assert.equal(suggestions.length, 3);
   setArticleTopic(db, id, suggestions[0].title, suggestions[0].why);
-  await runJob(db, mock, id, "interview_questions", 1);
-  const question = turnsOf(db, id).find((turn) => turn.sourceType === "ai_question")!;
-  const saved = saveArticleAnswer(db, id, question.id, `  ${ANSWER}  `, "");
+  await runJob(db, mock, id, "interview_questions", 5);
+  const firstBrief = mock.briefs.at(-1)!;
+  assert.equal(firstBrief.count, 5);
+  assert.match(String(firstBrief.guidance), /five new questions/);
+  const firstQuestions = turnsOf(db, id).filter((turn) => turn.sourceType === "ai_question");
+  assert.equal(firstQuestions.length, 5);
+  const saved = saveArticleAnswer(db, id, firstQuestions[0].id, `  ${ANSWER}  `, "");
   assert.equal(saved.ok, true);
   assert.equal(turnsOf(db, id).find((turn) => turn.sourceType === "founder_answer")?.text, `  ${ANSWER}  `);
-  const conflict = saveArticleAnswer(db, id, question.id, "replaced", "not the saved text");
+  const conflict = saveArticleAnswer(db, id, firstQuestions[0].id, "replaced", "not the saved text");
   assert.equal(conflict.ok, false);
   assert.equal(turnsOf(db, id).find((turn) => turn.sourceType === "founder_answer")?.text, `  ${ANSWER}  `);
-
-  await runJob(db, mock, id, "interview_questions", 1);
-  const adaptive = mock.briefs.at(-1)!;
-  assert.equal(JSON.stringify(adaptive.session).includes(`  ${ANSWER}  `), true);
-  assert.equal(JSON.stringify(adaptive).includes("Zebra habitats"), false);
-  assert.ok((adaptive.knowledge as { id: string }[]).some((item) => item.id === `notion:${NOTION}`));
-  const second = turnsOf(db, id).filter((turn) => turn.sourceType === "ai_question").at(-1)!;
-  saveArticleAnswer(db, id, second.id, "The second answer stays specific.", "");
-  for (const extra of ["Monday stays small.", "I do not add a fourth line.", "The reader can copy the three lines."]) {
-    await runJob(db, mock, id, "interview_questions", 1);
-    const latest = turnsOf(db, id).filter((turn) => turn.sourceType === "ai_question").at(-1)!;
-    saveArticleAnswer(db, id, latest.id, extra, "");
-  }
+  const rest = ["The second answer stays specific.", "Monday stays small.", "I do not add a fourth line.", "The reader can copy the three lines."];
+  rest.forEach((extra, index) => saveArticleAnswer(db, id, firstQuestions[index + 1].id, extra, ""));
   assert.equal(answeredCount(db, id), 5);
   assert.equal(articleView(db, id)?.showBatch, true);
-  const asked = new Set(turnsOf(db, id).filter((turn) => turn.sourceType === "ai_question").map((turn) => turn.text));
+  setArticleInstructions(db, id, "Challenge the Monday line.");
+  const asked = new Set(firstQuestions.map((turn) => turn.text));
   await runJob(db, mock, id, "interview_questions", 5);
   const batch = mock.briefs.at(-1)!;
   assert.equal(batch.count, 5);
+  assert.equal(batch.custom_instruction, "Challenge the Monday line.");
+  assert.equal(JSON.stringify(batch.session).includes(`  ${ANSWER}  `), true);
+  for (const extra of rest) assert.equal(JSON.stringify(batch.session).includes(extra), true);
+  assert.equal(JSON.stringify(batch).includes("Zebra habitats"), false);
+  assert.ok((batch.knowledge as { id: string }[]).some((item) => item.id === `notion:${NOTION}`));
   const added = turnsOf(db, id).filter((turn) => turn.sourceType === "ai_question" && !asked.has(turn.text));
   assert.equal(added.length, 5);
   assert.equal(new Set(turnsOf(db, id).filter((turn) => turn.sourceType === "ai_question").map((turn) => turn.text)).size, asked.size + 5);
+  const openAnswers = turnsOf(db, id).filter((turn) => added.some((question) => question.position + 1 === turn.position) && turn.sourceType === "founder_answer" && !turn.text.trim());
+  assert.equal(openAnswers.length, 5);
+  assert.equal(markArticleReady(db, id), true);
+  assert.equal(articleView(db, id)?.status, "ready");
+  assert.equal(turnsOf(db, id).find((turn) => turn.sourceType === "founder_answer")?.text, `  ${ANSWER}  `);
 
   const wiresBeforeReject = mock.wires.length;
   const rejected = await dispatchArticle(db, env, mock.send, { projectId: id, purpose: "interview_questions", count: 1 });

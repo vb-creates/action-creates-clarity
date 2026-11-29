@@ -110,7 +110,7 @@ Return exactly `count` topics. Titles unique, max 200 characters. `why` max 500.
 
 ### `interview_questions`
 
-`count` is 1 to 8. Normally 1. A batch asks for 5. Return at least 1 and at most `count` questions. Each `text` max 2,000 characters. Do not repeat a question already in `session`, and do not repeat inside the array. ACC treats two questions as the same when they match after trim, case folding, and removal of punctuation. `What changed?` and `what changed` are one question. The next question has to follow the topic, the exact answers, the instruction, and the small `knowledge` selection. One run returns the whole batch. Do not ask ACC to call again for the rest.
+ACC asks for five questions on the first request and on every later batch. `count` may be 1 to 8; ACC sends 5. Return at least 1 and at most `count` questions. Each `text` max 2,000 characters. Analyse every previous answer in `session`. Those answers are verbatim. Generate five new questions that deepen the thinking. Do not repeat a question already in `session`, and do not repeat inside the array. ACC treats two questions as the same when they match after trim, case folding, and removal of punctuation. `What changed?` and `what changed` are one question. Also follow `custom_instruction` when it is set, and the small `knowledge` selection. One run returns the whole batch. Do not ask ACC to call again for the rest. The owner answers at his own pace. There is no writer call between answers.
 
 ```json
 {"questions":[{"text":"What did the three-line review change the next morning?"}]}

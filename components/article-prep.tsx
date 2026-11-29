@@ -126,11 +126,8 @@ export function ArticlePrep({ view, resumes, education = [] }: { view: ArticleVi
         }} />
       </label>
       {view.showBatch && <p>Five answers are in. The session keeps every one of them.</p>}
-      <label className="field">How many questions
-        <input name="count" type="number" min={1} max={8} defaultValue={pairs.length === 0 ? 1 : view.showBatch ? 5 : 1} />
-      </label>
       <div className="tool-row">
-        <Submit primary disabled={busy}>{pairs.length === 0 ? "Ask the first question" : view.showBatch ? "Ask 5 more questions" : "Ask the next question"}</Submit>
+        {(pairs.length === 0 || view.showBatch || pairs.every(({ question, answer }) => question.skipped || Boolean(answer?.text.trim()))) && <Submit primary disabled={busy}>{pairs.length === 0 ? "Ask 5 questions" : "Ask 5 more questions"}</Submit>}
         <button className="btn" formAction={finishArticlePrepAction} disabled={busy}>{view.showBatch ? "Enough for today — prepare tomorrow's article" : "Stop early — prepare tomorrow's article"}</button>
       </div>
     </form>}

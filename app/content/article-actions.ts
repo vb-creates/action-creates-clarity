@@ -52,9 +52,8 @@ export async function chooseArticleTopicAction(form: FormData) {
 
 export async function askArticleQuestionsAction(form: FormData) {
   const id = Number(form.get("projectId"));
-  const count = Math.min(8, Math.max(1, Number(form.get("count") || 1)));
   setArticleInstructions(getDb(), id, String(form.get("instruction") ?? ""));
-  await dispatchArticle(getDb(), process.env, fetch, { projectId: id, purpose: "interview_questions", count });
+  await dispatchArticle(getDb(), process.env, fetch, { projectId: id, purpose: "interview_questions", count: 5 });
   stay("journal", id);
 }
 

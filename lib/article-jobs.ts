@@ -42,6 +42,7 @@ import {
 } from "./article-store";
 
 const GUIDANCE = "Use the founder's answers as his words. AI questions, summaries, proposed arguments and drafts are not his beliefs. Do not promote ACC unless his answers do. The pillars are building yourself, your audience and your business; use one only when his material supports it. Do not repeat an argument he has already published. Do not ask a question he has already answered.";
+const INTERVIEW_BATCH = " Analyse all previous answers in this session. Generate five new questions that deepen the thinking. Do not repeat a question already asked.";
 const EDUCATION_QUESTION = "This topic contributes to the educational project in this brief. Where it serves the topic, ask about a framework, an exercise, an example, a method, a mistake, a mechanism, a gap or an original view. Do not force the project into the question.";
 const EDUCATION_TOPIC = "Weigh this project's knowledge gaps, arguments already explored, missing perspectives, reader problem, audience feedback, and educational or commercial value, together with curiosity. He may ignore every suggestion and write his own topic.";
 
@@ -219,7 +220,7 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
   const aware = purpose === "topic_suggestions" || purpose === "interview_questions";
   const base = {
     v: 1, job: purpose, request_id: requestId, transport: PRIVATE_WRITE, project_id: projectId,
-    pillars: BRAND_PILLARS, guidance: GUIDANCE, topic: project.topic, topic_why: "",
+    pillars: BRAND_PILLARS, guidance: purpose === "interview_questions" ? GUIDANCE + INTERVIEW_BATCH : GUIDANCE, topic: project.topic, topic_why: "",
     compass: { reader: clip(compass.reach, 300), struggle: clip(compass.struggle, 300), voice: clip(compass.mine, 300) },
     session: sessionOf(db, projectId), notes: project.notes, custom_instruction: project.instructions, count,
     ...(aware ? {
@@ -293,7 +294,7 @@ export type DispatchResult = { ok: true; requestId: string; duplicate: boolean }
 export async function dispatchArticle(db: DB, env: Env, fetchImpl: typeof fetch, input: {
   projectId: number; educationId?: number; purpose: ArticlePurpose; count?: number; refine?: { title: string; note: string }; section?: string; revisionNote?: string;
 }, now = new Date()): Promise<DispatchResult> {
-  const count = input.purpose === "topic_suggestions" ? (input.refine ? 1 : 3) : input.purpose === "interview_questions" ? input.count || 1 : 0;
+  const count = input.purpose === "topic_suggestions" ? (input.refine ? 1 : 3) : input.purpose === "interview_questions" ? input.count ?? 5 : 0;
   const educationId = input.educationId || 0;
   const blocked = preconditions(db, input.projectId, input.purpose, count, educationId);
   if (blocked) return { ok: false, message: blocked };
