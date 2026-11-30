@@ -8,7 +8,7 @@ const links = [
   { href: "/people", label: "People" },
 ];
 
-export function Sidebar({ ai, name, handle }: { ai: boolean; name: string; handle: string }) {
+export function Sidebar({ ai, name, handle, unified = false }: { ai: boolean; name: string; handle: string; unified?: boolean }) {
   const pathname = usePathname();
   const isVb = !name.trim() || /^vb$/i.test(name.trim());
   const shown = isVb ? "Vaibhav" : name.trim();
@@ -23,6 +23,10 @@ export function Sidebar({ ai, name, handle }: { ai: boolean; name: string; handl
       <nav className="nav" aria-label="Primary">
         {links.map((link) => {
           const active = pathname === link.href || pathname.startsWith(link.href + "/");
+          if (unified && link.href === "/people") {
+            // The read-only People layout needs its own request when entered from Content.
+            return <a key={link.href} href={link.href}>{link.label}</a>;
+          }
           return (
             <Link key={link.href} href={link.href} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
               {link.label}

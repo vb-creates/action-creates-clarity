@@ -1,3 +1,4 @@
+import "./people-workspace.test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";

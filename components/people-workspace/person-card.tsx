@@ -1,0 +1,45 @@
+import Link from "next/link";
+import { Avatar, StagePill } from "./person-bits";
+import { daysAgo, nextLabel } from "./format";
+import { localDay } from "@/lib/people-workspace/dates";
+import { profileUrl, safeSourceUrl } from "@/lib/people-workspace/view";
+import { GOALS, type PersonView } from "@/lib/people-workspace/types";
+const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" } as const;
+export function PersonCard({ person }: {
+    person: PersonView;
+}) {
+    return <article className={person.state.stage === "talking" ? "card card-hot" : "card"}>
+   <PersonHeader person={person} wonLabel="Marked subscribed"/>
+   <p className="small muted">{person.state.reason}</p>
+   <h2 className="card-title">{nextLabel(person.state.next, GOALS.newsletter)}</h2>
+   {person.openTarget && <><p className="quote small">{person.openTarget.text}</p>
+   {safeSourceUrl(person.openTarget.url) && <a className="btn" href={person.openTarget.url} {...NEW_TAB} data-hotkey="o">Read original on X <span className="kbd">O</span></a>}</>}
+   <p className="hint">Read-only view · Existing drafts and relationship actions remain in the classic interface.</p>
+   <Link href={"/people/" + person.id}>View interaction history</Link>
+ </article>;
+}
+function PersonHeader({ person, wonLabel }: {
+    person: PersonView;
+    wonLabel: string;
+}) {
+    const today = localDay();
+    const lastActivity = person.state.lastActivityAt;
+    return (<header className="pp-head">
+      <Avatar person={person}/>
+      <div className="grow">
+        <div className="pp-head-names">
+          <Link className="person-name pp-name" href={`/people/${person.id}`}>
+            {person.name || `@${person.handle}`}
+          </Link>
+          <a className="person-handle" href={profileUrl(person.handle)} {...NEW_TAB}>
+            @{person.handle}
+          </a>
+        </div>
+        <p className="tiny muted">
+          Added {daysAgo(person.createdAt, today)}
+          {lastActivity ? ` · Last activity ${daysAgo(lastActivity, today)}` : null}
+        </p>
+      </div>
+      <StagePill stage={person.state.stage} wonLabel={wonLabel}/>
+    </header>);
+}

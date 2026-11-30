@@ -1,3 +1,5 @@
+import { Workspace } from "@/components/people-workspace/workspace";
+import { readWorkspace } from "@/lib/people-workspace/store";
 import { PeopleV2 } from "@/components/people-v2";
 import { pullAccFeed } from "@/lib/feed-issues";
 import { getDb } from "@/lib/db";
@@ -15,9 +17,10 @@ import { ingestChats, listChats } from "@/lib/x-chat";
 export const metadata = { title: "People" };
 export const dynamic = "force-dynamic";
 
-export default async function PeoplePage({ searchParams }: { searchParams: Promise<{ queue?: string }> }) {
+export default async function PeoplePage({ searchParams }: { searchParams: Promise<Record<string,string|string[]|undefined>> }) {
   const params = await searchParams;
-  const queue = params.queue || "new_today";
+  if(process.env.ACC_UNIFIED_SHELL==="1") return readWorkspace(db=>Workspace({db,query:params}));
+  const queue = typeof params.queue === "string" ? params.queue : "new_today";
   const db = getDb();
   const batch = await openDailyBatch(db, process.env, fetch);
   const pulled = await pullAccFeed({ env: process.env, fetchImpl: fetch });
