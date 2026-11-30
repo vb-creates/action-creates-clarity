@@ -1,57 +1,6 @@
 /* Scoped port of ACC v2 styles. Content keeps its existing stylesheet. */
 /* ACC design system: a dense working tool. Use these classes before adding new ones. */
 
-.people-workspace {
-  --bg: #f7f7f5;
-  --surface: #ffffff;
-  --surface-2: #f1f1ee;
-  --surface-3: #e8e8e4;
-  --ink: #18181b;
-  --ink-2: #3f3f46;
-  --muted: #71717a;
-  --line: #e4e4e0;
-  --line-strong: #d4d4cf;
-  --accent: #15803d;
-  --accent-ink: #ffffff;
-  --accent-soft: #e7f5ec;
-  --hot: #c2410c;
-  --hot-soft: #fdeee4;
-  --blue: #1d4ed8;
-  --blue-soft: #e8eefc;
-  --danger: #b91c1c;
-  --radius: 10px;
-  --radius-sm: 7px;
-  --shadow: 0 1px 2px rgba(16, 16, 20, 0.05);
-  --shadow-pop: 0 12px 40px rgba(16, 16, 20, 0.18);
-  --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
-  --rail: 224px;
-}
-
-@media (prefers-color-scheme: dark) {
-  .people-workspace {
-    --bg: #0e0e10;
-    --surface: #16161a;
-    --surface-2: #1d1d22;
-    --surface-3: #26262c;
-    --ink: #ededf0;
-    --ink-2: #c4c4cc;
-    --muted: #8b8b96;
-    --line: #26262c;
-    --line-strong: #34343c;
-    --accent: #3ecf7a;
-    --accent-ink: #06180d;
-    --accent-soft: #12261a;
-    --hot: #fb8c4a;
-    --hot-soft: #2c1a10;
-    --blue: #7ea6ff;
-    --blue-soft: #151d33;
-    --danger: #f87171;
-    --shadow: none;
-    --shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.6);
-  }
-}
-
 .people-workspace * { box-sizing: border-box; }
 .people-workspace [hidden] { display: none !important; }
 .people-workspace { -webkit-text-size-adjust: 100%; }
@@ -763,10 +712,6 @@
 .people-workspace .in-person:hover { text-decoration: none; }
 .people-workspace .in-person:hover .person-name { text-decoration: underline; }
 
-.people-workspace {
- color-scheme:dark;--bg:#0e0e10;--surface:#16161a;--surface-2:#1d1d22;--surface-3:#26262c;--ink:#ededf0;--ink-2:#c4c4cc;--muted:#8b8b96;--line:#26262c;--line-strong:#34343c;--accent:#3ecf7a;--accent-ink:#06180d;--accent-soft:#12261a;--hot:#fb8c4a;--hot-soft:#2c1a10;--blue:#7ea6ff;--blue-soft:#151d33;--danger:#f87171;--shadow:none;--shadow-pop:0 12px 40px #0009;
- min-height:100vh;background:var(--bg);font-family:Inter,sans-serif;line-height:1.5;
-}
 .people-workspace :is(h1,h2,h3){font-family:Inter,sans-serif;letter-spacing:-.015em;line-height:1.25}
 .people-workspace h1{font-size:20px}.people-workspace h2,.people-workspace h3{font-size:14px}
 .people-workspace .rail{overflow-y:auto}
@@ -780,9 +725,6 @@
 .people-workspace .pp-board { min-width: 0; max-width: 100%; width: 100%; }
 .people-workspace .content { min-width: 0; }
 
-.people-workspace.search-overlay { min-height: 0; }
-.content-local-search { display: flex; justify-content: flex-end; margin-bottom: 12px; }
-.content-local-search kbd { margin-left: 6px; }
 
 @media (max-width: 640px) {
   .people-workspace .search-trigger .kbd { display: none; }

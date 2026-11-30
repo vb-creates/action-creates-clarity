@@ -1,3 +1,5 @@
+@import "./tokens.css";
+
 /* ACC design system: a dense working tool. Use these classes before adding new ones. */
 
 :root {
@@ -29,25 +31,30 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0e0e10;
-    --surface: #16161a;
-    --surface-2: #1d1d22;
-    --surface-3: #26262c;
-    --ink: #ededf0;
-    --ink-2: #c4c4cc;
-    --muted: #8b8b96;
-    --line: #26262c;
-    --line-strong: #34343c;
-    --accent: #3ecf7a;
-    --accent-ink: #06180d;
-    --accent-soft: #12261a;
-    --hot: #fb8c4a;
-    --hot-soft: #2c1a10;
-    --blue: #7ea6ff;
-    --blue-soft: #151d33;
-    --danger: #f87171;
-    --shadow: none;
-    --shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.6);
+    --bg: var(--acc-v2-bg);
+    --surface: var(--acc-v2-surface);
+    --surface-2: var(--acc-v2-surface-2);
+    --surface-3: var(--acc-v2-surface-3);
+    --ink: var(--acc-v2-ink);
+    --ink-2: var(--acc-v2-ink-2);
+    --muted: var(--acc-v2-muted);
+    --line: var(--acc-v2-line);
+    --line-strong: var(--acc-v2-line-strong);
+    --accent: var(--acc-v2-accent);
+    --accent-ink: var(--acc-v2-accent-ink);
+    --accent-soft: var(--acc-v2-accent-soft);
+    --hot: var(--acc-v2-hot);
+    --hot-soft: var(--acc-v2-hot-soft);
+    --blue: var(--acc-v2-blue);
+    --blue-soft: var(--acc-v2-blue-soft);
+    --danger: var(--acc-v2-danger);
+    --shadow: var(--acc-v2-shadow);
+    --shadow-pop: var(--acc-v2-shadow-pop);
+    --radius: var(--acc-v2-radius);
+    --radius-sm: var(--acc-v2-radius-sm);
+    --font: var(--acc-v2-font);
+    --mono: var(--acc-v2-mono);
+    --rail: var(--acc-v2-rail);
   }
 }
 
