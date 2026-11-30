@@ -15,6 +15,7 @@ import {
   createArticleProject,
   educationHistory,
   educationPrompt,
+  postedEducationCount,
   mergeArticleKnowledge,
   recordArticleKnowledge,
   saveEducation,
@@ -74,6 +75,8 @@ test("topic and interview briefs carry the active project without requiring it",
   assert.equal(topics.education_active.gaps.includes("Monday"), true);
   assert.equal(topics.education_for_article?.id, project);
   assert.match(topics.education_note || "", /curiosity/);
+  assert.match(topics.education_note || "", /start topic suggestions with its desired transformation/);
+  assert.equal(topics.education_active.transformation, "Stop at three lines.");
   const interview = buildArticleBrief(db, article, "interview_questions", "00000000-0000-4000-8000-000000000303", 1)!;
   assert.match(interview.education_note || "", /Do not force the project/);
   assert.match(interview.education_note || "", /framework/);
@@ -101,9 +104,11 @@ test("approved article knowledge is stored once and a project review runs only w
   assert.equal(retrieve(db, "perfect plan is the stall").some((hit) => hit.excerpt.includes("perfect plan is the stall")), false);
   confirmArticleKnowledge(db, article);
   assert.equal(articleKnowledge(db, article)?.key_insights[0].source, "founder_approved");
-  assert.equal(educationPrompt(7).includes("Review your body of work"), true);
-  assert.equal(educationPrompt(15).includes("Assess asset readiness"), true);
-  assert.equal(educationPrompt(6), "");
+  assert.equal(postedEducationCount(db, project), 0, "approval alone is not publication");
+  assert.equal(educationPrompt(6), "Next: synthesis at about 7 articles.");
+  assert.match(educationPrompt(7), /Synthesis review available.*15 articles/);
+  assert.match(educationPrompt(14), /Next: asset readiness/);
+  assert.match(educationPrompt(15), /Asset readiness review available/);
 
   let posts = 0;
   let pages = 20;

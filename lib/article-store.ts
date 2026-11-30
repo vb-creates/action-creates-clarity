@@ -776,9 +776,9 @@ export function postedEducationCount(db: DB, id: number) {
 }
 
 export function educationPrompt(posted: number) {
-  if (posted >= 15) return "15 articles are posted. Assess asset readiness when you want a review.";
-  if (posted >= 7) return "7 articles are posted. Review your body of work when you want a review.";
-  return "";
+  if (posted >= 15) return "Asset readiness review available (about 15 articles).";
+  if (posted >= 7) return "Synthesis review available · Next: asset readiness at about 15 articles.";
+  return "Next: synthesis at about 7 articles.";
 }
 
 export function setEducationNote(db: DB, id: number, note: string) {
