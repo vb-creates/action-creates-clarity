@@ -43,7 +43,7 @@ No response is `timed_out`. ACC shows `usage_limit` only when the result's `erro
 
 ## Brief limits
 
-Interview briefs target 48,000 bytes. Topic discovery, synthesis, drafts and revisions target 160,000. The hard stop is 180,000 bytes. ACC first fits the brief the way it did before resonant posts, explored arguments, audience feedback and a source post existed: it may drop optional knowledge, then published excerpts, then compact writing-learning. That fitted knowledge list is reserved. The new sections are added after it and are trimmed first if the brief is still over the target. Knowledge is not dropped again to make room for them. Every such trim is recorded in `trims` as `{ section, kept, dropped }`. An empty `trims` array means nothing extra was removed. ACC never truncates founder answers, the topic, or the custom instruction. If the session alone exceeds 180,000 bytes, ACC does not send.
+Interview briefs target 48,000 bytes. Topic discovery, synthesis, drafts and revisions target 160,000. The hard stop is 180,000 bytes. A normal synthesis or draft brief on the synthetic fixture stays under 70,000 bytes. That 70,000 is not a new cap. ACC first fits the brief the way it did before resonant posts, explored arguments, audience feedback and a source post existed: it may drop optional knowledge, then published excerpts, then compact writing-learning. That fitted knowledge list is reserved. Later sections are added after it and are trimmed first if the brief is still over the target. Knowledge is not dropped again to make room for them. Every such trim is recorded in `trims` as `{ section, kept, dropped }`. An empty `trims` array means nothing extra was removed. ACC never truncates founder answers, the topic, or the custom instruction. A `method_reference` cut is recorded the same way, including when the field's own cap is what shortened it. ACC does not shorten that field without a `trims` row. If the session alone exceeds 180,000 bytes, ACC does not send.
 
 `writing_learning`, when it fits, is the existing v1 object from [writing-learning.md](writing-learning.md). It is evidence about craft. It is not a belief and it does not authorize a personal claim. When that object does not fit the brief budget, ACC sends this compact form instead. It keeps the same ids and signals and drops the passages. Treat `compact: true` as that shorter v1 object, not as a different contract.
 
@@ -68,15 +68,19 @@ Every brief has:
 | `notes` | His scratch notes, exact. Not an answer |
 | `custom_instruction` | Exact text, may be empty |
 | `count` | How many items to return for this job |
-| `knowledge` | Small scored selection: `id`, `label`, `role`, `url`, `text`. Not the whole knowledge base |
+| `knowledge` | Scored selection: `id`, `label`, `role`, `url`, `text`. Not the whole knowledge base. Interview keeps up to 6 passages and excerpts of 700 characters. Every other article job keeps up to 20 passages and excerpts of 1,800 characters. Scoring weighs repeated terms and title matches. Writing-guidance and craft pages, including Hook Point and X-algorithm notes, are not given these slots |
 | `published` | `{id, excerpt}` of posts already published, so the argument is not repeated. `id` is `post:<digits>` |
 | `education_active` | On `topic_suggestions` and `interview_questions` only. The active educational project, or `null`. Compact: title, reader, reader problem, transformation, asset, areas, gaps, article count, up to six explored arguments, up to four audience-feedback lines |
 | `education_for_article` | `{id, title}` when this article is associated, otherwise `null` |
 | `education_note` | Present only when an active project or an association exists. For questions: the topic contributes to that project, so a question may probe a framework, exercise, example, method, mistake, mechanism, gap or original view when it serves the topic. Do not force it. For topics: weigh gaps, explored arguments, missing perspectives, the reader problem, feedback, and educational or commercial value, together with curiosity. He may ignore every suggestion |
 | `interests` | On `topic_suggestions` only. Neighbourhoods he chose. Do not invent one |
 | `resonant_posts` | On `topic_suggestions` only. Up to eight of his own posts: above usual reach, or marked worthwhile. `reach` is impressions. `reach_ratio` compares impressions per hour at capture with the median of posts captured at 24 hours or older. It is null when the post was under 24 hours old at capture, unmeasured, or the age-checked median has fewer than five posts. A missing capture time is not invented and the post is not ranked. This is not a subscriber count and it does not attribute signups |
-| `trims` | Sections removed or shortened so the new material would not displace the reserved knowledge. `kept` and `dropped` are item counts, or characters for `source_post` and `guidance_note` |
-| `explored_arguments` | On `topic_suggestions` and `post_rewrite`. Article topics, stored central arguments and earlier rewrite angles. Do not suggest or rewrite the same argument |
+| `trims` | Sections removed or shortened so the new material would not displace the reserved knowledge. `kept` and `dropped` are item counts, or characters for `source_post`, `guidance_note` and `method_reference` |
+| `explored_arguments` | On `topic_suggestions` and `post_rewrite`. Article topics, stored central arguments and earlier rewrite angles. Do not suggest or rewrite the same argument. On synthesis and draft the same list is inside `narrative_continuity` |
+| `reader_transformation` | On `article_synthesis` and `article_draft`. An instruction, not a filled answer: state what the reader will understand or do differently. A categorised summary of the interview is not the article |
+| `method_reference` | On `article_synthesis` and `article_draft`, when a synced page has the section. `{ writing_methods, voice_long_form }`. `writing_methods` is the method-selection part of the synced page titled like `ACC — Dan Koe Writing Intelligence & Methods`. `voice_long_form` is the long-form section of the founder voice page. The two together stay within 4,096 bytes. ACC reads pages already stored on this machine. It does not start another retrieval. A shortened field is listed in `trims` |
+| `narrative_continuity` | On `article_synthesis` and `article_draft`. `{ prior_articles, explored_arguments }`. `prior_articles` lists up to eight approved or posted articles: `id`, `topic`, `central_argument`, `publication_status`, `publication_url`. The new piece should advance those arguments and may refer to the earlier piece. It should not repeat `explored_arguments` |
+| `synthesis_context` | On `article_draft` only, when a synthesis is stored. `{ central_argument, outline, emerging_arguments, unresolved_questions, knowledge_used, gaps, for_vb_only }`. `for_vb_only` says that `gaps` and `unresolved_questions` are for VB and are not draft material. Do not write them into the article. Passages whose ids are in `knowledge_used` are ranked first in `knowledge` |
 | `audience_feedback` | On `topic_suggestions` only. Feedback he recorded on articles. It may be empty |
 | `source_post` | Present when the article was started from one of his posts, and always on `post_rewrite`. `id` is `post:<digits>`. `reach` is impressions. Develop the idea. Do not paraphrase the post |
 
@@ -128,9 +132,23 @@ Stored separately from the answers. It must not rewrite them.
 
 Required: `central_argument` (max 2,000), `reader_problem` (max 1,000), `title_options` (2–6, each max 200), `outline` (2–12 items, each max 400), `emerging_arguments`, `personal_examples`, `unresolved_questions`, `gaps` (each 0–12 items, max 400), `knowledge_used` (ids that appear in this brief, or empty; at most 24 ids, each at most 80 characters).
 
+The JSON fields stay strings and arrays of strings. ACC reads three conventions inside those strings and does not add fields to this result:
+
+- `central_argument` may end `Method: <APAG|BPAS|Pyramid|essay inquiry|problem-context-process|plain> because <reason>.` ACC shows that method line on the article. A missing or unfamiliar method leaves the argument text as it was stored.
+- An `outline` item may include `[established]`, `[personal]` or `[hypothesis]`, also accepted in parentheses. ACC shows the tag with the move.
+- An `emerging_arguments` item may include `[resource]`. ACC keeps the synthesis text and also saves that item on the article as a future resource. Older articles that already contain `[resource]` still show it. Nothing is deleted from the stored synthesis.
+
+`gaps` and `unresolved_questions` are for VB. They are not sentences for the article body. The draft brief repeats that in `synthesis_context.for_vb_only`.
+
+The synthesis and draft knowledge queries use every founder answer in the session. Interview knowledge selection still uses the latest answers. The session itself always contains every answer verbatim.
+
 ### `article_draft`
 
 `title` max 200. `body` is the full article, max 60,000 characters. Optional `refs` and `claims` follow the citation rules. A bad ref or quotation rejects the delivery and leaves any saved draft untouched.
+
+Use `synthesis_context` for the argument, the outline and the emerging arguments. Do not turn `gaps` or `unresolved_questions` into article sentences. `narrative_continuity` is the list of arguments he has already published or explored. Advance them, and refer to an earlier piece when it helps, instead of writing that argument again. `reader_transformation` is the change in what the reader understands or does. `method_reference` is craft, not evidence.
+
+If a fact is missing, a literal `[gap:` placeholder may remain in `body`. ACC does not delete that text. It shows VB a warning on the draft. Do not invent the missing fact.
 
 ### `article_revision`
 

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { ArticleView } from "@/lib/article-status";
 
 export function ExactField({
-  saved, label, rows = 8, payload, storageKey, projectId, pick,
+  saved, label, rows = 8, payload, storageKey, projectId, pick, onSaved,
 }: {
   saved: string;
   label: string;
@@ -13,6 +13,7 @@ export function ExactField({
   storageKey: string;
   projectId?: number;
   pick?: (view: ArticleView) => string;
+  onSaved?: (text: string) => void;
 }) {
   const [text, setText] = useState(saved);
   const [base, setBase] = useState(saved);
@@ -57,6 +58,7 @@ export function ExactField({
     setBase(next);
     setState("Saved");
     try { sessionStorage.removeItem(storageKey); } catch { /* optional */ }
+    onSaved?.(next);
     return true;
   }
 

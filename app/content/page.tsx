@@ -36,7 +36,7 @@ import { EducationPanel } from "@/components/education-panel";
 import { ArticleWrite } from "@/components/article-write";
 import { ArticleHistory } from "@/components/article-history";
 import { openArticleAction } from "@/app/content/article-actions";
-import { articleView, listEducation, morningArticle, openArticles } from "@/lib/article-store";
+import { articleView, articlesReadyToWrite, listEducation, openArticles } from "@/lib/article-store";
 import { XStudyCard } from "@/components/x-post-card";
 import {
   compassOf,
@@ -278,20 +278,23 @@ function Home({ posts, draft, compass, journalCount, ideas, sends, checks }: { p
 
 function Journal({ entry, past, ideas, article, today }: { entry?: ReturnType<typeof listJournal>[number]; past: ReturnType<typeof listJournal>; ideas: ReturnType<typeof listIdeas>; article: ReturnType<typeof articleView>; today: string }) {
   const db = getDb();
-  const morning = morningArticle(db, today);
   const developing = openArticles(db).filter((item) => item.status === "developing");
+  const readyNow = articlesReadyToWrite(openArticles(db));
   return (
     <div className="stack">
-      {morning && <section className="card stack">
-        <p className="kicker">Ready for this morning</p>
-        <h2>Your article is ready to develop.</h2>
-        <p>Topic: {morning.topic || "Untitled"}. {morning.answered} questions answered.</p>
-        <form action={openArticleAction}>
-          <input type="hidden" name="projectId" value={morning.id} />
-          <button className="btn primary" type="submit">Continue writing</button>
-        </form>
-      </section>}
-      {developing.map((item) => <p key={item.id} className="hint">Still writing · {item.topic || "Untitled"} · <a href={`/content?tab=write&article=${item.id}`}>Continue writing</a></p>)}
+      {readyNow.map((item) => {
+        const due = item.intendedDate <= today;
+        return <section key={item.id} className="card stack" data-write-now={item.id}>
+          <p className="kicker">{due ? "Ready for this morning" : "Ready to write"}</p>
+          <h2>{due ? "Your article is ready to develop." : "Ready to write"}</h2>
+          <p>Topic: {item.topic || "Untitled"}. {item.answered} questions answered. Intended {item.intendedDate}. The date does not hold the draft.</p>
+          <form action={openArticleAction}>
+            <input type="hidden" name="projectId" value={item.id} />
+            <button className="btn primary" type="submit">Continue writing now</button>
+          </form>
+        </section>;
+      })}
+      {developing.map((item) => <p key={item.id} className="hint">Still writing · {item.topic || "Untitled"} · <a href={`/content?tab=write&article=${item.id}`}>Continue writing now</a></p>)}
       <ArticlePrep view={article} resumes={openArticles(db).filter((item) => item.status === "preparing")} education={listEducation(db).map((item) => ({ id: item.id, title: item.title }))} />
       <div className="split">
       <JournalPad past={past} requestedId={entry?.id} ideaForm={<form action={ideaAction} className="tool-row">

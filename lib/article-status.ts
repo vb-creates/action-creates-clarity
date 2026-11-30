@@ -150,6 +150,19 @@ export type ArticleView = {
   feedback: string;
   proposedInsights: string[];
   sourcePost: { id: string; text: string; url: string } | null;
+  synthesisReady: boolean;
+  method: { name: string; because: string } | null;
+  outlineMoves: { text: string; tag: string }[];
+  resources: string[];
+  gapWarnings: string[];
+  jobProgress: ArticlePendingView | null;
 };
 
-export type ArticleResume = { id: number; topic: string; status: string; answered: number; intendedDate: string };
+export type ArticleResume = {
+  id: number;
+  topic: string;
+  status: string;
+  answered: number;
+  intendedDate: string;
+  synthesisReady: boolean;
+};

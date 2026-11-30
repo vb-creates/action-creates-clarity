@@ -14,6 +14,7 @@ import {
   type ArticleView,
   type PieceKey,
 } from "./article-status";
+import { gapPlaceholders, methodLine, outlineMoves, resourceItems } from "./article-reading";
 
 const PIECE_LABELS: Record<PieceKey, string> = {
   central_argument: "Central argument",
@@ -142,6 +143,7 @@ export function ensureArticleTables(db: DB) {
   addColumn(db, "article_requests", "education_id", "INTEGER NOT NULL DEFAULT 0");
   addColumn(db, "article_requests", "post_id", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "article_projects", "source_post_id", "TEXT NOT NULL DEFAULT ''");
+  addColumn(db, "article_projects", "resource_insights", "TEXT NOT NULL DEFAULT '[]'");
 }
 
 function addColumn(db: DB, table: string, column: string, definition: string) {
@@ -155,6 +157,7 @@ type ProjectRow = {
   knowledge_refs: string; decisions_json: string; batch_checkpoint: number; current_version_id: number;
   approved_version_id: number; writer_note: string; created_at: string; updated_at: string;
   education_id: number; knowledge_json: string; audience_feedback: string; source_post_id: string;
+  resource_insights: string;
 };
 
 function projectRow(db: DB, id: number): ProjectRow | undefined {
@@ -393,6 +396,25 @@ export function rememberKnowledge(db: DB, projectId: number, ids: string[]) {
   db.prepare("UPDATE article_projects SET knowledge_refs=? WHERE id=?").run(JSON.stringify(next), projectId);
 }
 
+export function storedSynthesis(db: DB, projectId: number) {
+  const row = projectRow(db, projectId);
+  if (!row?.synthesis_json.trim()) return null;
+  const parsed = json<{
+    central_argument?: string; outline?: string[]; emerging_arguments?: string[];
+    unresolved_questions?: string[]; gaps?: string[]; knowledge_used?: string[];
+  }>(row.synthesis_json, {});
+  if (!parsed.central_argument && !parsed.outline) return null;
+  const list = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  return {
+    central_argument: typeof parsed.central_argument === "string" ? parsed.central_argument : "",
+    outline: list(parsed.outline),
+    emerging_arguments: list(parsed.emerging_arguments),
+    unresolved_questions: list(parsed.unresolved_questions),
+    gaps: list(parsed.gaps),
+    knowledge_used: list(parsed.knowledge_used),
+  };
+}
+
 export function storeSynthesis(db: DB, projectId: number, requestId: string, synthesis: {
   central_argument: string; title_options: string[]; reader_problem: string; outline: string[];
   emerging_arguments: string[]; personal_examples: string[]; unresolved_questions: string[]; gaps: string[]; knowledge_used: string[];
@@ -417,10 +439,16 @@ export function storeSynthesis(db: DB, projectId: number, requestId: string, syn
     unresolved: synthesis.unresolved_questions,
     titles: synthesis.title_options,
   };
+  const row = projectRow(db, projectId);
+  const resources = json<string[]>(row?.resource_insights || "[]", []);
+  for (const item of resourceItems(synthesis.emerging_arguments)) {
+    if (!resources.includes(item)) resources.push(item);
+  }
   const stamp = istStamp();
-  db.prepare(`UPDATE article_projects SET synthesis_json=?, emerging_json=?, decisions_json=?, knowledge_refs=?, updated_at=? WHERE id=?`).run(
+  db.prepare(`UPDATE article_projects SET synthesis_json=?, emerging_json=?, decisions_json=?, knowledge_refs=?, resource_insights=?, updated_at=? WHERE id=?`).run(
     JSON.stringify(synthesis), JSON.stringify(emerging), JSON.stringify(decisions),
-    JSON.stringify([...new Set([...json<string[]>(projectRow(db, projectId)?.knowledge_refs || "[]", []), ...synthesis.knowledge_used])]),
+    JSON.stringify([...new Set([...json<string[]>(row?.knowledge_refs || "[]", []), ...synthesis.knowledge_used])]),
+    JSON.stringify(resources),
     stamp, projectId,
   );
   run(db, `INSERT INTO article_versions(project_id,source_type,request_id,title,body,meta_json,created_at)
@@ -428,8 +456,9 @@ export function storeSynthesis(db: DB, projectId: number, requestId: string, syn
 }
 
 export function addArticleVersion(db: DB, projectId: number, sourceType: string, requestId: string, title: string, body: string, parentId = 0, select = true) {
-  const id = run(db, `INSERT INTO article_versions(project_id,source_type,parent_id,request_id,title,body,created_at)
-    VALUES(?,?,?,?,?,?,?)`, [projectId, sourceType, parentId, requestId, title, body, istStamp()]);
+  const gaps = gapPlaceholders(body);
+  const id = run(db, `INSERT INTO article_versions(project_id,source_type,parent_id,request_id,title,body,meta_json,created_at)
+    VALUES(?,?,?,?,?,?,?,?)`, [projectId, sourceType, parentId, requestId, title, body, JSON.stringify(gaps.length ? { gap_warnings: gaps } : {}), istStamp()]);
   if (select) db.prepare("UPDATE article_projects SET current_version_id=?, updated_at=? WHERE id=?").run(id, istStamp(), projectId);
   else touch(db, projectId);
   return id;
@@ -544,6 +573,14 @@ export function articleView(db: DB, id: number): ArticleView | null {
   }));
   const approvedBody = versions.find((version) => version.id === row.approved_version_id)?.body || "";
   const sent = approvedBody ? get(db, "SELECT status, url FROM content_sends WHERE text=? ORDER BY id DESC LIMIT 1", [approvedBody.trim()]) : undefined;
+  const central = pieces.find((piece) => piece.key === "central_argument")?.proposed || "";
+  const outline = pieces.find((piece) => piece.key === "outline")?.proposed || "";
+  const synthesis = json<{ emerging_arguments?: string[] }>(row.synthesis_json, {});
+  const resources = json<string[]>(row.resource_insights || "[]", []);
+  for (const item of resourceItems(Array.isArray(synthesis.emerging_arguments) ? synthesis.emerging_arguments : [])) {
+    if (!resources.includes(item)) resources.push(item);
+  }
+  const gapWarnings = [...new Set(versions.flatMap((version) => gapPlaceholders(version.body)))];
   return {
     id: row.id, topic: row.topic, topicWhy: row.topic_why, status: row.status, preparationDate: row.preparation_date,
     intendedDate: row.intended_date, instructions: row.custom_instructions, notes: row.notes, answered,
@@ -556,11 +593,35 @@ export function articleView(db: DB, id: number): ArticleView | null {
     educationId: Number(row.education_id || 0), feedback: str(row.audience_feedback),
     proposedInsights: articleKnowledge(db, id)?.key_insights.filter((item) => item.source === "ai_proposed").map((item) => item.text) || [],
     sourcePost: sourcePostOf(db, str(row.source_post_id)),
+    synthesisReady: Boolean(row.synthesis_json.trim()),
+    method: methodLine(central),
+    outlineMoves: outlineMoves(outline),
+    resources,
+    gapWarnings,
+    jobProgress: jobProgress(db, id),
+  };
+}
+
+function jobProgress(db: DB, projectId: number): ArticlePendingView | null {
+  const open = pendingView(openArticleRequest(db, projectId));
+  if (open) return open;
+  const latest = requestFrom(get(db, "SELECT * FROM article_requests WHERE project_id=? ORDER BY id DESC LIMIT 1", [projectId]));
+  if (!latest || latest.status !== "timed_out") return null;
+  return {
+    requestId: latest.requestId, purpose: latest.purpose, status: latest.status,
+    label: articleStatusLabel(latest.status, latest.errorDetail), error: latest.errorDetail,
   };
 }
 
 function resume(db: DB, row: ProjectRow): ArticleResume {
-  return { id: row.id, topic: row.topic, status: row.status, answered: answeredCount(db, row.id), intendedDate: row.intended_date };
+  return {
+    id: row.id, topic: row.topic, status: row.status, answered: answeredCount(db, row.id), intendedDate: row.intended_date,
+    synthesisReady: Boolean(str(row.synthesis_json).trim()),
+  };
+}
+
+export function articlesReadyToWrite(items: ArticleResume[]) {
+  return items.filter((item) => item.status === "ready" && item.synthesisReady);
 }
 
 export function morningArticle(db: DB, today = istDate()): ArticleResume | null {

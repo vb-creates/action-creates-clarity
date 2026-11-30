@@ -1,5 +1,5 @@
 import { getDb } from "@/lib/db";
-import { articleView, saveArticleAnswer, saveArticleNotes, saveSupportEdits, saveWorkingDraft, setArticleInstructions } from "@/lib/article-store";
+import { articleView, saveArticleAnswer, saveArticleNotes, saveSupportEdits, saveWorkingDraft, setArticleInstructions, skipArticleQuestion } from "@/lib/article-store";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +20,11 @@ export async function POST(request: Request) {
   if (body.op === "answer") {
     const saved = saveArticleAnswer(db, body.projectId!, Number(body.questionId), text, base);
     return Response.json(saved, { status: saved.ok ? 200 : saved.conflict ? 409 : 400 });
+  }
+  if (body.op === "skip") {
+    const ok = skipArticleQuestion(db, body.projectId!, Number(body.questionId));
+    const view = articleView(db, body.projectId!);
+    return Response.json({ ok, answered: view?.answered ?? 0, showBatch: view?.showBatch ?? false }, { status: ok ? 200 : 400 });
   }
   if (body.op === "notes") {
     const saved = saveArticleNotes(db, body.projectId!, text, base);

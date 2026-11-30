@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
-import { ARTICLE_POLL_MS, type ArticleResume, type ArticleView } from "@/lib/article-status";
+import { ARTICLE_POLL_MS, type ArticlePendingView, type ArticleResume, type ArticleTurnView, type ArticleView } from "@/lib/article-status";
+import { interviewProgress, withAnswer, withSkip } from "@/lib/article-reading";
 import {
   askArticleQuestionsAction,
   chooseArticleTopicAction,
   finishArticlePrepAction,
+  openArticleAction,
   setArticleDateAction,
   setArticleEducationAction,
-  skipArticleQuestionAction,
   startArticleAction,
   suggestArticleTopicsAction,
 } from "@/app/content/article-actions";
@@ -21,10 +22,17 @@ function Submit({ children, disabled, primary = false }: { children: string; dis
   return <button className={primary ? "btn primary" : "btn"} disabled={pending || disabled}>{pending ? "Sending…" : children}</button>;
 }
 
+export function GenerationStatus({ purpose, progress }: { purpose: string; progress: ArticlePendingView | null }) {
+  if (!progress || progress.purpose !== purpose) return null;
+  return <p role="status" data-generation={purpose}>{progress.label}</p>;
+}
+
 export function ArticlePrep({ view, resumes, education = [] }: { view: ArticleView | null; resumes: ArticleResume[]; education?: { id: number; title: string }[] }) {
   const router = useRouter();
-  const requestId = view?.pending?.requestId || "";
-  const status = view?.pending?.status || "";
+  const requestId = view?.pending?.requestId || view?.jobProgress?.requestId || "";
+  const status = view?.pending?.status || view?.jobProgress?.status || "";
+  const [turns, setTurns] = useState<ArticleTurnView[]>(view?.turns ?? []);
+  useEffect(() => { setTurns(view?.turns ?? []); }, [view]);
   useEffect(() => {
     if (!requestId) return;
     let stop = false;
@@ -39,6 +47,41 @@ export function ArticlePrep({ view, resumes, education = [] }: { view: ArticleVi
     return () => { stop = true; window.clearInterval(poll); };
   }, [requestId, status, router]);
 
+  async function skip(questionId: number) {
+    if (!view) return;
+    let previous: ArticleTurnView[] = [];
+    setTurns((current) => {
+      previous = current;
+      return withSkip(current, questionId);
+    });
+    const response = await fetch("/api/article", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ op: "skip", projectId: view.id, questionId }),
+    });
+    if (!response.ok) setTurns(previous);
+  }
+
+  return <ArticlePrepPanel
+    view={view}
+    resumes={resumes}
+    education={education}
+    turns={turns}
+    onAnswer={(questionId, text) => setTurns((current) => withAnswer(current, questionId, text))}
+    onSkip={(questionId) => { void skip(questionId); }}
+  />;
+}
+
+export function ArticlePrepPanel({
+  view, resumes, education = [], turns, onAnswer, onSkip,
+}: {
+  view: ArticleView | null;
+  resumes: ArticleResume[];
+  education?: { id: number; title: string }[];
+  turns: ArticleTurnView[];
+  onAnswer: (questionId: number, text: string) => void;
+  onSkip: (questionId: number) => void;
+}) {
   if (!view) {
     return <section className="card stack article-banner">
       <p className="kicker">Tomorrow's article</p>
@@ -52,15 +95,18 @@ export function ArticlePrep({ view, resumes, education = [] }: { view: ArticleVi
     </section>;
   }
 
-  const pairs: { question: ArticleView["turns"][number]; answer?: ArticleView["turns"][number] }[] = [];
-  for (let index = 0; index < view.turns.length; index += 1) {
-    const turn = view.turns[index];
+  const pairs: { question: ArticleTurnView; answer?: ArticleTurnView }[] = [];
+  for (let index = 0; index < turns.length; index += 1) {
+    const turn = turns[index];
     if (turn.sourceType !== "ai_question") continue;
-    const next = view.turns[index + 1];
+    const next = turns[index + 1];
     pairs.push({ question: turn, answer: next?.sourceType === "founder_answer" ? next : undefined });
   }
+  const progress = interviewProgress(turns, view.checkpoint, view.status, Boolean(view.pending));
   const busy = Boolean(view.pending);
   const locked = view.status === "approved" || view.status === "posted";
+  const job = view.jobProgress;
+  const readyToWrite = view.synthesisReady && (view.status === "ready" || view.status === "developing");
 
   return <section className="card stack article-banner">
     <p className="kicker">Tomorrow's article · {view.status} · intended {view.intendedDate}</p>
@@ -73,11 +119,21 @@ export function ArticlePrep({ view, resumes, education = [] }: { view: ArticleVi
     {view.topicWhy && <p>{view.topicWhy}</p>}
     {view.writerNote && <p role="status">{view.writerNote}</p>}
     {view.pending && <p role="status">{view.pending.label} You can keep writing while this runs.</p>}
-    {!view.topic && <>
+    {job && !view.pending && <p role="status">{job.label}</p>}
+    {readyToWrite && <div className="stack" data-preparation="ready">
+      <h2>Ready to write</h2>
+      <p>The interview and the synthesis are complete. Next: write the article from this synthesis. You can start now. The intended date does not hold the draft.</p>
+      <form action={openArticleAction}>
+        <input type="hidden" name="projectId" value={view.id} />
+        <button className="btn primary" type="submit">Continue writing now</button>
+      </form>
+    </div>}
+    {!view.topic && <div className="stack" data-generation-for="topic_suggestions">
       <form action={suggestArticleTopicsAction} className="tool-row">
         <input type="hidden" name="projectId" value={view.id} />
         <input type="hidden" name="mode" value="new" />
         <Submit primary disabled={busy}>Suggest 3 topics</Submit>
+        <GenerationStatus purpose="topic_suggestions" progress={job} />
       </form>
       {view.suggestions.length > 0 && view.suggestions.map((topic) => <form key={topic.title} action={chooseArticleTopicAction} className="stack">
         <input type="hidden" name="projectId" value={view.id} />
@@ -112,15 +168,11 @@ export function ArticlePrep({ view, resumes, education = [] }: { view: ArticleVi
         </label>
         <Submit>Use my topic</Submit>
       </form>
-    </>}
+    </div>}
     {view.topic && pairs.map(({ question, answer }, index) => <div key={question.id} className="stack">
       <p className="article-q"><strong>{index + 1}. {question.text}</strong>{question.skipped ? " · skipped" : ""}</p>
-      {answer && <ExactField saved={answer.text} label={`Answer ${index + 1}`} storageKey={`acc.article.answer.${answer.id}`} projectId={view.id} pick={(data) => data.turns.find((turn) => turn.id === answer.id)?.text ?? answer.text} payload={{ op: "answer", projectId: view.id, questionId: question.id }} />}
-      {!question.skipped && !answer?.text.trim() && <form action={skipArticleQuestionAction}>
-        <input type="hidden" name="projectId" value={view.id} />
-        <input type="hidden" name="questionId" value={question.id} />
-        <Submit disabled={busy}>Skip question</Submit>
-      </form>}
+      {answer && <ExactField saved={answer.text} label={`Answer ${index + 1}`} storageKey={`acc.article.answer.${answer.id}`} projectId={view.id} pick={(data) => data.turns.find((turn) => turn.id === answer.id)?.text ?? answer.text} payload={{ op: "answer", projectId: view.id, questionId: question.id }} onSaved={(text) => onAnswer(question.id, text)} />}
+      {!question.skipped && !answer?.text.trim() && <button type="button" className="btn" disabled={busy} onClick={() => onSkip(question.id)}>Skip question</button>}
     </div>)}
     {view.topic && <ExactField saved={view.notes} label="Notes while you wait" rows={5} storageKey={`acc.article.notes.${view.id}`} projectId={view.id} pick={(data) => data.notes} payload={{ op: "notes", projectId: view.id }} />}
     {view.topic && !locked && <form action={askArticleQuestionsAction} className="stack">
@@ -130,10 +182,14 @@ export function ArticlePrep({ view, resumes, education = [] }: { view: ArticleVi
           void fetch("/api/article", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "instructions", projectId: view.id, text: event.target.value }) });
         }} />
       </label>
-      {view.showBatch && <p>Five answers are in. The session keeps every one of them.</p>}
-      <div className="tool-row">
-        {(pairs.length === 0 || view.showBatch || pairs.every(({ question, answer }) => question.skipped || Boolean(answer?.text.trim()))) && <Submit primary disabled={busy}>{pairs.length === 0 ? "Ask 5 questions" : "Ask 5 more questions"}</Submit>}
-        <button className="btn" formAction={finishArticlePrepAction} disabled={busy}>{view.showBatch ? "Enough for today — prepare tomorrow's article" : "Stop early — prepare tomorrow's article"}</button>
+      {progress.showBatch && <p>Five answers are in. The session keeps every one of them.</p>}
+      <div className="tool-row" data-generation-for="interview_questions">
+        {progress.showAsk && <Submit primary disabled={busy}>{progress.askLabel}</Submit>}
+        <GenerationStatus purpose="interview_questions" progress={job} />
+      </div>
+      <div className="tool-row" data-generation-for="article_synthesis">
+        <button className="btn" formAction={finishArticlePrepAction} disabled={busy}>{progress.showBatch ? "Enough for today — prepare tomorrow's article" : "Stop early — prepare tomorrow's article"}</button>
+        <GenerationStatus purpose="article_synthesis" progress={job} />
       </div>
     </form>}
     {education.length > 0 && <form action={setArticleEducationAction} className="tool-row">
@@ -153,6 +209,6 @@ export function ArticlePrep({ view, resumes, education = [] }: { view: ArticleVi
       </label>
       <Submit>Save date</Submit>
     </form>
-    <p className="hint">{view.answered} questions answered · prepared {view.preparationDate}. <a href={`/content?tab=history&q=${encodeURIComponent(view.topic)}`}>Find this project in History</a></p>
+    <p className="hint" data-answered={progress.answered}>{progress.answered} questions answered · prepared {view.preparationDate}. <a href={`/content?tab=history&q=${encodeURIComponent(view.topic)}`}>Find this project in History</a></p>
   </section>;
 }
