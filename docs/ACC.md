@@ -463,3 +463,13 @@ Each personal post can start an article preparation linked to that post, request
 On the original ACC server, set `ACC_UNIFIED_SHELL=1` and restart to preview the v2-style frame. Unset the flag or set it to `0` and restart to restore the classic frame. Both modes use the same Content and People destinations, Settings gear, onboarding, bookmarks and database. At narrow widths the rail moves above the workspace. Existing People keyboard actions ignore text editors, form controls, composition and modified key combinations.
 
 Offline verification passed all 250 regression tests and the production build. Chrome checked the flag in both modes, the onboarded landing page, Content tabs, a legacy History bookmark, Journal typing and autosave across navigation, and People and Settings. Layout checks used 1370 px and 360 px windows and a disposable database with mocked feeds.
+
+### Stage 2 People preview
+
+Set `ACC_UNIFIED_SHELL=1` and restart ACC to preview the dark People workspace. Set the switch to `0` or unset it and restart to return to the classic People interface and actions. Content retains its original layout, editors and actions, with a local search launcher when the switch is on. Educational project presentation stays in the dedicated Content work.
+
+Queue reads explicit ACC working states. Relationships shows the v2 table, pipeline and details with original person IDs. Discover filters the cached feed by its three pillars, age, existing relationships and stored skip and block decisions. People page requests use a read-only SQLite connection and skip discovery and feed ingestion on opening the view.
+
+Insights reports explicit reply and DM activity separately from recorded relationship outcomes and provider subscriber records. Subscriber attribution and unsupported conversion rates are left uncalculated. The screenshot gallery uses fictional data.
+
+All 253 tests and the production build passed. Chrome on disposable data verified all six People views, local search from both sections, keyboard isolation, compatibility links, the classic switch and narrow windows. Browsing People sent zero POST requests and left the database and WAL unchanged.

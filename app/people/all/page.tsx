@@ -1,3 +1,5 @@
+import { Workspace } from "@/components/people-workspace/workspace";
+import { readWorkspace } from "@/lib/people-workspace/store";
 import Link from "next/link";
 import { Flash } from "@/components/flash";
 import { NetworkingCard } from "@/components/networking-card";
@@ -22,6 +24,7 @@ export default async function AllPeoplePage({
   searchParams: Promise<{ error?: string; status?: string; stage?: string; saved?: string }>;
 }) {
   const params = await searchParams;
+  if(process.env.ACC_UNIFIED_SHELL==="1") return readWorkspace(db=>Workspace({db,query:{section:"relationships"}}));
   const db = getDb();
   if (cadenceArchived(db)) {
     return (

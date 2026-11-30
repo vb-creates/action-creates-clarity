@@ -1,3 +1,5 @@
+import { ReadOnlyReplyLog } from "@/components/people-workspace/workspace";
+import { readWorkspace } from "@/lib/people-workspace/store";
 import Link from "next/link";
 import { addReplyLogAction, updateReplyLogAction } from "@/app/people/log/actions";
 import { Flash } from "@/components/flash";
@@ -13,6 +15,7 @@ export default async function ReplyLogPage({
   searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
   const params = await searchParams;
+  if(process.env.ACC_UNIFIED_SHELL==="1")return readWorkspace(db=>ReadOnlyReplyLog({db}));
   const entries = listReplyLogs(getDb());
   const saved = params.saved === "added" ? "Saved in the reply log." : params.saved === "edited" ? "Entry updated." : undefined;
 

@@ -1,3 +1,5 @@
+import { PersonDetails } from "@/components/people-workspace/workspace";
+import { readWorkspace } from "@/lib/people-workspace/store";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addNoteAction, updatePersonAction } from "@/app/actions";
@@ -38,6 +40,7 @@ export default async function PersonPage({
   const query = await searchParams;
   const id = Number(raw);
   if (!Number.isInteger(id)) notFound();
+  if(process.env.ACC_UNIFIED_SHELL==="1") return readWorkspace(db=>PersonDetails({db,id}));
   const db = getDb();
   if (cadenceArchived(db)) {
     return (

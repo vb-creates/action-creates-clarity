@@ -1,3 +1,6 @@
+import { headers } from "next/headers";
+import { readWorkspace, workspaceCounts } from "@/lib/people-workspace/store";
+import "./people-workspace.css";
 import type { Metadata } from "next";
 import "@fontsource/fraunces/500.css";
 import "@fontsource/fraunces/600.css";
@@ -25,6 +28,10 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  if (process.env.ACC_UNIFIED_SHELL === "1" && (await headers()).get("x-acc-people-readonly") === "1") {
+    const data = readWorkspace(db => ({counts:workspaceCounts(db),name:String(db.prepare("SELECT name FROM direction WHERE id=1").get()?.name||""),handle:getSetting(db,"x_username")}));
+    return <html lang="en"><body><Shell unified={true} ai={false} name={data.name} handle={data.handle} counts={data.counts}>{children}</Shell></body></html>;
+  }
   const db = getDb();
   bootPeopleFeed(db);
   await openDailyBatch(db, process.env, fetch);

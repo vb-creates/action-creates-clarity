@@ -1,3 +1,5 @@
+import { Workspace } from "@/components/people-workspace/workspace";
+import { readWorkspace } from "@/lib/people-workspace/store";
 import Link from "next/link";
 import { addPersonAction } from "@/app/actions";
 import { personAction } from "@/app/feed-actions";
@@ -16,6 +18,7 @@ export default async function PeoplePage({
   searchParams: Promise<{ error?: string; status?: string; due?: string; add?: string; saved?: string }>;
 }) {
   const params = await searchParams;
+  if(process.env.ACC_UNIFIED_SHELL==="1") return readWorkspace(db=>Workspace({db,query:{section:"discover"}}));
   const db = getDb();
   if (cadenceArchived(db)) {
     return (
