@@ -27,6 +27,7 @@ export function SampleLive({
   const [resendWarning,setResendWarning] = useState(false);
   const [failure, setFailure] = useState(note);
   const [ready, setReady] = useState(false);
+  const [deliveryNote, setDeliveryNote] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const [stillPending, setStillPending] = useState(pending);
   const [busy, start] = useTransition();
@@ -34,19 +35,25 @@ export function SampleLive({
   readyRef.current = onReady;
   const elapsed = startedAt ? Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000)) : 0;
   const slow = stillPending && !failure && !ready && elapsed >= 180;
+  const study = loadHref.includes("outline=");
+  const stopPolling = slow && !study;
   const line = statusText({ pending: stillPending, elapsed, note: failure, ready });
 
   useEffect(() => { setFailure(note); }, [note]);
-  useEffect(() => { setStillPending(pending); }, [pending]);
+  useEffect(() => { setStillPending(pending); setDeliveryNote(""); }, [pending, requestId]);
 
   useEffect(() => {
-    if (!stillPending || failure || ready || slow) return;
+    if (!stillPending || failure || ready || stopPolling) return;
     let stopped = false;
+    let checking = false;
     async function check() {
+      if (checking) return;
+      checking = true;
       try {
         const response = await fetch(`/api/write-sample/status?id=${encodeURIComponent(requestId || "")}`, { cache: "no-store" });
         const data = await response.json() as { v3?: boolean; phase?: string; note?: string; sample?: string; sources?: string };
         if (stopped) return;
+        setDeliveryNote(data.phase === "slow" ? data.note || "" : "");
         if (data.phase === "ready") {
           setReady(true);
           if (data.v3) router.refresh();
@@ -64,10 +71,12 @@ export function SampleLive({
         }
       } catch {
         if (stopped) return;
-        setFailure("Failed: Couldn't check for the sample.");
-        setStillPending(false);
+        setDeliveryNote("Couldn't check for the sample. Waiting to check again.");
+      } finally {
+        checking = false;
       }
     }
+    void check();
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
     const poll = window.setInterval(() => { void check(); }, SAMPLE_POLL_MS);
     return () => {
@@ -75,7 +84,7 @@ export function SampleLive({
       window.clearInterval(tick);
       window.clearInterval(poll);
     };
-  }, [stillPending, failure, ready, slow, requestId]);
+  }, [stillPending, failure, ready, stopPolling, requestId, router]);
 
   async function recover(confirmed=false) {
     if (!requestId || !loadHref.includes("outline=")) {
@@ -94,7 +103,8 @@ export function SampleLive({
   return (
     <div className="sample-live">
       <p className="hint" aria-live="polite">{recovered ? "Existing result recovered" : line}</p>
-      {slow && <p className="hint">No matching draft arrived in three minutes. Use Load sample before retrying. Retry can start another paid request.</p>}
+      {deliveryNote && <p className="hint">{deliveryNote}</p>}
+      {slow && !deliveryNote && <p className="hint">{study ? "Still checking for this request. Load sample checks the same result immediately." : "No matching draft arrived in three minutes. Use Load sample before retrying."}</p>}
       {failure || slow ? <button className="btn" type="button" onClick={() => start(() => recover())} disabled={busy}>Retry</button> : null}
       {resendWarning && <><p className="hint" role="alert">The previous request may still finish. Resending can incur another generation charge.</p>
         <button type="button" className="btn" disabled={busy} onClick={()=>start(()=>recover(true))}>Resend and allow another charge</button></>}

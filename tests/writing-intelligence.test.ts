@@ -1,6 +1,6 @@
 import test from "node:test";
 import { createHash } from "node:crypto";
-import { VOICE_PAGE_ID } from "../lib/seed";
+import { VOICE_PAGE_ID, WRITING_PAGE_ID } from "../lib/seed";
 import { saveAllowlist } from "../lib/knowledge";
 import { WRITE_PARENT } from "../lib/notion-write";
 import { loadPrivateOutline, pendingSample, readSampleLive, releaseWriteSlot, retryStudyStatus } from "../lib/write-sample";
@@ -295,7 +295,11 @@ test("private Study generation carries full scoped evidence, recovers a complete
   const brief=JSON.parse(mock.brief);
   assert.deepEqual(Object.keys(brief).sort(),["kind","v","request_id","transport","again","post_id","theme","topic","voice","controls",
     "media_basis","creator","format","structure","observations","missing_evidence","instructions","founder_sources","notion_sources",
-    "creator_text","creator_link","sequence","posts"].sort());
+    "creator_text","creator_link","sequence","posts","founder_voice","method_reference"].sort());
+  assert.equal(brief.theme,"");
+  assert.match(brief.structure,/No verified breakdown/);
+  assert.match(brief.instructions,/only when it strengthens that argument/);
+  assert.match(brief.founder_voice,/experienced builder/);
   assert.deepEqual([pointer.transport,pointer.kind,brief.transport,brief.kind,brief.v,brief.creator_link,brief.format],
     ["notion_write_v1","write_sample","notion_write_v1","write_sample",3,link,"short_post"]);
   assert.equal(brief.request_id,pointer.request_id);
@@ -394,24 +398,49 @@ test("private transport rejects through fenced Markdown even when the webhook lo
   }
 });
 
-test("combined private source selection includes complete approved knowledge with roles and excludes unsynced notes",async()=>{
+test("combined private briefs separate craft from evidence and exclude unsynced knowledge",async()=>{
   const {db,body,settings,mock,send}=notionWritingFixture();
   const unsynced="60000000-1111-2222-3333-444444444444";
-  saveAllowlist(db,VOICE_PAGE_ID+"\n"+unsynced);
-  const knowledge="Only for voice. ".repeat(2000)+"Final correction.";
-  const insert=db.prepare(`INSERT INTO knowledge_pages(notion_id,title,url,kind,body,synced_at) VALUES(?,'Voice',?,'note',?,?)
+  const evidence="61000000-1111-2222-3333-444444444444";
+  saveAllowlist(db,[VOICE_PAGE_ID,WRITING_PAGE_ID,evidence,unsynced].join("\n"));
+  const voice="1. Voice-learning evidence and boundaries\nSpoken-raw long form: short paragraphs and real inner thought.";
+  const methods="1. Methods\nFramework selection [A]: Select one method or none.\nStep 3 — Choose plain form when supported.";
+  const passage="Compare two decisions made from the same evidence.";
+  const insert=db.prepare(`INSERT INTO knowledge_pages(notion_id,title,url,kind,body,synced_at) VALUES(?,?,?,'note',?,?)
     ON CONFLICT(notion_id) DO UPDATE SET body=excluded.body,synced_at=excluded.synced_at`);
-  insert.run(VOICE_PAGE_ID,"https://www.notion.so/"+VOICE_PAGE_ID,knowledge,row.created_at);
-  insert.run(unsynced,"https://www.notion.so/"+unsynced,"UNSYNCED KNOWLEDGE",null);
+  insert.run(VOICE_PAGE_ID,"Founder writing voice","https://www.notion.so/"+VOICE_PAGE_ID,voice,row.created_at);
+  insert.run(WRITING_PAGE_ID,"Dan Koe Writing Intelligence","https://www.notion.so/"+WRITING_PAGE_ID,methods,row.created_at);
+  insert.run(evidence,"Evidence","https://www.notion.so/"+evidence,passage,row.created_at);
+  insert.run(unsynced,"Unsynced","https://www.notion.so/"+unsynced,"UNSYNCED KNOWLEDGE",null);
   const id=selectStudyDraft(db,settings,link,normalizePreferences({source:"all",format:"short_post",editorial:sequence}));
   await generateStudyDraft(db,settings,send,id);
   const brief=JSON.parse(mock.brief);
-  assert.equal(brief.notion_sources.length,1);
-  assert.equal(brief.notion_sources[0].text,knowledge);
-  assert.equal(brief.notion_sources[0].role,"writing guidance");
-  assert.equal(brief.notion_sources[0].id,"notion:"+VOICE_PAGE_ID);
+  assert.deepEqual(brief.notion_sources.map((source:{id:string;role:string;text:string})=>[source.id,source.role,source.text]),
+    [["notion:"+evidence,"external knowledge",passage]]);
+  assert.match(brief.method_reference.voice_long_form,/actual|real inner thought/);
+  assert.match(brief.method_reference.writing_methods,/Select one method or none/);
   assert.ok(brief.founder_sources.some((s:{text:string})=>s.text===body));
   assert.ok(brief.founder_sources.some((s:{text:string})=>s.text==="EXCLUDED IDEA"));
+  assert.equal(mock.wires.length,1);
+});
+
+test("a late private result is recovered before a different outline can send",async()=>{
+  const {db,id,settings,mock,send}=notionWritingFixture();
+  await generateStudyDraft(db,settings,send,id);
+  const requestId=JSON.parse(mock.wires[0]).request_id;
+  db.prepare("UPDATE content_sample_requests SET created_at='2020-01-01T00:00:00Z'").run();
+  assert.equal((await readSampleLive(db,settings,send)).phase,"slow");
+  const good={...delivery(sequence),request_id:requestId,
+    moves:[{n:1,job:"Clarify",device:"Direct command",creator_line:"Ask a reader.",draft_line:"Ask a reader."}]};
+  const sent=JSON.parse(String(db.prepare("SELECT sent FROM study_write_v3 WHERE request_id=?").get(requestId)?.sent));
+  assert.equal(checkV3(good,sent),"");
+  assert.match(checkV3({...good,moves:[{...good.moves[0],creator_line:"Listen carefully."}]},sent),/missing from the selected example/);
+  mock.result=JSON.stringify(good); mock.complete=requestId;
+  const next=selectStudyDraft(db,settings,link,normalizePreferences({source:"all",format:"article",editorial:sequence}));
+  await generateStudyDraft(db,settings,send,next);
+  assert.equal(cachedSample(db,"study-outline:"+id)?.requestId,requestId);
+  assert.equal(cachedSample(db,"study-outline:"+next),null);
+  assert.equal(pendingSample(db),null);
   assert.equal(mock.wires.length,1);
 });
 

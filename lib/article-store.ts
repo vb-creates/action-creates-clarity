@@ -393,6 +393,25 @@ export function rememberKnowledge(db: DB, projectId: number, ids: string[]) {
   db.prepare("UPDATE article_projects SET knowledge_refs=? WHERE id=?").run(JSON.stringify(next), projectId);
 }
 
+export function storedSynthesis(db: DB, projectId: number) {
+  const row = projectRow(db, projectId);
+  if (!row?.synthesis_json.trim()) return null;
+  const parsed = json<{
+    central_argument?: string; outline?: string[]; emerging_arguments?: string[];
+    unresolved_questions?: string[]; gaps?: string[]; knowledge_used?: string[];
+  }>(row.synthesis_json, {});
+  if (!parsed.central_argument && !parsed.outline) return null;
+  const list = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  return {
+    central_argument: typeof parsed.central_argument === "string" ? parsed.central_argument : "",
+    outline: list(parsed.outline),
+    emerging_arguments: list(parsed.emerging_arguments),
+    unresolved_questions: list(parsed.unresolved_questions),
+    gaps: list(parsed.gaps),
+    knowledge_used: list(parsed.knowledge_used),
+  };
+}
+
 export function storeSynthesis(db: DB, projectId: number, requestId: string, synthesis: {
   central_argument: string; title_options: string[]; reader_problem: string; outline: string[];
   emerging_arguments: string[]; personal_examples: string[]; unresolved_questions: string[]; gaps: string[]; knowledge_used: string[];

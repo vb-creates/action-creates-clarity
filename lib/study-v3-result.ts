@@ -9,7 +9,7 @@ const obj=(v:unknown):v is Obj=>!!v && typeof v==="object" && !Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==="string" && !!v.trim();
 const strings=(v:unknown):v is string[]=>Array.isArray(v) && v.every(text);
 const rows=(v:unknown):v is Obj[]=>Array.isArray(v) && v.every(obj);
-export type SentV3={learning?:LearningReceipt;mediaBasis?:string[];controls?:WriterControls;creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string;text?:string}[]};
+export type SentV3={creatorEvidence?:string[];learning?:LearningReceipt;mediaBasis?:string[];controls?:WriterControls;creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string;text?:string}[]};
 type Ref={id:string;label:string;url?:string;use:string;origin_url?:string};
 export type Details={
   source_summary?:string; evidence_notes?:string; refs:Ref[];insight?:{insight:string;why_it_matters:string;different:string;by:string[];steps?:string[];payoff?:string};
@@ -65,7 +65,11 @@ export function contextFromBrief(brief:Record<string,unknown>):SentV3 {
   const founders=Array.isArray(brief.founder_sources)?brief.founder_sources.filter(obj):[];
   const media=Array.isArray(brief.media_basis)&&brief.media_basis.every(item=>typeof item==="string")?brief.media_basis as string[]:undefined;
   const learning=receiptForLearning(brief.writing_learning);
-  return {...(learning?{learning}:{}),...(media?{mediaBasis:media}:{}),...(obj(brief.controls)?{controls:brief.controls as SentV3["controls"]}:{}),
+  const controls=brief.controls as SentV3["controls"] | undefined;
+  const creatorEvidence=typeof brief.founder_voice==="string" && controls?.editorial?.scope!=="inspected_media" &&
+    typeof brief.creator_text==="string" ? (Array.isArray(brief.sequence) ?
+      brief.sequence.filter(obj).map(post=>String(post.text||"")) : [brief.creator_text]) : undefined;
+  return {...(creatorEvidence ? {creatorEvidence} : {}),...(learning?{learning}:{}),...(media?{mediaBasis:media}:{}),...(obj(brief.controls)?{controls:brief.controls as SentV3["controls"]}:{}),
     creator:String(brief.creator||""),post_id:String(brief.post_id||""),format:String(brief.format||""),
     founder:founders.map(item=>String(item.id)),
     notion:pages.map(item=>({id:String(item.id),r:roleLetter(item.role??item.r),...(typeof item.text==="string"&&item.text?{text:item.text}:{})}))};
@@ -156,6 +160,12 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
       issues.push(`ref ${ref.id}: use ${ref.use} cites evidence outside the selected source`);
   }
   if(!rows(raw.moves)||!raw.moves.every(m=>Number.isSafeInteger(m.n)&&Number(m.n)>0&&[m.job,m.device,m.draft_line,m.creator_line].every(text)&&Array.from(String(m.creator_line)).length<=80))return issues.join("; ")||bad;
+  if (sent.creatorEvidence) {
+    const normalize=(value:string)=>value.replace(/\s+/gu," ").trim();
+    const texts=sent.creatorEvidence.map(normalize);
+    if (raw.moves.some(move=>!texts.some(source=>source.includes(normalize(String(move.creator_line))))))
+      issues.push("A quoted creator line is missing from the selected example. Use an exact excerpt or omit that move.");
+  }
   if(!rows(raw.claims))return issues.join("; ")||bad;
   raw.claims.forEach((claim,index)=>{
     if(!text(claim.text)||!text(claim.type)||!strings(claim.by)){issues.push(`claims[${index}] needs text, a type, and a by array of source ids`);return;}

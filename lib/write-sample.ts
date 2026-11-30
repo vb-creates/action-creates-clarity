@@ -1,6 +1,7 @@
 import { cardCopy, finishedCard, parseCardDraft, writerSample } from "./text-card";
 import { prepareNotionWrite, PRIVATE_WRITE, readNotionWrite } from "./notion-write";
 import { writingLearning } from "./writing-learning";
+import type { MethodReference } from "./article-reading";
 import { checkV3 } from "./study-v3-result";
 import { packV3, type V3Input } from "./study-v3";
 import { packStudyWrite } from "./study-write-transport";
@@ -23,7 +24,7 @@ export type SampleRequest = {
   contextKey?: string;
   flow?: string;
   idea?: string;
-  privateContext?: {creator_text:string; creator_link:string; sequence?:{link:string;text:string}[]; media?:unknown; previous_edit?:string; posts:{id:string;text:string}[]};
+  privateContext?: {creator_text:string; creator_link:string; sequence?:{link:string;text:string}[]; media?:unknown; previous_edit?:string; posts:{id:string;text:string}[]; method_reference?:MethodReference; founder_voice?:string; project_context?:string};
   newInsight?: boolean;
   v3?: V3Input;
   study?: {id: number; brief: {
@@ -275,8 +276,16 @@ export async function requestWriteSample(
   const study = input.study;
   const privateIntent=Boolean(input.privateContext && input.v3?.controls?.editorial);
   const prior = pendingSample(db);
-  // Reconciliation of a private result is a separate, read-only action.
-  // A click that finds an active UUID cannot consume its rejection and then submit again.
+  // An already active private request can be reconciled here, but this click
+  // must never submit another generation after consuming its result.
+  if (prior && prior.cacheKey!==key && privateDelivery(db,prior.requestId)) {
+    const pulled = await lookupWriteDelivery(db,prior.requestId,{env,fetchImpl});
+    if (pulled.issue) {
+      acceptWriteSample(db,pulled.issue,false,true);
+      return empty;
+    }
+    if (pendingSample(db)?.requestId !== prior.requestId) return empty;
+  }
   if (prior && !privateIntent && !privateDelivery(db,prior.requestId)) {
     const local = localWriteSample();
     if (local) acceptWriteSample(db,local);
@@ -372,11 +381,12 @@ export async function requestWriteSample(
     const again=input.newInsight===true;
     const learning=env.STUDY_WRITE_LEARNING==="1" ? writingLearning(db,{
       mode:controls.source, allowed:new Set(Object.keys(labels)), format:v3.format,
-      query:[v3.topic,controls.subject?.text,controls.instructions,v3.theme,study.brief.structure,input.privateContext.creator_text].filter(Boolean).join(" "),
+      query:[v3.topic,controls.subject?.text,controls.instructions,input.privateContext.project_context].filter(Boolean).join(" "),
       focus:[controls.idea,controls.journal,controls.notion].filter((s):s is string=>Boolean(s))
     }) : undefined;
     const identity={...(learning ? {learning:learning.receipt} : {}),transport:PRIVATE_WRITE,controls,draft_id:study.id,again,creator:v3.creator,post_id:v3.post_id,
-      format:v3.format,labels,notion:notionForValidation(v3.notion,study.brief.notion_sources),founder:v3.founder.map(s=>s.id),mediaBasis:v3.mediaBasis};
+      format:v3.format,labels,notion:notionForValidation(v3.notion,study.brief.notion_sources),founder:v3.founder.map(s=>s.id),mediaBasis:v3.mediaBasis,
+      ...(controls.editorial?.scope!=="inspected_media" ? {creatorEvidence:input.privateContext.sequence?.map(post=>post.text) || [input.privateContext.creator_text]} : {})};
     run(db,"INSERT INTO study_write_v3(request_id,sent) VALUES(?,?)",[requestId,JSON.stringify(identity)]);
     run(db,"UPDATE study_writes SET sources=? WHERE request_id=?",[JSON.stringify(labels),requestId]);
     const {creator,format,structure,observations,missing_evidence,instructions,founder_sources,notion_sources}=study.brief;
@@ -660,7 +670,8 @@ export async function readSampleLive(
   }
   if (pulled.error) {
     if (get(db,"SELECT 1 FROM study_writes WHERE request_id=?", [pending.requestId])) {
-      return {phase:"failed", elapsed, startedAt:pending.createdAt, note:`Couldn't read the result. Use Load sample to check again. ${pulled.error}`, sample:"",sources:""};
+      return {phase:privateRow ? "slow" : "failed", elapsed, startedAt:pending.createdAt,
+        note:`Couldn't read the result. Use Load sample to check again. ${pulled.error}`, sample:"",sources:""};
     }
     failSample(db, pulled.error);
     return { phase: "failed", elapsed, startedAt: pending.createdAt, note: sampleNote(db), sample: "", sources: "" };

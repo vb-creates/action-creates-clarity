@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import fs from "node:fs";
 import type { DB } from "./db";
 import { compassOf } from "./content";
 import { getDirection } from "./onboarding";
@@ -11,7 +12,7 @@ import { prepareNotionWrite, PRIVATE_WRITE, readNotionDocument } from "./notion-
 import { notionToken } from "./xguard";
 import { writingLearning } from "./writing-learning";
 import { pendingSample } from "./write-sample";
-import { all, get, str } from "./sql";
+import { all, get, getSetting, str } from "./sql";
 import {
   ARTICLE_ACK_TIMEOUT_MS,
   ARTICLE_RESPONSE_TIMEOUT_MS,
@@ -20,6 +21,7 @@ import {
   type ArticlePurpose,
 } from "./article-status";
 import { HARD_BRIEF_BYTES, INTERVIEW_BRIEF_BYTES, LARGE_BRIEF_BYTES, LIMITS, RESULT_BYTES, parseArticleDelivery, type Passage } from "./article-contract";
+import { buildMethodReference, craftAllowlist, excludedFromKnowledge, masterStrategyFrom, strategyContextText, weightedScore, MASTER_STRATEGY_PATH } from "./article-reading";
 import {
   addArticleQuestions,
   activeEducation,
@@ -39,6 +41,7 @@ import {
   setWriterNote,
   storeSupport,
   storeSynthesis,
+  storedSynthesis,
   turnsOf,
   updateArticleRequest,
   versionsOf,
@@ -52,6 +55,15 @@ const EDUCATION_TOPIC = "When an educational project is active, start topic sugg
 const TOPIC_REACH = " interests are neighbourhoods he said he is drawn to. resonant_posts are his own posts that reached above his usual reach, or that he marked worthwhile. reach and reach_ratio compare impressions with his usual reach. They are not subscribers and do not attribute signups. Weigh them with the journal and notes in knowledge, the educational project's gaps, explored_arguments and audience_feedback. Do not suggest an argument already listed in explored_arguments, published or avoid_topics. A new suggestion needs a different argument, example, perspective or structure.";
 const SOURCE_NOTE = " source_post is a post he already published and this job develops that idea. Do not paraphrase it. Its reach is impressions, not subscribers.";
 const REWRITE_GUIDANCE = "Write one new standalone post from the same underlying idea as source_post. Do not paraphrase, quote or lightly edit the original. Change the argument, the example, the perspective or the structure, and name that change in angle. Do not repeat an argument in explored_arguments. Reach numbers are impressions, not subscribers. Do not claim subscriber results. Return one post. Do not publish.";
+const READER_TRANSFORMATION = "State what the reader will understand or do differently as before-belief -> after-understanding -> action. The article has to make that change. A categorised summary of the interview is not the article.";
+const FOR_VB_ONLY = "gaps and unresolved_questions are for VB only. They are not draft material. Do not write them into the article.";
+const DEVELOPMENT_INSTRUCTIONS = {
+  advance_prior: "Advance at least one prior central argument, or explain why this piece is new. Refer to earlier pieces by id only.",
+  contradiction: "Name the contradiction or objection, and the mechanism.",
+  reader_transformation: "before-belief -> after-understanding -> action",
+};
+export const BRIEF_HARD_STOP = "The brief is over the 180,000 byte hard stop. Protected sections were kept, so nothing was sent.";
+const MIN_PRIOR_ARGUMENTS = 3;
 
 type Env = Partial<NodeJS.ProcessEnv>;
 type Ranked = Passage & { score: number };
@@ -61,8 +73,7 @@ function termsOf(value: string) {
 }
 
 function score(text: string, needles: string[]) {
-  const hay = text.toLowerCase();
-  return needles.reduce((sum, term) => sum + (hay.includes(term) ? 1 : 0), 0);
+  return weightedScore(text, needles);
 }
 
 function excerpt(text: string, needles: string[], max: number) {
@@ -81,45 +92,59 @@ function clip(value: string, max: number) {
   return text.length <= max ? text : text.slice(0, max);
 }
 
-export function articlePassages(db: DB, projectId: number, query: string, limit: number, excerptMax: number, discovery = false): Passage[] {
+export function articlePassages(db: DB, projectId: number, query: string, limit: number, excerptMax: number, discovery = false, prefer: string[] = []): Passage[] {
   const topicTerms = discovery ? studyTerms(query) : null;
   const needles = topicTerms ? [...topicTerms] : termsOf(query);
-  if (!needles.length) return [];
+  const preferred = new Set(prefer.map((id) => id.toLowerCase()));
+  const wants = (id: string) => preferred.has(id.toLowerCase());
+  if (!needles.length && !preferred.size) return [];
   const ranked: Ranked[] = [];
   const index = knowledgeIndex(db);
   for (const page of listKnowledge(db)) {
-    if (page.kind === "writing" || !page.body.trim()) continue;
+    if (!page.body.trim()) continue;
     const notionId = page.notionId.toLowerCase();
     const notionPage = /^[0-9a-f-]{36}$/i.test(notionId);
     if (discovery && notionPage && (!page.syncedAt || !index.eligible(notionId) ||
         SEED_PAGES.some(seed => seed.notionId === notionId && seed.body === page.body))) continue;
-    const passage = topicTerms ? bestPassage(page.body, topicTerms) : null;
-    const points = passage?.score ?? score(`${page.title}\n${page.body}`, needles);
-    if (!points) continue;
     const node = index.graph[notionId];
+    const role = node?.role || (page.kind === "voice" ? "writing guidance" : discovery ? sourceRole(notionId) : "external knowledge");
+    if (excludedFromKnowledge(page, role)) continue;
+    const passage = topicTerms ? bestPassage(page.body, topicTerms) : null;
+    const points = (passage?.score ?? score(page.body, needles)) + score(page.title, needles) * 2;
     const id = notionPage ? `notion:${page.notionId}` : `note:${page.id}`;
+    if (!points && !wants(id)) continue;
     ranked.push({
-      id, label: page.title, role: node?.role || (discovery ? sourceRole(notionId) : "external knowledge"), url: page.url,
-      text: passage?.text ?? excerpt(page.body, needles, excerptMax), score: points + (discovery ? 0 : 1),
+      id, label: page.title, role, url: page.url,
+      text: passage?.text ?? excerpt(page.body, needles, excerptMax), score: points + (wants(id) ? 1_000 : 0) + (discovery ? 0 : 1),
     });
   }
   for (const idea of all(db, "SELECT id, text FROM content_ideas ORDER BY id DESC LIMIT 40")) {
+    const id = `idea:${idea.id}`;
     const points = score(str(idea.text), needles);
-    if (points) ranked.push({ id: `idea:${idea.id}`, label: "Idea Bank", role: "idea", url: "", text: clip(str(idea.text), excerptMax), score: points });
+    if (points || wants(id)) ranked.push({ id, label: "Idea Bank", role: "idea", url: "", text: clip(str(idea.text), excerptMax), score: points + (wants(id) ? 1_000 : 0) });
   }
   for (const entry of all(db, "SELECT id, day, body FROM content_journal ORDER BY updated_at DESC LIMIT ?", [discovery ? -1 : 40])) {
+    const id = `journal:${entry.id}`;
     const passage = topicTerms ? bestPassage(str(entry.body), topicTerms) : null;
     const points = passage?.score ?? score(str(entry.body), needles);
-    if (points) ranked.push({ id: `journal:${entry.id}`, label: `Journal ${entry.day}`, role: "journal", url: "", text: passage?.text ?? excerpt(str(entry.body), needles, excerptMax), score: points });
+    if (points || wants(id)) ranked.push({ id, label: `Journal ${entry.day}`, role: "journal", url: "", text: passage?.text ?? excerpt(str(entry.body), needles, excerptMax), score: points + (wants(id) ? 1_000 : 0) });
   }
   for (const answer of all(db, `SELECT t.id, t.project_id, t.text FROM article_turns t
       WHERE t.source_type='founder_answer' AND t.project_id!=? AND length(trim(t.text))>0`, [projectId])) {
+    const id = `answer:${answer.project_id}:${answer.id}`;
     const points = score(str(answer.text), needles);
-    if (points) ranked.push({ id: `answer:${answer.project_id}:${answer.id}`, label: "Earlier founder answer", role: "founder answer", url: "", text: str(answer.text), score: points + 2 });
+    if (points || wants(id)) ranked.push({ id, label: "Earlier founder answer", role: "founder answer", url: "", text: str(answer.text), score: points + (wants(id) ? 1_000 : 2) });
   }
   for (const argument of all(db, "SELECT id, project_id, body FROM article_versions WHERE source_type='founder_approved_argument' AND project_id!=?", [projectId])) {
+    const id = `argument:${argument.project_id}:${argument.id}`;
     const points = score(str(argument.body), needles);
-    if (points) ranked.push({ id: `argument:${argument.project_id}:${argument.id}`, label: "Founder-approved argument", role: "founder answer", url: "", text: clip(str(argument.body), excerptMax), score: points + 2 });
+    if (points || wants(id)) ranked.push({ id, label: "Founder-approved argument", role: "founder answer", url: "", text: clip(str(argument.body), excerptMax), score: points + (wants(id) ? 1_000 : 2) });
+  }
+  for (const turn of turnsOf(db, projectId)) {
+    if (turn.sourceType !== "founder_answer" || !turn.text.trim()) continue;
+    const id = `answer:${projectId}:${turn.id}`;
+    if (!wants(id) || ranked.some((item) => item.id.toLowerCase() === id.toLowerCase())) continue;
+    ranked.push({ id, label: "Founder answer", role: "founder answer", url: "", text: turn.text, score: 1_000 });
   }
   ranked.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
   const seen = new Set<string>();
@@ -260,6 +285,45 @@ export function buildRewriteBrief(db: DB, postId: string, requestId: string) {
   return Buffer.byteLength(JSON.stringify(built)) > HARD_BRIEF_BYTES ? null : built;
 }
 
+function priorArticles(db: DB, projectId: number) {
+  return all(db, "SELECT id, topic, status, synthesis_json, knowledge_json FROM article_projects WHERE id!=? AND status IN ('approved','posted') ORDER BY updated_at DESC LIMIT 8", [projectId]).flatMap((row) => {
+    const id = Number(row.id);
+    const knowledge = articleKnowledge(db, id);
+    let central = knowledge?.central_argument.text || "";
+    if (!central) {
+      try { central = String(JSON.parse(str(row.synthesis_json)).central_argument || ""); } catch { central = ""; }
+    }
+    const topic = str(row.topic);
+    if (!topic && !central) return [];
+    return [{
+      id, topic, central_argument: clip(central, 180),
+      publication_status: knowledge?.publication_status || str(row.status),
+      publication_url: knowledge?.publication_url || "",
+    }];
+  });
+}
+
+function narrativeContinuity(db: DB, projectId: number) {
+  const prior_articles = priorArticles(db, projectId);
+  const explored_arguments = exploredArguments(db).slice(0, 12);
+  if (!prior_articles.length && !explored_arguments.length) return null;
+  return { prior_articles, explored_arguments };
+}
+
+function synthesisContext(db: DB, projectId: number) {
+  const synthesis = storedSynthesis(db, projectId);
+  if (!synthesis) return null;
+  return {
+    central_argument: synthesis.central_argument,
+    outline: synthesis.outline,
+    emerging_arguments: synthesis.emerging_arguments,
+    unresolved_questions: synthesis.unresolved_questions,
+    knowledge_used: synthesis.knowledge_used,
+    gaps: synthesis.gaps,
+    for_vb_only: FOR_VB_ONLY,
+  };
+}
+
 export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePurpose, requestId: string, count: number, extra: { refine?: { title: string; note: string }; section?: string; revisionNote?: string } = {}, options: { reserveOnly?: boolean } = {}) {
   const project = projectTopic(db, projectId);
   if (!project) return null;
@@ -269,7 +333,10 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
   const aware = purpose === "topic_suggestions" || purpose === "interview_questions";
   const activeCard = aware && active ? (active.id === linked?.id ? linked : educationCard(db, active.id)) : null;
   const compass = compassOf(db);
-  const sessionQuery = [project.topic, project.instructions, extra.revisionNote, extra.refine?.title, extra.refine?.note, ...turnsOf(db, projectId).filter((turn) => turn.sourceType === "founder_answer").slice(-3).map((turn) => turn.text)].filter(Boolean).join("\n");
+  const writing = purpose === "article_synthesis" || purpose === "article_draft" || purpose === "article_revision";
+  const founderAnswers = turnsOf(db, projectId).filter((turn) => turn.sourceType === "founder_answer" && turn.text.trim());
+  const answerScope = writing ? founderAnswers : founderAnswers.slice(-3);
+  const sessionQuery = [project.topic, project.instructions, extra.revisionNote, extra.refine?.title, extra.refine?.note, ...answerScope.map((turn) => turn.text)].filter(Boolean).join("\n");
   let query = sessionQuery;
   const discovery = purpose === "topic_suggestions";
   const source = sourcePostBrief(db, str(get(db, "SELECT source_post_id FROM article_projects WHERE id=?", [projectId])?.source_post_id));
@@ -281,7 +348,8 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
       direction?.reader_problem, direction?.areas, direction?.gaps].filter(Boolean).join("\n");
     if (!studyTerms(query).size) query = [compass.reach, compass.struggle].join("\n");
   }
-  const knowledge = articlePassages(db, projectId, query, large ? LIMITS.knowledgeLarge : LIMITS.knowledgeInterview, large ? LIMITS.excerptLarge : LIMITS.excerptInterview, discovery);
+  const prefer = purpose === "article_draft" ? storedSynthesis(db, projectId)?.knowledge_used || [] : [];
+  const knowledge = articlePassages(db, projectId, query, large ? LIMITS.knowledgeLarge : LIMITS.knowledgeInterview, large ? LIMITS.excerptLarge : LIMITS.excerptInterview, discovery, prefer);
   const published = publishedAvoid(db, query, large ? LIMITS.publishedLarge : LIMITS.publishedInterview);
   const versions = versionsOf(db, projectId);
   const current = versions.find((version) => version.id === project.currentVersionId);
@@ -339,6 +407,15 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
   let explored = purpose === "topic_suggestions" ? exploredArguments(db) : [];
   let feedback = purpose === "topic_suggestions" ? audienceNotes(db) : [];
   let sourceText = source?.text || "";
+  let continuity = writing ? narrativeContinuity(db, projectId) : null;
+  let context = purpose === "article_draft" ? synthesisContext(db, projectId) : null;
+  const craft = writing || discovery ? craftBundle(db) : null;
+  const methodReference = craft?.method.reference || null;
+  let brainText = craft?.brain || "";
+  let mapText = craft?.map || "";
+  const contentStrategy = craft ? (craft.master.text ? { source: craft.master.source, text: craft.master.text } : null) : undefined;
+  const loadWarnings = craft?.warnings || [];
+  const readerTransformation = writing ? READER_TRANSFORMATION : "";
   const trims: { section: string; kept: number; dropped: number }[] = [];
   const mark = (section: string, before: number, after: number) => {
     const dropped = before - after;
@@ -347,6 +424,13 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
     if (existing) { existing.kept = after; existing.dropped += dropped; }
     else trims.push({ section, kept: after, dropped });
   };
+  if (methodReference && craft && craft.method.dropped > 0) {
+    const kept = methodReference.writing_methods.length + methodReference.voice_long_form.length;
+    mark("method_reference", kept + craft.method.dropped, kept);
+  }
+  if (craft && craft.master.dropped > 0 && craft.master.text) {
+    mark("content_strategy", craft.master.text.length + craft.master.dropped, craft.master.text.length);
+  }
   const document = () => ({
     ...base,
     guidance,
@@ -356,6 +440,12 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
       explored_arguments: explored,
       audience_feedback: feedback,
     } : {}),
+    ...(readerTransformation ? { reader_transformation: readerTransformation } : {}),
+    ...(writing ? { development_instructions: DEVELOPMENT_INSTRUCTIONS } : {}),
+    ...(methodReference ? { method_reference: methodReference } : {}),
+    ...(craft ? { content_strategy: contentStrategy, load_warnings: loadWarnings, strategy_context: { strategy_brain: brainText || null, content_map: mapText || null } } : {}),
+    ...(continuity ? { narrative_continuity: continuity } : {}),
+    ...(context ? { synthesis_context: context } : {}),
     ...(source ? { source_post: { ...source, text: sourceText } } : {}),
     knowledge: reservedKnowledge,
     published: reservedPublished,
@@ -368,11 +458,73 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
     if (feedback.length) { const before = feedback.length; feedback = feedback.slice(0, -1); mark("audience_feedback", before, feedback.length); continue; }
     if (source && sourceText.length > 700) { const before = sourceText.length; sourceText = clip(sourceText, 700); mark("source_post", before, sourceText.length); continue; }
     if (guidance !== pr34Guidance) { mark("guidance_note", guidance.length, pr34Guidance.length); guidance = pr34Guidance; continue; }
+    if (brainText) { const before = brainText.length; brainText = ""; mark("strategy_brain", before, 0); continue; }
+    if (mapText) { const before = mapText.length; mapText = ""; mark("content_map", before, 0); continue; }
+    if (continuity?.explored_arguments.length) {
+      const before = continuity.explored_arguments.length;
+      continuity = { ...continuity, explored_arguments: continuity.explored_arguments.slice(0, -1) };
+      mark("explored_arguments", before, continuity.explored_arguments.length);
+      continue;
+    }
+    if (continuity && continuity.prior_articles.length > MIN_PRIOR_ARGUMENTS) {
+      const before = continuity.prior_articles.length;
+      continuity = { ...continuity, prior_articles: continuity.prior_articles.slice(0, -1) };
+      mark("prior_articles", before, continuity.prior_articles.length);
+      continue;
+    }
+    if (context?.emerging_arguments.length) {
+      const before = context.emerging_arguments.length;
+      context = { ...context, emerging_arguments: context.emerging_arguments.slice(0, -1) };
+      mark("synthesis_context", before, context.emerging_arguments.length);
+      continue;
+    }
+    if (context && context.unresolved_questions.length) {
+      const before = context.unresolved_questions.length;
+      context = { ...context, unresolved_questions: context.unresolved_questions.slice(0, -1) };
+      mark("synthesis_context", before, context.unresolved_questions.length);
+      continue;
+    }
+    if (context && context.gaps.length) {
+      const before = context.gaps.length;
+      context = { ...context, gaps: context.gaps.slice(0, -1) };
+      mark("synthesis_context", before, context.gaps.length);
+      continue;
+    }
     break;
   }
   const built = document();
   if (Buffer.byteLength(JSON.stringify(built)) > HARD_BRIEF_BYTES) return null;
   return built;
+}
+
+function readStrategyFile(filePath: string) {
+  try {
+    return fs.readFileSync(filePath, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+function craftBundle(db: DB) {
+  const pages = listKnowledge(db);
+  const allow = craftAllowlist({
+    article_methods_page_id: getSetting(db, "article_methods_page_id"),
+    article_voice_page_id: getSetting(db, "article_voice_page_id"),
+    content_strategy_page_id: getSetting(db, "content_strategy_page_id"),
+  });
+  const method = buildMethodReference(pages, allow);
+  const configured = getSetting(db, "content_strategy_path");
+  const notion = pages.find((page) => allow.contentStrategy.some((id) => id.toLowerCase() === page.notionId.toLowerCase()));
+  const master = masterStrategyFrom(readStrategyFile(configured || MASTER_STRATEGY_PATH), notion?.body || null);
+  const brainPage = pages.find((page) => allow.strategyBrain.some((id) => id.toLowerCase() === page.notionId.toLowerCase()) || /strategy brain/i.test(page.title));
+  const mapPage = pages.find((page) => allow.contentMap.some((id) => id.toLowerCase() === page.notionId.toLowerCase()) || /content map v2/i.test(page.title));
+  const brain = brainPage ? strategyContextText(brainPage.body) : { text: "", dropped: 0 };
+  const map = mapPage ? strategyContextText(mapPage.body) : { text: "", dropped: 0 };
+  const warnings = [...method.reference.warnings];
+  if (master.warning) warnings.push(master.warning);
+  if (!brainPage) warnings.push("Strategy Brain is not on this machine.");
+  if (!mapPage) warnings.push("Content Map v2 (ADOPTED) is not on this machine.");
+  return { method, master, brain: brain.text, map: map.text, warnings };
 }
 
 export function passagesFromBrief(brief: Record<string, unknown>): Passage[] {
@@ -478,8 +630,8 @@ export async function dispatchArticle(db: DB, env: Env, fetchImpl: typeof fetch,
       ? buildRewriteBrief(db, postId, requestId)
       : buildArticleBrief(db, input.projectId, input.purpose, requestId, count, input);
   if (!brief) {
-    updateArticleRequest(db, requestId, { status: "provider_unavailable", errorCode: "brief_too_large", errorDetail: "The session is too large to send without cutting your answers. Nothing was sent." });
-    return { ok: false, message: "The session is too large to send without cutting your answers. Nothing was sent." };
+    updateArticleRequest(db, requestId, { status: "provider_unavailable", errorCode: "brief_too_large", errorDetail: BRIEF_HARD_STOP });
+    return { ok: false, message: BRIEF_HARD_STOP };
   }
   const briefJson = JSON.stringify(brief);
   updateArticleRequest(db, requestId, { briefJson, briefSha: createHash("sha256").update(briefJson).digest("hex"), status: "prepared" });
