@@ -241,6 +241,22 @@ export function seedConnieTaste(db: DB, options: { root?: string; publish?: (tas
   setSetting(db, CONNIE_TASTE_SEED, "done");
 }
 
+/** Keep a past reply as voice only. It does not create or move a queue row. */
+export function rememberVoiceExample(db: DB, text: string): void {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean || clean.length > 240) return;
+  if (/sk-|bearer |api[_-]?key|ghp_|xox[baprs]-/i.test(clean)) return;
+  let seed: string[] = [];
+  try {
+    const parsed = JSON.parse(getSetting(db, "taste_style_seed") || "[]") as unknown;
+    if (Array.isArray(parsed)) seed = parsed.map((item) => String(item)).filter(Boolean);
+  } catch {
+    seed = [];
+  }
+  if (seed.includes(clean)) return;
+  setSetting(db, "taste_style_seed", JSON.stringify([...seed, clean].slice(-5)));
+}
+
 export function writeTaste(taste: TasteFile, root = process.cwd()): string {
   const file = path.join(root, "data", "taste.json");
   fs.mkdirSync(path.dirname(file), { recursive: true });

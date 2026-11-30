@@ -9,6 +9,7 @@ import { applyFeedIssues } from "../lib/feed-issues";
 import { findMoreBatch, openDailyBatch } from "../lib/network5";
 import { listFlow, markReplied, skipCard, syncPicks } from "../lib/people-flow";
 import { resetPeopleWorkspace } from "../lib/people-workspace-reset";
+import { importPeopleJson } from "../lib/import-people";
 import { syncPeopleFile } from "../lib/sync-feed";
 import { getSetting, run, setSetting } from "../lib/sql";
 import { releasePerson, seedConnieTaste, CONNIE_TASTE_SEED } from "../lib/taste";
@@ -211,4 +212,110 @@ test("the reset archives, hides cadence, and every old import stays out", async 
   setSetting(db, "discovery_hold", "0");
   syncPicks(db, [person("9", "cy", "1", "I am building in public this week.")], "2026-11-30", {}, "2026-11-22T08:00:00+05:30");
   assert.equal(listFlow(db, "to_reply").length, 0);
+});
+
+const RESET_AT = "2026-11-30T00:00:00.000Z";
+const BEFORE_RESET = "2026-11-01T00:00:00.000Z";
+const AFTER_RESET = "2026-11-30T12:00:00.000Z";
+const FILE_AT = "2026-11-30T18:00:00.000Z";
+
+function armed(db: ReturnType<typeof tempDb>) {
+  setSetting(db, "people_reset_at", RESET_AT);
+  setSetting(db, "discovery_hold", "0");
+}
+
+function queueCount(db: ReturnType<typeof tempDb>): number {
+  const flow = ["to_reply", "waiting", "keep", "dm_review", "in_conversation", "dormant"].reduce((sum, queue) => sum + listFlow(db, queue as "to_reply").length, 0);
+  const chats = Number((db.prepare("SELECT COUNT(*) AS n FROM x_chats").get() as { n: number }).n || 0);
+  return flow + chats;
+}
+
+test("a newer sync file of only pre-reset interactions leaves every queue empty", () => {
+  const db = tempDb();
+  armed(db);
+  const outbox = path.join(os.tmpdir(), `acc-old-sync-${Date.now()}.jsonl`);
+  const synced = applyVbSync(db, {
+    generated_at: FILE_AT,
+    vb_replies: [{
+      reply_id: "11", reply_text: "A historical reply kept for voice.", reply_created_at: BEFORE_RESET,
+      reply_url: "https://x.com/i/status/11", in_reply_to_post_id: "12",
+      author: { username: "oldone", name: "Old One" },
+      original_post: { id: "12", text: "A real post from before the reset.", url: "https://x.com/oldone/status/12" },
+    }],
+    replies_to_vb: [{ post_id: "13", text: "An old reply back.", created_at: BEFORE_RESET, author: { username: "oldone", name: "Old One" } }],
+  }, outbox);
+  assert.equal(synced.waiting, 0);
+  assert.equal(synced.excludedBeforeReset, 2);
+  assert.equal(queueCount(db), 0);
+  assert.match(getSetting(db, "taste_style_seed"), /A historical reply kept for voice/);
+  const picks = syncPicks(db, [{ ...person("21", "oldpick", "21", "I am building in public."), recent_post: { ...person("21", "oldpick", "21", "I am building in public.").recent_post, created_at: BEFORE_RESET } }], "2026-11-30", {}, FILE_AT);
+  assert.equal(picks.excludedBeforeReset, 1);
+  assert.equal(listFlow(db, "to_reply").length, 0);
+  ingestChats(db, { conversations: [{ conversation_id: "old", participant: { id: "2", name: "Old", username: "oldchat", avatar_url: "", followers_count: 3 }, unread: false, last_message_at: FILE_AT, last_sender: "them", exchange_count: 1, messages: [{ id: "m", sender: "them", text: "Old message.", created_at: BEFORE_RESET }] }] }, "2026-11-30");
+  assert.equal(Number((db.prepare("SELECT COUNT(*) AS n FROM x_chats").get() as { n: number }).n), 0);
+  const imported = importPeopleJson(db, JSON.stringify({ people: [{ handle: "oldcadence", display_name: "Old Cadence", last_reply_at: BEFORE_RESET }] }));
+  assert.equal(imported.excludedBeforeReset, 1);
+  assert.equal(db.prepare("SELECT id FROM people WHERE handle = 'oldcadence'").get(), undefined);
+  assert.equal(queueCount(db), 0);
+});
+
+test("a newer sync file keeps only interactions dated after the reset", () => {
+  const db = tempDb();
+  armed(db);
+  const outbox = path.join(os.tmpdir(), `acc-mixed-${Date.now()}.jsonl`);
+  applyVbSync(db, {
+    generated_at: FILE_AT,
+    vb_replies: [
+      { reply_id: "31", reply_text: "Old.", reply_created_at: BEFORE_RESET, reply_url: "https://x.com/i/status/31", in_reply_to_post_id: "32", author: { username: "oldone", name: "Old" }, original_post: { id: "32", text: "Before.", url: "https://x.com/oldone/status/32" } },
+      { reply_id: "33", reply_text: "New.", reply_created_at: AFTER_RESET, reply_url: "https://x.com/i/status/33", in_reply_to_post_id: "34", author: { username: "newone", name: "New" }, original_post: { id: "34", text: "After the reset.", url: "https://x.com/newone/status/34" } },
+    ],
+  }, outbox);
+  assert.deepEqual(listFlow(db, "waiting").map((card) => card.handle), ["newone"]);
+  syncPicks(db, [
+    { ...person("41", "oldpick", "41", "I am building in public."), recent_post: { ...person("41", "oldpick", "41", "text").recent_post, created_at: BEFORE_RESET } },
+    { ...person("42", "newpick", "42", "I am building in public this week."), recent_post: { ...person("42", "newpick", "42", "text").recent_post, created_at: AFTER_RESET } },
+  ], "2026-11-30", {}, FILE_AT);
+  assert.deepEqual(listFlow(db, "to_reply").map((card) => card.handle), ["newpick"]);
+  ingestChats(db, { conversations: [
+    { conversation_id: "old", participant: { id: "2", name: "Old", username: "oldchat", avatar_url: "", followers_count: 3 }, unread: false, last_message_at: FILE_AT, last_sender: "them", exchange_count: 1, messages: [{ id: "m1", sender: "them", text: "Old.", created_at: BEFORE_RESET }] },
+    { conversation_id: "new", participant: { id: "3", name: "New", username: "newchat", avatar_url: "", followers_count: 4 }, unread: false, last_message_at: AFTER_RESET, last_sender: "them", exchange_count: 1, messages: [{ id: "m2", sender: "them", text: "New.", created_at: AFTER_RESET }] },
+  ] }, "2026-11-30");
+  const chats = db.prepare("SELECT conversation_id FROM x_chats").all() as Array<{ conversation_id: string }>;
+  assert.deepEqual(chats.map((row) => row.conversation_id), ["new"]);
+  importPeopleJson(db, JSON.stringify({ people: [
+    { handle: "oldcadence", display_name: "Old", last_interaction_at: BEFORE_RESET },
+    { handle: "newcadence", display_name: "New", last_reply_at: AFTER_RESET },
+  ] }));
+  assert.equal(db.prepare("SELECT id FROM people WHERE handle = 'oldcadence'").get(), undefined);
+  assert.ok(db.prepare("SELECT id FROM people WHERE handle = 'newcadence'").get());
+});
+
+test("rows with no parseable timestamp are excluded and counted after a reset", () => {
+  const db = tempDb();
+  armed(db);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "acc-missing-"));
+  const picks = syncPicks(db, [{ ...person("51", "notime", "51", "I am building in public."), recent_post: { ...person("51", "notime", "51", "text").recent_post, created_at: "" } }], "2026-11-30", {}, FILE_AT);
+  assert.equal(picks.excludedMissingTimestamp, 1);
+  assert.equal(listFlow(db, "to_reply").length, 0);
+  const synced = applyVbSync(db, {
+    generated_at: FILE_AT,
+    vb_replies: [{ reply_id: "61", reply_text: "No time.", reply_created_at: "", reply_url: "https://x.com/i/status/61", in_reply_to_post_id: "62", author: { username: "notime", name: "No Time" }, original_post: { id: "62", text: "A real post.", url: "https://x.com/notime/status/62" } }],
+  });
+  assert.equal(synced.excludedMissingTimestamp, 1);
+  assert.equal(synced.waiting, 0);
+  ingestChats(db, { conversations: [{ conversation_id: "blank", participant: { id: "4", name: "Blank", username: "blankchat", avatar_url: "", followers_count: 1 }, unread: false, last_message_at: "", last_sender: "them", exchange_count: 1, messages: [{ id: "m", sender: "them", text: "No time.", created_at: "" }] }] });
+  assert.equal(Number((db.prepare("SELECT COUNT(*) AS n FROM x_chats").get() as { n: number }).n), 0);
+  const imported = importPeopleJson(db, JSON.stringify({ people: [{ handle: "nodate", display_name: "No Date" }] }));
+  assert.equal(imported.excludedMissingTimestamp, 1);
+  assert.equal(db.prepare("SELECT id FROM people WHERE handle = 'nodate'").get(), undefined);
+  const applied = applyFeedIssues([{
+    title: "acc-feed/suggested_replies.json",
+    body: JSON.stringify({ generated_at: FILE_AT, date: "2026-11-30", by_post_id: { "70": { handle: "ada", options: ["No time"] }, "71": { handle: "bea", options: ["After"], created_at: AFTER_RESET } } }),
+  }], root, db);
+  assert.equal(applied.resetExcluded.missing, 1);
+  const saved = JSON.parse(fs.readFileSync(path.join(root, "data", "suggested_replies.json"), "utf8")) as { by_post_id: Record<string, unknown> };
+  assert.equal(saved.by_post_id["70"], undefined);
+  assert.ok(saved.by_post_id["71"]);
+  assert.match(getSetting(db, "people_reset_skip_log"), /missing a timestamp/);
+  assert.equal(queueCount(db), 0);
 });

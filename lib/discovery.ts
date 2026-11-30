@@ -44,6 +44,47 @@ export function generatedBeforeReset(db: DB, stamp: string): boolean {
   return left <= right;
 }
 
+export type ResetRowKind = "keep" | "before_reset" | "missing_timestamp" | "no_reset";
+export type ResetSkipCounts = { before: number; missing: number };
+
+export function emptySkipCounts(): ResetSkipCounts {
+  return { before: 0, missing: 0 };
+}
+
+/** After a reset, each row needs its own time. A missing or unparseable time is not a pass. */
+export function classifyResetStamp(db: DB, stamp: unknown): ResetRowKind {
+  const resetAt = peopleResetAt(db);
+  if (!resetAt) return "no_reset";
+  const text = stamp == null ? "" : String(stamp).trim();
+  if (!text) return "missing_timestamp";
+  const left = Date.parse(text);
+  const right = Date.parse(resetAt);
+  if (!Number.isFinite(left) || !Number.isFinite(right)) return "missing_timestamp";
+  return left <= right ? "before_reset" : "keep";
+}
+
+export function tallyResetStamp(db: DB, stamp: unknown, counts: ResetSkipCounts): boolean {
+  const kind = classifyResetStamp(db, stamp);
+  if (kind === "before_reset") {
+    counts.before += 1;
+    return false;
+  }
+  if (kind === "missing_timestamp") {
+    counts.missing += 1;
+    return false;
+  }
+  return true;
+}
+
+export function noteResetSkips(db: DB, source: string, counts: ResetSkipCounts): void {
+  if (!counts.before && !counts.missing) return;
+  const line = `${source}: excluded ${counts.before} at or before the people reset, ${counts.missing} missing a timestamp`;
+  console.log(`people_reset ${line}`);
+  const prev = getSetting(db, "people_reset_skip_log");
+  const next = prev ? `${prev}\n${line}` : line;
+  setSetting(db, "people_reset_skip_log", next.split("\n").slice(-40).join("\n"));
+}
+
 export function fileOlderThanReset(db: DB, filePath: string): boolean {
   const resetAt = peopleResetAt(db);
   if (!resetAt) return false;
