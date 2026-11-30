@@ -1,0 +1,30 @@
+{
+  "name": "acc-v2",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/run.js next dev",
+    "build": "node scripts/run.js next build",
+    "start": "node scripts/run.js next start",
+    "test": "node scripts/run.js tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "demo": "node scripts/run.js tsx scripts/demo.ts"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest",
+    "next": "^15.5.4",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "@types/react": "^19.1.13",
+    "@types/react-dom": "^19.1.9",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2"
+  }
+}
