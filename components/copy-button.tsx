@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 
 export function CopyButton({ targetId, text, label = "Copy", compact = false }: { targetId?: string; text?: string; label?: string; compact?: boolean }) {
   const [copied, setCopied] = useState(false);

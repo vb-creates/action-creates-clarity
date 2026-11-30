@@ -93,6 +93,14 @@ export async function decideArticlePieceAction(form: FormData) {
   stay("write", id);
 }
 
+export async function regenerateArticleAction(form: FormData) {
+  const id = Number(form.get("projectId"));
+  const purpose = String(form.get("purpose") || "");
+  if (purpose !== "article_synthesis" && purpose !== "article_draft") stay("write", id);
+  await dispatchArticle(getDb(), process.env, fetch, { projectId: id, purpose });
+  stay(purpose === "article_synthesis" ? "journal" : "write", id);
+}
+
 export async function generateArticleDraftAction(form: FormData) {
   const id = Number(form.get("projectId"));
   await dispatchArticle(getDb(), process.env, fetch, { projectId: id, purpose: "article_draft" });

@@ -1,6 +1,7 @@
 export const VOICE_PAGE_ID = "4108dd86-df1b-819a-997a-dd5df78a3c67";
 export const STRATEGY_PAGE_ID = "4118dd86-df1b-81f3-b12e-eacde5edf563";
 export const WRITING_PAGE_ID = "4108dd86-df1b-81a9-afaa-d3a0046f36c4";
+export const CONTENT_MAP_PAGE_ID = "4168dd86-df1b-8184-bc4e-f71e6dec8412";
 export const CALENDAR_DATABASE_ID = "e79feee0-55c8-48f8-8d1d-368e079bda9b";
 
 export const VOICE_RULES = `Hard rules from VB, not hypotheses:
