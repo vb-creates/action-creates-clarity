@@ -140,6 +140,8 @@ export function ensureArticleTables(db: DB) {
   addColumn(db, "article_projects", "knowledge_json", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "article_projects", "audience_feedback", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "article_requests", "education_id", "INTEGER NOT NULL DEFAULT 0");
+  addColumn(db, "article_requests", "post_id", "TEXT NOT NULL DEFAULT ''");
+  addColumn(db, "article_projects", "source_post_id", "TEXT NOT NULL DEFAULT ''");
 }
 
 function addColumn(db: DB, table: string, column: string, definition: string) {
@@ -152,7 +154,7 @@ type ProjectRow = {
   intended_edited: number; custom_instructions: string; notes: string; synthesis_json: string; emerging_json: string;
   knowledge_refs: string; decisions_json: string; batch_checkpoint: number; current_version_id: number;
   approved_version_id: number; writer_note: string; created_at: string; updated_at: string;
-  education_id: number; knowledge_json: string; audience_feedback: string;
+  education_id: number; knowledge_json: string; audience_feedback: string; source_post_id: string;
 };
 
 function projectRow(db: DB, id: number): ProjectRow | undefined {
@@ -326,7 +328,7 @@ export function addArticleQuestions(db: DB, projectId: number, questions: string
 }
 
 export type StoredRequest = {
-  id: number; requestId: string; projectId: number; educationId: number; purpose: ArticlePurpose; status: ArticleRequestStatus;
+  id: number; requestId: string; projectId: number; educationId: number; postId: string; purpose: ArticlePurpose; status: ArticleRequestStatus;
   count: number; briefJson: string; resultJson: string; errorCode: string; errorDetail: string;
   briefPage: string; resultPage: string; wireJson: string; createdAt: string; sentAt: string;
 };
@@ -334,7 +336,7 @@ export type StoredRequest = {
 function requestFrom(row: Record<string, unknown> | undefined): StoredRequest | null {
   if (!row) return null;
   return {
-    id: Number(row.id), requestId: str(row.request_id), projectId: Number(row.project_id), educationId: Number(row.education_id || 0), purpose: str(row.purpose) as ArticlePurpose,
+    id: Number(row.id), requestId: str(row.request_id), projectId: Number(row.project_id), educationId: Number(row.education_id || 0), postId: str(row.post_id), purpose: str(row.purpose) as ArticlePurpose,
     status: str(row.status) as ArticleRequestStatus, count: Number(row.count_requested), briefJson: str(row.brief_json),
     resultJson: str(row.result_json), errorCode: str(row.error_code), errorDetail: str(row.error_detail),
     briefPage: str(row.notion_brief_page), resultPage: str(row.notion_result_page), wireJson: str(row.wire_json),
@@ -354,12 +356,12 @@ export function articleRequest(db: DB, requestId: string) {
   return requestFrom(get(db, "SELECT * FROM article_requests WHERE request_id=?", [requestId]));
 }
 
-export function claimArticleRequest(db: DB, projectId: number, purpose: ArticlePurpose, count: number, requestId: string, educationId = 0) {
+export function claimArticleRequest(db: DB, projectId: number, purpose: ArticlePurpose, count: number, requestId: string, educationId = 0, postId = "") {
   const existing = openArticleRequest(db);
   if (existing) return { request: existing, fresh: false };
   const stamp = istStamp();
-  run(db, `INSERT INTO article_requests(request_id,project_id,education_id,purpose,status,count_requested,created_at,updated_at)
-    VALUES(?,?,?,?,'prepared',?,?,?)`, [requestId, projectId, educationId, purpose, count, stamp, stamp]);
+  run(db, `INSERT INTO article_requests(request_id,project_id,education_id,post_id,purpose,status,count_requested,created_at,updated_at)
+    VALUES(?,?,?,?,?,'prepared',?,?,?)`, [requestId, projectId, educationId, postId, purpose, count, stamp, stamp]);
   if (projectId) db.prepare("UPDATE article_projects SET writer_note='' WHERE id=?").run(projectId);
   if (educationId) db.prepare("UPDATE education_projects SET writer_note='' WHERE id=?").run(educationId);
   return { request: articleRequest(db, requestId)!, fresh: true };
@@ -524,6 +526,12 @@ function suggestionsFrom(db: DB, projectId: number) {
   return Array.isArray(parsed.topics) ? parsed.topics : [];
 }
 
+function sourcePostOf(db: DB, postId: string): ArticleView["sourcePost"] {
+  if (!/^\d+$/.test(postId)) return null;
+  const text = str(get(db, "SELECT text FROM content_posts WHERE id=?", [postId])?.text);
+  return { id: postId, text, url: `https://x.com/VaibhavCreates/status/${postId}` };
+}
+
 export function articleView(db: DB, id: number): ArticleView | null {
   const row = projectRow(db, id);
   if (!row) return null;
@@ -547,6 +555,7 @@ export function articleView(db: DB, id: number): ArticleView | null {
     sendUrl: /^https:\/\/x\.com\/VaibhavCreates\/status\/\d+$/.test(str(sent?.url)) ? str(sent?.url) : "",
     educationId: Number(row.education_id || 0), feedback: str(row.audience_feedback),
     proposedInsights: articleKnowledge(db, id)?.key_insights.filter((item) => item.source === "ai_proposed").map((item) => item.text) || [],
+    sourcePost: sourcePostOf(db, str(row.source_post_id)),
   };
 }
 

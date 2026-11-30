@@ -65,6 +65,11 @@ export function ArticlePrep({ view, resumes, education = [] }: { view: ArticleVi
   return <section className="card stack article-banner">
     <p className="kicker">Tomorrow's article · {view.status} · intended {view.intendedDate}</p>
     <h2>{view.topic || "Prepare tomorrow's article"}</h2>
+    {view.sourcePost ? <div className="stack">
+      <p className="kicker">Developed from your post</p>
+      <p className="post-copy">{view.sourcePost.text || "The original text is no longer stored."}</p>
+      <p className="hint"><a href={view.sourcePost.url} target="_blank" rel="noopener noreferrer">Open the original on X</a>. The interview uses this post as source material. Nothing is posted from here.</p>
+    </div> : null}
     {view.topicWhy && <p>{view.topicWhy}</p>}
     {view.writerNote && <p role="status">{view.writerNote}</p>}
     {view.pending && <p role="status">{view.pending.label} You can keep writing while this runs.</p>}

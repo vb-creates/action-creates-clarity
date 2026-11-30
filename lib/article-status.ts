@@ -14,6 +14,7 @@ export const ARTICLE_PURPOSES = [
   "article_revision",
   "supporting_content",
   "project_synthesis",
+  "post_rewrite",
 ] as const;
 export type ArticlePurpose = (typeof ARTICLE_PURPOSES)[number];
 
@@ -148,6 +149,7 @@ export type ArticleView = {
   educationId: number;
   feedback: string;
   proposedInsights: string[];
+  sourcePost: { id: string; text: string; url: string } | null;
 };
 
 export type ArticleResume = { id: number; topic: string; status: string; answered: number; intendedDate: string };

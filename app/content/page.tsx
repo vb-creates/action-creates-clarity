@@ -67,6 +67,8 @@ import { listKnowledge } from "@/lib/knowledge";
 import { noteLines, patternSteps } from "@/lib/pattern-flow";
 import { acceptWriteSample, cachedSample, builtFrom, failSample, loadPrivateOutline, lookupWriteDelivery, privateDelivery, pendingSample, sampleForDraft, sampleNote } from "@/lib/write-sample";
 import { notionToken } from "@/lib/xguard";
+import { MyWinners } from "@/components/my-winners";
+import { personalWinners, reachWindow } from "@/lib/personal-posts";
 import { studyExamples, studyDrafts, type StudyExample } from "@/lib/study";
 import { MISSING_LEARNING_SCOPE, studyWriteNote } from "@/lib/study-writer";
 import { buildStudyOutline } from "@/lib/study-outline";
@@ -106,11 +108,13 @@ const OUTLINE_LABELS: Record<string, string[]> = {
   video: ["open", "the story", "the line to say", "close"],
 };
 
-export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string; load?: string; outline?: string; conflict?: string; scopeChanged?:string; format?:string; q?:string; page?:string; article?: string; education?: string }> }) {
+export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string; load?: string; outline?: string; conflict?: string; scopeChanged?:string; format?:string; q?:string; page?:string; article?: string; education?: string; lens?: string; window?: string }> }) {
   const params = await searchParams;
   const requested = params.tab === "share" || params.tab === "measure" ? "history" : params.tab;
   const tab = requested && (TABS.some(([key]) => key === requested) || ["home", "weekly", "repurpose"].includes(requested)) ? requested : "journal";
   const view = params.view === "creators" || params.view === "topics" ? params.view : "posts";
+  const lens = params.lens === "mine" ? "mine" : "creators";
+  const reachDays = reachWindow(params.window);
   const sort = params.sort === "recent" || params.sort === "liked" || params.sort === "breakouts" ? params.sort : "useful";
   const db = getDb();
   const isWriting = tab === "write" || tab === "study";
@@ -167,7 +171,13 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
         <EducationPanel editing={Number(params.education) || 0} fresh={params.education === "new"} />}
       {tab === "home" ? <Home posts={posts} draft={draft} compass={compass} journalCount={journal.length} ideas={listIdeas(db).length} sends={listSends(db)} checks={profileChecks(db)} /> : null}
       {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} article={article} today={today} /> : null}
-      {tab === "study" ? <Study format={formatIds.find(f=>f===params.format)} feedError={feed.error} examples={examples} today={today} view={view} sort={sort} /> : null}
+      {tab === "study" ? <>
+        <nav className="tab-row" aria-label="Study source">
+          <Link className="tab-pill" href={`/content?tab=study&lens=mine&window=${reachDays}`} aria-current={lens === "mine" ? "page" : undefined}>My winners</Link>
+          <Link className="tab-pill" href="/content?tab=study" aria-current={lens === "creators" ? "page" : undefined}>Other creators</Link>
+        </nav>
+        {lens === "mine" ? <MyWinners board={personalWinners(db, reachDays)} /> : <Study format={formatIds.find(f=>f===params.format)} feedError={feed.error} examples={examples} today={today} view={view} sort={sort} due={personalWinners(db, reachDays).due} />}
+      </> : null}
       {tab === "write" && params.scopeChanged==="1" && <p role="alert">The example revision or writing mode changed. Reopen the example from Study to generate. Your draft is available below.</p>}
       {tab === "write" ? <Write article={article} outlineId={Number(params.outline || 0)} conflict={params.conflict === "1"} examples={examples} draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} compass={compass} ideas={listIdeas(db)} journal={journal} /> : null}
       {tab === "history" && <div className="stack">
@@ -195,7 +205,7 @@ function heading(tab: string): string {
 function lede(tab: string): string {
   if (tab === "home") return "Your ideas, written by you, shared by hand.";
   if (tab === "journal") return "Dump anything on your mind. No length limit. Pull the ideas out later.";
-  if (tab === "study") return "Your saved posts, and what made the best ones work.";
+  if (tab === "study") return "Study other creators, or your own posts that reached people.";
   if (tab === "write") return "The pattern from your best post, your idea, your words.";
   if (tab === "history") return "Reopen a draft or check which posts were confirmed on X.";
   if (tab === "weekly") return "Decide the next test.";
@@ -338,7 +348,7 @@ type StudyCard = {
   kept: boolean;
 };
 
-function Study({ format, feedError, examples, today, view, sort }: { format?:StudyFormat; feedError: string; examples: StudyExample[]; today: string; view: string; sort: string }) {
+function Study({ format, feedError, examples, today, view, sort, due }: { format?:StudyFormat; feedError: string; examples: StudyExample[]; today: string; view: string; sort: string; due: { id: string; text: string; revisitOn: string }[] }) {
   const request = get(getDb(),"SELECT id,state,note FROM study_requests ORDER BY rowid DESC LIMIT 1");
   if (format) examples=examples.filter(e=>originalFormat(e.format)===format);
   const topics = [...new Set(examples.map(row => row.topic).filter(Boolean))];
@@ -364,6 +374,7 @@ function Study({ format, feedError, examples, today, view, sort }: { format?:Stu
   const query = (nextView: string, nextSort = sort) => `/content?tab=study&view=${nextView}&sort=${nextSort}${format ? "&format="+format : ""}`;
   return (
     <div>
+      {due.length > 0 ? <p className="hint">Due to revisit: {due.map((item) => item.text.replace(/\s+/g, " ").trim().slice(0, 80)).join(" · ")}. <Link href="/content?tab=study&lens=mine">Open My winners</Link>. Nothing is generated or posted.</p> : null}
       <div className="study-toolbar">
         <nav className="tab-row" aria-label="Study">
           <Link className="tab-pill" href={query("posts")} aria-current={view === "posts" ? "page" : undefined}>Posts {ordered.length}</Link>

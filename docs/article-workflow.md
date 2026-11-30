@@ -6,7 +6,7 @@ The live path stays off until `ARTICLE_WORKFLOW=1`. With the flag unset, ACC sto
 
 ## Transport
 
-Reuse the authenticated webhook and the private Notion delivery in [private-notion-write.md](private-notion-write.md). The webhook body is the existing pointer plus `purpose`. `kind` stays `write_sample` and `transport` stays `notion_write_v1` so the current receiver can see the pointer. Branch on `purpose` before any study-draft handler. If `purpose` is one of the seven jobs below, do not run the v3 study writer. An unknown `purpose` fails closed: write a rejection to the result page, do not generate.
+Reuse the authenticated webhook and the private Notion delivery in [private-notion-write.md](private-notion-write.md). The webhook body is the existing pointer plus `purpose`. `kind` stays `write_sample` and `transport` stays `notion_write_v1` so the current receiver can see the pointer. Branch on `purpose` before any study-draft handler. If `purpose` is one of the eight jobs below, do not run the v3 study writer. An unknown `purpose` fails closed: write a rejection to the result page, do not generate. `post_rewrite` is new. Until this branch is deployed, that purpose fails closed and ACC shows the rejection. It does not fall through to a study draft.
 
 ```json
 {
@@ -73,6 +73,11 @@ Every brief has:
 | `education_active` | On `topic_suggestions` and `interview_questions` only. The active educational project, or `null`. Compact: title, reader, reader problem, transformation, asset, areas, gaps, article count, up to six explored arguments, up to four audience-feedback lines |
 | `education_for_article` | `{id, title}` when this article is associated, otherwise `null` |
 | `education_note` | Present only when an active project or an association exists. For questions: the topic contributes to that project, so a question may probe a framework, exercise, example, method, mistake, mechanism, gap or original view when it serves the topic. Do not force it. For topics: weigh gaps, explored arguments, missing perspectives, the reader problem, feedback, and educational or commercial value, together with curiosity. He may ignore every suggestion |
+| `interests` | On `topic_suggestions` only. Neighbourhoods he chose. Do not invent one |
+| `resonant_posts` | On `topic_suggestions` only. Up to eight of his own posts: above usual reach, or marked worthwhile. `reach` is impressions. `reach_ratio` is reach divided by usual reach, or null when the post is too new, unmeasured, or the baseline is missing or thinner than five posts. This is not a subscriber count and it does not attribute signups |
+| `explored_arguments` | On `topic_suggestions` and `post_rewrite`. Article topics, stored central arguments and earlier rewrite angles. Do not suggest or rewrite the same argument |
+| `audience_feedback` | On `topic_suggestions` only. Feedback he recorded on articles. It may be empty |
+| `source_post` | Present when the article was started from one of his posts, and always on `post_rewrite`. `id` is `post:<digits>`. `reach` is impressions. Develop the idea. Do not paraphrase the post |
 
 Cite only ids present in `knowledge`, `published`, or `session[].cite`. Founder answers, journals, ideas and approved arguments can support his experience. A Notion page supports `claim` only when `role` is documented founder experience. A pasted note (`note:<integer>`) is external knowledge unless its role is documented founder experience. It follows the same rule as a non-founder Notion page: `use` cannot be `claim`, and a claim that cites it must use type `framing`. External knowledge and writing guidance are `background`, `context`, `voice`, `structure` or `insight`. A `fact` or any other non-framing claim on those sources is rejected.
 
@@ -167,6 +172,18 @@ Return this shape. Lists may be empty. Each of `recurring_themes`, `original_arg
   "readiness": {"level": "forming", "note": "Two articles agree. It is early for a guide."}
 }
 ```
+
+### `post_rewrite`
+
+He clicks **Rewrite from a different angle** on one of his own posts in Study. There is no schedule and no automatic publish. `project_id` is 0. `count` is 1. `source_post` is that post. `explored_arguments` lists arguments already used.
+
+Return one post that keeps the underlying idea and changes the argument, example, perspective or structure. `angle` is the name of that change, at most 200 characters. `text` is the new post, at most 2,000 characters. Do not paraphrase, quote or lightly edit the original. Do not claim subscribers.
+
+```json
+{"post":{"angle":"A different example","text":"The first useful review names Monday's action before the plan gets longer."}}
+```
+
+ACC rejects a result whose wording matches the original at or above 0.72 on its existing word-overlap check, or that contains the original. The rejection code is `paraphrase`. The original post stays. Nothing is sent to X.
 
 ## Status words ACC shows
 

@@ -221,6 +221,7 @@ export function ensureContent(db: DB): void {
   addColumn(db, "content_posts", "bookmarks", "INTEGER");
   addColumn(db, "content_posts", "images", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "content_posts", "avatar_url", "TEXT NOT NULL DEFAULT ''");
+  addColumn(db, "content_posts", "measured_at", "TEXT NOT NULL DEFAULT ''");
   addColumn(db, "content_outliers", "replies", "INTEGER");
   addColumn(db, "content_outliers", "reposts", "INTEGER");
   addColumn(db, "content_outliers", "likes", "INTEGER");
@@ -437,12 +438,17 @@ export function usualReach(db: DB): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
-export function applyMyPosts(db: DB, payload: { posts?: Array<Record<string, unknown>>; baseline?: number | null }): { saved: number } {
+export function applyMyPosts(db: DB, payload: { posts?: Array<Record<string, unknown>>; baseline?: number | null; baseline_n?: number | null; generated_at?: string }): { saved: number } {
   let saved = 0;
   const usual = payload.baseline == null ? usualReach(db) : Number(payload.baseline);
   if (payload.baseline != null && Number.isFinite(Number(payload.baseline))) {
     setSetting(db, "content_usual_views", String(payload.baseline));
   }
+  if (payload.baseline_n != null && Number.isFinite(Number(payload.baseline_n)) && Number(payload.baseline_n) >= 0) {
+    setSetting(db, "content_usual_n", String(Math.trunc(Number(payload.baseline_n))));
+  }
+  const fileMeasured = str(payload.generated_at);
+  if (fileMeasured) setSetting(db, "content_metrics_at", fileMeasured);
   for (const post of payload.posts || []) {
     const id = str(post.id);
     let text = str(post.text);
@@ -456,14 +462,15 @@ export function applyMyPosts(db: DB, payload: { posts?: Array<Record<string, unk
     const bookmarks = nullable(post.bookmarks);
     const images = JSON.stringify(mediaList(post.media || post.images));
     const avatar = str(post.avatar);
+    const measuredAt = str(post.measured_at) || fileMeasured;
     if (existing) {
       if (existing.text_state === "full" && state !== "full") { text = str(existing.text); state = "full"; }
-      run(db, "UPDATE content_posts SET text_state = ?, text = ?, created_at = ?, views = ?, replies = ?, reposts = ?, likes = ?, bookmarks = ?, images = ?, avatar_url = ?, usual = COALESCE(usual, ?) WHERE id = ?", [
-        state, text, str(post.created_at), views, replies, reposts, likes, bookmarks, images, avatar, usual, id,
+      run(db, "UPDATE content_posts SET text_state = ?, text = ?, created_at = ?, views = ?, replies = ?, reposts = ?, likes = ?, bookmarks = ?, images = ?, avatar_url = ?, usual = COALESCE(usual, ?), measured_at = CASE WHEN ? <> '' THEN ? ELSE measured_at END WHERE id = ?", [
+        state, text, str(post.created_at), views, replies, reposts, likes, bookmarks, images, avatar, usual, measuredAt, measuredAt, id,
       ]);
     } else {
-      run(db, "INSERT INTO content_posts (id, text_state, text, created_at, views, replies, reposts, likes, bookmarks, images, avatar_url, usual) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
-        id, state, text, str(post.created_at), views, replies, reposts, likes, bookmarks, images, avatar, usual,
+      run(db, "INSERT INTO content_posts (id, text_state, text, created_at, views, replies, reposts, likes, bookmarks, images, avatar_url, usual, measured_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+        id, state, text, str(post.created_at), views, replies, reposts, likes, bookmarks, images, avatar, usual, measuredAt,
       ]);
       saved += 1;
     }

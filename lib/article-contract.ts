@@ -22,6 +22,7 @@ export const LIMITS = {
   script: 4_000,
   caption: 600,
   post: 500,
+  rewrite: 2_000,
   cue: 300,
   note: 500,
   detail: 500,
@@ -83,6 +84,7 @@ export type ArticleDelivery =
   | { ok: true; kind: "revision"; body: string; note: string; refs: Ref[]; claims: Claim[] }
   | { ok: true; kind: "support"; script: string; cues: { at: string; show: string }[]; caption: string; posts: { angle: string; text: string }[]; knowledge?: KnowledgeExtract }
   | { ok: true; kind: "project_synthesis"; synthesis: ProjectSynthesis }
+  | { ok: true; kind: "post_rewrite"; angle: string; text: string }
   | { ok: false; code: string; detail: string; usageLimit: boolean };
 
 const obj = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
@@ -338,6 +340,13 @@ export function parseArticleDelivery(input: {
       next.push({ title: topic.title.trim(), why: topic.why.trim() });
     }
     return { ok: true, kind: "project_synthesis", synthesis: { recurring_themes: themes, original_arguments: original, related_articles: pairs, repeated_material: repeated, contradictions, missing_knowledge: missing, potential_assets: assets, next_topics: next, readiness } };
+  }
+
+  if (input.purpose === "post_rewrite") {
+    const post = obj(raw.post) ? raw.post : null;
+    if (!post || !text(post.angle) || !text(post.text)) return fail("invalid_result", "A rewrite needs an angle and the new post.");
+    if (post.angle.length > 200 || post.text.length > LIMITS.rewrite) return fail("invalid_result", "The angle or the new post is too long.");
+    return { ok: true, kind: "post_rewrite", angle: post.angle.trim(), text: post.text.trim() };
   }
 
   if (input.purpose === "article_draft" || input.purpose === "article_revision") {
