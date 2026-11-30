@@ -86,3 +86,64 @@ test("changed words in creator_line still fail the excerpt match", () => {
   assert.deepEqual(raw.moves, []);
   assert.match(notes[0], /1 move omitted/);
 });
+
+test("missing, empty, or null moves and creator lines do not reject a valid draft", () => {
+  for (const moves of [undefined, null, []] as const) {
+    const raw = result({moves});
+    const before = String(raw.sample);
+    const {notes, reason} = accept(raw);
+    assert.equal(reason, "", JSON.stringify(moves));
+    assert.equal(raw.sample, before);
+    assert.deepEqual(raw.moves, []);
+    assert.match(notes.join(" "), /Moves omitted/);
+  }
+  const blank = {n: 1, job: "open", device: "imperative", draft_line: "Ask one reader."};
+  const raw = result({moves: [blank, {...blank, creator_line: null}]});
+  const {notes, reason} = accept(raw);
+  assert.equal(reason, "");
+  assert.equal(raw.sample, "As @sample_author wrote: \"Small steps compound.\" Ask one reader today.");
+  assert.deepEqual(raw.moves, []);
+  assert.match(notes[0], /2 moves omitted/);
+});
+
+const dimensions = ["intent","pattern","intellectual_value","synthesis","originality","voice","evidence","presentation","instructions"];
+const review = Object.fromEntries(dimensions.map(key => [key, "pass"]));
+const analysis = {opening:"Direct question", sentence_form:"Commands", sequence:["Ask","Listen"], closing:"An implication", essential:["Order"], flexible:[] as string[]};
+const marker = {v:1 as const, scope:"sequence" as const, evidence_rev:"00419828-8eed-485b-b576-8a1fd8d1e012", members:["700","702"]};
+const editorialSent: SentV3 = {...sent, controls:{version:1, source:"journal", editorial:marker}};
+function editorialResult(pattern: unknown) {
+  const editorial: Record<string, unknown> = {...marker, review};
+  if (pattern !== undefined) editorial.pattern = pattern;
+  return result({
+    controls_version: 1,
+    insight: {insight:"Angle", why_it_matters:"Reason", different:"Departure", by:["journal:3"], steps:["Ask","Listen"], payoff:"A next step."},
+    editorial,
+  });
+}
+function acceptEditorial(raw: Record<string, unknown>) {
+  const notes = dropSupplementary(raw, editorialSent);
+  return {notes, reason: checkV3(raw, editorialSent)};
+}
+
+test("missing, empty, or null structural analysis is omitted and the draft is kept", () => {
+  const kept = acceptEditorial(editorialResult(analysis));
+  assert.equal(kept.reason, "");
+  assert.equal(kept.notes.some(note => /Pattern analysis/.test(note)), false);
+  for (const pattern of [undefined, null, "", {}]) {
+    const raw = editorialResult(pattern);
+    const {notes, reason} = acceptEditorial(raw);
+    assert.equal(reason, "", JSON.stringify(pattern));
+    assert.equal((raw.editorial as {pattern?: unknown}).pattern, undefined);
+    assert.match(notes.join(" "), /Pattern analysis omitted/);
+  }
+});
+
+test("missing claims, a fact without attribution, and a mismatched quotation still reject", () => {
+  assert.match(accept(result({claims: undefined})).reason, /incompatible writer response/);
+  assert.match(accept(result({claims: null})).reason, /incompatible writer response/);
+  assert.match(accept(result({claims: [{text: "The audience doubled.", type: "fact", by: []}]})).reason, /needs a supporting id/);
+  assert.match(accept(result({claims: [{text: "The audience doubled.", type: "fact"}]})).reason, /needs text, a type, and a by array/);
+  const misquote = accept(result({sample: "As @sample_author wrote: \"Big steps compound.\" Ask one reader today."}));
+  assert.equal(misquote.notes.length, 0);
+  assert.match(misquote.reason, /quotation or credited author does not match/);
+});

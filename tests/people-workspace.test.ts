@@ -205,7 +205,7 @@ test("unified refresh joins split discovery deliveries and imports replies, DMs 
    commitEvents() { assert.fail("A feed check must not commit events"); },
    push() { assert.fail("A feed check must not push"); },
  };
- const options = { root, now, runner, fetchImpl, env: { GITHUB_TOKEN: "fixture", ACC_ROUTINE_WEBHOOK_URL: "https://example.test/paid" }, outbox: path.join(root, "outbox.jsonl") };
+ const options = { root, now, runner, fetchImpl, env: { NODE_ENV: "test" as const, GITHUB_TOKEN: "fixture", ACC_ROUTINE_WEBHOOK_URL: "https://example.test/paid" }, outbox: path.join(root, "outbox.jsonl") };
  try {
    setSetting(db, "feed_awaiting", "1");
    setSetting(db, "network_batch_at", "2026-11-30T08:15:00Z");

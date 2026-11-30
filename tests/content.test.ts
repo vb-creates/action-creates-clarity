@@ -1130,7 +1130,9 @@ test("Study versions keep separate drafts, pending IDs and attribution through r
   const result={generated_at:new Date().toISOString(),request_id:id,v:3,status:"ok",draft_format:"short_post",pattern:"Question",sample:"Read by permission.",
     sources:["journal:"+journal],refs:[{id:"x:1043",label:"Creator move",url:fixtureLink,use:"structure"}],moves:[],claims:[],dropped:[],context:{theme:"",topic:"",theme_source:"none",notion_failed:["notion:"+page]}};
   assert.ok(acceptWriteSample(db,parseWriteSample(JSON.stringify(result))).matched);
-  assert.deepEqual(JSON.parse(String(db.prepare("SELECT response FROM study_write_v3 WHERE request_id=?").get(id)?.response)),result);
+  assert.deepEqual(JSON.parse(String(db.prepare("SELECT response FROM study_write_v3 WHERE request_id=?").get(id)?.response)),{
+    ...result, acc_supplementary:{notes:["Moves omitted: structural move metadata was missing."], removed:{moves:[]}},
+  });
   assert.equal(cachedSample(db,"study-outline:"+old)?.sample,"Original draft.");
   assert.equal(cachedSample(db,"study-outline:"+newer)?.sample,result.sample);
   await generateStudyDraft(db,v3env,send,newer,true,id);

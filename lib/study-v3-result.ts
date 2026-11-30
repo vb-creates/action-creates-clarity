@@ -131,18 +131,22 @@ export function dropSupplementary(raw:unknown,sent:SentV3):string[] {
   if(!obj(raw) || raw.status!=="ok") return [];
   const notes:string[]=[], removed:Obj={};
   const texts=sent.creatorEvidence?.map(excerptKey);
-  const moves=Array.isArray(raw.moves) ? raw.moves : [];
+  const movesPresent=Array.isArray(raw.moves);
+  const moves:Obj[]=movesPresent ? raw.moves as Obj[] : [];
   const keep=moves.filter(m=>obj(m)&&Number.isSafeInteger(m.n)&&Number(m.n)>0&&[m.job,m.device,m.draft_line,m.creator_line].every(text)&&
     Array.from(String(m.creator_line)).length<=80&&(!texts||texts.some(source=>source.includes(excerptKey(String(m.creator_line))))));
-  if(raw.moves!==undefined && (!Array.isArray(raw.moves) || keep.length!==moves.length)) {
-    removed.moves=moves.filter(m=>!keep.includes(m));
-    notes.push(`${moves.length-keep.length || "All"} move${moves.length-keep.length===1?"":"s"} omitted: the quoted creator line was not an exact excerpt of the example.`);
+  // Absent, null, or empty move metadata is supplementary. It is recorded and
+  // replaced with an empty list so checkV3 can accept the draft.
+  if(!movesPresent || moves.length===0 || keep.length!==moves.length) {
+    removed.moves=movesPresent ? moves.filter(m=>!keep.includes(m)) : raw.moves ?? null;
+    if(!movesPresent || moves.length===0) notes.push("Moves omitted: structural move metadata was missing.");
+    else notes.push(`${moves.length-keep.length} move${moves.length-keep.length===1?"":"s"} omitted: the quoted creator line was not an exact excerpt of the example.`);
     raw.moves=keep;
   }
   const e=raw.editorial;
-  if(sent.controls?.editorial && obj(e) && patternIssue(e.pattern)) {
-    removed.pattern=e.pattern; delete e.pattern;
-    notes.push("Pattern analysis omitted: it was incomplete or malformed.");
+  if(sent.controls?.editorial && obj(e) && (e.pattern==null || e.pattern==="" || patternIssue(e.pattern))) {
+    removed.pattern=e.pattern ?? null; delete e.pattern;
+    notes.push("Pattern analysis omitted: it was missing, empty, or malformed.");
   }
   if(raw.learning_review!==undefined && learningReviewIssue(raw,sent.learning)) {
     removed.learning_review=raw.learning_review; delete raw.learning_review;
