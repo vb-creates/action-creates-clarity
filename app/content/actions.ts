@@ -62,9 +62,13 @@ export async function findStudyAction() {
   back("study");
 }
 
-export async function syncPostsAction() {
+export async function syncPostsAction(form: FormData) {
   await requestMyPosts(getDb(), process.env, fetch);
-  back("study");
+  revalidatePath("/content");
+  const lens = String(form.get("lens") || "") === "mine" ? "&lens=mine" : "";
+  const days = form.get("window");
+  const window = lens && (days === "14" || days === "30") ? `&window=${days}` : "";
+  redirect(`/content?tab=study${lens}${window}`);
 }
 
 export async function trendingAction() {

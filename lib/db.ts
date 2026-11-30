@@ -13,6 +13,7 @@ import {
 } from "./text";
 import { purgeVbSelf, resetPeopleV2 } from "./people-reset";
 import { ensureContent } from "./content";
+import { ensurePersonalPosts } from "./personal-posts";
 import { seedConnieTaste } from "./taste";
 import type { Conversation, Interaction, Person, PersonStatus, PostIdea, Profile, RankedPost } from "./types";
 
@@ -512,6 +513,7 @@ function ensurePeopleV2(db: DB): void {
   purgeVbSelf(db);
   seedConnieTaste(db);
   ensureContent(db);
+  ensurePersonalPosts(db);
 }
 
 function ensureBrainTables(db: DB): void {

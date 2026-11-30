@@ -452,6 +452,9 @@ details[open] > .education-summary { margin-bottom: 12px; }
 .quote.brief { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .study-toolbar { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0 14px; }
 .study-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.winner-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.winner-actions form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.winner-card .field { margin: 0; }
 .study-card { position: relative; background: var(--white); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; cursor: pointer; }
 .study-card .card-open { position: absolute; inset: 0; z-index: 1; display: block; border-radius: inherit; }
 .study-card :is(button, form, details, summary, a.icon-btn, a.x-video, a.text-link, .tool-row) { position: relative; z-index: 2; }
