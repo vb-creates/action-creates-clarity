@@ -101,6 +101,21 @@ function Outcome({ params }: { params: Params }) {
   return null;
 }
 
+/** Posts left out because their author is blocked, in one line. */
+function BlockedNote({ params }: { params: Params }) {
+  const links = count(params, "blockedLinks");
+  let text = "";
+  if (param(params, "blocked") === "1") text = "That account is blocked, so it was not added.";
+  else if (links === 1) text = "1 link was from a blocked account and was skipped.";
+  else if (links > 1) text = `${links} links were from blocked accounts and were skipped.`;
+  if (!text) return null;
+  return (
+    <p className="banner banner-warn" role="status">
+      {text}
+    </p>
+  );
+}
+
 function ScanForm({ on }: { on: boolean }) {
   return (
     <form action={scanNow}>
@@ -166,6 +181,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
       )}
 
       <Outcome params={params} />
+      <BlockedNote params={params} />
       {bulkOpen ? <BulkBox initial={param(params, "retry")} /> : null}
 
       <nav className="tabs" aria-label="Found posts">

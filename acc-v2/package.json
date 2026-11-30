@@ -8,7 +8,8 @@
     "start": "node scripts/run.js next start",
     "test": "node scripts/run.js tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "demo": "node scripts/run.js tsx scripts/demo.ts"
+    "demo": "node scripts/run.js tsx scripts/demo.ts",
+    "import-old": "node scripts/run.js tsx scripts/import-old.ts"
   },
   "engines": {
     "node": ">=22.5"

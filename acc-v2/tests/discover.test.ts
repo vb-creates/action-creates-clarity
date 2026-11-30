@@ -256,6 +256,7 @@ test("importLinks reads links in any separator, stores them at 50, and returns f
   const result = await discover.importLinks(pasted, db);
   assert.equal(result.added, 3);
   assert.deepEqual(result.failed, ["https://x.com/dead/status/4444"]);
+  assert.deepEqual(result.blocked, []);
 
   const stored = discover.listCandidates("new", db);
   assert.equal(stored.length, 3);
@@ -268,8 +269,12 @@ test("importLinks reads links in any separator, stores them at 50, and returns f
   assert.equal(ann.url, "https://x.com/ann/status/1111");
   assert.equal(ann.text, "Post 1111");
 
-  assert.deepEqual(await discover.importLinks(pasted, db), { added: 0, failed: ["https://x.com/dead/status/4444"] });
-  assert.deepEqual(await discover.importLinks("no links here", db), { added: 0, failed: [] });
+  assert.deepEqual(await discover.importLinks(pasted, db), {
+    added: 0,
+    failed: ["https://x.com/dead/status/4444"],
+    blocked: [],
+  });
+  assert.deepEqual(await discover.importLinks("no links here", db), { added: 0, failed: [], blocked: [] });
 });
 
 // ---- accept, dismiss, counts ----
@@ -283,6 +288,7 @@ test("acceptCandidate adds the person and the post, writes drafts when AI is on,
   setAiForTests(async () => ["Draft one", "Draft two", "Draft three"]);
 
   const personId = await discover.acceptCandidate(candidate.id, db);
+  assert.ok(personId !== null, "an author who is not blocked is accepted");
   const person = store.getPerson(personId, undefined, db)!;
   assert.equal(person.handle, "ada");
   assert.equal(person.name, "Ada");
