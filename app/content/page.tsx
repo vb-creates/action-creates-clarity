@@ -561,6 +561,7 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
             newInsight={outline.v3 && process.env.STUDY_WRITE_V === "3" && stored ? newStudyInsightAction.bind(null,outline.id,stored.requestId) : undefined}
             sample={stored?.sample} sources={builtFrom(stored?.sources || [])} generate={studySampleAction.bind(null, outline.id)} send={sendStudyPost.bind(null,outline.id)}
             requestId={waitingSample?.requestId || str(job?.request_id)} pendingSample={Boolean(waitingSample)} startedAt={waitingSample?.createdAt} note={job?.note===MISSING_LEARNING_SCOPE ? "" : studyWriteNote(db,outline.id)} />
+          {details?.acc_supplementary?.notes?.length ? <p className="hint" role="status">{details.acc_supplementary.notes.join(" ")} The draft and its sources passed every check.</p> : null}
           {explanation && <StudyWriteDetails card={textCard} value={details} labels={JSON.parse(String(explanation.sources))} />}
           <button className="btn" type="submit">Save draft</button>
         </form>

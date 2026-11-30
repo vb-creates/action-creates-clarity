@@ -158,11 +158,17 @@ export function writingLearning(db:DB,selection:Selection) {
 }
 
 export type LearningReceipt=ReturnType<typeof writingLearning>["receipt"];
-export function learningError(raw:Record<string,unknown>,receipt:LearningReceipt|undefined) {
+// Hard: a verbatim repeat of an explored or published argument.
+export function learningRepeatError(raw:Record<string,unknown>,receipt:LearningReceipt|undefined) {
+  if(!receipt) return "";
+  const output=raw.image_kind==="text_card" ? [raw.caption,raw.card_headline,raw.card_body,raw.card_footer].filter(Boolean).join("\n\n") : str(raw.sample);
+  return receipt.hashes.includes(signature(output)) ? "The draft repeats a previously explored or published argument verbatim." : "";
+}
+// Supplementary: the writer's own learning_review metadata.
+export function learningReviewIssue(raw:Record<string,unknown>,receipt:LearningReceipt|undefined) {
   if(!receipt) return "";
   const review=raw.learning_review as {v?:number;editorial_id?:string|null;argument_id?:string|null;application?:string;new_perspective?:string;draft_quote?:string}|undefined;
   const output=raw.image_kind==="text_card" ? [raw.caption,raw.card_headline,raw.card_body,raw.card_footer].filter(Boolean).join("\n\n") : str(raw.sample);
-  if(receipt.hashes.includes(signature(output))) return "The draft repeats a previously explored or published argument verbatim.";
   if(!review || review.v!==1 || !(receipt.editorial.length ? receipt.editorial.includes(review.editorial_id || "") : review.editorial_id===null) ||
     !(receipt.arguments.length ? receipt.arguments.includes(review.argument_id || "") : review.argument_id===null))
     return "The writer did not return a matching writing-learning review.";
@@ -171,4 +177,7 @@ export function learningError(raw:Record<string,unknown>,receipt:LearningReceipt
     ((receipt.editorial.length || receipt.arguments.length) && (!written(review.draft_quote) || !output.includes(review.draft_quote))))
     return "The learning review needs a concrete explanation and an exact line from this draft.";
   return "";
+}
+export function learningError(raw:Record<string,unknown>,receipt:LearningReceipt|undefined) {
+  return learningRepeatError(raw,receipt) || learningReviewIssue(raw,receipt);
 }

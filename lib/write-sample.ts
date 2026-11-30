@@ -2,7 +2,7 @@ import { cardCopy, finishedCard, parseCardDraft, writerSample } from "./text-car
 import { prepareNotionWrite, PRIVATE_WRITE, readNotionWrite } from "./notion-write";
 import { writingLearning } from "./writing-learning";
 import type { MethodReference } from "./article-reading";
-import { checkV3 } from "./study-v3-result";
+import { dropSupplementary, checkV3 } from "./study-v3-result";
 import { packV3, type V3Input } from "./study-v3";
 import { packStudyWrite } from "./study-write-transport";
 import { randomUUID } from "node:crypto";
@@ -549,6 +549,7 @@ export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportM
     const v3=get(db,"SELECT sent FROM study_write_v3 WHERE request_id=?",[issue.request_id]);
     if (v3 || issue.rawV3) {
       const sent=v3 && JSON.parse(str(v3.sent));
+      if (sent && issue.rawV3) dropSupplementary(issue.rawV3,sent);
       let reason=sent && issue.rawV3 ? checkV3(issue.rawV3,sent) : "incompatible writer response";
       if (!reason && sent.controls?.output==="text_card" && issue.rawV3) {
         const card=finishedCard(issue.rawV3);
