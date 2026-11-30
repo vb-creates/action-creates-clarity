@@ -260,7 +260,7 @@ export function buildRewriteBrief(db: DB, postId: string, requestId: string) {
   return Buffer.byteLength(JSON.stringify(built)) > HARD_BRIEF_BYTES ? null : built;
 }
 
-export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePurpose, requestId: string, count: number, extra: { refine?: { title: string; note: string }; section?: string; revisionNote?: string } = {}) {
+export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePurpose, requestId: string, count: number, extra: { refine?: { title: string; note: string }; section?: string; revisionNote?: string } = {}, options: { reserveOnly?: boolean } = {}) {
   const project = projectTopic(db, projectId);
   if (!project) return null;
   const large = purpose !== "interview_questions";
@@ -273,18 +273,13 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
   let query = sessionQuery;
   const discovery = purpose === "topic_suggestions";
   const source = sourcePostBrief(db, str(get(db, "SELECT source_post_id FROM article_projects WHERE id=?", [projectId])?.source_post_id));
-  if (discovery && !project.topic.trim() && source?.text) {
-    query = source.text;
-  } else if (discovery && !studyTerms(query).size) {
+  if (discovery && !studyTerms(query).size) {
     // A first suggestion is requested before the founder has chosen a topic.
+    // This query is the PR 34 retrieval. Resonant posts are a separate field and do not change it.
     const direction = linked || activeCard;
     query = [project.notes, direction?.title, direction?.transformation,
       direction?.reader_problem, direction?.areas, direction?.gaps].filter(Boolean).join("\n");
     if (!studyTerms(query).size) query = [compass.reach, compass.struggle].join("\n");
-  }
-  if (discovery && !project.topic.trim()) {
-    const extraQuery = [getDirection(db).interests.join(" "), resonantForBrief(db).map((item) => item.excerpt).join(" ")].filter((part) => studyTerms(part).size);
-    if (extraQuery.length) query = [query, ...extraQuery].filter(Boolean).join("\n");
   }
   const knowledge = articlePassages(db, projectId, query, large ? LIMITS.knowledgeLarge : LIMITS.knowledgeInterview, large ? LIMITS.excerptLarge : LIMITS.excerptInterview, discovery);
   const published = publishedAvoid(db, query, large ? LIMITS.publishedLarge : LIMITS.publishedInterview);
@@ -298,7 +293,8 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
     .flatMap((row) => {
       try { return (JSON.parse(str(row.result_json)).topics || []).map((topic: { title?: string }) => topic.title || ""); } catch { return []; }
     }).filter(Boolean);
-  const guidance = (purpose === "interview_questions" ? GUIDANCE + INTERVIEW_BATCH : GUIDANCE) + (purpose === "topic_suggestions" ? TOPIC_REACH : "") + (source ? SOURCE_NOTE : "");
+  const pr34Guidance = purpose === "interview_questions" ? GUIDANCE + INTERVIEW_BATCH : GUIDANCE;
+  let guidance = pr34Guidance + (purpose === "topic_suggestions" ? TOPIC_REACH : "") + (source ? SOURCE_NOTE : "");
   const base = {
     v: 1, job: purpose, request_id: requestId, transport: PRIVATE_WRITE, project_id: projectId,
     pillars: BRAND_PILLARS, guidance, topic: project.topic, topic_why: "",
@@ -311,10 +307,6 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
     } : {}),
     ...(purpose === "topic_suggestions" ? {
       avoid_topics: priorTopics,
-      interests: getDirection(db).interests,
-      resonant_posts: resonantForBrief(db),
-      explored_arguments: exploredArguments(db),
-      audience_feedback: audienceNotes(db),
       ...(extra.refine ? { refine: extra.refine } : {}),
     } : {}),
     ...(purpose === "article_synthesis" || purpose === "article_draft" || purpose === "article_revision" ? { decisions } : {}),
@@ -326,21 +318,56 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
   let learn: ReturnType<typeof learningBrief> | ReturnType<typeof compactLearning> | undefined = learningBrief(db, query, knowledge);
   let know = knowledge;
   let pubs = published;
-  let sourceText = source?.text || "";
   const target = purpose === "interview_questions" ? INTERVIEW_BRIEF_BYTES : LARGE_BRIEF_BYTES;
-  const document = () => ({
-    ...base,
-    ...(source ? { source_post: { ...source, text: sourceText } } : {}),
-    knowledge: know,
-    published: pubs,
-    ...(learn ? { writing_learning: learn } : {}),
-  });
-  const bytes = () => Buffer.byteLength(JSON.stringify(document()));
-  while (bytes() > target) {
+  // Reserve the knowledge set PR 34 would send for this same input, before any new section is added.
+  const reservedBase = { ...base, guidance: pr34Guidance };
+  const reserved = () => ({ ...reservedBase, knowledge: know, published: pubs, ...(learn ? { writing_learning: learn } : {}) });
+  const size = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
+  while (size(reserved()) > target) {
     if (know.length) { know = know.slice(0, -1); continue; }
     if (pubs.length) { pubs = pubs.slice(0, -1); continue; }
-    if (source && sourceText.length > 700) { sourceText = clip(sourceText, 700); continue; }
     if (learn && !("compact" in learn)) { learn = compactLearning(learn); continue; }
+    break;
+  }
+  const reservedKnowledge = know;
+  const reservedPublished = pubs;
+  const reservedLearning = learn;
+  if (options.reserveOnly) {
+    return { ...reserved(), trims: [] as { section: string; kept: number; dropped: number }[] };
+  }
+  let resonant = purpose === "topic_suggestions" ? resonantForBrief(db) : [];
+  let explored = purpose === "topic_suggestions" ? exploredArguments(db) : [];
+  let feedback = purpose === "topic_suggestions" ? audienceNotes(db) : [];
+  let sourceText = source?.text || "";
+  const trims: { section: string; kept: number; dropped: number }[] = [];
+  const mark = (section: string, before: number, after: number) => {
+    const dropped = before - after;
+    if (dropped <= 0) return;
+    const existing = trims.find((item) => item.section === section);
+    if (existing) { existing.kept = after; existing.dropped += dropped; }
+    else trims.push({ section, kept: after, dropped });
+  };
+  const document = () => ({
+    ...base,
+    guidance,
+    ...(purpose === "topic_suggestions" ? {
+      interests: getDirection(db).interests,
+      resonant_posts: resonant,
+      explored_arguments: explored,
+      audience_feedback: feedback,
+    } : {}),
+    ...(source ? { source_post: { ...source, text: sourceText } } : {}),
+    knowledge: reservedKnowledge,
+    published: reservedPublished,
+    ...(reservedLearning ? { writing_learning: reservedLearning } : {}),
+    trims,
+  });
+  while (size(document()) > target) {
+    if (resonant.length) { const before = resonant.length; resonant = resonant.slice(0, -1); mark("resonant_posts", before, resonant.length); continue; }
+    if (explored.length) { const before = explored.length; explored = explored.slice(0, -1); mark("explored_arguments", before, explored.length); continue; }
+    if (feedback.length) { const before = feedback.length; feedback = feedback.slice(0, -1); mark("audience_feedback", before, feedback.length); continue; }
+    if (source && sourceText.length > 700) { const before = sourceText.length; sourceText = clip(sourceText, 700); mark("source_post", before, sourceText.length); continue; }
+    if (guidance !== pr34Guidance) { mark("guidance_note", guidance.length, pr34Guidance.length); guidance = pr34Guidance; continue; }
     break;
   }
   const built = document();

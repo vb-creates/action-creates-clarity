@@ -1,20 +1,20 @@
 import type { DB } from "./db";
-import { textSimilarity, usualReach } from "./content";
+import { textSimilarity } from "./content";
 import { createArticleProject, listEducation, openArticleRequest, setArticleEducation } from "./article-store";
 import { articleStatusLabel } from "./article-status";
 import { istDate, istStamp, shiftDay } from "./ist";
 import { all, get, getSetting, str } from "./sql";
 
-// A post younger than this has not finished collecting reach, so it is shown
-// and not ranked. Usual reach is the stored median. Fewer than this many
-// posts behind that median is not a baseline.
+// Age is capture time minus created_at. A post under this age when its reach
+// was measured has not finished collecting reach, so it is shown and not ranked.
+// The usual-reach median uses only posts captured at or after this age.
 export const MIN_COMPARE_HOURS = 24;
 export const MIN_BASELINE_POSTS = 5;
 export const PARAPHRASE_OVERLAP = 0.72;
 export const REACH_WINDOWS = [7, 14, 30] as const;
 export type ReachWindow = (typeof REACH_WINDOWS)[number];
 
-export type HoldReason = "" | "young" | "unmeasured" | "undated" | "no_baseline" | "thin_baseline" | "unknown_baseline";
+export type HoldReason = "" | "young" | "unmeasured" | "undated" | "uncaptured" | "no_baseline" | "thin_baseline";
 
 export type WinnerRewrite = { angle: string; text: string; createdAt: string };
 
@@ -65,7 +65,24 @@ export type WinnersBoard = {
   education: { id: number; title: string; asset: string; active: boolean }[];
 };
 
-type BaselineKind = "ok" | "no_baseline" | "thin_baseline" | "unknown_baseline";
+type BaselineKind = "ok" | "no_baseline" | "thin_baseline";
+
+// Age at the measurement snapshot. An empty or unparseable capture time, or a
+// capture time before the post, is not given a substitute clock.
+export function captureAgeHours(createdAt: string, measuredAt: string): number | null {
+  if (!createdAt.trim() || !measuredAt.trim()) return null;
+  const created = Date.parse(createdAt);
+  const measured = Date.parse(measuredAt);
+  if (!Number.isFinite(created) || !Number.isFinite(measured) || measured < created) return null;
+  return (measured - created) / 36e5;
+}
+
+function median(values: number[]): number | null {
+  const numbers = values.filter((value) => Number.isFinite(value)).sort((a, b) => a - b);
+  if (!numbers.length) return null;
+  const mid = Math.floor(numbers.length / 2);
+  return numbers.length % 2 ? numbers[mid] : (numbers[mid - 1] + numbers[mid]) / 2;
+}
 
 export function reachWindow(value: string | undefined): ReachWindow {
   return value === "14" || value === "30" ? Number(value) as ReachWindow : 7;
@@ -98,17 +115,17 @@ export function ensurePersonalPosts(db: DB): void {
 export function holdCopy(hold: HoldReason): string {
   switch (hold) {
     case "young":
-      return "Too new to compare. Reach is still moving, so this post is not ranked.";
+      return "Too new when reach was measured. It was under 24 hours old, so this post is not ranked.";
     case "unmeasured":
       return "Reach has not been measured, so this post is not ranked.";
     case "undated":
       return "The post time is missing, so this post is not ranked.";
+    case "uncaptured":
+      return "No capture time was stored with this reach, so this post is not ranked.";
     case "no_baseline":
-      return "Usual reach is not stored yet, so this post is not ranked.";
+      return "No stored post was captured at 24 hours or older, so this post is not ranked.";
     case "thin_baseline":
-      return "Usual reach does not have enough posts behind it, so this post is not ranked.";
-    case "unknown_baseline":
-      return "The usual-reach sample size was not recorded, so this post is not ranked.";
+      return "Too few posts were captured at 24 hours or older, so this post is not ranked.";
     default:
       return "";
   }
@@ -130,37 +147,30 @@ function num(value: unknown): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
-function baselineOf(db: DB): { usual: number | null; n: number | null; measuredAt: string; kind: BaselineKind } {
-  const usual = usualReach(db);
-  const rawN = getSetting(db, "content_usual_n");
-  const n = rawN === "" ? null : num(rawN);
-  const measuredAt = getSetting(db, "content_metrics_at");
-  let kind: BaselineKind = "ok";
-  if (usual == null || usual <= 0) kind = "no_baseline";
-  else if (n == null) kind = "unknown_baseline";
-  else if (n < MIN_BASELINE_POSTS) kind = "thin_baseline";
-  return { usual: kind === "no_baseline" ? usual : usual, n, measuredAt, kind };
+function baselineOf(posts: PostRow[]): { rate: number | null; n: number; kind: BaselineKind } {
+  const rates = posts.flatMap((post) => {
+    const age = captureAgeHours(post.createdAt, post.measuredAt);
+    if (age == null || age < MIN_COMPARE_HOURS || post.reach == null) return [];
+    return [post.reach / age];
+  });
+  if (!rates.length) return { rate: null, n: 0, kind: "no_baseline" };
+  if (rates.length < MIN_BASELINE_POSTS) return { rate: null, n: rates.length, kind: "thin_baseline" };
+  const rate = median(rates);
+  if (rate == null || rate <= 0) return { rate: null, n: rates.length, kind: "no_baseline" };
+  return { rate, n: rates.length, kind: "ok" };
 }
 
 function baselineNote(base: ReturnType<typeof baselineOf>): string {
-  const when = base.measuredAt ? ` Last measured ${base.measuredAt}.` : "";
-  if (base.kind === "no_baseline") return `Usual reach is not stored yet, so these posts are not ranked. Sync your posts to store a median.${when}`;
-  if (base.kind === "unknown_baseline") return `Usual reach is stored, but the number of posts behind that median was not recorded, so these posts are not ranked.${when}`;
-  if (base.kind === "thin_baseline") return `Usual reach is a median of ${base.n} posts, which is too few to rank. At least ${MIN_BASELINE_POSTS} posts are required.${when}`;
-  const reach = (base.usual || 0).toLocaleString("en-US");
-  return `Usual reach is ${reach}, the median of ${base.n} posts.${when} Reach means impressions, not subscribers.`;
+  const tail = " Comparison uses each post's age when its reach was captured, not its age today. Posts with no capture time are left out. Reach means impressions, not subscribers.";
+  if (base.kind === "no_baseline") return `No stored post was captured at ${MIN_COMPARE_HOURS} hours or older, so these posts are not ranked.${tail}`;
+  if (base.kind === "thin_baseline") return `Only ${base.n} posts were captured at ${MIN_COMPARE_HOURS} hours or older, which is too few to rank. At least ${MIN_BASELINE_POSTS} are required.${tail}`;
+  return `Usual reach is the median impressions per hour from ${base.n} posts captured at ${MIN_COMPARE_HOURS} hours or older.${tail}`;
 }
 
 function postDay(createdAt: string): string {
   const ms = Date.parse(createdAt);
   if (!Number.isFinite(ms)) return "";
   return istDate(new Date(ms));
-}
-
-function ageHours(createdAt: string, now: Date): number | null {
-  const ms = Date.parse(createdAt);
-  if (!Number.isFinite(ms)) return null;
-  return (now.getTime() - ms) / 36e5;
 }
 
 type Work = { worthwhile: boolean; revisitOn: string; articleId: number; educationId: number; note: string };
@@ -323,12 +333,13 @@ export type SourcePostBrief = {
 
 export function sourcePostBrief(db: DB, postId: string, now = new Date()): SourcePostBrief | null {
   if (!/^\d+$/.test(postId)) return null;
-  const post = postsOf(db).find((item) => item.id === postId);
+  const posts = postsOf(db);
+  const post = posts.find((item) => item.id === postId);
   if (!post) return null;
-  const base = baselineOf(db);
-  const age = ageHours(post.createdAt, now);
+  const base = baselineOf(posts);
+  const age = captureAgeHours(post.createdAt, post.measuredAt);
   const comparable = base.kind === "ok" && age != null && age >= MIN_COMPARE_HOURS && post.reach != null;
-  const ratio = comparable && base.usual ? post.reach! / base.usual : null;
+  const ratio = comparable && base.rate ? (post.reach! / age!) / base.rate : null;
   return {
     id: `post:${post.id}`,
     url: postUrl(post.id),
@@ -339,7 +350,7 @@ export function sourcePostBrief(db: DB, postId: string, now = new Date()): Sourc
     reposts: post.reposts,
     likes: post.likes,
     bookmarks: post.bookmarks,
-    usual_reach: base.kind === "no_baseline" ? null : base.usual,
+    usual_reach: base.rate,
     reach_ratio: ratio,
     measured_at: post.measuredAt,
     comparable,
@@ -370,7 +381,8 @@ export function personalWinners(db: DB, window: ReachWindow, now = new Date()): 
   ensurePersonalPosts(db);
   const today = istDate(now);
   const start = shiftDay(today, 1 - window);
-  const base = baselineOf(db);
+  const stored = postsOf(db);
+  const base = baselineOf(stored);
   const canRank = base.kind === "ok";
   const work = workMap(db);
   const rewrites = rewritesOf(db);
@@ -378,17 +390,18 @@ export function personalWinners(db: DB, window: ReachWindow, now = new Date()): 
   const educationById = new Map(education.map((item) => [item.id, item]));
   const open = openArticleRequest(db);
   const rewriteOpen = open?.purpose === "post_rewrite" ? open : null;
-  const cards = postsOf(db).map((post) => {
+  const cards = stored.map((post) => {
     const day = postDay(post.createdAt);
-    const age = ageHours(post.createdAt, now);
+    const age = captureAgeHours(post.createdAt, post.measuredAt);
     const row = work.get(post.id);
     const project = educationById.get(row?.educationId || 0);
     let hold: HoldReason = "";
-    if (!day || age == null) hold = "undated";
+    if (!day) hold = "undated";
+    else if (age == null) hold = "uncaptured";
     else if (age < MIN_COMPARE_HOURS) hold = "young";
     else if (post.reach == null) hold = "unmeasured";
-    else if (!canRank) hold = base.kind === "ok" ? "no_baseline" : base.kind;
-    const ratio = hold === "" && base.usual ? post.reach! / base.usual : null;
+    else if (!canRank) hold = base.kind === "thin_baseline" ? "thin_baseline" : "no_baseline";
+    const ratio = hold === "" && base.rate && age ? (post.reach! / age) / base.rate : null;
     const revisitOn = row?.revisitOn || "";
     return {
       id: post.id,
@@ -403,7 +416,7 @@ export function personalWinners(db: DB, window: ReachWindow, now = new Date()): 
       bookmarks: post.bookmarks,
       signups: post.signups,
       measuredAt: post.measuredAt,
-      usualReach: canRank ? base.usual : null,
+      usualReach: base.rate,
       ratio,
       hold,
       rank: null as number | null,
@@ -436,8 +449,8 @@ export function personalWinners(db: DB, window: ReachWindow, now = new Date()): 
     today,
     baselineNote: baselineNote(base),
     canRank,
-    measuredAt: base.measuredAt,
-    usualReach: base.usual,
+    measuredAt: getSetting(db, "content_metrics_at"),
+    usualReach: base.rate,
     baselineN: base.n,
     pendingRequest: rewriteOpen ? { requestId: rewriteOpen.requestId, status: rewriteOpen.status } : null,
     due,

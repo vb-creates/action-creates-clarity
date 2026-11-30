@@ -43,7 +43,7 @@ No response is `timed_out`. ACC shows `usage_limit` only when the result's `erro
 
 ## Brief limits
 
-Interview briefs target 48,000 bytes. Topic discovery, synthesis, drafts and revisions target 160,000. The hard stop is 180,000 bytes. ACC drops optional knowledge, then published excerpts, then the long writing-learning passages. It never truncates founder answers, the topic, or the custom instruction. If the session alone exceeds 180,000 bytes, ACC does not send.
+Interview briefs target 48,000 bytes. Topic discovery, synthesis, drafts and revisions target 160,000. The hard stop is 180,000 bytes. ACC first fits the brief the way it did before resonant posts, explored arguments, audience feedback and a source post existed: it may drop optional knowledge, then published excerpts, then compact writing-learning. That fitted knowledge list is reserved. The new sections are added after it and are trimmed first if the brief is still over the target. Knowledge is not dropped again to make room for them. Every such trim is recorded in `trims` as `{ section, kept, dropped }`. An empty `trims` array means nothing extra was removed. ACC never truncates founder answers, the topic, or the custom instruction. If the session alone exceeds 180,000 bytes, ACC does not send.
 
 `writing_learning`, when it fits, is the existing v1 object from [writing-learning.md](writing-learning.md). It is evidence about craft. It is not a belief and it does not authorize a personal claim. When that object does not fit the brief budget, ACC sends this compact form instead. It keeps the same ids and signals and drops the passages. Treat `compact: true` as that shorter v1 object, not as a different contract.
 
@@ -74,7 +74,8 @@ Every brief has:
 | `education_for_article` | `{id, title}` when this article is associated, otherwise `null` |
 | `education_note` | Present only when an active project or an association exists. For questions: the topic contributes to that project, so a question may probe a framework, exercise, example, method, mistake, mechanism, gap or original view when it serves the topic. Do not force it. For topics: weigh gaps, explored arguments, missing perspectives, the reader problem, feedback, and educational or commercial value, together with curiosity. He may ignore every suggestion |
 | `interests` | On `topic_suggestions` only. Neighbourhoods he chose. Do not invent one |
-| `resonant_posts` | On `topic_suggestions` only. Up to eight of his own posts: above usual reach, or marked worthwhile. `reach` is impressions. `reach_ratio` is reach divided by usual reach, or null when the post is too new, unmeasured, or the baseline is missing or thinner than five posts. This is not a subscriber count and it does not attribute signups |
+| `resonant_posts` | On `topic_suggestions` only. Up to eight of his own posts: above usual reach, or marked worthwhile. `reach` is impressions. `reach_ratio` compares impressions per hour at capture with the median of posts captured at 24 hours or older. It is null when the post was under 24 hours old at capture, unmeasured, or the age-checked median has fewer than five posts. A missing capture time is not invented and the post is not ranked. This is not a subscriber count and it does not attribute signups |
+| `trims` | Sections removed or shortened so the new material would not displace the reserved knowledge. `kept` and `dropped` are item counts, or characters for `source_post` and `guidance_note` |
 | `explored_arguments` | On `topic_suggestions` and `post_rewrite`. Article topics, stored central arguments and earlier rewrite angles. Do not suggest or rewrite the same argument |
 | `audience_feedback` | On `topic_suggestions` only. Feedback he recorded on articles. It may be empty |
 | `source_post` | Present when the article was started from one of his posts, and always on `post_rewrite`. `id` is `post:<digits>`. `reach` is impressions. Develop the idea. Do not paraphrase the post |
@@ -184,6 +185,8 @@ Return one post that keeps the underlying idea and changes the argument, example
 ```
 
 ACC rejects a result whose wording matches the original at or above 0.72 on its existing word-overlap check, or that contains the original. The rejection code is `paraphrase`. The original post stays. Nothing is sent to X.
+
+`source_post.reach_ratio` uses age at capture. Other creators' Study cards keep the ratio supplied on the example. They are not passed through this personal median.
 
 ## Status words ACC shows
 

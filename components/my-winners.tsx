@@ -133,7 +133,7 @@ export function MyWinners({ board }: { board: WinnersBoard }) {
           <button className="btn" type="submit">Sync now</button>
         </form>
       </div>
-      <p>{board.baselineNote} Posts younger than 24 hours stay visible and are not ranked. A worthwhile mark is your choice and does not require an outlier.</p>
+      <p>{board.baselineNote} A post measured before it was 24 hours old stays visible and is not ranked. A worthwhile mark is your choice and does not require an outlier.</p>
       {!board.education.length ? <p className="hint">No educational project yet. Create one from Journal, then associate an idea with it. The project’s asset is the future lead magnet, guide or course.</p> : null}
       {board.canRank && board.ranked.length > 0 && !above ? <p>None of the comparable posts in this window are above usual reach.</p> : null}
       {board.pendingRequest ? (
