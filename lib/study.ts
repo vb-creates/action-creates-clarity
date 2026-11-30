@@ -111,6 +111,8 @@ function describe(row: Record<string, unknown>, handle: string, link: string) {
 
 export type StudyExample = ReturnType<typeof describe> & { kept: boolean };
 
+export const UNANALYSED_STUDY = "No verified structural analysis was supplied for this example.";
+
 export function importStudy(db: DB, rows: Record<string, unknown>[], versioned = false) {
   for (const row of rows) {
     const handle = studyCreator(row.handle, row.link);
@@ -124,6 +126,7 @@ export function importStudy(db: DB, rows: Record<string, unknown>[], versioned =
     const views = metric(row.views), usual = metric(row.usual);
     Object.assign(example,{likes:metric(row.likes),reposts:metric(row.reposts),ratio:views!=null && usual && usual>0 ? views/usual : null});
     if (versioned) {
+      example.how = UNANALYSED_STUDY;
       const labels: Record<string,string> = {short_post:"Short post",long_post:"Long post",thread:"Thread",article:"Article",video:"Video",image_post:"Image post",unknown:"Unknown"};
       example.format=labels[str(row.format)];
       const analysis = row.analysis as {steps:string[];teaching?:string;pacing?:string;presentation?:string} | undefined;
@@ -150,10 +153,16 @@ export function importStudy(db: DB, rows: Record<string, unknown>[], versioned =
   }
 }
 
+function storedExample(value: string, raw: string, kept: boolean): StudyExample {
+  const example = JSON.parse(value) as ReturnType<typeof describe>;
+  // Stored v2 examples without observed steps may predate the no-guessing rule.
+  if (raw && !Array.isArray(JSON.parse(raw).analysis?.steps)) example.how=UNANALYSED_STUDY;
+  return { ...example, kept };
+}
+
 export function studyExamples(db: DB): StudyExample[] {
-  return all(db, "SELECT example, kept FROM study_examples ORDER BY link").map(row => ({
-    ...JSON.parse(str(row.example)) as ReturnType<typeof describe>, kept: Boolean(row.kept)
-  }));
+  return all(db, "SELECT e.example,e.kept,s.raw FROM study_examples e LEFT JOIN study_sources s USING(link) ORDER BY e.link")
+    .map(row=>storedExample(str(row.example),str(row.raw),Boolean(row.kept)));
 }
 
 export function openStudyDraft(db: DB, link: string, ideaId = 0, day = istDate()) {
@@ -168,9 +177,9 @@ export function openStudyDraft(db: DB, link: string, ideaId = 0, day = istDate()
 }
 
 export function studyDrafts(db: DB) {
-  return all(db, "SELECT d.*, e.example FROM study_drafts d JOIN study_examples e USING(link) ORDER BY d.id DESC").map(row => ({
+  return all(db, "SELECT d.*,e.example,e.kept,s.raw FROM study_drafts d JOIN study_examples e USING(link) LEFT JOIN study_sources s USING(link) ORDER BY d.id DESC").map(row => ({
     id: Number(row.id), revision: Number(row.revision), body: str(row.body), material: str(row.material),
-    v3: str(row.material_key).startsWith("v3:"), source: str(row.material_key).replace(/^v3:/,""), example: JSON.parse(str(row.example)) as StudyExample
+    v3: str(row.material_key).startsWith("v3:"), source: str(row.material_key).replace(/^v3:/,""), example: storedExample(str(row.example),str(row.raw),Boolean(row.kept))
   }));
 }
 

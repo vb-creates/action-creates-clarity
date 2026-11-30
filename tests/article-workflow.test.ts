@@ -5,7 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { openDatabase, type DB } from "../lib/db";
 import { listJournal, recordSent } from "../lib/content";
-import { retrieve } from "../lib/knowledge";
+import { retrieve, saveAllowlist } from "../lib/knowledge";
+import { VOICE_PAGE_ID, WRITING_PAGE_ID } from "../lib/seed";
 import { requestWriteSample } from "../lib/write-sample";
 import { PRIVATE_WRITE, WRITE_PARENT } from "../lib/notion-write";
 import { parseArticleDelivery } from "../lib/article-contract";
@@ -23,6 +24,7 @@ import {
   setArticleInstructions,
   setArticleIntended,
   setArticleTopic,
+  storeSynthesis,
   turnsOf,
 } from "../lib/article-store";
 import { istDate, shiftDay } from "../lib/ist";
@@ -412,4 +414,37 @@ test("interview briefs keep the full answer when optional knowledge is large", (
   assert.ok(brief);
   assert.equal(JSON.stringify(brief).includes("Zebra habitats"), false);
   assert.ok(Buffer.byteLength(JSON.stringify(brief)) <= 180_000);
+});
+
+
+test("article drafting carries synthesis, method and voice without treating craft as factual evidence", () => {
+  const {db}=database();
+  const id=createArticleProject(db);
+  setArticleTopic(db,id,"A weekly review that changes tomorrow's decision","");
+  const requestId="00000000-0000-4000-8000-000000000789";
+  const knowledgeId="notion:"+NOTION;
+  saveAllowlist(db,[VOICE_PAGE_ID,WRITING_PAGE_ID,NOTION].join("\n"));
+  const update=db.prepare(`INSERT INTO knowledge_pages(body,notion_id,title,url,kind,synced_at)
+    VALUES(?,?,'Writing reference','','note','2026-11-20')
+    ON CONFLICT(notion_id) DO UPDATE SET body=excluded.body,synced_at=excluded.synced_at`);
+  update.run("1. Frameworks\nFramework selection [A]: Choose an inquiry for a genuine open question.\nStep 3 — Choose one method or plain.",WRITING_PAGE_ID);
+  update.run("1. Voice-learning evidence and boundaries\nSpoken-raw long form: short paragraphs and actual inner thought.",VOICE_PAGE_ID);
+  storeSynthesis(db,id,requestId,{
+    central_argument:"Review a decision before choosing the next one.",
+    reader_problem:"A review has become busywork.",
+    title_options:["Review the decision","A review that changes the next step"],
+    outline:["Recall the judgment","Explain what would change it"],
+    emerging_arguments:[],personal_examples:[],unresolved_questions:["Did it work for another small team?"],
+    gaps:["No measured time savings"],knowledge_used:[knowledgeId],
+  });
+  const brief=buildArticleBrief(db,id,"article_draft",requestId,1);
+  assert.ok(brief);
+  assert.match(brief.method_reference?.writing_methods || "",/genuine open question/);
+  assert.match(brief.method_reference?.voice_long_form || "",/actual inner thought/);
+  assert.match(brief.reader_transformation || "",/after-understanding/);
+  assert.equal(brief.synthesis_context?.central_argument,"Review a decision before choosing the next one.");
+  assert.deepEqual(brief.synthesis_context?.knowledge_used,[knowledgeId]);
+  assert.match(brief.synthesis_context?.for_vb_only || "",/not draft material/);
+  assert.equal(brief.knowledge[0]?.id,knowledgeId);
+  assert.ok(!brief.knowledge.some(page=>[VOICE_PAGE_ID,WRITING_PAGE_ID].some(craft=>page.id.endsWith(craft))));
 });
