@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { readWorkspace, workspaceCounts } from "@/lib/people-workspace/store";
+import "../acc-v2/app/tokens.css";
 import "./people-workspace.css";
 import type { Metadata } from "next";
 import "@fontsource/fraunces/500.css";
@@ -28,19 +29,20 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  if (process.env.ACC_UNIFIED_SHELL === "1" && (await headers()).get("x-acc-people-readonly") === "1") {
+  const unified = process.env.ACC_UNIFIED_SHELL === "1";
+  if (unified && (await headers()).get("x-acc-people-readonly") === "1") {
     const data = readWorkspace(db => ({counts:workspaceCounts(db),name:String(db.prepare("SELECT name FROM direction WHERE id=1").get()?.name||""),handle:getSetting(db,"x_username")}));
-    return <html lang="en"><body><Shell unified={true} ai={false} name={data.name} handle={data.handle} counts={data.counts}>{children}</Shell></body></html>;
+    return <html lang="en" data-acc-theme={unified ? "dark" : undefined}><body><Shell unified={true} ai={false} name={data.name} handle={data.handle} counts={data.counts}>{children}</Shell></body></html>;
   }
   const db = getDb();
   bootPeopleFeed(db);
-  await openDailyBatch(db, process.env, fetch);
+  if (!unified) await openDailyBatch(db, process.env, fetch);
   await refreshNotionNotes(db, process.env, fetch);
   const direction = getDirection(db);
   return (
-    <html lang="en">
+    <html lang="en" data-acc-theme={unified ? "dark" : undefined}>
       <body>
-        <Shell unified={process.env.ACC_UNIFIED_SHELL === "1"} ai={aiConfigured()} name={direction.name} handle={getSetting(db, "x_username")}>
+        <Shell unified={unified} ai={aiConfigured()} name={direction.name} handle={getSetting(db, "x_username")}>
           {children}
         </Shell>
       </body>

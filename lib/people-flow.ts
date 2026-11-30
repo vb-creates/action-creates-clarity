@@ -106,6 +106,26 @@ function networkAddedToday(db: DB, today: string): number {
   return Number(get(db, "SELECT COUNT(*) AS n FROM people_flow WHERE source = 'network' AND entered_on = ?", [today])?.n || 0);
 }
 
+/** Persist one accepted item using the same record shape as the classic importer. */
+export function enqueueDiscoveryPick(db: DB, person: PoolPerson, today: string): boolean {
+  const post = person.recent_post;
+  if (discoveryHeld(db) || !person.pillar || !post || !FULL(post.id, post.text || "")) return false;
+  const handle = person.username.replace(/^@/, "");
+  const record = getPersonByHandle(db, handle) || createPerson(db, { handle, name: person.name || handle });
+  if (get(db, "SELECT person_id FROM people_flow WHERE person_id = ?", [record.id])) return false;
+  const metrics = { ...(post.metrics || {}) };
+  if (metrics.views == null) delete metrics.views;
+  if (person.user_id) run(db, "UPDATE people SET x_user_id = ? WHERE id = ? AND (x_user_id = '' OR x_user_id IS NULL)", [person.user_id, record.id]);
+  const profile = person.profile_url || "https://x.com/" + handle;
+  run(db, "UPDATE people SET profile_url = ? WHERE id = ? AND profile_url = ''", [profile, record.id]);
+  run(db, `INSERT INTO people_flow (person_id, queue, post_id, post_text, post_url, post_created_at, metrics_json, avatar_url, tries, exchanges, entered_on, source, followers, pillar, topic_id, why_match, bio)
+    VALUES (?, 'to_reply', ?, ?, ?, ?, ?, ?, 0, 0, ?, 'network', ?, ?, ?, ?, ?)`, [
+    record.id, post.id, post.text, post.url, post.created_at, JSON.stringify(metrics), person.avatar_url || "", today, person.followers || 0,
+    person.pillar, person.topic_id || "", person.why_match || "", person.bio || "",
+  ]);
+  return true;
+}
+
 export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestions: Record<string, string[]> = {}, poolStamp = ""): { qualified: number; note: string; excludedBeforeReset: number; excludedMissingTimestamp: number; excludedWindow: number } {
   if (discoveryHeld(db)) return { qualified: 0, note: "", excludedBeforeReset: 0, excludedMissingTimestamp: 0, excludedWindow: 0 };
   const resetAt = peopleResetAt(db);
@@ -142,18 +162,7 @@ export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestio
     if (already.has(handle.toLowerCase())) continue;
     const room = addOnTop ? DAILY_CAP - added : DAILY_CAP - networkAddedToday(db, today);
     if (room <= 0) continue;
-    const record = getPersonByHandle(db, handle) || createPerson(db, { handle, name: person.name || handle });
-    if (get(db, "SELECT person_id FROM people_flow WHERE person_id = ?", [record.id])) continue;
-    const metrics = { ...(post.metrics || {}) };
-    if (metrics.views == null) delete metrics.views;
-    if (person.user_id) run(db, "UPDATE people SET x_user_id = ? WHERE id = ? AND (x_user_id = '' OR x_user_id IS NULL)", [person.user_id, record.id]);
-    const profile = person.profile_url || `https://x.com/${handle}`;
-    run(db, "UPDATE people SET profile_url = ? WHERE id = ? AND profile_url = ''", [profile, record.id]);
-    run(db, `INSERT INTO people_flow (person_id, queue, post_id, post_text, post_url, post_created_at, metrics_json, avatar_url, tries, exchanges, entered_on, source, followers, pillar, topic_id, why_match, bio)
-      VALUES (?, 'to_reply', ?, ?, ?, ?, ?, ?, 0, 0, ?, 'network', ?, ?, ?, ?, ?)`, [
-      record.id, post.id, post.text, post.url, post.created_at, JSON.stringify(metrics), person.avatar_url || "", today, person.followers || 0,
-      person.pillar, person.topic_id || "", person.why_match || "", person.bio || "",
-    ]);
+    if (!enqueueDiscoveryPick(db, person, today)) continue;
     already.add(handle.toLowerCase());
     added += 1;
   }
@@ -190,14 +199,14 @@ export function markReplied(db: DB, personId: number, text: string, outbox?: str
   return { ok: true, toast: queue === "to_reply" ? "Moved to Waiting" : "" };
 }
 
-export function theyReplied(db: DB, personId: number, now = new Date(), outbox?: string): void {
+export function theyReplied(db: DB, personId: number, now = new Date(), outbox?: string, text = ""): void {
   const row = get(db, "SELECT queue, exchanges, post_id FROM people_flow WHERE person_id = ?", [personId]);
   if (!row) return;
   const before = str(row.queue);
   const next = Number(row.exchanges || 0) + 1;
-  const queue = next >= 2 ? "dm_review" : "keep";
+  const queue = before === "in_conversation" || before === "dm_review" ? before : next >= 2 ? "dm_review" : "keep";
   run(db, "UPDATE people_flow SET queue = ?, exchanges = ?, entered_on = ? WHERE person_id = ?", [queue, next, istDate(now), personId]);
-  run(db, "INSERT INTO people_history (person_id, action, text, at) VALUES (?, 'they_replied', '', ?)", [personId, istStamp(now)]);
+  run(db, "INSERT INTO people_history (person_id, action, text, at) VALUES (?, 'they_replied', ?, ?)", [personId, text, istStamp(now)]);
   const person = get(db, "SELECT handle, x_user_id FROM people WHERE id = ?", [personId]);
   const event = buildSyncEvent({
     handle: str(person?.handle),

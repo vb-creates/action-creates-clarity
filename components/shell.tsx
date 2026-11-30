@@ -1,6 +1,5 @@
 "use client";
 
-import { ContentSearch } from "@/components/people-workspace/content-search";
 import { usePathname } from "next/navigation";
 import { PeopleFrame } from "@/components/people-workspace/frame";
 import { Sidebar } from "@/components/sidebar";
@@ -21,14 +20,13 @@ export function Shell({
   handle: string;
 }) {
   const pathname = usePathname();
-  if (unified && (pathname === "/people" || pathname.startsWith("/people/"))) return <PeopleFrame handle={handle} counts={counts || {queue:0,people:0,discover:0}}>{children}</PeopleFrame>;
   if (pathname === "/welcome") return <div className="marketing">{children}</div>;
+  if (unified) return <PeopleFrame handle={handle} counts={counts}>{children}</PeopleFrame>;
   return (
-    <div className={unified ? "shell unified-shell" : "shell"}>
-      <Sidebar unified={unified} ai={ai} name={name} handle={handle} />
+    <div className="shell">
+      <Sidebar ai={ai} name={name} handle={handle} />
       <main className="main">
         <div className="wrap">
-          {unified && pathname === "/content" && <ContentSearch />}
           {children}
         </div>
       </main>

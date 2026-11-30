@@ -5,7 +5,7 @@ import type { DB } from "./db";
 import { dayOffset, istDate } from "./ist";
 import { isVbAccount } from "./text";
 import { emptySkipCounts, noteResetSkips, tallyResetStamp } from "./discovery";
-import { all, run, str } from "./sql";
+import { all, get, run, str } from "./sql";
 
 export type ChatMessage = { id: string; sender: "vb" | "them"; text: string; created_at: string };
 export type XChat = {
@@ -21,16 +21,23 @@ export type XChat = {
 
 type ChatFile = { synced_at?: string; conversations?: Array<Omit<XChat, "queue">> };
 
-export function readChatFile(repoDir = SYNC_REPO): ChatFile {
-  for (const file of [path.join(repoDir, "feed", "x_chat_dms.json"), path.join("data", "import", "feed", "x_chat_dms.json")]) {
+export function readChatFile(repoDir = SYNC_REPO, root = process.cwd()): ChatFile {
+  const conversations = new Map<string, NonNullable<ChatFile["conversations"]>[number]>();
+  for (const file of [path.join(repoDir, "feed", "x_chat_dms.json"), path.join(root, "data", "import", "feed", "x_chat_dms.json")]) {
     if (!fs.existsSync(file)) continue;
     try {
-      return JSON.parse(fs.readFileSync(file, "utf8")) as ChatFile;
+      const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as ChatFile;
+      for (const chat of parsed.conversations || []) {
+        const previous = conversations.get(chat.conversation_id);
+        if (!previous || Date.parse(chatActivityStamp(chat)) >= Date.parse(chatActivityStamp(previous))) {
+          conversations.set(chat.conversation_id, chat);
+        }
+      }
     } catch {
       continue;
     }
   }
-  return {};
+  return { conversations: [...conversations.values()] };
 }
 
 function chatActivityStamp(raw: { last_message_at?: string; messages?: ChatMessage[] }): string {
@@ -63,7 +70,13 @@ export function ingestChats(db: DB, file = readChatFile(), today = istDate()): X
     const day = Number.isNaN(parsed.getTime()) ? "" : istDate(parsed);
     const age = /^\d{4}-\d{2}-\d{2}$/.test(day) ? dayOffset(day, today) : 99;
     const queue: XChat["queue"] = age <= 14 ? "in_conversation" : "dormant";
-    const chat: XChat = { ...raw, messages: Array.isArray(raw.messages) ? raw.messages : [], queue };
+    const previous = get(db, "SELECT payload FROM x_chats WHERE conversation_id = ?", [raw.conversation_id]);
+    let saved: XChat | undefined;
+    try { if (previous) saved = JSON.parse(str(previous.payload)) as XChat; } catch { /* Ignore invalid cached data. */ }
+    if (saved && Date.parse(chatActivityStamp(saved)) > Date.parse(chatActivityStamp(raw))) continue;
+    const messages = new Map((saved?.messages ?? []).map(message => [message.id, message]));
+    for (const message of Array.isArray(raw.messages) ? raw.messages : []) messages.set(message.id, message);
+    const chat: XChat = { ...raw, messages: [...messages.values()].sort((a, b) => a.created_at.localeCompare(b.created_at)), queue };
     chats.push(chat);
     run(db, "INSERT INTO x_chats (conversation_id, queue, payload) VALUES (?, ?, ?) ON CONFLICT(conversation_id) DO UPDATE SET queue = excluded.queue, payload = excluded.payload", [
       chat.conversation_id, queue, JSON.stringify(chat),

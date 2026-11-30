@@ -18,7 +18,7 @@ export function Insights({ db }: {
 }) {
     const people = peopleSnapshot(db), events = people.flatMap(p => p.events);
     const explicit = events.filter(e => e.id > 0);
-    const replies = explicit.filter(e => e.kind === "i_replied"), dms = explicit.filter(e => e.kind === "dm_sent");
+    const replies = explicit.filter(e => e.kind === "i_replied"), dms = explicit.filter(e => e.kind === "dm_sent" || e.kind === "vb_dm");
     const received = explicit.filter(e => e.kind === "they_replied" || e.kind === "they_dmed");
     const confirmed = Number(all(db, "SELECT count(*) n FROM growth_subscribers WHERE status='active'")[0]?.n || 0);
     const fetched = all(db, "SELECT max(fetched_at) stamp FROM growth_subscribers")[0]?.stamp;
