@@ -3,8 +3,8 @@ import { DeleteConfirm } from "@/components/setup/delete-confirm";
 import { GoalFields } from "@/components/setup/goal-fields";
 import { IdentityFields, MinutesChoices, OfferField, TopicsField } from "@/components/setup/profile-fields";
 import { aiStatus } from "@/lib/ai";
-import { getProfile, listVoiceSamples } from "@/lib/store";
-import type { VoiceSample, VoiceSource } from "@/lib/types";
+import { getProfile, listBlocked, listVoiceSamples } from "@/lib/store";
+import type { BlockedAccount, VoiceSample, VoiceSource } from "@/lib/types";
 import {
   addSample,
   deleteEverything,
@@ -75,6 +75,44 @@ function SampleList({ samples }: { samples: VoiceSample[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Read-only on purpose: blocks are permanent, so there is nothing to undo here. */
+function BlockedCard({ blocks }: { blocks: BlockedAccount[] }) {
+  return (
+    <section className="card">
+      <div>
+        <h2 className="card-title">Blocked accounts</h2>
+        <p className="hint">ACC never suggests contacting these accounts. Blocks are permanent.</p>
+      </div>
+      {blocks.length === 0 ? (
+        <p className="small muted">No blocked accounts.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Account</th>
+                <th>Reason</th>
+                <th>From</th>
+              </tr>
+            </thead>
+            <tbody>
+              {blocks.map((block) => (
+                <tr key={`${block.handle}:${block.xUserId}`}>
+                  <td>{block.handle ? `@${block.handle}` : `X id ${block.xUserId}`}</td>
+                  <td>
+                    <span className="pill">{block.reason}</span>
+                  </td>
+                  <td className="muted">{block.source}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -178,6 +216,8 @@ export default async function SettingsPage({
       </section>
 
       <DiscoverySettingsCard />
+
+      <BlockedCard blocks={listBlocked()} />
 
       <form action={deleteEverything} className="card">
         <div>

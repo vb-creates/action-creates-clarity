@@ -61,8 +61,9 @@ export async function importPasted(formData: FormData): Promise<void> {
   refresh();
   const params: Record<string, string | number> = {
     imported: result.added,
-    already: found - result.added - result.failed.length,
+    already: found - result.added - result.failed.length - result.blocked.length,
   };
+  if (result.blocked.length > 0) params.blockedLinks = result.blocked.length;
   if (result.failed.length > 0) {
     params.bulk = 1;
     params.failed = result.failed.length;
@@ -76,7 +77,8 @@ export async function acceptFound(formData: FormData): Promise<void> {
   const next = neighbourOf(id);
   const personId = await acceptCandidate(id);
   refresh();
-  redirect(discoverUrl(next === null ? { accepted: personId } : { c: next, accepted: personId }));
+  const outcome: Record<string, number> = personId === null ? { blocked: 1 } : { accepted: personId };
+  redirect(discoverUrl(next === null ? outcome : { c: next, ...outcome }));
 }
 
 export async function dismissFound(formData: FormData): Promise<void> {

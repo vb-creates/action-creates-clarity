@@ -36,12 +36,23 @@ It reads `../data/acc.sqlite`, the old app's database, and brings over:
 
 - people, with notes, photos and X ids
 - the full reply and DM history, merged from the old app's tables without double counting
-- posts still waiting for your reply, and opt-outs
+  (two records count as one only when their text agrees; different texts in the same minute stay separate)
+- posts still waiting for your reply
 - journal entries and daily check-ins, and your published posts
 - the text you actually sent, as voice samples for drafts
 - your name, topics and voice rules, only where the new profile is still empty
 
-The old database is opened read-only and never changed. Running the command again adds nothing twice.
+**Opt-outs and blocks become permanent blocks.** Opt-outs (from People, phone taps or the feed),
+"do not engage", "never show this person" and "not a fit" all carry over. A blocked account never
+comes due, never appears in Discover, cannot be added again, and Undo cannot lift it. Settings lists
+every block with its reason.
+
+**Safety.** Before writing anything it saves a full backup of ACC v2 in `data/backups/`. The import
+runs as one transaction, so if it fails nothing is written. The old database is opened read-only and
+never changed, even while the old app is running. Article projects are not read or copied. Running
+the command again adds nothing twice. To undo an import, stop the app and copy the backup over
+`data/acc.sqlite`.
+
 To read another copy: `npm run import-old -- path/to/acc.sqlite`.
 
 ## See it with real data

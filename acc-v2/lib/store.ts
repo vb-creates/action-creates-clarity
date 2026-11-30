@@ -7,6 +7,7 @@ import { getDb, type DB } from "./db";
 import { cleanHandle } from "./links";
 import {
   DEFAULT_PROFILE,
+  type BlockedAccount,
   type EventKind,
   type JournalEntry,
   type MyPost,
@@ -25,6 +26,7 @@ type Row = Record<string, unknown>;
 type Param = string | number | null;
 
 const PROFILE_KEY = "profile";
+const BLOCKS_KEY = "blocked_accounts";
 const DEFAULT_SAMPLE_LIMIT = 200;
 const DEFAULT_JOURNAL_LIMIT = 50;
 // Children before parents, so emptying them in this order never trips a foreign key.
@@ -68,6 +70,51 @@ export function saveProfile(patch: Partial<Profile>, db: DB = getDb()): Profile 
     JSON.stringify(profile),
   );
   return profile;
+}
+
+// blocks
+
+export function listBlocked(db: DB = getDb()): BlockedAccount[] {
+  const row = one(db, "SELECT value FROM settings WHERE key = ?", BLOCKS_KEY);
+  return row ? (JSON.parse(String(row.value)) as BlockedAccount[]) : [];
+}
+
+function sameAccount(block: BlockedAccount, account: { handle?: string; xUserId?: string }): boolean {
+  const handle = cleanHandle(account.handle ?? "").toLowerCase();
+  const id = account.xUserId ?? "";
+  return (handle !== "" && block.handle === handle) || (id !== "" && block.xUserId === id);
+}
+
+/** Finds the block for this account, matching on handle or X id. */
+export function findBlock(
+  account: { handle?: string; xUserId?: string },
+  blocks: BlockedAccount[] = listBlocked(),
+): BlockedAccount | null {
+  return blocks.find((block) => sameAccount(block, account)) ?? null;
+}
+
+export function isBlocked(account: { handle?: string; xUserId?: string }, db: DB = getDb()): boolean {
+  return findBlock(account, listBlocked(db)) !== null;
+}
+
+/** Adds a permanent block. Returns false when the account was already blocked. */
+export function blockAccount(
+  input: { handle?: string; xUserId?: string; reason: string; source: string },
+  db: DB = getDb(),
+): boolean {
+  const handle = cleanHandle(input.handle ?? "").toLowerCase();
+  const xUserId = input.xUserId ?? "";
+  if (!handle && !xUserId) return false;
+  const blocks = listBlocked(db);
+  if (findBlock({ handle, xUserId }, blocks)) return false;
+  blocks.push({ handle, xUserId, reason: input.reason, source: input.source, at: nowIso() });
+  run(
+    db,
+    "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+    BLOCKS_KEY,
+    JSON.stringify(blocks),
+  );
+  return true;
 }
 
 // voice
@@ -160,8 +207,19 @@ export function upsertPerson(input: PersonInput, db: DB = getDb()): Person {
   return existing ? fillEmptyFields(toPerson(existing), input, db) : insertPerson(handle, input, db);
 }
 
-function toView(person: Person, events: PersonEvent[], openTarget: Target | null, today: string): PersonView {
-  return { ...person, events, openTarget, state: deriveState(events, openTarget !== null, today) };
+/** A blocked person never comes due, whatever their history says; Undo cannot lift it. */
+function toView(
+  person: Person,
+  events: PersonEvent[],
+  openTarget: Target | null,
+  today: string,
+  blocks: BlockedAccount[],
+): PersonView {
+  const state = deriveState(events, openTarget !== null, today);
+  const block = findBlock(person, blocks);
+  if (!block) return { ...person, events, openTarget, state };
+  const reason = `Blocked (${block.reason}). ACC will not suggest contacting them.`;
+  return { ...person, events, openTarget, state: { ...state, stage: "opted_out", next: "none", due: null, reason } };
 }
 
 function newestOpenTarget(personId: number, db: DB): Target | null {
@@ -176,7 +234,7 @@ function newestOpenTarget(personId: number, db: DB): Target | null {
 export function getPerson(id: number, today: string = localDay(), db: DB = getDb()): PersonView | null {
   const row = one(db, "SELECT * FROM people WHERE id = ?", id);
   if (!row) return null;
-  return toView(toPerson(row), listEvents(id, db), newestOpenTarget(id, db), today);
+  return toView(toPerson(row), listEvents(id, db), newestOpenTarget(id, db), today, listBlocked(db));
 }
 
 function eventsByPerson(db: DB): Map<number, PersonEvent[]> {
@@ -202,9 +260,10 @@ function lastActivity(person: PersonView): string {
 export function listPeople(today: string = localDay(), db: DB = getDb()): PersonView[] {
   const events = eventsByPerson(db);
   const openTargets = openTargetByPerson(db);
+  const blocks = listBlocked(db);
   return all(db, "SELECT * FROM people ORDER BY id DESC")
     .map(toPerson)
-    .map((person) => toView(person, events.get(person.id) ?? [], openTargets.get(person.id) ?? null, today))
+    .map((person) => toView(person, events.get(person.id) ?? [], openTargets.get(person.id) ?? null, today, blocks))
     .sort((a, b) => lastActivity(b).localeCompare(lastActivity(a)));
 }
 

@@ -6,7 +6,17 @@ import { nowIso } from "@/lib/dates";
 import { getDb, type DB } from "@/lib/db";
 import { draftReplies } from "@/lib/drafts";
 import { cleanHandle } from "@/lib/links";
-import { addTarget, getProfile, listEvents, listVoiceSamples, saveTargetAiDrafts, upsertPerson } from "@/lib/store";
+import {
+  addTarget,
+  findBlock,
+  getProfile,
+  isBlocked,
+  listBlocked,
+  listEvents,
+  listVoiceSamples,
+  saveTargetAiDrafts,
+  upsertPerson,
+} from "@/lib/store";
 import {
   DEFAULT_DISCOVERY,
   type Candidate,
@@ -309,12 +319,12 @@ export function getCandidate(id: number, db: DB = getDb()): Candidate | null {
 export function listCandidates(status: CandidateStatus, db: DB = getDb()): Candidate[] {
   const order = status === "new" ? "score DESC, found_at DESC, id DESC" : "found_at DESC, id DESC";
   const rows = db.prepare(`SELECT * FROM candidates WHERE status = ? ORDER BY ${order}`).all(status) as Row[];
-  return rows.map(toCandidate);
+  const blocks = listBlocked(db);
+  return rows.map(toCandidate).filter((candidate) => findBlock(candidate, blocks) === null);
 }
 
 export function countCandidates(status: CandidateStatus, db: DB = getDb()): number {
-  const row = db.prepare("SELECT count(*) AS n FROM candidates WHERE status = ?").get(status) as Row;
-  return Number(row.n);
+  return listCandidates(status, db).length;
 }
 
 function setStatus(id: number, status: CandidateStatus, db: DB): void {
@@ -345,13 +355,17 @@ export async function scan(db: DB = getDb()): Promise<{ added: number; seen: num
   const settings = getDiscoverySettings(db);
   const knownPosts = column(db, "SELECT tweet_id AS value FROM candidates UNION SELECT tweet_id FROM targets");
   const knownPeople = column(db, "SELECT lower(handle) AS value FROM people");
+  const blocks = listBlocked(db);
   const result = { added: 0, seen: 0, skipped: 0 };
 
   for (const topic of profile.topics) {
     const posts = await searchRecent(buildQuery(topic, settings), SCAN_PER_TOPIC);
     for (const post of posts) {
       result.seen += 1;
-      const isKnown = knownPosts.has(post.tweetId) || knownPeople.has(cleanHandle(post.handle).toLowerCase());
+      const isKnown =
+        knownPosts.has(post.tweetId) ||
+        knownPeople.has(cleanHandle(post.handle).toLowerCase()) ||
+        findBlock(post, blocks) !== null;
       const scored = isKnown ? null : scoreCandidate(post, profile, settings, new Date());
       knownPosts.add(post.tweetId);
       if (scored && insertCandidate(post, { topic, ...scored }, db)) result.added += 1;
@@ -396,15 +410,23 @@ async function inBatches<T, R>(items: T[], size: number, work: (item: T) => Prom
  * Reads every post link in the text and stores each as a candidate. Links already in
  * Discover are left as they are. A link that cannot be read comes back in `failed`.
  */
-export async function importLinks(text: string, db: DB = getDb()): Promise<{ added: number; failed: string[] }> {
+export async function importLinks(
+  text: string,
+  db: DB = getDb(),
+): Promise<{ added: number; failed: string[]; blocked: string[] }> {
   const stored = column(db, "SELECT tweet_id AS value FROM candidates");
+  const blocks = listBlocked(db);
   const links = findPostLinks(text).filter((link) => !stored.has(parsePostUrl(link)?.tweetId ?? ""));
   const fetched = await inBatches(links, FETCH_AT_ONCE, async (link) => ({ link, post: await fetchPost(link) }));
 
-  const result = { added: 0, failed: [] as string[] };
+  const result = { added: 0, failed: [] as string[], blocked: [] as string[] };
   for (const { link, post } of fetched) {
     if (!post) {
       result.failed.push(link);
+      continue;
+    }
+    if (findBlock(post, blocks)) {
+      result.blocked.push(link);
       continue;
     }
     // Pasted posts come without author or post numbers, so there is nothing to rank them by.
@@ -427,9 +449,13 @@ async function writeReplyDrafts(personId: number, candidate: Candidate, targetId
 }
 
 /** Adds the author to People with this post ready to reply to. Returns the person's id. */
-export async function acceptCandidate(id: number, db: DB = getDb()): Promise<number> {
+export async function acceptCandidate(id: number, db: DB = getDb()): Promise<number | null> {
   const candidate = getCandidate(id, db);
   if (!candidate) throw new Error(`No found post with id ${id}.`);
+  if (isBlocked(candidate, db)) {
+    setStatus(id, "dismissed", db);
+    return null;
+  }
   const person = upsertPerson(
     { handle: candidate.handle, name: candidate.name, xUserId: candidate.xUserId, avatarUrl: candidate.avatarUrl },
     db,

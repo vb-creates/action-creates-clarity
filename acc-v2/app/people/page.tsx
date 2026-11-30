@@ -143,6 +143,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         <AddForm autoFocus={first(query.add) === "1"} />
       </header>
 
+      {first(query.blocked) ? (
+        <p className="banner banner-warn" role="status">
+          @{first(query.blocked)} is blocked, so ACC will not add them.
+        </p>
+      ) : null}
+
       {first(query.add) === "manual" ? <ManualAddBox url={first(query.url)} /> : null}
 
       <div className="pp-toolbar">

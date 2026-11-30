@@ -361,3 +361,18 @@ export interface Breakdown {
   hits: number;
   rate: number | null;
 }
+
+// ---- Blocks ----
+
+/** An account ACC must never suggest contacting. Permanent: there is no unblock in the app. */
+export interface BlockedAccount {
+  /** No "@", lowercase. May be "" when only the id is known. */
+  handle: string;
+  /** Numeric X user id, or "". */
+  xUserId: string;
+  /** Plain words, e.g. "Opted out" or "Never show this person". */
+  reason: string;
+  /** Where the block came from, e.g. "original ACC". */
+  source: string;
+  at: string;
+}

@@ -14,6 +14,7 @@ import {
   getPerson,
   getProfile,
   getTarget,
+  isBlocked,
   listEvents,
   listVoiceSamples,
   saveTargetAiDrafts,
@@ -49,6 +50,11 @@ function sameHandle(a: string, b: string): boolean {
   return cleanHandle(a).toLowerCase() === cleanHandle(b).toLowerCase();
 }
 
+/** Blocked accounts are never added; the People page says why. */
+function refuseIfBlocked(account: { handle: string; xUserId?: string }): void {
+  if (isBlocked(account)) redirect(`/people?blocked=${encodeURIComponent(cleanHandle(account.handle))}`);
+}
+
 async function writeReplyDrafts(person: Person, target: Target): Promise<void> {
   if (!aiStatus().on || !target.text || target.aiDrafts.length > 0) return;
   const drafts = await draftReplies({
@@ -66,6 +72,7 @@ export async function addPersonFromLink(formData: FormData): Promise<void> {
 
   const post = await fetchPost(url);
   if (!post) redirect(`/people?add=manual&url=${encodeURIComponent(url)}`);
+  refuseIfBlocked({ handle: post.handle, xUserId: post.xUserId });
 
   const person = upsertPerson({
     handle: post.handle,
@@ -86,6 +93,7 @@ export async function addPersonManually(formData: FormData): Promise<void> {
   const url = field(formData, "url");
   const handle = cleanHandle(field(formData, "handle"));
   if (!handle) redirect(`/people?add=manual&url=${encodeURIComponent(url)}`);
+  refuseIfBlocked({ handle });
 
   const person = upsertPerson({ handle, name: field(formData, "name"), note: field(formData, "note") });
   const parsed = parsePostUrl(url);
