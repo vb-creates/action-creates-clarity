@@ -122,10 +122,49 @@ function agoPhrase(hours) {
   return `${Math.round(hours / 24)} days ago`;
 }
 
-function said(term) {
-  if (term === "email list") return "email lists";
-  if (term === "my newsletter" || term === "newsletter") return "newsletters";
-  return term;
+const PILLAR_LABEL = {
+  yourself: "Build Yourself",
+  audience: "Build Your Audience",
+  business: "Build Your Business",
+};
+
+const JOURNEY_TERMS = ["today", "this week", "tried", "trying", "stuck", "shipped", "shipping", "learned", "learning", "building", "decided", "failed", "writing", "documented", "documenting"];
+
+function topicHits(text, topics) {
+  return (topics || []).map((topic) => ({ topic, terms: hits(text, topic.terms || []) })).filter((item) => item.terms.length);
+}
+
+function journeyCount(text) {
+  return hits(text, JOURNEY_TERMS).length;
+}
+
+function talkReason(text, bio) {
+  const hay = `${bio}\n${text}`.toLowerCase();
+  if (/\b(customer|users|offer|pricing|paying)\b/.test(hay)) {
+    return "Someone building a business in public, a peer or a person who may want a tool that turns action into clarity.";
+  }
+  if (/\b(writing|learning|thinking|reading|focus)\b/.test(hay)) {
+    return "A potential reader thinking in public, someone worth a real conversation.";
+  }
+  return "A peer documenting the work, someone to talk with.";
+}
+
+function chooseTopic(postText, bio, sourcePillar, topics) {
+  const fromPost = topicHits(postText, topics);
+  const fromBio = topicHits(bio, topics);
+  const ranked = [...fromPost, ...fromBio].sort((a, b) => {
+    const pillarBoost = (item) => (sourcePillar && item.topic.pillar === sourcePillar ? 1 : 0);
+    return (b.terms.length + pillarBoost(b)) - (a.terms.length + pillarBoost(a));
+  });
+  return ranked[0] || null;
+}
+
+function withinFollowers(count, config) {
+  const floor = Number(config.follower_min || 0);
+  const ceiling = Number(config.follower_max || 0);
+  if (floor > 0 && count < floor) return false;
+  if (ceiling > 0 && count > ceiling) return false;
+  return true;
 }
 
 export function scoreAuthors(bundles, config, now) {
@@ -134,12 +173,14 @@ export function scoreAuthors(bundles, config, now) {
     for (const post of bundle.posts) {
       const user = userOf(bundle.users, post.authorId);
       if (!user.username) continue;
-      const row = byUser.get(user.username.toLowerCase()) || { user, posts: [] };
+      const row = byUser.get(user.username.toLowerCase()) || { user, posts: [], pillar: "" };
       row.user = user.followers ? user : row.user;
-      row.posts.push(post);
+      if (bundle.pillar) row.pillar = bundle.pillar;
+      row.posts.push({ ...post, sourcePillar: bundle.pillar || "" });
       byUser.set(user.username.toLowerCase(), row);
     }
   }
+  const topics = config.topics || [];
   const pool = [];
   for (const row of byUser.values()) {
     const name = row.user.username;
@@ -148,51 +189,50 @@ export function scoreAuthors(bundles, config, now) {
     if (hits(row.user.bio, config.brand_terms).length) continue;
     if (blockedText(row.user.bio, config.block_terms)) continue;
     const followers = row.user.followers;
-    if (followers < config.follower_min || followers > config.follower_max) continue;
-    const windowHours = Number(config.active_hours || 24);
-    const recent = row.posts
-      .map((post) => ({ post, hours: ageHours(post.createdAt, now), terms: hits(post.text, config.craft_terms || []) }))
-      .filter((item) => item.hours >= 0 && item.hours <= windowHours)
+    if (!withinFollowers(followers, config)) continue;
+    const windowHours = Number(config.active_hours || 72);
+    const taste = config.taste || null;
+    const skippedPosts = new Set((taste?.skipped_post_ids || []).map((item) => String(item)));
+    let recent = row.posts
+      .map((post) => ({ post, hours: ageHours(post.createdAt, now) }))
+      .filter((item) => item.hours >= 0 && item.hours <= windowHours && !skippedPosts.has(String(item.post.id)))
       .sort((a, b) => a.hours - b.hours || b.post.id.localeCompare(a.post.id));
     if (recent.some((item) => blockedText(item.post.text, config.block_terms))) continue;
-    const taste = config.taste || null;
     if (taste && droppedByTaste(taste, row.user, recent.map((item) => item.post.text).join("\n"))) continue;
-    const bioTerms = hits(row.user.bio, config.bio_signals || []);
-    const craft = recent.filter((item) => item.terms.length);
-    if (!recent.length || (!bioTerms.length && !craft.length)) continue;
-    const best = craft[0] || recent[0];
-    const audience = hits(row.user.bio, config.audience_terms);
-    if (!/^\d+$/.test(best.post.id) || !best.post.text.trim()) continue;
-    const active = true;
+    recent = recent.filter((item) => chooseTopic(item.post.text, row.user.bio, item.post.sourcePillar || row.pillar, topics));
+    if (!recent.length) continue;
+    const best = recent[0];
+    const chosen = chooseTopic(best.post.text, row.user.bio, best.post.sourcePillar || row.pillar, topics);
+    if (!chosen || !/^\d+$/.test(best.post.id) || !best.post.text.trim()) continue;
+    const journey = journeyCount(`${row.user.bio}\n${best.post.text}`);
     const engagement = engagementRate(row.posts, followers);
-    const weights = config.weights;
+    const weights = config.weights || {};
     const parts = {
-      followers: weights.followers,
-      active: active ? weights.active : 0,
-      topic_bio: Math.min(weights.topic_bio, bioTerms.length * 8),
-      topic_post: Math.min(weights.topic_post, best.terms.length * 12),
-      audience: audience.length ? weights.audience : 0,
-      engagement: Math.min(weights.engagement, Math.round(engagement * 100 * weights.engagement)),
+      active: weights.active || 0,
+      topic_post: Math.min(weights.topic_post || 0, chosen.terms.length * 12),
+      journey: Math.min(weights.journey || 0, journey * 8),
+      conversation: weights.conversation || 0,
+      engagement: Math.min(weights.engagement || 0, Math.round(engagement * 100 * (weights.engagement || 0))),
       ...(taste ? { taste: tasteScore(taste, best.post.text, followers) } : {}),
     };
     const score = Object.values(parts).reduce((sum, value) => sum + value, 0);
-    const reasons = [
-      best.terms.length ? `Posted about ${said(best.terms[0])} ${agoPhrase(best.hours)}` : `Posted ${agoPhrase(best.hours)}`,
-      followerPhrase(followers),
-    ];
-    if (bioTerms.length) reasons.push(`Bio mentions ${bioTerms[0]}`);
-    if (audience.length) reasons.push(`Bio signals ${audience[0]}`);
+    const pillar = chosen.topic.pillar;
+    const why = `${PILLAR_LABEL[pillar] || pillar} · ${chosen.topic.id}. ${chosen.topic.label}. ${talkReason(best.post.text, row.user.bio)}`;
     const metrics = best.post.metrics || {};
     pool.push({
       user_id: row.user.id,
       username: name,
       name: row.user.name,
       avatar_url: row.user.avatar,
+      profile_url: `https://x.com/${name}`,
       followers,
       bio: row.user.bio,
+      pillar,
+      topic_id: chosen.topic.id,
+      why_match: why,
       score,
       parts,
-      reasons,
+      reasons: [`${chosen.topic.label} · posted ${agoPhrase(best.hours)}`],
       recent_post: {
         id: best.post.id,
         url: `https://x.com/${name}/status/${best.post.id}`,
@@ -206,12 +246,29 @@ export function scoreAuthors(bundles, config, now) {
           ...(typeof metrics.impression_count === "number" ? { views: metrics.impression_count } : {}),
         },
       },
-      matched_terms: [...new Set([...best.terms, ...bioTerms, ...audience])],
+      matched_terms: [...new Set(chosen.terms)],
       last_active: best.post.createdAt,
     });
   }
-  pool.sort((a, b) => b.score - a.score || a.username.localeCompare(b.username));
-  return pool.slice(0, config.pool_size);
+  return balancePool(pool, config);
+}
+
+function balancePool(pool, config) {
+  const perPillar = Number(config.per_pillar || 10);
+  const total = Number(config.pool_size || 30);
+  const buckets = new Map();
+  for (const person of pool) {
+    const list = buckets.get(person.pillar) || [];
+    list.push(person);
+    buckets.set(person.pillar, list);
+  }
+  const picked = [];
+  for (const list of buckets.values()) {
+    list.sort((a, b) => b.score - a.score || a.username.localeCompare(b.username));
+    picked.push(...list.slice(0, perPillar));
+  }
+  picked.sort((a, b) => b.score - a.score || a.username.localeCompare(b.username));
+  return picked.slice(0, total);
 }
 
 function droppedByTaste(taste, user, text) {
@@ -219,6 +276,8 @@ function droppedByTaste(taste, user, text) {
   const id = String(user.id || "");
   if ((taste.blocked_ids || []).some((item) => String(item) === id)) return true;
   if ((taste.blocked_handles || []).some((item) => String(item).toLowerCase() === handle)) return true;
+  if ((taste.excluded_ids || []).some((item) => String(item) === id)) return true;
+  if ((taste.excluded_handles || []).some((item) => String(item).toLowerCase() === handle)) return true;
   const hay = `${user.bio || ""}\n${text}`.toLowerCase();
   return (taste.blocked_phrases || []).some((phrase) => hay.includes(String(phrase).toLowerCase()));
 }
@@ -434,12 +493,23 @@ export function run(options) {
     return payload;
   }
   const searches = files.filter((file) => !/^posts-/.test(file.name) && !/repl|vb|vaibhav/i.test(file.name));
-  const pool = scoreAuthors(searches.map((file) => readBundle(file.body)), config, now);
-  const candidates = pool.slice(0, config.pass2_candidates).map((person) => ({ user_id: person.user_id, username: person.username }));
-  write(options.out, "candidates_for_pass2.json", { generated_at: stamp, date, users: candidates });
+  const bundles = searches.map((file) => {
+    const bundle = readBundle(file.body);
+    bundle.pillar = pillarFromName(file.name);
+    return bundle;
+  });
+  const pool = scoreAuthors(bundles, config, now);
   const payload = { generated_at: stamp, date, pool };
   write(options.out, "network5_pool.json", payload);
   return payload;
+}
+
+function pillarFromName(name) {
+  const file = String(name || "").toLowerCase();
+  if (file.includes("yourself")) return "yourself";
+  if (file.includes("audience")) return "audience";
+  if (file.includes("business")) return "business";
+  return "";
 }
 
 function arg(name, fallback = "") {

@@ -15,6 +15,7 @@ import { purgeVbSelf, resetPeopleV2 } from "./people-reset";
 import { ensureContent } from "./content";
 import { ensurePersonalPosts } from "./personal-posts";
 import { seedConnieTaste } from "./taste";
+import { ensureDiscovery } from "./discovery";
 import type { Conversation, Interaction, Person, PersonStatus, PostIdea, Profile, RankedPost } from "./types";
 
 export type DB = DatabaseSync;
@@ -509,6 +510,7 @@ function ensurePeopleV2(db: DB): void {
   `);
   ensureColumn(db, "people_flow", "dm_started_at", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "taste_signals", "blocked", "INTEGER NOT NULL DEFAULT 0");
+  ensureDiscovery(db);
   resetPeopleV2(db);
   purgeVbSelf(db);
   seedConnieTaste(db);

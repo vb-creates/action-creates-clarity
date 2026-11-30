@@ -1,6 +1,7 @@
 import { writerSample } from "./text-card";
 import { spawnSync } from "node:child_process";
 import type { DB } from "./db";
+import { generatedBeforeReset } from "./discovery";
 import { acceptStudyFeed } from "./study-feed";
 import fs from "node:fs";
 import path from "node:path";
@@ -29,6 +30,12 @@ export type WriteSampleBody = {
   sample: string;
   sources: string[];
 };
+
+const PEOPLE_FEED_ISSUES = new Set([
+  "acc-feed/network5_pool.json",
+  "acc-feed/vb_replies_sync.json",
+  "acc-feed/suggested_replies.json",
+]);
 
 const ISSUE_URL = "https://api.github.com/repos/vb-creates/action-creates-clarity/issues?labels=acc-feed&state=open&per_page=20";
 const MAX_BODY = 60000;
@@ -118,6 +125,7 @@ export function applyFeedIssues(issues: FeedIssue[], root: string, db?: DB): { a
       if (!Array.isArray(parsed.rows) || parsed.rows.some(r=>!r || typeof r !== "object" || r.example)) continue;
     }
     const stamp = String(parsed.generated_at || "");
+    if (db && PEOPLE_FEED_ISSUES.has(title) && generatedBeforeReset(db, stamp)) continue;
     const file = destination(root, title);
     const previous = readJson(file);
     if (previous && !newer(stamp, String(previous.generated_at || ""))) continue;

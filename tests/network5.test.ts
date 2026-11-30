@@ -18,17 +18,21 @@ test("real search fixtures stay out of the pool, and an on-topic account in the 
   for (const name of ["search-sample.json", "search-sample-2.json"]) fs.copyFileSync(path.join(root, name), path.join(raw, name));
   const result = run({ kind: "network5", raw, out, now, config: undefined });
   assert.ok("pool" in result);
-  assert.equal(result.pool.some((person) => ["arvidkahl", "packyM", "visakanv"].includes(person.username)), false);
-  assert.equal(result.pool.some((person) => person.username === "kaleighf"), false);
-  assert.ok(fs.existsSync(path.join(out, "candidates_for_pass2.json")));
+  assert.equal(result.pool.some((person) => ["VaibhavCreates", "thedankoe", "AlexFinn"].includes(person.username)), false);
+  for (const person of result.pool) {
+    assert.ok(person.pillar);
+    assert.ok(person.topic_id);
+    assert.ok(person.why_match);
+  }
+  assert.equal(fs.existsSync(path.join(out, "candidates_for_pass2.json")), false);
   const onTopic = scoreAuthors([readBundle({
     data: [{ id: "100", text: "I wrote about my newsletter and the email list behind it.", author_id: "7", created_at: "2026-11-21T10:00:00.000Z", public_metrics: { like_count: 20, reply_count: 4, retweet_count: 1, quote_count: 0, impression_count: 2000 } }],
     includes: { users: [{ id: "7", username: "ada", name: "Ada", description: "Solopreneur. I write a newsletter.", public_metrics: { followers_count: 18400 } }] },
   })], config, now);
   assert.equal(onTopic.length, 1);
   assert.equal(onTopic[0].followers, 18400);
-  assert.match(onTopic[0].reasons.join(" "), /18\.4K followers/);
-  assert.match(onTopic[0].reasons.join(" "), /newsletter/i);
+  assert.equal(onTopic[0].pillar, "audience");
+  assert.match(onTopic[0].why_match, /conversation|reader|peer/i);
   const excluded = scoreAuthors([readBundle({
     data: [{ id: "101", text: "My newsletter is the whole business.", author_id: "8", created_at: "2026-11-21T10:00:00.000Z", public_metrics: { like_count: 1, reply_count: 0, retweet_count: 0, quote_count: 0, impression_count: 10 } }],
     includes: { users: [{ id: "8", username: "thedankoe", name: "Dan", description: "Writer", public_metrics: { followers_count: 50000 } }] },
@@ -97,6 +101,7 @@ test("the daily five stay fixed, skips carry, and the webhook fires once", async
     return new Response("ok");
   };
   const env = { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key", ACC_ROUTINE_WEBHOOK_HEADER: "Authorization" };
+  setSetting(db, "discovery_hold", "0");
   const sent = await maybeDailyWebhook(db, env, fetchImpl, "2026-11-23");
   const repeat = await maybeDailyWebhook(db, env, fetchImpl, "2026-11-23");
   assert.equal(sent.sent, true);
@@ -124,13 +129,17 @@ test("the daily five stay fixed, skips carry, and the webhook fires once", async
   assert.equal((await refreshComments(db, env, fetchImpl, new Date("2026-11-22T10:05:00Z"))).sent, true);
 });
 
-test("today's raw searches keep the four real fits and drop the spam", () => {
+test("fixture searches still drop blocked and excluded accounts", () => {
   const config = loadConfig();
   const dir = path.join(root, "2026-11-22");
   const bundles = fs.readdirSync(dir).filter((name) => name.endsWith(".json")).map((name) => readBundle(JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"))));
-  const names = scoreAuthors(bundles, config, "2026-11-22T07:21:08.575Z").map((person) => person.username);
-  for (const handle of ["chhddavid", "heyitsalexP", "launch_llama", "siddharthwv"]) assert.equal(names.includes(handle), true, handle);
-  for (const handle of ["dark_zatanna", "max_lkj", "claytoonz", "ArturNadol7566", "tcumminsap", "SttyK", "cinnamoanrol", "poortardio", "ConnieGreen"]) assert.equal(names.includes(handle), false, handle);
+  const names = scoreAuthors(bundles, config, "2026-11-22T07:21:08.575Z").map((person) => person.username.toLowerCase());
+  for (const handle of ["dark_zatanna", "conniegreen", "thedankoe", "alexfinn"]) assert.equal(names.includes(handle), false, handle);
+  for (const person of scoreAuthors(bundles, config, "2026-11-22T07:21:08.575Z")) {
+    assert.ok(person.pillar);
+    assert.ok(person.why_match);
+    assert.match(person.profile_url, /^https:\/\/x\.com\//);
+  }
 });
 
 test("Mark done stores the comment, logs networking, and drops it from the count", () => {

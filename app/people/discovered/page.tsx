@@ -3,6 +3,7 @@ import { addPersonAction } from "@/app/actions";
 import { personAction } from "@/app/feed-actions";
 import { Flash } from "@/components/flash";
 import { getDb, listInteractions, listPeople } from "@/lib/db";
+import { cadenceArchived } from "@/lib/discovery";
 import { absorbPeople, sortDue } from "@/lib/feed";
 import { formatShortDate, formatWhen, isPersonStatus, localISODate, PERSON_STATUSES, statusLabel } from "@/lib/text";
 import type { Person } from "@/lib/types";
@@ -16,6 +17,17 @@ export default async function PeoplePage({
 }) {
   const params = await searchParams;
   const db = getDb();
+  if (cadenceArchived(db)) {
+    return (
+      <>
+        <header className="page-head">
+          <h1>Discovered</h1>
+          <p className="lede">This list was archived with the people reset. Daily People is the working view.</p>
+          <Link className="btn" href="/people">Back to People</Link>
+        </header>
+      </>
+    );
+  }
   absorbPeople(db);
   const today = localISODate();
   const due = params.due === "1";

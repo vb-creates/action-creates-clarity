@@ -19,6 +19,7 @@ import { agoLabel, applyMyPosts, applyOutliers, bestScores, draftOf, listOutlier
 import { XStudyCard } from "../components/x-post-card";
 import { postIntent, replyIntent } from "../lib/xguard";
 import { openDailyBatch, requestMyPosts, requestOutliers } from "../lib/network5";
+import { setSetting } from "../lib/sql";
 import { applyTrending, trendingBoard } from "../lib/content";
 import { requestTrending } from "../lib/network5";
 import { buildMyPosts } from "../scripts/content/my-posts.mjs";
@@ -800,6 +801,7 @@ test("first open asks for my posts, and Sync now and Find outliers send their ow
     return new Response("ok");
   };
   const env = { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" };
+  setSetting(db, "discovery_hold", "0");
   assert.equal((await openDailyBatch(db, env, fetchImpl, "2026-11-22")).sent, true);
   assert.equal((await requestMyPosts(db, env, fetchImpl)).sent, true);
   assert.equal((await requestOutliers(db, env, fetchImpl)).sent, true);

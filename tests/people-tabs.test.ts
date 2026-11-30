@@ -58,6 +58,7 @@ function card(handle: string, queue: FlowCard["queue"]): FlowCard {
     id: handle.length, name: handle, handle, queue, postId: "600", postText: `${handle} wrote a synthetic post.`, postUrl: "",
     postCreatedAt: "2026-11-22T08:00:00+05:30", metrics: {}, avatarUrl: "", tries: 0, exchanges: 0, lastReplyText: "", lastReplyAt: "2026-11-22T09:00:00+05:30",
     replyUrl: "", dmStartedAt: "", suggestions: [],
+    bio: "", profileUrl: `https://x.com/${handle}`, pillar: "", topicId: "", whyMatch: "",
   };
 }
 

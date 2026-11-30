@@ -6,7 +6,7 @@ import type { FlowCard } from "@/lib/people-flow";
 import type { XChat } from "@/lib/x-chat";
 import type { CommentItem } from "@/lib/network5";
 import { findMoreAction, refreshCommentsAction, startDmAction } from "@/app/people/board-actions";
-import { SKIP_REASONS } from "@/lib/taste-shared";
+import { SKIP_GROUPS } from "@/lib/taste-shared";
 
 const tabs = [
   ["new_today", "To reply"],
@@ -31,6 +31,8 @@ export function PeopleV2({
   chats,
   comments,
   learning = { replied: 0, skipped: 0 },
+  discoveryHeld = false,
+  showCadence = true,
 }: {
   queue: string;
   syncedAt: string;
@@ -44,6 +46,8 @@ export function PeopleV2({
   chats: XChat[];
   comments: CommentItem[];
   learning?: { replied: number; skipped: number };
+  discoveryHeld?: boolean;
+  showCadence?: boolean;
 }) {
   const [index, setIndex] = useState(0);
   const [text, setText] = useState("");
@@ -103,12 +107,12 @@ export function PeopleV2({
           {awaiting ? <a className="text-link" href={queue === "new_today" ? "/people" : `/people?queue=${queue}`}>Check for results</a> : null}
           {queue === "new_today" ? (
             <form action={findMoreAction} onSubmit={() => setFinding(true)}>
-              <button className="btn" type="submit" disabled={finding}>Find 10 more</button>
+              <button className="btn" type="submit" disabled={finding || discoveryHeld}>{discoveryHeld ? "Discovery is paused" : "Find more"}</button>
               {lastBatch ? <span className="hint"> Last batch {lastBatch} IST</span> : null}
             </form>
           ) : null}
         </div>
-        <div className="head-tools">{syncedAt ? <span>Last synced {syncedAt} IST</span> : null}<a href="/people/all">All people</a></div>
+        <div className="head-tools">{syncedAt ? <span>Last synced {syncedAt} IST</span> : null}{showCadence ? <a href="/people/all">All people</a> : null}</div>
       </header>
       <nav className="tab-row" aria-label="People">
         {tabs.map(([key, label]) => (
@@ -166,6 +170,9 @@ function XCard({ card, text, setText, onPick, onReplied, onSkip }: { card: FlowC
   return (
     <article className="chat-card x-post" data-person={card.handle}>
       <XHead name={card.name} handle={card.handle} at={card.postCreatedAt} avatarUrl={card.avatarUrl} />
+      {card.profileUrl ? <p className="hint"><a href={card.profileUrl}>Profile</a>{card.pillar ? ` · ${card.pillar}${card.topicId ? ` · ${card.topicId}` : ""}` : ""}</p> : null}
+      {card.bio ? <p className="hint">{card.bio}</p> : null}
+      {card.whyMatch ? <p>{card.whyMatch}</p> : null}
       <p>{card.postText}</p>
       {card.lastReplyText ? <p className="hint">You replied {when(card.lastReplyAt)}: {card.lastReplyText}</p> : null}
       {card.replyUrl ? <a href={card.replyUrl}>Your reply on X</a> : null}
@@ -182,8 +189,16 @@ function XCard({ card, text, setText, onPick, onReplied, onSkip }: { card: FlowC
       {href && card.queue !== "dm_review" && card.queue !== "dormant" ? <a className="btn primary" href={href} target="_blank" rel="noopener noreferrer">Open on X</a> : null}
       {card.queue === "to_reply" || card.queue === "keep" ? <button type="button" className="btn" onClick={onReplied}>I replied</button> : null}
       {onSkip ? (askSkip ? (
-        <div className="chips" aria-label="Why skip">
-          {SKIP_REASONS.map((reason) => <button key={reason} type="button" className="btn" onClick={() => onSkip(reason)}>{reason}</button>)}
+        <div aria-label="Why skip">
+          {SKIP_GROUPS.map((group) => (
+            <div key={group.id} className="skip-group">
+              <p className="kicker">{group.label}</p>
+              <p className="hint">{group.detail}</p>
+              <div className="chips">
+                {group.reasons.map((reason) => <button key={reason} type="button" className="btn" onClick={() => onSkip(reason)}>{reason}</button>)}
+              </div>
+            </div>
+          ))}
         </div>
       ) : <button type="button" className="text-link" onClick={() => setAskSkip(true)}>Skip</button>) : null}
       {card.queue === "waiting" ? <form action="/api/people/they" method="post"><input type="hidden" name="personId" value={card.id} /><button className="btn" type="submit">They replied</button></form> : null}

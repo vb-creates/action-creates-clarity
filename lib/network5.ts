@@ -5,6 +5,7 @@ import { SYNC_REPO, appendOutbox, buildSyncEvent, type SyncAction } from "./acc-
 import type { DB } from "./db";
 import { istDate, istStamp } from "./ist";
 import { isVbAccount } from "./text";
+import { discoveryHeld } from "./discovery";
 import { all, get, run, setSetting, str } from "./sql";
 
 export type PoolPerson = {
@@ -14,6 +15,10 @@ export type PoolPerson = {
   avatar_url?: string;
   followers: number;
   bio: string;
+  profile_url?: string;
+  pillar?: string;
+  topic_id?: string;
+  why_match?: string;
   score: number;
   reasons: string[];
   recent_post: { id: string; url: string; text: string; created_at: string; metrics?: Record<string, number> };
@@ -201,6 +206,7 @@ async function postRoutine(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: t
   const url = env.ACC_ROUTINE_WEBHOOK_URL?.trim() || "";
   const key = env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
   if (!url || !key) return { sent: false, note: SETUP_NOTE };
+  if (kind === "network_batch" && discoveryHeld(db)) return { sent: false, note: "Discovery is paused." };
   if (str(get(db, "SELECT value FROM settings WHERE key = 'network_batch_inflight'")?.value) === "1") {
     return { sent: false, note: "A batch is already running." };
   }

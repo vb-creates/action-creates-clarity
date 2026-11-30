@@ -8,13 +8,13 @@ POST $ACC_ROUTINE_WEBHOOK_URL
 {"kind":"network_batch","replies":true}
 ```
 
-Find 10 more sends the people batch only. It does not sync replies and it does not add X reads:
+Find more sends the people batch only. It does not sync replies:
 
 ```
 {"kind":"network_batch"}
 ```
 
-A second open the same day sends nothing. The people batch finds up to 10 people (5K–50K followers, a post in the last 24 hours, a real topic signal), writes full post text and a numeric post id, and the Content Writer writes 2–3 suggested replies.
+A second open the same day sends nothing. The people batch finds up to 30 new people, about 10 for each of three pillars, from posts in the last 72 hours. Follower count is not a gate. A pillar with fewer real matches stays short. Do not add people to reach 30. Each person needs full post text, a numeric post id, `pillar`, `topic_id`, `why_match`, `bio`, and `profile_url`. The Content Writer writes 2–3 suggested replies for those posts only.
 
 ## How results get back to ACC
 
@@ -40,18 +40,18 @@ GET /repos/vb-creates/action-creates-clarity/issues?labels=acc-feed&state=open
 
 The token comes from `GITHUB_TOKEN` in `.env.local` when that is set, otherwise from `git credential fill` (`protocol=https`, `host=github.com`). The token is not logged, printed, or saved. A failed fetch shows one line and leaves the previous files in place. A file is applied only when its `generated_at` is newer than the copy already stored. Suggested replies for the same day are merged by post id. The files land in `data/import/feed/` (`suggested_replies.json` lands in `data/suggested_replies.json`). The existing readers are unchanged.
 
-The first taste signal is a Skip on Connie Ragen Green (@conniegreen, post `2124198153683656707`, the 14-Night Sleep Reset post) with reason Selling something. Her author id and handle are blocked, and that post text supplies the seller-phrase weights. ACC writes `acc-feed/taste.json` the other way. After each "I replied" or Skip, it recomputes `data/taste.json` and upserts that same open issue (label `acc-feed`, body is the compact JSON, under 60,000 characters). The routine reads that issue and passes the body into scoring. Fields: `generated_at`, `replied`, `skipped`, `blocked_ids`, `blocked_handles`, `blocked_phrases`, `token_weights`, `follower_min`, `follower_max`, `style_examples`. Scoring hard-drops a blocked id, handle, or phrase, then adds `token_weights` and a follower-range fit. With no taste file, the score is unchanged. Seller phrases are also on the default blocklist: course, rebrand it, sell it as your own, PLR, done-for-you, coupon, % off, buy now, link in bio, DM me for.
+The first taste signal is a Skip on Connie Ragen Green (@conniegreen, post `2124198153683656707`, the 14-Night Sleep Reset post) with reason Selling something. Her author id and handle are blocked, and that post text supplies the seller-phrase weights. ACC writes `acc-feed/taste.json` the other way. After each "I replied" or Skip, it recomputes `data/taste.json` and upserts that same open issue (label `acc-feed`, body is the compact JSON, under 60,000 characters). The routine reads that issue and passes the body into scoring. Fields: `generated_at`, `replied`, `skipped`, `blocked_ids`, `blocked_handles`, `blocked_phrases`, `excluded_ids`, `excluded_handles`, `skipped_post_ids`, `token_weights`, `follower_min`, `follower_max`, `style_examples`. Scoring hard-drops a blocked id or handle, an excluded person, a skipped post id, or a blocked phrase. `token_weights` and the follower-range fit use only signals newer than `taste_weights_after` when that cutoff is set. Safety blocks and `style_examples` stay. A skip of one post does not exclude the person. With no taste file, the score is unchanged. Seller phrases are also on the default blocklist: course, rebrand it, sell it as your own, PLR, done-for-you, coupon, % off, buy now, link in bio, DM me for.
 
-A person still needs a post in the last 24 hours inside 5K–50K followers. A bare "substack", "subscribe", or "newsletter" mention is not enough. The bio needs an operator signal (founder, creator, marketing, writing, building online, newsletter) or the post needs to discuss the craft (list growth, email lists, lead magnets, newsletter ads, deliverability, writing, audience building). Bios and posts that say nsfw, 18+, onlyfans, erotica, bdsm, porn, "model of", "paid heroes", or "subscribers are waiting" are blocked. If fewer than 10 qualify, ACC says how many did.
+A person needs a post in the last 72 hours that matches one Content Map pillar topic. Newsletter words are not required and are not a gate. There is no follower floor or ceiling. Small accounts qualify. Bios and posts that say nsfw, 18+, onlyfans, erotica, bdsm, porn, "model of", "paid heroes", or "subscribers are waiting" are blocked, and so are the seller phrases on the default blocklist. If fewer than 30 qualify, ACC says how many did. Do not pad.
 
-Only the first open adds two X reads, one page each (25 posts). A full page means one more read. `start_time` is now minus 24 hours. Do not run these on Find 10 more.
+Only the first open adds two X reads, one page each (25 posts). A full page means one more read. `start_time` is now minus 24 hours. Do not run these on Find more.
 
 ```
 get_users_posts user 1841650704361881600, replies included
 search_posts_all query "to:VaibhavCreates is:reply"
 ```
 
-Morning batch extra reads: 2. Find 10 more extra reads: 0. Refresh comments alone sends `{"kind":"comments"}` and does not repeat this sync. A second tap while a request is in flight is ignored. A missing URL or key sends nothing. The last-sync line uses `generated_at` from that morning file and does not move on a later open.
+Morning batch extra reads: 2. Find more extra reads: 0. Refresh comments alone sends `{"kind":"comments"}` and does not repeat this sync. A second tap while a request is in flight is ignored. A missing URL or key sends nothing. The last-sync line uses `generated_at` from that morning file and does not move on a later open.
 
 `feed/vb_replies_sync.json`:
 
@@ -78,32 +78,22 @@ This folder is fetched as-is by the Grok routine. It has no dependencies and it 
 
 `since:` is not valid in a query. Put the window in `start_time`. Replace every `{{start_time}}` in `queries.json` before the call.
 
-- Network picks: `start_time` is now minus 24 hours, UTC, ISO-8601.
+- Network picks: `start_time` is now minus 72 hours, UTC, ISO-8601.
 - Comments: `start_time` is now minus 48 hours, same format.
 
 Each search asks for at most 25 posts. Expansions are `author_id`. User fields are `username,name,description,public_metrics`. Post fields are `created_at,public_metrics,author_id,conversation_id,in_reply_to_user_id,referenced_tweets`.
 
-## Pass 1, search
+## Search
 
-Run the eight `search_posts_all` entries under `network5`. Save each response at the `raw` filename.
+Run the nine `search_posts_all` entries under `network5`, three for each pillar. Save each response at the `raw` filename. Do not run a second pass. The search hit is the post to engage.
 
 ```bash
 node scripts/network5/build-feed.mjs --kind network5 --raw ./raw --out ./out --now 2026-11-22T10:00:00+05:30
 ```
 
-That writes `out/network5_pool.json` and `out/candidates_for_pass2.json`. The candidate file is the top 15 accounts from pass 1.
+That writes `out/network5_pool.json`. The routine posts that JSON as the body of issue `acc-feed/network5_pool.json`.
 
-## Pass 2, their own posts
-
-For each `user_id` in `candidates_for_pass2.json`, call `get_users_posts` with `max_results` 10 and replies and retweets excluded. Save the body as `raw/posts-<user_id>.json`. Use the same 24-hour `start_time`. Request `profile_image_url` and `public_metrics` (that object includes `impression_count`).
-
-```bash
-node scripts/network5/build-feed.mjs --kind candidates --raw ./raw --out ./out --now 2026-11-22T10:00:00+05:30
-```
-
-That overwrites `out/network5_pool.json`. The routine posts that JSON as the body of issue `acc-feed/network5_pool.json`.
-
-Weights and excludes live in `config.json`. A person needs a post in the last 24 hours, a follower count from 5,000 to 50,000, and a bio or post about newsletters, solopreneurs, or writing. The post must have full text and a numeric id. Vaibhav and the named accounts he does not pitch are left out. ACC shows up to 10 of them inside To reply. If fewer qualify, it shows that count.
+Weights, the topic lexicon, and excludes live in `config.json`. A person needs a post in the last 72 hours that matches a pillar topic. Follower count does not qualify or disqualify them. Vaibhav and the named accounts he does not pitch are left out. The script keeps at most 10 people per pillar and 30 overall, with no backfill from another pillar. ACC shows that day's new people inside To reply. People already in Waiting, Keep engaging, DM review, In conversation, Dormant, or To reply from an earlier day are not part of the 30.
 
 ## Comments
 
@@ -123,23 +113,21 @@ Each connector call is 1 read. A call returns at most 25 posts. Ask for another 
 
 | Request | Reads, one page each |
 | --- | --- |
-| Morning `{"kind":"network_batch","replies":true}` | 8 pass-1 searches + up to 15 pass-2 `get_users_posts` + 2 phone-reply reads. That is 10 when nobody reaches pass 2, and 25 when all 15 candidates are fetched. |
-| Find 10 more `{"kind":"network_batch"}` | The same 8 searches + up to 15 pass-2 reads. No phone-reply reads. 8 to 23. |
+| Morning `{"kind":"network_batch","replies":true}` | 9 pillar searches + 2 phone-reply reads. No timeline pass. 11 reads, plus the separate my-posts read when `my_posts` is true. |
+| Find more `{"kind":"network_batch"}` | The same 9 searches. No phone-reply reads. 9 reads. |
 | `{"kind":"comments"}` | 2. One `get_users_posts` for VB and one `to:VaibhavCreates is:reply` search. |
 
-Find 10 more adds the new people on top of To reply. It does not stop because 10 cards are already there. The first pool of the day still fills only up to 10.
+Find more adds newly qualified people on top of To reply. It does not pad, and it does not recount people already in a relationship stage. The first pool of the day still fills only up to 30.
 
 ## Feed files
 
 `feed/network5_pool.json` is written by `build-feed.mjs`:
 
 ```json
-{ "generated_at": "<ISO>", "date": "<YYYY-MM-DD Asia/Kolkata>", "pool": [{ "user_id": "", "username": "", "name": "", "avatar_url": "", "followers": 0, "bio": "", "score": 0, "reasons": [], "recent_post": { "id": "", "url": "", "text": "", "created_at": "", "metrics": { "likes": 0, "replies": 0, "reposts": 0, "quotes": 0 } }, "matched_terms": [], "last_active": "" }] }
+{ "generated_at": "<ISO>", "date": "<YYYY-MM-DD Asia/Kolkata>", "pool": [{ "user_id": "", "username": "", "name": "", "avatar_url": "", "profile_url": "", "followers": 0, "bio": "", "pillar": "yourself|audience|business", "topic_id": "", "why_match": "", "score": 0, "reasons": [], "recent_post": { "id": "", "url": "", "text": "", "created_at": "", "metrics": { "likes": 0, "replies": 0, "reposts": 0, "quotes": 0 } }, "matched_terms": [], "last_active": "" }] }
 ```
 
 `views` is present only when `public_metrics.impression_count` was in the raw post. A missing count is left out. It is not stored as 0.
-
-`feed/candidates_for_pass2.json` is the pass-1 shortlist, at most 15 people: `{ "generated_at": "", "date": "", "users": [{ "user_id": "", "username": "" }] }`.
 
 `feed/my_post_comments.json`: `{ "generated_at": "", "comments": [{ "id": "", "url": "", "text": "", "created_at": "", "author": { "username": "", "name": "", "followers": 0 }, "on_post": { "id": "", "url": "", "text": "" } }] }`.
 

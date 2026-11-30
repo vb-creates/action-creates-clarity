@@ -6,6 +6,7 @@ import type { DB } from "./db";
 import { istDate } from "./ist";
 import { isVbAccount } from "./text";
 import { markReplied, theyReplied } from "./people-flow";
+import { generatedBeforeReset } from "./discovery";
 import { getSetting, get, run, setSetting, str } from "./sql";
 
 export type VbSyncFile = {
@@ -56,6 +57,7 @@ function markSeen(db: DB, id: string): void {
 }
 
 export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waiting: number; marked: number; kept: number; skipped: number } {
+  if (generatedBeforeReset(db, file.generated_at || "")) return { waiting: 0, marked: 0, kept: 0, skipped: file.skipped?.length || 0 };
   const result = { waiting: 0, marked: 0, kept: 0, skipped: file.skipped?.length || 0 };
   for (const reply of file.vb_replies || []) {
     if (seen(db, reply.reply_id) || seen(db, reply.in_reply_to_post_id)) {
@@ -123,6 +125,7 @@ export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waitin
 export function ingestMorningReplies(db: DB, today: string, file: VbSyncFile | null, outbox?: string): { applied: boolean } {
   if (getSetting(db, "vb_sync_day") === today) return { applied: false };
   if (!file?.generated_at || istDate(new Date(file.generated_at)) !== today) return { applied: false };
+  if (generatedBeforeReset(db, file.generated_at)) return { applied: false };
   applyVbSync(db, file, outbox);
   setSetting(db, "vb_sync_day", today);
   setSetting(db, "vb_sync_at", file.generated_at);

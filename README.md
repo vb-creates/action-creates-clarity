@@ -16,7 +16,7 @@ Open http://localhost:3000. The database is created at `data/acc.sqlite`.
 
 ## Configure
 
-Copy `.env.example` to `.env`. Restart after you change it. The routine runs only when VB opens ACC or taps Find 10 more / Refresh comments. See `scripts/network5/README.md` for the POST. With `ACC_ROUTINE_WEBHOOK_URL` or `ACC_ROUTINE_WEBHOOK_KEY` blank, ACC sends nothing and says so on the page. Every feature still works with the keys left blank: type the check-in, paste posts and replies, and write the drafts yourself. The sidebar says when AI or X is off.
+Copy `.env.example` to `.env`. Restart after you change it. The routine runs only when VB opens ACC or taps Find more / Refresh comments. See `scripts/network5/README.md` for the POST. With `ACC_ROUTINE_WEBHOOK_URL` or `ACC_ROUTINE_WEBHOOK_KEY` blank, ACC sends nothing and says so on the page. Every feature still works with the keys left blank: type the check-in, paste posts and replies, and write the drafts yourself. The sidebar says when AI or X is off.
 
 ### AI
 

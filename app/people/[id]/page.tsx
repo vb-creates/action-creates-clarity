@@ -8,6 +8,7 @@ import { NetworkingCard } from "@/components/networking-card";
 import { forDay1, readDmBrain } from "@/lib/dm-brain";
 import { ratingTally, readMemory } from "@/lib/dm-memory";
 import { getDb, getPerson, listInteractions } from "@/lib/db";
+import { cadenceArchived } from "@/lib/discovery";
 import { listExchanges } from "@/lib/import-people";
 import { networkingPerson } from "@/lib/networking";
 import { goHref } from "@/lib/queues";
@@ -38,6 +39,14 @@ export default async function PersonPage({
   const id = Number(raw);
   if (!Number.isInteger(id)) notFound();
   const db = getDb();
+  if (cadenceArchived(db)) {
+    return (
+      <>
+        <p><Link className="back" href="/people">← People</Link></p>
+        <p className="empty">Cadence records were archived with the people reset. Daily People is the working view.</p>
+      </>
+    );
+  }
   const person = getPerson(db, id);
   if (!person) notFound();
   const card = networkingPerson(db, id);

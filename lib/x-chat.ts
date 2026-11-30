@@ -4,6 +4,7 @@ import { SYNC_REPO } from "./acc-sync";
 import type { DB } from "./db";
 import { dayOffset, istDate } from "./ist";
 import { isVbAccount } from "./text";
+import { generatedBeforeReset } from "./discovery";
 import { all, run, str } from "./sql";
 
 export type ChatMessage = { id: string; sender: "vb" | "them"; text: string; created_at: string };
@@ -37,6 +38,7 @@ export function ingestChats(db: DB, file = readChatFile(), today = istDate()): X
   for (const raw of file.conversations || []) {
     if (!raw?.conversation_id || !raw.participant?.username) continue;
     if (isVbAccount(raw.participant.username, raw.participant.id)) continue;
+    if (generatedBeforeReset(db, raw.last_message_at || "")) continue;
     const parsed = new Date(raw.last_message_at || "");
     const day = Number.isNaN(parsed.getTime()) ? "" : istDate(parsed);
     const age = /^\d{4}-\d{2}-\d{2}$/.test(day) ? dayOffset(day, today) : 99;
