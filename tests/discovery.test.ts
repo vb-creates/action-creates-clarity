@@ -249,7 +249,7 @@ test("a newer sync file of only pre-reset interactions leaves every queue empty"
   assert.equal(queueCount(db), 0);
   assert.match(getSetting(db, "taste_style_seed"), /A historical reply kept for voice/);
   const picks = syncPicks(db, [{ ...person("21", "oldpick", "21", "I am building in public."), recent_post: { ...person("21", "oldpick", "21", "I am building in public.").recent_post, created_at: BEFORE_RESET } }], "2026-11-30", {}, FILE_AT);
-  assert.equal(picks.excludedBeforeReset, 1);
+  assert.equal(picks.excludedWindow, 1);
   assert.equal(listFlow(db, "to_reply").length, 0);
   ingestChats(db, { conversations: [{ conversation_id: "old", participant: { id: "2", name: "Old", username: "oldchat", avatar_url: "", followers_count: 3 }, unread: false, last_message_at: FILE_AT, last_sender: "them", exchange_count: 1, messages: [{ id: "m", sender: "them", text: "Old message.", created_at: BEFORE_RESET }] }] }, "2026-11-30");
   assert.equal(Number((db.prepare("SELECT COUNT(*) AS n FROM x_chats").get() as { n: number }).n), 0);
@@ -318,4 +318,76 @@ test("rows with no parseable timestamp are excluded and counted after a reset", 
   assert.ok(saved.by_post_id["71"]);
   assert.match(getSetting(db, "people_reset_skip_log"), /missing a timestamp/);
   assert.equal(queueCount(db), 0);
+});
+
+test("a post-reset discovery batch can recommend a post from the 72 hours before the reset", () => {
+  const db = tempDb();
+  const resetAt = "2026-11-30T12:00:00.000Z";
+  const postAt = "2026-11-30T02:00:00.000Z";
+  const batchAt = "2026-11-30T18:00:00.000Z";
+  setSetting(db, "people_reset_at", resetAt);
+  const row = { ...person("81", "window", "81", "I am building in public this week and learned something."), recent_post: { ...person("81", "window", "81", "I am building in public this week and learned something.").recent_post, created_at: postAt } };
+  const paused = syncPicks(db, [row], "2026-11-30", {}, batchAt);
+  assert.equal(paused.qualified, 0);
+  assert.equal(listFlow(db, "to_reply").length, 0);
+  setSetting(db, "discovery_hold", "0");
+  const admitted = syncPicks(db, [row], "2026-11-30", {}, batchAt);
+  assert.equal(admitted.excludedBeforeReset, 0);
+  assert.equal(listFlow(db, "to_reply").map((card) => card.handle).join(), "window");
+});
+
+test("the same recent post is excluded from a stale batch and from reply, chat, and suggestion imports", () => {
+  const db = tempDb();
+  const resetAt = "2026-11-30T12:00:00.000Z";
+  const postAt = "2026-11-30T02:00:00.000Z";
+  const staleBatch = "2026-11-30T11:00:00.000Z";
+  setSetting(db, "people_reset_at", resetAt);
+  setSetting(db, "discovery_hold", "0");
+  const row = { ...person("82", "samepost", "82", "I am building in public this week."), recent_post: { ...person("82", "samepost", "82", "I am building in public this week.").recent_post, created_at: postAt } };
+  const stale = syncPicks(db, [row], "2026-11-30", {}, staleBatch);
+  assert.equal(stale.excludedBeforeReset, 1);
+  assert.equal(listFlow(db, "to_reply").length, 0);
+  const synced = applyVbSync(db, {
+    generated_at: "2026-11-30T18:00:00.000Z",
+    vb_replies: [{ reply_id: "820", reply_text: "Old voice only.", reply_created_at: postAt, reply_url: "https://x.com/i/status/820", in_reply_to_post_id: "82", author: { username: "samepost", name: "Same" }, original_post: { id: "82", text: "I am building in public this week.", url: "https://x.com/samepost/status/82" } }],
+  });
+  assert.equal(synced.waiting, 0);
+  assert.equal(synced.excludedBeforeReset, 1);
+  ingestChats(db, { conversations: [{ conversation_id: "same", participant: { id: "82", name: "Same", username: "samechat", avatar_url: "", followers_count: 8 }, unread: false, last_message_at: "2026-11-30T18:00:00.000Z", last_sender: "them", exchange_count: 1, messages: [{ id: "m82", sender: "them", text: "Before the reset.", created_at: postAt }] }] }, "2026-11-30");
+  assert.equal(Number((db.prepare("SELECT COUNT(*) AS n FROM x_chats").get() as { n: number }).n), 0);
+  const imported = importPeopleJson(db, JSON.stringify({ people: [{ handle: "sameguy", display_name: "Same Guy", last_reply_at: postAt }] }));
+  assert.equal(imported.excludedBeforeReset, 1);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "acc-stale-suggest-"));
+  const suggestions = applyFeedIssues([{
+    title: "acc-feed/suggested_replies.json",
+    body: JSON.stringify({ generated_at: "2026-11-30T18:00:00.000Z", date: "2026-11-30", by_post_id: { "82": { handle: "samepost", options: ["Old suggestion"], created_at: postAt } } }),
+  }], root, db);
+  assert.equal(suggestions.resetExcluded.before, 1);
+  const saved = JSON.parse(fs.readFileSync(path.join(root, "data", "suggested_replies.json"), "utf8")) as { by_post_id: Record<string, unknown> };
+  assert.equal(saved.by_post_id["82"], undefined);
+  assert.equal(listFlow(db, "to_reply").length, 0);
+  assert.equal(listFlow(db, "waiting").length, 0);
+});
+
+test("a discovery post older than 72 hours before the batch is excluded", () => {
+  const db = tempDb();
+  setSetting(db, "people_reset_at", "2026-11-01T00:00:00.000Z");
+  setSetting(db, "discovery_hold", "0");
+  const batchAt = "2026-11-30T18:00:00.000Z";
+  const postAt = "2026-11-20T18:00:00.000Z";
+  const picks = syncPicks(db, [{ ...person("83", "tooold", "83", "I am building in public."), recent_post: { ...person("83", "tooold", "83", "text").recent_post, created_at: postAt } }], "2026-11-30", {}, batchAt);
+  assert.equal(picks.excludedWindow, 1);
+  assert.equal(listFlow(db, "to_reply").length, 0);
+});
+
+test("a post-reset discovery batch without pillar tags is ignored", () => {
+  const db = tempDb();
+  setSetting(db, "people_reset_at", "2026-11-30T12:00:00.000Z");
+  setSetting(db, "discovery_hold", "0");
+  const row = person("84", "untagged", "84", "I am building in public this week.");
+  row.pillar = "";
+  row.recent_post.created_at = "2026-11-30T16:00:00.000Z";
+  const picks = syncPicks(db, [row], "2026-11-30", {}, "2026-11-30T18:00:00.000Z");
+  assert.equal(picks.qualified, 0);
+  assert.equal(listFlow(db, "to_reply").length, 0);
 });

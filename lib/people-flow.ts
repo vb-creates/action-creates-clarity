@@ -5,7 +5,7 @@ import { dayOffset, istDate, istStamp } from "./ist";
 import { isVbAccount } from "./text";
 import { logNetwork, type PoolPerson } from "./network5";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
-import { discoveryHeld, emptySkipCounts, noteResetSkips, peopleResetAt, tallyResetStamp } from "./discovery";
+import { discoveryHeld, discoveryWindowKind, emptySkipCounts, freshDiscoveryBatch, generatedBeforeReset, noteResetSkips, peopleResetAt, tallyResetStamp } from "./discovery";
 import { blockedAccounts, excludedAccounts, recordFlowSignal, skippedPostIds } from "./taste";
 
 export type FlowQueue = "to_reply" | "waiting" | "keep" | "dm_review" | "in_conversation" | "dormant";
@@ -106,9 +106,17 @@ function networkAddedToday(db: DB, today: string): number {
   return Number(get(db, "SELECT COUNT(*) AS n FROM people_flow WHERE source = 'network' AND entered_on = ?", [today])?.n || 0);
 }
 
-export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestions: Record<string, string[]> = {}, poolStamp = ""): { qualified: number; note: string; excludedBeforeReset: number; excludedMissingTimestamp: number } {
-  if (discoveryHeld(db)) return { qualified: 0, note: "", excludedBeforeReset: 0, excludedMissingTimestamp: 0 };
+export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestions: Record<string, string[]> = {}, poolStamp = ""): { qualified: number; note: string; excludedBeforeReset: number; excludedMissingTimestamp: number; excludedWindow: number } {
+  if (discoveryHeld(db)) return { qualified: 0, note: "", excludedBeforeReset: 0, excludedMissingTimestamp: 0, excludedWindow: 0 };
   const resetAt = peopleResetAt(db);
+  const pillarTagged = people.some((person) => String(person.pillar || "").trim());
+  const fresh = freshDiscoveryBatch(db, poolStamp, pillarTagged);
+  if (resetAt && poolStamp && generatedBeforeReset(db, poolStamp)) {
+    const refused = people.filter((person) => person.pillar && person.recent_post && FULL(person.recent_post.id, person.recent_post.text || "")).length;
+    const skippedBatch = { before: refused, missing: 0, window: 0 };
+    noteResetSkips(db, "syncPicks", skippedBatch);
+    return { qualified: networkAddedToday(db, today), note: "", excludedBeforeReset: refused, excludedMissingTimestamp: 0, excludedWindow: 0 };
+  }
   const already = relationshipHandles(db);
   const blocked = blockedAccounts(db);
   const excluded = excludedAccounts(db);
@@ -121,7 +129,11 @@ export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestio
     const post = person.recent_post;
     if (!person.pillar) continue;
     if (!post || !FULL(post.id, post.text || "")) continue;
-    if (!tallyResetStamp(db, post.created_at, skipped)) continue;
+    if (fresh) {
+      const window = discoveryWindowKind(post.created_at, poolStamp);
+      if (window === "missing") { skipped.missing += 1; continue; }
+      if (window === "old") { skipped.window += 1; continue; }
+    } else if (!tallyResetStamp(db, post.created_at, skipped)) continue;
     const handle = person.username.replace(/^@/, "");
     if (isVbAccount(handle, person.user_id)) continue;
     if (blocked.handles.has(handle.toLowerCase()) || blocked.ids.has(String(person.user_id || ""))) continue;
@@ -150,7 +162,7 @@ export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestio
   noteResetSkips(db, "syncPicks", skipped);
   const shown = networkAddedToday(db, today);
   const note = shown < DAILY_CAP ? `${shown} of ${DAILY_CAP} qualified today` : "";
-  return { qualified: shown, note, excludedBeforeReset: skipped.before, excludedMissingTimestamp: skipped.missing };
+  return { qualified: shown, note, excludedBeforeReset: skipped.before, excludedMissingTimestamp: skipped.missing, excludedWindow: skipped.window };
 }
 
 export function markReplied(db: DB, personId: number, text: string, outbox?: string, now = new Date(), extra: { suggestion?: string } = {}): { ok: boolean; toast: string } {

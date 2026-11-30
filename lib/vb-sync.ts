@@ -62,7 +62,7 @@ export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waitin
   const skippedRows = emptySkipCounts();
   if (generatedBeforeReset(db, file.generated_at || "")) {
     for (const reply of file.vb_replies || []) rememberVoiceExample(db, reply.reply_text || "");
-    noteResetSkips(db, "vb_replies_sync", { before: (file.vb_replies || []).length + (file.replies_to_vb || []).length, missing: 0 });
+    noteResetSkips(db, "vb_replies_sync", { before: (file.vb_replies || []).length + (file.replies_to_vb || []).length, missing: 0, window: 0 });
     return { ...result, excludedBeforeReset: (file.vb_replies || []).length + (file.replies_to_vb || []).length };
   }
   for (const reply of file.vb_replies || []) {

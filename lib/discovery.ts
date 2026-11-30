@@ -44,11 +44,34 @@ export function generatedBeforeReset(db: DB, stamp: string): boolean {
   return left <= right;
 }
 
+export const DISCOVERY_WINDOW_MS = 72 * 60 * 60 * 1000;
+
 export type ResetRowKind = "keep" | "before_reset" | "missing_timestamp" | "no_reset";
-export type ResetSkipCounts = { before: number; missing: number };
+export type ResetSkipCounts = { before: number; missing: number; window: number };
 
 export function emptySkipCounts(): ResetSkipCounts {
-  return { before: 0, missing: 0 };
+  return { before: 0, missing: 0, window: 0 };
+}
+
+/** A pillar pool whose own generated_at is after the reset. Post age is then measured from that batch, not from the reset. */
+export function freshDiscoveryBatch(db: DB, batchStamp: unknown, pillarTagged: boolean): boolean {
+  if (!pillarTagged || !peopleResetAt(db)) return false;
+  const text = batchStamp == null ? "" : String(batchStamp).trim();
+  const left = Date.parse(text);
+  const right = Date.parse(peopleResetAt(db));
+  if (!Number.isFinite(left) || !Number.isFinite(right)) return false;
+  return left > right;
+}
+
+export function discoveryWindowKind(postStamp: unknown, batchStamp: unknown): "keep" | "old" | "missing" {
+  const postText = postStamp == null ? "" : String(postStamp).trim();
+  const batchText = batchStamp == null ? "" : String(batchStamp).trim();
+  const post = Date.parse(postText);
+  const batch = Date.parse(batchText);
+  if (!postText || !batchText || !Number.isFinite(post) || !Number.isFinite(batch)) return "missing";
+  const age = batch - post;
+  if (age < 0) return "keep";
+  return age <= DISCOVERY_WINDOW_MS ? "keep" : "old";
 }
 
 /** After a reset, each row needs its own time. A missing or unparseable time is not a pass. */
@@ -77,8 +100,9 @@ export function tallyResetStamp(db: DB, stamp: unknown, counts: ResetSkipCounts)
 }
 
 export function noteResetSkips(db: DB, source: string, counts: ResetSkipCounts): void {
-  if (!counts.before && !counts.missing) return;
-  const line = `${source}: excluded ${counts.before} at or before the people reset, ${counts.missing} missing a timestamp`;
+  const outside = counts.window || 0;
+  if (!counts.before && !counts.missing && !outside) return;
+  const line = `${source}: excluded ${counts.before} at or before the people reset, ${counts.missing} missing a timestamp, ${outside} outside the 72-hour discovery window`;
   console.log(`people_reset ${line}`);
   const prev = getSetting(db, "people_reset_skip_log");
   const next = prev ? `${prev}\n${line}` : line;

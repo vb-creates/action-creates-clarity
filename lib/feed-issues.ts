@@ -1,7 +1,7 @@
 import { writerSample } from "./text-card";
 import { spawnSync } from "node:child_process";
 import type { DB } from "./db";
-import { emptySkipCounts, generatedBeforeReset, noteResetSkips, peopleResetAt, tallyResetStamp, type ResetSkipCounts } from "./discovery";
+import { discoveryWindowKind, emptySkipCounts, freshDiscoveryBatch, generatedBeforeReset, noteResetSkips, peopleResetAt, tallyResetStamp, type ResetSkipCounts } from "./discovery";
 import { acceptStudyFeed } from "./study-feed";
 import fs from "node:fs";
 import path from "node:path";
@@ -107,10 +107,18 @@ function filterPeoplePayload(db: DB, title: string, parsed: Record<string, unkno
   const counts = emptySkipCounts();
   if (!peopleResetAt(db)) return { body: parsed, counts };
   if (title.endsWith("network5_pool.json") && Array.isArray(parsed.pool)) {
-    const pool = parsed.pool.filter((person) => {
-      const post = person && typeof person === "object" ? (person as { recent_post?: { created_at?: unknown } }).recent_post : undefined;
-      return tallyResetStamp(db, post?.created_at, counts);
-    });
+    const batch = String(parsed.generated_at || "");
+    const tagged = parsed.pool.some((person) => person && typeof person === "object" && String((person as { pillar?: unknown }).pillar || "").trim());
+    const pool = freshDiscoveryBatch(db, batch, tagged)
+      ? parsed.pool.filter((person) => {
+        if (!person || typeof person !== "object" || !String((person as { pillar?: unknown }).pillar || "").trim()) return false;
+        const post = (person as { recent_post?: { created_at?: unknown } }).recent_post;
+        const window = discoveryWindowKind(post?.created_at, batch);
+        if (window === "missing") { counts.missing += 1; return false; }
+        if (window === "old") { counts.window += 1; return false; }
+        return true;
+      })
+      : [];
     return { body: { ...parsed, pool, reset_excluded: counts }, counts };
   }
   if (title.endsWith("vb_replies_sync.json")) {
