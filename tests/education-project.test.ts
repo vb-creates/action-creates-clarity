@@ -6,7 +6,8 @@ import path from "node:path";
 import { openDatabase } from "../lib/db";
 import { parseArticleDelivery } from "../lib/article-contract";
 import { buildArticleBrief, buildProjectBrief, dispatchArticle } from "../lib/article-jobs";
-import { retrieve } from "../lib/knowledge";
+import { retrieve, saveAllowlist } from "../lib/knowledge";
+import { SEED_PAGES } from "../lib/seed";
 import { PRIVATE_WRITE, WRITE_PARENT } from "../lib/notion-write";
 import {
   activeEducation,
@@ -58,6 +59,46 @@ test("an educational project can be edited, associated, and reopened", () => {
   const linked = reopened.prepare("SELECT education_id, topic FROM article_projects WHERE id=?").get(article) as { education_id: number; topic: string };
   assert.equal(linked.education_id, first);
   assert.equal(linked.topic, "A short weekly review");
+});
+
+test("a first topic request retrieves project evidence before there is a topic or an interview", () => {
+  // Same input shape as the Nov 30 request 3772a4c0. All content here is fictional.
+  const { db } = database();
+  const article = createArticleProject(db);
+  const direction = saveEducation(db, 0, { title: "Build an email list", reader: "", readerProblem: "",
+    transformation: "Acquire subscribers", areas: "distribution", gaps: "", asset: "", status: "exploring", active: true });
+  const journal = db.prepare("INSERT INTO content_journal(day, body, created_at, updated_at) VALUES ('fixture', ?, '', ?)");
+  journal.run("Unrelated introduction.\nEmail subscribers came from a distribution experiment.", "2025");
+  for (let i = 0; i < 41; i++) journal.run("Woodworking and joinery.", "2026");
+  const approved = "11111111-2222-4333-8444-555555555555";
+  const unsynced = "22222222-2222-4333-8444-555555555555";
+  const outside = "33333333-2222-4333-8444-555555555555";
+  const seed = SEED_PAGES.find(p => p.kind === "strategy")!;
+  saveAllowlist(db, [approved, unsynced, seed.notionId].join("\n"));
+  const note = db.prepare("INSERT OR REPLACE INTO knowledge_pages(notion_id,title,url,kind,body,synced_at) VALUES (?,?,?,?,?,?)");
+  for (const [id, stamp] of [[approved,"2026"], [unsynced,""], [outside,"2026"]]) {
+    note.run(id, "Distribution", "https://www.notion.so/" + id, "note", "Email distribution helps acquire subscribers.", stamp);
+  }
+  note.run(seed.notionId, seed.title, seed.url, seed.kind, seed.body, "2026");
+  const build = () => buildArticleBrief(db, article, "topic_suggestions", "00000000-0000-4000-8000-000000000310", 3)!;
+  for (const linked of [false, true]) {
+    if (linked) setArticleEducation(db, article, direction);
+    const brief = build();
+    assert.equal(brief.topic, "");
+    assert.deepEqual(brief.session, []);
+    const sources = brief.knowledge;
+    assert.ok(sources.some(p => p.id.startsWith("journal:") && p.text.startsWith("Email subscribers")));
+    assert.deepEqual(sources.filter(p => p.id.startsWith("notion:")).map(p => p.id), ["notion:" + approved]);
+    assert.equal(sources.some(p => p.text.includes("Woodworking")), false);
+  }
+  setArticleTopic(db, article, "Woodworking joinery", "");
+  const selected = build().knowledge;
+  assert.ok(selected.length > 0);
+  assert.ok(selected.every(p => p.text.includes("Woodworking")));
+  setArticleTopic(db, article, "Astronomy", "");
+  assert.deepEqual(build().knowledge, []);
+  assert.equal(db.prepare("SELECT count(*) n FROM article_requests").get()?.n, 0);
+  db.close();
 });
 
 test("topic and interview briefs carry the active project without requiring it", () => {

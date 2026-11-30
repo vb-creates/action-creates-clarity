@@ -445,3 +445,9 @@ Journal can prepare one article project for the next morning: topic suggestions 
 Journal, Write and archived Home show the active project in the existing collapsible Educational Project section. Its summary shows the desired transformation and the number of linked articles marked posted. Synthesis is available around seven published articles and asset readiness review around fifteen. Reviews remain manual. The daily topic brief prioritizes the active project's transformation and leaves topic choice with the founder.
 
 The archived Weekly view and Study → Write still use the historical weekly theme. GitHub feed syncing and validation of older writer references continue to support it. The Content banner was removed without a migration or a change to Business Buddy.
+
+### First article topic suggestions · 30 November 2026
+
+An initial topic request sent the educational project and recent posts with an empty knowledge list. ACC had searched using an empty topic before considering the project. Topic discovery now uses the linked or active project's direction when the session has no search terms, with the saved audience and reader struggle as a fallback. Explicit topics and refinements still take priority. ACC ranks relevant Journal passages across all dates and admits synced Notion passages from approved roots and their descendants. Writing guidance and untouched seed pages stay out of the topic evidence.
+
+An offline replay of the original request selected three Journal entries, eight approved Notion pages and one Idea Bank entry alongside twelve published posts. The regression suite passed all 229 tests and the production build passed. Verification used disposable data without sending a writer request.

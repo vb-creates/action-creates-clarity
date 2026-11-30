@@ -2,7 +2,9 @@ import { createHash, randomUUID } from "node:crypto";
 import type { DB } from "./db";
 import { compassOf } from "./content";
 import { listKnowledge } from "./knowledge";
-import { knowledgeIndex } from "./notion-tree";
+import { SEED_PAGES } from "./seed";
+import { bestPassage, studyTerms } from "./study-outline";
+import { knowledgeIndex, sourceRole } from "./notion-tree";
 import { prepareNotionWrite, PRIVATE_WRITE, readNotionDocument } from "./notion-write";
 import { notionToken } from "./xguard";
 import { writingLearning } from "./writing-learning";
@@ -74,29 +76,36 @@ function clip(value: string, max: number) {
   return text.length <= max ? text : text.slice(0, max);
 }
 
-export function articlePassages(db: DB, projectId: number, query: string, limit: number, excerptMax: number): Passage[] {
-  const needles = termsOf(query);
+export function articlePassages(db: DB, projectId: number, query: string, limit: number, excerptMax: number, discovery = false): Passage[] {
+  const topicTerms = discovery ? studyTerms(query) : null;
+  const needles = topicTerms ? [...topicTerms] : termsOf(query);
   if (!needles.length) return [];
   const ranked: Ranked[] = [];
   const index = knowledgeIndex(db);
   for (const page of listKnowledge(db)) {
-    if (page.kind === "writing") continue;
-    const points = score(`${page.title}\n${page.body}`, needles);
+    if (page.kind === "writing" || !page.body.trim()) continue;
+    const notionId = page.notionId.toLowerCase();
+    const notionPage = /^[0-9a-f-]{36}$/i.test(notionId);
+    if (discovery && notionPage && (!page.syncedAt || !index.eligible(notionId) ||
+        SEED_PAGES.some(seed => seed.notionId === notionId && seed.body === page.body))) continue;
+    const passage = topicTerms ? bestPassage(page.body, topicTerms) : null;
+    const points = passage?.score ?? score(`${page.title}\n${page.body}`, needles);
     if (!points) continue;
-    const node = index.graph[page.notionId.toLowerCase()];
-    const id = /^[0-9a-f-]{36}$/i.test(page.notionId) ? `notion:${page.notionId}` : `note:${page.id}`;
+    const node = index.graph[notionId];
+    const id = notionPage ? `notion:${page.notionId}` : `note:${page.id}`;
     ranked.push({
-      id, label: page.title, role: node?.role || "external knowledge", url: page.url,
-      text: excerpt(page.body, needles, excerptMax), score: points + 1,
+      id, label: page.title, role: node?.role || (discovery ? sourceRole(notionId) : "external knowledge"), url: page.url,
+      text: passage?.text ?? excerpt(page.body, needles, excerptMax), score: points + (discovery ? 0 : 1),
     });
   }
   for (const idea of all(db, "SELECT id, text FROM content_ideas ORDER BY id DESC LIMIT 40")) {
     const points = score(str(idea.text), needles);
     if (points) ranked.push({ id: `idea:${idea.id}`, label: "Idea Bank", role: "idea", url: "", text: clip(str(idea.text), excerptMax), score: points });
   }
-  for (const entry of all(db, "SELECT id, day, body FROM content_journal ORDER BY updated_at DESC LIMIT 40")) {
-    const points = score(str(entry.body), needles);
-    if (points) ranked.push({ id: `journal:${entry.id}`, label: `Journal ${entry.day}`, role: "journal", url: "", text: excerpt(str(entry.body), needles, excerptMax), score: points });
+  for (const entry of all(db, "SELECT id, day, body FROM content_journal ORDER BY updated_at DESC LIMIT ?", [discovery ? -1 : 40])) {
+    const passage = topicTerms ? bestPassage(str(entry.body), topicTerms) : null;
+    const points = passage?.score ?? score(str(entry.body), needles);
+    if (points) ranked.push({ id: `journal:${entry.id}`, label: `Journal ${entry.day}`, role: "journal", url: "", text: passage?.text ?? excerpt(str(entry.body), needles, excerptMax), score: points });
   }
   for (const answer of all(db, `SELECT t.id, t.project_id, t.text FROM article_turns t
       WHERE t.source_type='founder_answer' AND t.project_id!=? AND length(trim(t.text))>0`, [projectId])) {
@@ -201,10 +210,23 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
   const project = projectTopic(db, projectId);
   if (!project) return null;
   const large = purpose !== "interview_questions";
-  const query = [project.topic, project.instructions, extra.revisionNote, extra.refine?.title, extra.refine?.note, ...turnsOf(db, projectId).filter((turn) => turn.sourceType === "founder_answer").slice(-3).map((turn) => turn.text)].filter(Boolean).join("\n");
-  const knowledge = articlePassages(db, projectId, query || project.topic, large ? LIMITS.knowledgeLarge : LIMITS.knowledgeInterview, large ? LIMITS.excerptLarge : LIMITS.excerptInterview);
-  const published = publishedAvoid(db, query || project.topic, large ? LIMITS.publishedLarge : LIMITS.publishedInterview);
+  const active = activeEducation(db);
+  const linked = project.educationId ? educationCard(db, project.educationId) : null;
+  const aware = purpose === "topic_suggestions" || purpose === "interview_questions";
+  const activeCard = aware && active ? (active.id === linked?.id ? linked : educationCard(db, active.id)) : null;
   const compass = compassOf(db);
+  const sessionQuery = [project.topic, project.instructions, extra.revisionNote, extra.refine?.title, extra.refine?.note, ...turnsOf(db, projectId).filter((turn) => turn.sourceType === "founder_answer").slice(-3).map((turn) => turn.text)].filter(Boolean).join("\n");
+  let query = sessionQuery;
+  const discovery = purpose === "topic_suggestions";
+  if (discovery && !studyTerms(query).size) {
+    // A first suggestion is requested before the founder has chosen a topic.
+    const direction = linked || activeCard;
+    query = [project.notes, direction?.title, direction?.transformation,
+      direction?.reader_problem, direction?.areas, direction?.gaps].filter(Boolean).join("\n");
+    if (!studyTerms(query).size) query = [compass.reach, compass.struggle].join("\n");
+  }
+  const knowledge = articlePassages(db, projectId, query, large ? LIMITS.knowledgeLarge : LIMITS.knowledgeInterview, large ? LIMITS.excerptLarge : LIMITS.excerptInterview, discovery);
+  const published = publishedAvoid(db, query, large ? LIMITS.publishedLarge : LIMITS.publishedInterview);
   const versions = versionsOf(db, projectId);
   const current = versions.find((version) => version.id === project.currentVersionId);
   const approved = versions.find((version) => version.id === project.approvedVersionId);
@@ -215,16 +237,13 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
     .flatMap((row) => {
       try { return (JSON.parse(str(row.result_json)).topics || []).map((topic: { title?: string }) => topic.title || ""); } catch { return []; }
     }).filter(Boolean);
-  const active = activeEducation(db);
-  const linked = project.educationId ? educationCard(db, project.educationId) : null;
-  const aware = purpose === "topic_suggestions" || purpose === "interview_questions";
   const base = {
     v: 1, job: purpose, request_id: requestId, transport: PRIVATE_WRITE, project_id: projectId,
     pillars: BRAND_PILLARS, guidance: purpose === "interview_questions" ? GUIDANCE + INTERVIEW_BATCH : GUIDANCE, topic: project.topic, topic_why: "",
     compass: { reader: clip(compass.reach, 300), struggle: clip(compass.struggle, 300), voice: clip(compass.mine, 300) },
     session: sessionOf(db, projectId), notes: project.notes, custom_instruction: project.instructions, count,
     ...(aware ? {
-      education_active: active ? educationCard(db, active.id) : null,
+      education_active: activeCard,
       education_for_article: linked ? { id: linked.id, title: linked.title } : null,
       ...(active || linked ? { education_note: purpose === "interview_questions" ? EDUCATION_QUESTION : EDUCATION_TOPIC } : {}),
     } : {}),
