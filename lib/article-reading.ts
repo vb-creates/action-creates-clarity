@@ -1,19 +1,24 @@
-import { VOICE_PAGE_ID, WRITING_PAGE_ID } from "./seed";
+import { CONTENT_MAP_PAGE_ID, STRATEGY_PAGE_ID, VOICE_PAGE_ID, WRITING_PAGE_ID } from "./seed";
 import type { ArticleTurnView } from "./article-status";
 
 // method_reference is capped so craft pages cannot crowd the brief.
 // A cut is recorded by the caller. This function never shortens text quietly.
 export const METHOD_REFERENCE_BYTES = 4_096;
+export const VOICE_REFERENCE_BYTES = 1_536;
+export const STRATEGY_SLOT_BYTES = 6_000;
+export const STRATEGY_CONTEXT_BYTES = 1_500;
+export const MASTER_STRATEGY_PATH = "data/strategy/master-content-strategy.md";
+export const MASTER_STRATEGY_HOWTO = "Master Content Strategy not loaded. Put the handbook at data/strategy/master-content-strategy.md on this machine (it stays out of git), or set its Notion page id in Settings.";
 
 const METHOD_NAMES = ["APAG", "BPAS", "Pyramid", "essay inquiry", "problem-context-process", "plain"] as const;
 const OUTLINE_TAGS = ["established", "personal", "hypothesis"] as const;
-
-const METHOD_HEADING = /^(?:#{1,3}\s*)?(?:method selection|choosing a method|choose a method|which method|apag|bpas|pyramid|essay inquiry|problem-context-process|plain)\b/i;
-const LONG_FORM_HEADING = /^(?:#{1,3}\s*)?long[-\s]?form\b/i;
+const NUMBERED_TITLE = /^(?:#{1,3}\s+)?(\d{1,2})[.)]\s+\S/;
+const DATED_TITLE = /^(?:#{1,3}\s+)?(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4}\b/;
+const TABLE_ROW = /^(?:Pyramid|BPAS|APAG|essay inquiry|problem-context-process|plain)\b/i;
 
 export type MethodLine = { name: string; because: string };
 export type OutlineMove = { text: string; tag: string };
-export type MethodReference = { writing_methods: string; voice_long_form: string };
+export type MethodReference = { writing_methods: string; voice_long_form: string; warnings: string[] };
 export type MethodPage = { title: string; notionId: string; kind: string; body: string };
 
 export function isWritingMethodsPage(title: string, notionId: string) {
@@ -71,45 +76,186 @@ export function clipRecorded(value: string, maxBytes: number): { text: string; d
   return { text, dropped: value.length - text.length };
 }
 
-function isSectionHeading(line: string) {
+export type NumberedSection = { number: number | null; title: string; text: string };
+
+export function isNumberedTitle(line: string) {
   const text = line.trim();
-  if (!text) return false;
-  if (/^#{1,3}\s+\S/.test(text)) return true;
-  if (text.length > 80) return false;
-  return METHOD_HEADING.test(text) || LONG_FORM_HEADING.test(text);
+  return NUMBERED_TITLE.test(text) || DATED_TITLE.test(text);
 }
 
-function sectionsMatching(body: string, heading: RegExp) {
+export function numberedSections(body: string): NumberedSection[] {
   const lines = body.split(/\n/);
-  const parts: string[] = [];
-  for (let index = 0; index < lines.length; index += 1) {
-    if (!heading.test(lines[index].trim()) || !isSectionHeading(lines[index])) continue;
-    const block = [lines[index]];
-    let next = index + 1;
-    while (next < lines.length && !isSectionHeading(lines[next])) {
-      block.push(lines[next]);
-      next += 1;
+  const sections: NumberedSection[] = [];
+  let current: { number: number | null; title: string; lines: string[] } | null = null;
+  const push = () => {
+    if (!current) return;
+    const text = current.lines.join("\n").trim();
+    if (text) sections.push({ number: current.number, title: current.title, text });
+  };
+  for (const line of lines) {
+    if (!isNumberedTitle(line)) {
+      if (current) current.lines.push(line);
+      continue;
     }
-    index = next - 1;
-    const text = block.join("\n").trim();
-    if (text) parts.push(text);
+    push();
+    const plain = line.trim().replace(/^#{1,3}\s+/, "");
+    const found = plain.match(/^(\d{1,2})[.)]/);
+    current = { number: found ? Number(found[1]) : null, title: plain, lines: [line] };
   }
-  return parts.join("\n\n").trim();
+  push();
+  return sections;
 }
 
-export function buildMethodReference(pages: MethodPage[]): { reference: MethodReference | null; dropped: number } {
-  const methods = pages.find((page) => isWritingMethodsPage(page.title, page.notionId));
-  const voice = pages.find((page) => isFounderVoicePage(page.title, page.notionId, page.kind));
-  const writing = methods ? sectionsMatching(methods.body, METHOD_HEADING) : "";
-  const longForm = voice ? sectionsMatching(voice.body, LONG_FORM_HEADING) : "";
-  if (!writing && !longForm) return { reference: null, dropped: 0 };
-  const writingClip = clipRecorded(writing, 3_072);
-  const room = Math.max(0, METHOD_REFERENCE_BYTES - Buffer.byteLength(writingClip.text));
-  const voiceClip = clipRecorded(longForm, room);
+function paragraphFrom(lines: string[], start: number) {
+  const block = [lines[start]];
+  for (let index = start + 1; index < lines.length; index += 1) {
+    if (!lines[index].trim() || isNumberedTitle(lines[index])) break;
+    block.push(lines[index]);
+  }
+  return block.join("\n").trim();
+}
+
+function frameworkRule(body: string) {
+  const lines = body.split(/\n/);
+  const start = lines.findIndex((line) => /^Framework selection\s*\[A\]\s*:/i.test(line.trim()));
+  return start < 0 ? "" : paragraphFrom(lines, start);
+}
+
+function stepThree(body: string) {
+  const lines = body.split(/\n/);
+  const start = lines.findIndex((line) => /^Step 3\s*[—–-]\s*Select ONE helpful method, or none:/i.test(line.trim()));
+  return start < 0 ? "" : paragraphFrom(lines, start);
+}
+
+function guardLines(body: string) {
+  return body.split(/\n/).map((line) => line.trim()).filter((line) => /^No Dan impersonation\.?$/i.test(line) || /^Do not manufacture a story\b/i.test(line)).join("\n");
+}
+
+function frameworkTable(body: string) {
+  const section = numberedSections(body).find((item) => item.number === 4);
+  const source = section?.text || body;
+  return source.split(/\n/).map((line) => line.trim()).filter((line) => TABLE_ROW.test(line)).join("\n");
+}
+
+function remainingMethods(body: string, used: string[]) {
+  const taken = new Set(used.filter(Boolean));
+  return numberedSections(body).map((section) => section.text).filter((text) => !taken.has(text.trim()) && !used.some((piece) => piece && text.includes(piece))).join("\n\n");
+}
+
+export function packPriority(parts: string[], maxBytes: number) {
+  let text = "";
+  let dropped = 0;
+  for (let index = 0; index < parts.length; index += 1) {
+    const piece = parts[index].trim();
+    if (!piece) continue;
+    const sep = text ? "\n\n" : "";
+    if (Buffer.byteLength(text + sep + piece) <= maxBytes) {
+      text += sep + piece;
+      continue;
+    }
+    const room = maxBytes - Buffer.byteLength(text + sep);
+    const clipped = clipRecorded(piece, Math.max(0, room));
+    if (clipped.text) text += sep + clipped.text;
+    dropped += piece.length - clipped.text.length;
+    for (let rest = index + 1; rest < parts.length; rest += 1) dropped += parts[rest].trim().length;
+    break;
+  }
+  return { text, dropped };
+}
+
+export type CraftAllowlist = {
+  methods: string[];
+  voice: string[];
+  strategyBrain: string[];
+  contentMap: string[];
+  contentStrategy: string[];
+};
+
+function cleanId(value: string) {
+  return value.trim().toLowerCase();
+}
+
+export function craftAllowlist(settings: { article_methods_page_id?: string; article_voice_page_id?: string; content_strategy_page_id?: string } = {}): CraftAllowlist {
+  const add = (fallback: string[], extra = "") => extra.trim() ? [...fallback, cleanId(extra)] : fallback;
   return {
-    reference: { writing_methods: writingClip.text, voice_long_form: voiceClip.text },
-    dropped: writingClip.dropped + voiceClip.dropped,
+    methods: add([WRITING_PAGE_ID], settings.article_methods_page_id),
+    voice: add([VOICE_PAGE_ID], settings.article_voice_page_id),
+    strategyBrain: [STRATEGY_PAGE_ID],
+    contentMap: [CONTENT_MAP_PAGE_ID],
+    contentStrategy: settings.content_strategy_page_id?.trim() ? [cleanId(settings.content_strategy_page_id)] : [],
   };
+}
+
+function idMatch(page: MethodPage, ids: string[]) {
+  const notion = cleanId(page.notionId);
+  return ids.some((id) => cleanId(id) === notion);
+}
+
+export function writingMethodsText(body: string) {
+  const framework = frameworkRule(body);
+  const step = stepThree(body);
+  const guards = guardLines(body);
+  const table = frameworkTable(body);
+  const rest = remainingMethods(body, [framework, step, guards, table]);
+  return packPriority([framework, step, guards, table, rest], METHOD_REFERENCE_BYTES - 1);
+}
+
+export function voiceLongFormText(body: string) {
+  const lines = body.split(/\n/);
+  const chunks: string[] = [];
+  const bullet = lines.findIndex((line) => /spoken-raw long form\s*:/i.test(line));
+  if (bullet >= 0) {
+    const paragraph = paragraphFrom(lines, bullet);
+    const section = numberedSections(body).find((item) => item.text.includes(lines[bullet].trim()));
+    const patterns = (section?.text || body).split(/\n/).map((line) => line.trim()).filter((line) => /long[- ]?post|spoken-raw long form/i.test(line) && !paragraph.includes(line));
+    chunks.push([paragraph, ...patterns].filter(Boolean).join("\n"));
+  }
+  const boundaries = numberedSections(body).find((section) => /voice-learning evidence and boundaries/i.test(section.title));
+  if (boundaries) chunks.push(boundaries.text);
+  return packPriority(chunks, VOICE_REFERENCE_BYTES);
+}
+
+export function buildMethodReference(pages: MethodPage[], allow: CraftAllowlist = craftAllowlist()): { reference: MethodReference; dropped: number } {
+  const methods = pages.find((page) => idMatch(page, allow.methods) || isWritingMethodsPage(page.title, page.notionId));
+  const voice = pages.find((page) => idMatch(page, allow.voice) || isFounderVoicePage(page.title, page.notionId, page.kind));
+  const warnings: string[] = [];
+  const writing = methods ? writingMethodsText(methods.body) : { text: "", dropped: 0 };
+  const longForm = voice ? voiceLongFormText(voice.body) : { text: "", dropped: 0 };
+  if (!methods) warnings.push("Writing methods page was not in the synced pages. writing_methods is empty.");
+  else if (!writing.text) warnings.push("Writing methods page was found, but its decision rules were not in the stored text. writing_methods is empty.");
+  if (!voice) warnings.push("Founder voice page was not in the synced pages. voice_long_form is empty.");
+  else if (!longForm.text) warnings.push("Founder voice page was found, but the spoken-raw long form lines were not in the stored text. voice_long_form is empty.");
+  return {
+    reference: { writing_methods: writing.text, voice_long_form: longForm.text, warnings },
+    dropped: writing.dropped + longForm.dropped,
+  };
+}
+
+export type StrategyPack = { text: string | null; source: "file" | "notion" | null; warning: string | null; dropped: number };
+
+export function packMasterStrategy(body: string) {
+  const sections = numberedSections(body);
+  const preferred = sections.filter((section) => /strategy|reader|voice|method|article|position|handbook/i.test(section.title)).map((section) => section.text);
+  const rest = sections.filter((section) => !preferred.includes(section.text)).map((section) => section.text);
+  const packed = packPriority(preferred.length || rest.length ? [...preferred, ...rest] : [body], STRATEGY_SLOT_BYTES);
+  return packed;
+}
+
+export function masterStrategyFrom(fileBody: string | null, notionBody: string | null): StrategyPack {
+  if (fileBody?.trim()) {
+    const packed = packMasterStrategy(fileBody);
+    return { text: packed.text, source: "file", warning: null, dropped: packed.dropped };
+  }
+  if (notionBody?.trim()) {
+    const packed = packMasterStrategy(notionBody);
+    return { text: packed.text, source: "notion", warning: null, dropped: packed.dropped };
+  }
+  return { text: null, source: null, warning: MASTER_STRATEGY_HOWTO, dropped: 0 };
+}
+
+export function strategyContextText(body: string) {
+  const packed = packPriority([body.trim()], STRATEGY_CONTEXT_BYTES);
+  return packed;
 }
 
 export function methodLine(central: string): MethodLine | null {

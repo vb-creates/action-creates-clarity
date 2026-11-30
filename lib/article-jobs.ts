@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import fs from "node:fs";
 import type { DB } from "./db";
 import { compassOf } from "./content";
 import { getDirection } from "./onboarding";
@@ -11,7 +12,7 @@ import { prepareNotionWrite, PRIVATE_WRITE, readNotionDocument } from "./notion-
 import { notionToken } from "./xguard";
 import { writingLearning } from "./writing-learning";
 import { pendingSample } from "./write-sample";
-import { all, get, str } from "./sql";
+import { all, get, getSetting, str } from "./sql";
 import {
   ARTICLE_ACK_TIMEOUT_MS,
   ARTICLE_RESPONSE_TIMEOUT_MS,
@@ -20,7 +21,7 @@ import {
   type ArticlePurpose,
 } from "./article-status";
 import { HARD_BRIEF_BYTES, INTERVIEW_BRIEF_BYTES, LARGE_BRIEF_BYTES, LIMITS, RESULT_BYTES, parseArticleDelivery, type Passage } from "./article-contract";
-import { buildMethodReference, excludedFromKnowledge, weightedScore } from "./article-reading";
+import { buildMethodReference, craftAllowlist, excludedFromKnowledge, masterStrategyFrom, strategyContextText, weightedScore, MASTER_STRATEGY_PATH } from "./article-reading";
 import {
   addArticleQuestions,
   activeEducation,
@@ -54,8 +55,15 @@ const EDUCATION_TOPIC = "When an educational project is active, start topic sugg
 const TOPIC_REACH = " interests are neighbourhoods he said he is drawn to. resonant_posts are his own posts that reached above his usual reach, or that he marked worthwhile. reach and reach_ratio compare impressions with his usual reach. They are not subscribers and do not attribute signups. Weigh them with the journal and notes in knowledge, the educational project's gaps, explored_arguments and audience_feedback. Do not suggest an argument already listed in explored_arguments, published or avoid_topics. A new suggestion needs a different argument, example, perspective or structure.";
 const SOURCE_NOTE = " source_post is a post he already published and this job develops that idea. Do not paraphrase it. Its reach is impressions, not subscribers.";
 const REWRITE_GUIDANCE = "Write one new standalone post from the same underlying idea as source_post. Do not paraphrase, quote or lightly edit the original. Change the argument, the example, the perspective or the structure, and name that change in angle. Do not repeat an argument in explored_arguments. Reach numbers are impressions, not subscribers. Do not claim subscriber results. Return one post. Do not publish.";
-const READER_TRANSFORMATION = "State what the reader will understand or do differently after this piece. The article has to make that change. A categorised summary of the interview is not the article.";
+const READER_TRANSFORMATION = "State what the reader will understand or do differently as before-belief -> after-understanding -> action. The article has to make that change. A categorised summary of the interview is not the article.";
 const FOR_VB_ONLY = "gaps and unresolved_questions are for VB only. They are not draft material. Do not write them into the article.";
+const DEVELOPMENT_INSTRUCTIONS = {
+  advance_prior: "Advance at least one prior central argument, or explain why this piece is new. Refer to earlier pieces by id only.",
+  contradiction: "Name the contradiction or objection, and the mechanism.",
+  reader_transformation: "before-belief -> after-understanding -> action",
+};
+export const BRIEF_HARD_STOP = "The brief is over the 180,000 byte hard stop. Protected sections were kept, so nothing was sent.";
+const MIN_PRIOR_ARGUMENTS = 3;
 
 type Env = Partial<NodeJS.ProcessEnv>;
 type Ranked = Passage & { score: number };
@@ -401,8 +409,12 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
   let sourceText = source?.text || "";
   let continuity = writing ? narrativeContinuity(db, projectId) : null;
   let context = purpose === "article_draft" ? synthesisContext(db, projectId) : null;
-  const methodBuilt = writing ? buildMethodReference(listKnowledge(db)) : { reference: null, dropped: 0 };
-  let methodReference = methodBuilt.reference;
+  const craft = writing ? craftBundle(db) : null;
+  const methodReference = craft?.method.reference || null;
+  let brainText = craft?.brain || "";
+  let mapText = craft?.map || "";
+  const contentStrategy = craft ? (craft.master.text ? { source: craft.master.source, text: craft.master.text } : null) : undefined;
+  const loadWarnings = craft?.warnings || [];
   const readerTransformation = writing ? READER_TRANSFORMATION : "";
   const trims: { section: string; kept: number; dropped: number }[] = [];
   const mark = (section: string, before: number, after: number) => {
@@ -412,9 +424,12 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
     if (existing) { existing.kept = after; existing.dropped += dropped; }
     else trims.push({ section, kept: after, dropped });
   };
-  if (methodReference && methodBuilt.dropped > 0) {
+  if (methodReference && craft && craft.method.dropped > 0) {
     const kept = methodReference.writing_methods.length + methodReference.voice_long_form.length;
-    mark("method_reference", kept + methodBuilt.dropped, kept);
+    mark("method_reference", kept + craft.method.dropped, kept);
+  }
+  if (craft && craft.master.dropped > 0 && craft.master.text) {
+    mark("content_strategy", craft.master.text.length + craft.master.dropped, craft.master.text.length);
   }
   const document = () => ({
     ...base,
@@ -426,7 +441,9 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
       audience_feedback: feedback,
     } : {}),
     ...(readerTransformation ? { reader_transformation: readerTransformation } : {}),
+    ...(writing ? { development_instructions: DEVELOPMENT_INSTRUCTIONS } : {}),
     ...(methodReference ? { method_reference: methodReference } : {}),
+    ...(writing ? { content_strategy: contentStrategy, load_warnings: loadWarnings, strategy_context: { strategy_brain: brainText || null, content_map: mapText || null } } : {}),
     ...(continuity ? { narrative_continuity: continuity } : {}),
     ...(context ? { synthesis_context: context } : {}),
     ...(source ? { source_post: { ...source, text: sourceText } } : {}),
@@ -436,24 +453,23 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
     trims,
   });
   while (size(document()) > target) {
-    if (continuity?.prior_articles.length) {
-      const before = continuity.prior_articles.length;
-      continuity = { ...continuity, prior_articles: continuity.prior_articles.slice(0, -1) };
-      mark("prior_articles", before, continuity.prior_articles.length);
-      continue;
-    }
+    if (resonant.length) { const before = resonant.length; resonant = resonant.slice(0, -1); mark("resonant_posts", before, resonant.length); continue; }
+    if (explored.length) { const before = explored.length; explored = explored.slice(0, -1); mark("explored_arguments", before, explored.length); continue; }
+    if (feedback.length) { const before = feedback.length; feedback = feedback.slice(0, -1); mark("audience_feedback", before, feedback.length); continue; }
+    if (source && sourceText.length > 700) { const before = sourceText.length; sourceText = clip(sourceText, 700); mark("source_post", before, sourceText.length); continue; }
+    if (guidance !== pr34Guidance) { mark("guidance_note", guidance.length, pr34Guidance.length); guidance = pr34Guidance; continue; }
+    if (brainText) { const before = brainText.length; brainText = ""; mark("strategy_brain", before, 0); continue; }
+    if (mapText) { const before = mapText.length; mapText = ""; mark("content_map", before, 0); continue; }
     if (continuity?.explored_arguments.length) {
       const before = continuity.explored_arguments.length;
       continuity = { ...continuity, explored_arguments: continuity.explored_arguments.slice(0, -1) };
       mark("explored_arguments", before, continuity.explored_arguments.length);
       continue;
     }
-    if (methodReference && (methodReference.voice_long_form || methodReference.writing_methods)) {
-      const before = methodReference.writing_methods.length + methodReference.voice_long_form.length;
-      methodReference = methodReference.voice_long_form
-        ? { ...methodReference, voice_long_form: "" }
-        : { writing_methods: "", voice_long_form: "" };
-      mark("method_reference", before, methodReference.writing_methods.length + methodReference.voice_long_form.length);
+    if (continuity && continuity.prior_articles.length > MIN_PRIOR_ARGUMENTS) {
+      const before = continuity.prior_articles.length;
+      continuity = { ...continuity, prior_articles: continuity.prior_articles.slice(0, -1) };
+      mark("prior_articles", before, continuity.prior_articles.length);
       continue;
     }
     if (context?.emerging_arguments.length) {
@@ -462,16 +478,57 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
       mark("synthesis_context", before, context.emerging_arguments.length);
       continue;
     }
-    if (resonant.length) { const before = resonant.length; resonant = resonant.slice(0, -1); mark("resonant_posts", before, resonant.length); continue; }
-    if (explored.length) { const before = explored.length; explored = explored.slice(0, -1); mark("explored_arguments", before, explored.length); continue; }
-    if (feedback.length) { const before = feedback.length; feedback = feedback.slice(0, -1); mark("audience_feedback", before, feedback.length); continue; }
-    if (source && sourceText.length > 700) { const before = sourceText.length; sourceText = clip(sourceText, 700); mark("source_post", before, sourceText.length); continue; }
-    if (guidance !== pr34Guidance) { mark("guidance_note", guidance.length, pr34Guidance.length); guidance = pr34Guidance; continue; }
+    if (context && context.unresolved_questions.length) {
+      const before = context.unresolved_questions.length;
+      context = { ...context, unresolved_questions: context.unresolved_questions.slice(0, -1) };
+      mark("synthesis_context", before, context.unresolved_questions.length);
+      continue;
+    }
+    if (context && context.gaps.length) {
+      const before = context.gaps.length;
+      context = { ...context, gaps: context.gaps.slice(0, -1) };
+      mark("synthesis_context", before, context.gaps.length);
+      continue;
+    }
     break;
   }
   const built = document();
   if (Buffer.byteLength(JSON.stringify(built)) > HARD_BRIEF_BYTES) return null;
   return built;
+}
+
+function readStrategyFile(filePath: string) {
+  try {
+    return fs.readFileSync(filePath, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+function craftBundle(db: DB) {
+  const pages = listKnowledge(db);
+  const allow = craftAllowlist({
+    article_methods_page_id: getSetting(db, "article_methods_page_id"),
+    article_voice_page_id: getSetting(db, "article_voice_page_id"),
+    content_strategy_page_id: getSetting(db, "content_strategy_page_id"),
+  });
+  const method = buildMethodReference(pages, allow);
+  const configured = getSetting(db, "content_strategy_path");
+  const notion = pages.find((page) => allow.contentStrategy.some((id) => id.toLowerCase() === page.notionId.toLowerCase()));
+  const master = masterStrategyFrom(readStrategyFile(configured || MASTER_STRATEGY_PATH), notion?.body || null);
+  const brainPage = pages.find((page) => allow.strategyBrain.some((id) => id.toLowerCase() === page.notionId.toLowerCase()) || /strategy brain/i.test(page.title));
+  const mapPage = pages.find((page) => allow.contentMap.some((id) => id.toLowerCase() === page.notionId.toLowerCase()) || /content map v2/i.test(page.title));
+  const brain = brainPage ? strategyContextText(brainPage.body) : { text: "", dropped: 0 };
+  const map = mapPage ? strategyContextText(mapPage.body) : { text: "", dropped: 0 };
+  const warnings = [...method.reference.warnings];
+  if (master.warning) warnings.push(master.warning);
+  if (!brainPage) warnings.push("Strategy Brain is not on this machine.");
+  if (!mapPage) warnings.push("Content Map v2 (ADOPTED) is not on this machine.");
+  return { method, master, brain: brain.text, map: map.text, warnings };
+}
+
+export function articlePrepNotices(db: DB) {
+  return craftBundle(db).warnings;
 }
 
 export function passagesFromBrief(brief: Record<string, unknown>): Passage[] {
@@ -577,8 +634,8 @@ export async function dispatchArticle(db: DB, env: Env, fetchImpl: typeof fetch,
       ? buildRewriteBrief(db, postId, requestId)
       : buildArticleBrief(db, input.projectId, input.purpose, requestId, count, input);
   if (!brief) {
-    updateArticleRequest(db, requestId, { status: "provider_unavailable", errorCode: "brief_too_large", errorDetail: "The session is too large to send without cutting your answers. Nothing was sent." });
-    return { ok: false, message: "The session is too large to send without cutting your answers. Nothing was sent." };
+    updateArticleRequest(db, requestId, { status: "provider_unavailable", errorCode: "brief_too_large", errorDetail: BRIEF_HARD_STOP });
+    return { ok: false, message: BRIEF_HARD_STOP };
   }
   const briefJson = JSON.stringify(brief);
   updateArticleRequest(db, requestId, { briefJson, briefSha: createHash("sha256").update(briefJson).digest("hex"), status: "prepared" });

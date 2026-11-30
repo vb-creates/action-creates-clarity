@@ -566,7 +566,7 @@ export function articleView(db: DB, id: number): ArticleView | null {
   if (!row) return null;
   const turns = turnsOf(db, id);
   const answered = answeredCount(db, id);
-  const versions = versionsOf(db, id).filter((version) => version.sourceType !== "ai_summary");
+  const versions = versionsOf(db, id);
   const pending = pendingView(openArticleRequest(db, id));
   const pieces: ArticlePieceView[] = decisionsOf(db, id).filter((item) => item.proposed || item.founder).map((item) => ({
     key: item.key, label: PIECE_LABELS[item.key], proposed: item.proposed, state: item.state, founder: item.founder, challenge: item.challenge,

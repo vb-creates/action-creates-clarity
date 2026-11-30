@@ -27,7 +27,7 @@ export function GenerationStatus({ purpose, progress }: { purpose: string; progr
   return <p role="status" data-generation={purpose}>{progress.label}</p>;
 }
 
-export function ArticlePrep({ view, resumes, education = [] }: { view: ArticleView | null; resumes: ArticleResume[]; education?: { id: number; title: string }[] }) {
+export function ArticlePrep({ view, resumes, education = [], notices = [] }: { view: ArticleView | null; resumes: ArticleResume[]; education?: { id: number; title: string }[]; notices?: string[] }) {
   const router = useRouter();
   const requestId = view?.pending?.requestId || view?.jobProgress?.requestId || "";
   const status = view?.pending?.status || view?.jobProgress?.status || "";
@@ -69,11 +69,12 @@ export function ArticlePrep({ view, resumes, education = [] }: { view: ArticleVi
     turns={turns}
     onAnswer={(questionId, text) => setTurns((current) => withAnswer(current, questionId, text))}
     onSkip={(questionId) => { void skip(questionId); }}
+    notices={notices}
   />;
 }
 
 export function ArticlePrepPanel({
-  view, resumes, education = [], turns, onAnswer, onSkip,
+  view, resumes, education = [], turns, onAnswer, onSkip, notices = [],
 }: {
   view: ArticleView | null;
   resumes: ArticleResume[];
@@ -81,12 +82,14 @@ export function ArticlePrepPanel({
   turns: ArticleTurnView[];
   onAnswer: (questionId: number, text: string) => void;
   onSkip: (questionId: number) => void;
+  notices?: string[];
 }) {
   if (!view) {
     return <section className="card stack article-banner">
       <p className="kicker">Tomorrow's article</p>
       <h2>Prepare tomorrow's article</h2>
       <p>Pick a topic, answer one question at a time, and leave it ready for the morning. Your answers stay word for word.</p>
+      {notices.length > 0 && <div className="stack" data-strategy-warning="true">{notices.map((notice) => <p key={notice} role="status">{notice}</p>)}</div>}
       <form action={startArticleAction}><Submit primary>Start a preparation</Submit></form>
       {resumes.length > 0 && <div className="stack">
         <h3>Unfinished</h3>
@@ -118,6 +121,7 @@ export function ArticlePrepPanel({
     </div> : null}
     {view.topicWhy && <p>{view.topicWhy}</p>}
     {view.writerNote && <p role="status">{view.writerNote}</p>}
+    {notices.length > 0 && <div className="stack" data-strategy-warning="true">{notices.map((notice) => <p key={notice} role="status">{notice}</p>)}</div>}
     {view.pending && <p role="status">{view.pending.label} You can keep writing while this runs.</p>}
     {job && !view.pending && <p role="status">{job.label}</p>}
     {readyToWrite && <div className="stack" data-preparation="ready">

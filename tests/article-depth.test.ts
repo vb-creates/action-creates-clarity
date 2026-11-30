@@ -3,16 +3,22 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { tempDb } from "./helpers";
-import { LIMITS } from "../lib/article-contract";
-import { buildArticleBrief, dispatchArticle } from "../lib/article-jobs";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { HARD_BRIEF_BYTES, LIMITS } from "../lib/article-contract";
+import { BRIEF_HARD_STOP, buildArticleBrief, dispatchArticle } from "../lib/article-jobs";
 import {
   METHOD_REFERENCE_BYTES,
+  VOICE_REFERENCE_BYTES,
   gapPlaceholders,
   interviewProgress,
   methodLine,
+  numberedSections,
   outlineMoves,
   withAnswer,
   withSkip,
+  writingMethodsText,
 } from "../lib/article-reading";
 import { VOICE_PAGE_ID, WRITING_PAGE_ID } from "../lib/seed";
 import { setSetting } from "../lib/sql";
@@ -21,6 +27,7 @@ import {
   addArticleQuestions,
   addArticleVersion,
   articleView,
+  claimArticleRequest,
   articlesReadyToWrite,
   createArticleProject,
   markArticleDeveloping,
@@ -79,27 +86,64 @@ function syncedDesk() {
   page(HOOK, "Hook Point", "note", "Hook Point weekly review ".repeat(80));
   page(ALGO, "X-algorithm", "note", "X-algorithm weekly review ".repeat(80));
   page(SHAPES, "Sentence shapes", "note", "Sentence shapes for a weekly review. ".repeat(40));
-  page(WRITING_PAGE_ID, "ACC — Dan Koe Writing Intelligence & Methods", "note", [
-    "# Method selection",
-    "Choose APAG when the reader needs a process.",
-    "Choose BPAS when a belief should change.",
-    "Choose Pyramid when the argument stacks.",
-    "Choose essay inquiry when the question is the piece.",
-    "Choose problem-context-process when the reader is stuck.",
-    "Choose plain when the note should stay direct.",
-    "Extra method note. ".repeat(250),
-    "",
-    "# Hook Point",
-    "Do not treat this craft note as evidence.",
-  ].join("\n"));
-  page(VOICE_PAGE_ID, "ACC — Founder X Writing Voice", "voice", [
-    "# Short posts",
-    "Keep a short post to one point.",
-    "",
-    "# Long-form",
-    "A long-form piece uses full paragraphs and one argument. It does not sort the interview into categories.",
-  ].join("\n"));
+  page(WRITING_PAGE_ID, "ACC — Dan Koe Writing Intelligence & Methods (ACTIVE · Nov 6, 2026)", "note", methodsBody());
+  page(VOICE_PAGE_ID, "ACC — Founder X Writing Voice: Published Post & Edit Evidence — 6 Nov 2026", "voice", voiceBody());
   return db;
+}
+
+function methodsBody() {
+  const pyramid = "Pyramid is for a stacked argument that the reader can climb one claim at a time and still see the point at the top of the stack without a slogan.";
+  const bpas = "BPAS is for a belief that should change when the reader can name the old belief and the mechanism that makes it expensive to keep.";
+  const apag = "APAG is for a full argument with a point, a reason, a proof and an action the reader can try on the same fictional morning.";
+  return [
+    "1. Scope of this writing desk",
+    "This section names what the page covers. It is not a method rule.",
+    "",
+    "2. Hard limits",
+    "No Dan impersonation.",
+    "Do not manufacture a story to fill a template.",
+    "Other guidance in this section stays secondary.",
+    "",
+    "3. APAG — a numbered method section",
+    "The section title starts with a number, not the method name.",
+    "",
+    "4. Framework table",
+    pyramid,
+    bpas,
+    apag,
+    "Framework selection [A]: open question -> essay inquiry; practical -> problem/context/process; argument -> Pyramid or full APAG; explanation -> BPAS; author may write plainly.",
+    "",
+    "5. Examples that are not the decision rule",
+    "Extra method note. ".repeat(400),
+    "",
+    "10. Draft steps",
+    "Step 1 — Read the answers.",
+    "Step 3 — Select ONE helpful method, or none: Use one method only when it helps the reader. If none helps, write plainly.",
+    "",
+    "12. Handbooks",
+    "The primary strategy handbook is ACC_Master_Content_Strategy_and_Writing_System_Oct_27_2026.md.",
+    "",
+    "13. Maintenance and review",
+    "Review this page when the method names change.",
+    "",
+    "November 7, 2026 — correction",
+    "A dated correction block stays behind the decision rules.",
+  ].join("\n");
+}
+
+function voiceBody() {
+  return [
+    "1. Published evidence",
+    "A short post stays plain.",
+    "",
+    "2. Patterns",
+    "- One-line posts stay literal.",
+    "- Spoken-raw long form: full paragraphs, one argument, and a concrete detail from notes the founder actually recorded.",
+    "- Long-post pattern: the piece does not sort the interview into categories.",
+    "",
+    "8. Voice-learning evidence and boundaries",
+    "Boundaries: do not invent a metric. Long-form pieces keep the recorded wording.",
+  ].join("\n");
 }
 
 function answerProject(db: ReturnType<typeof syncedDesk>) {
@@ -127,7 +171,7 @@ function answerProject(db: ReturnType<typeof syncedDesk>) {
   return id;
 }
 
-test("synthesis and draft briefs use every answer, keep craft out of knowledge, and stay under 70KB", () => {
+test("synthesis and draft briefs use every answer, keep craft out of knowledge, and stay under 70KB", (t) => {
   const db = syncedDesk();
   const prior = createArticleProject(db);
   setArticleTopic(db, prior, "An earlier fictional review", "");
@@ -152,14 +196,32 @@ test("synthesis and draft briefs use every answer, keep craft out of knowledge, 
   assert.equal(JSON.stringify(synthesis).includes("Hook Point"), false);
   assert.equal(JSON.stringify(synthesis).includes("X-algorithm"), false);
   assert.equal(JSON.stringify(synthesis).includes("Sentence shapes"), false);
-  assert.equal(JSON.stringify(synthesis).includes("Do not treat this craft note"), false);
-  const reference = synthesis.method_reference as { writing_methods: string; voice_long_form: string };
-  assert.match(reference.writing_methods, /Choose APAG/);
-  assert.match(reference.voice_long_form, /full paragraphs/);
-  assert.ok(Buffer.byteLength(reference.writing_methods) + Buffer.byteLength(reference.voice_long_form) <= METHOD_REFERENCE_BYTES);
+  const reference = synthesis.method_reference as { writing_methods: string; voice_long_form: string; warnings: string[] };
+  const methodsBytes = Buffer.byteLength(reference.writing_methods);
+  const voiceBytes = Buffer.byteLength(reference.voice_long_form);
+  assert.ok(methodsBytes > 0, `writing_methods ${methodsBytes} bytes`);
+  assert.ok(voiceBytes > 0, `voice_long_form ${voiceBytes} bytes`);
+  assert.match(reference.writing_methods, /Framework selection \[A\]:/);
+  assert.match(reference.writing_methods, /Step 3 — Select ONE helpful method, or none:/);
+  assert.match(reference.writing_methods, /No Dan impersonation/);
+  assert.match(reference.writing_methods, /Do not manufacture a story/);
+  assert.match(reference.writing_methods, /^Pyramid /m);
+  assert.ok(reference.writing_methods.indexOf("Framework selection [A]:") < reference.writing_methods.indexOf("Extra method note"));
+  assert.match(reference.voice_long_form, /Spoken-raw long form:/);
+  assert.match(reference.voice_long_form, /Long-post pattern:/);
+  assert.match(reference.voice_long_form, /Voice-learning evidence and boundaries/);
+  assert.ok(methodsBytes <= METHOD_REFERENCE_BYTES);
+  assert.ok(voiceBytes <= VOICE_REFERENCE_BYTES);
+  t.diagnostic(`writing_methods ${methodsBytes} bytes; voice_long_form ${voiceBytes} bytes`);
   const trims = synthesis.trims as { section: string; kept: number; dropped: number }[];
   assert.ok(trims.some((item) => item.section === "method_reference" && item.dropped > 0));
-  assert.equal(synthesis.reader_transformation, "State what the reader will understand or do differently after this piece. The article has to make that change. A categorised summary of the interview is not the article.");
+  assert.equal(synthesis.content_strategy, null);
+  assert.ok((synthesis.load_warnings as string[]).some((item) => item.startsWith("Master Content Strategy not loaded")));
+  const development = synthesis.development_instructions as { advance_prior: string; contradiction: string; reader_transformation: string };
+  assert.match(development.advance_prior, /by id only/);
+  assert.match(development.contradiction, /contradiction or objection/);
+  assert.match(development.reader_transformation, /before-belief -> after-understanding -> action/);
+  assert.match(String(synthesis.reader_transformation), /before-belief -> after-understanding -> action/);
   const continuity = synthesis.narrative_continuity as { prior_articles: { id: number; central_argument: string }[]; explored_arguments: string[] };
   assert.equal(continuity.prior_articles[0].id, prior);
   assert.match(continuity.prior_articles[0].central_argument, /three lines are enough/);
@@ -412,6 +474,132 @@ test("a finished preparation can be written before its intended date", async () 
   assert.ok(buildArticleBrief(db, id, "article_draft", "00000000-0000-4000-8000-000000000905", 0));
   markArticleDeveloping(db, id);
   assert.equal(articleView(db, id)?.status, "developing");
+});
+
+test("plain numbered sections and markdown headings both yield the decision rules", () => {
+  const plain = methodsBody();
+  assert.ok(numberedSections(plain).some((section) => section.number === 4 && section.text.includes("Pyramid is for")));
+  assert.ok(numberedSections(plain).some((section) => section.title.startsWith("November 7, 2026")));
+  const markdown = plain.replace(/^4\. Framework table/m, "## 4. Framework table").replace(/^10\. Draft steps/m, "## 10. Draft steps");
+  const packed = writingMethodsText(markdown);
+  assert.match(packed.text, /Framework selection \[A\]:/);
+  assert.match(packed.text, /Step 3 — Select ONE helpful method, or none:/);
+  assert.match(packed.text, /No Dan impersonation/);
+});
+
+test("protected sections stay in a large brief and a hard stop sends nothing", async () => {
+  const db = syncedDesk();
+  for (let index = 0; index < 6; index += 1) {
+    const prior = createArticleProject(db);
+    setArticleTopic(db, prior, `Earlier fictional argument ${index}`, "");
+    db.prepare("UPDATE article_projects SET status='posted', knowledge_json=?, updated_at=? WHERE id=?").run(JSON.stringify({
+      full_text: "Earlier piece.",
+      central_argument: { text: `Central ${index} stays specific.`, source: "founder_approved" },
+      key_insights: [], personal_experiences: [], supporting_sources: [],
+      reader_problem: { text: "", source: "ai_proposed" }, practical_implications: [],
+    }), `2026-11-${String(index + 1).padStart(2, "0")}T00:00:00.000Z`, prior);
+  }
+  const id = answerProject(db);
+  const last = turnsOf(db, id).filter((turn) => turn.sourceType === "founder_answer").at(-1)!;
+  db.prepare("UPDATE article_turns SET text=? WHERE id=?").run(`${last.text}\n${"weekly review detail ".repeat(7400)}`, last.id);
+  const large = buildArticleBrief(db, id, "article_synthesis", "00000000-0000-4000-8000-000000000951", 0);
+  assert.ok(large);
+  const largeBytes = Buffer.byteLength(JSON.stringify(large));
+  assert.ok(largeBytes > 150_000 && largeBytes < HARD_BRIEF_BYTES, `large brief ${largeBytes}`);
+  const prior = (large.narrative_continuity as { prior_articles: { central_argument: string }[] }).prior_articles;
+  assert.equal(prior.length, 3);
+  assert.match(prior.map((item) => item.central_argument).join(" "), /Central 5/);
+  assert.match((large.method_reference as { writing_methods: string; voice_long_form: string }).writing_methods, /Framework selection \[A\]:/);
+  assert.match((large.method_reference as { voice_long_form: string }).voice_long_form, /Spoken-raw long form:/);
+  assert.match(String(large.reader_transformation), /before-belief/);
+  assert.equal(large.content_strategy, null);
+  const over = createArticleProject(db);
+  setArticleTopic(db, over, "A short weekly review", "");
+  addArticleQuestions(db, over, ["What is fictional?"], "");
+  const question = turnsOf(db, over).find((turn) => turn.sourceType === "ai_question")!;
+  const huge = `review ${"detail ".repeat(30000)}`;
+  saveArticleAnswer(db, over, question.id, huge, "");
+  assert.equal(buildArticleBrief(db, over, "article_synthesis", "00000000-0000-4000-8000-000000000952", 0), null);
+  let calls = 0;
+  const sent = await dispatchArticle(db, {
+    ARTICLE_WORKFLOW: "1", ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "fixture-key", ACC_NOTION_TOKEN: "fixture-notion",
+  }, async () => { calls += 1; return new Response("not sent"); }, { projectId: over, purpose: "article_synthesis" });
+  assert.equal(calls, 0);
+  assert.equal(sent.ok, false);
+  if (!sent.ok) assert.equal(sent.message, BRIEF_HARD_STOP);
+  assert.equal(turnsOf(db, over).find((turn) => turn.sourceType === "founder_answer")?.text, huge);
+});
+
+test("a local strategy file and synced strategy pages fill the protected slots", () => {
+  const db = syncedDesk();
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "acc-strategy-")), "master-content-strategy.md");
+  fs.writeFileSync(file, "1. Reader strategy\nA fictional reader wants one next action.\n\n2. Spare notes\nThis section is secondary.\n");
+  setSetting(db, "content_strategy_path", file);
+  const brain = "4118dd86-df1b-81f3-b12e-eacde5edf563";
+  const map = "4168dd86-df1b-8184-bc4e-f71e6dec8412";
+  const graph = JSON.parse(db.prepare("SELECT value FROM settings WHERE key='notion_sync_graph_v1'").get()?.value as string);
+  for (const [id, title] of [[brain, "Strategy Brain"], [map, "Content Map v2 (ADOPTED)"]] as const) {
+    graph[id] = { id, database: false, role: "external knowledge", root: id, parent: "", title, url: "https://www.notion.so/" + id.replaceAll("-", ""), edited: "2026-11-01", children: [] };
+  }
+  setSetting(db, "notion_sync_graph_v1", JSON.stringify(graph));
+  setSetting(db, "notion_allowlist", [EVIDENCE, VOICE_PAGE_ID, WRITING_PAGE_ID, brain, map].join("\n"));
+  db.prepare("INSERT INTO knowledge_pages (notion_id, title, url, kind, body, synced_at) VALUES (?,?,?,?,?,?)").run(
+    "4118dd86-df1b-81f3-b12e-eacde5edf563", "Strategy Brain", "https://www.notion.so/4118dd86df1b81f3b12eeacde5edf563", "note",
+    "1. Strategy brain fixture\nA fictional desk keeps one audience and does not invent a result.", "2026-11-01T00:00:00.000Z");
+  db.prepare("INSERT INTO knowledge_pages (notion_id, title, url, kind, body, synced_at) VALUES (?,?,?,?,?,?)").run(
+    "4168dd86-df1b-8184-bc4e-f71e6dec8412", "Content Map v2 (ADOPTED)", "https://www.notion.so/4168dd86df1b8184bc4ef71e6dec8412", "note",
+    "1. Adopted map\nA fictional path runs from the interview to one article.", "2026-11-01T00:00:00.000Z");
+  const id = answerProject(db);
+  const brief = buildArticleBrief(db, id, "article_synthesis", "00000000-0000-4000-8000-000000000953", 0);
+  assert.ok(brief);
+  const strategy = brief.content_strategy as { source: string; text: string };
+  assert.equal(strategy.source, "file");
+  assert.match(strategy.text, /fictional reader wants one next action/);
+  assert.equal((brief.load_warnings as string[]).some((item) => item.startsWith("Master Content Strategy not loaded")), false);
+  const context = brief.strategy_context as { strategy_brain: string; content_map: string };
+  assert.match(context.strategy_brain, /Strategy brain fixture/);
+  assert.match(context.content_map, /Adopted map/);
+});
+
+test("regenerate builds a new version and leaves every earlier row intact", () => {
+  const db = syncedDesk();
+  const id = answerProject(db);
+  const first = addArticleVersion(db, id, "ai_draft", "req-1", "One", "First fictional draft.");
+  const second = addArticleVersion(db, id, "ai_draft", "req-2", "Two", "Second fictional draft.");
+  addArticleVersion(db, id, "ai_draft", "req-3", "Two", "Revised fictional draft.", second, false);
+  const turnsBefore = db.prepare("SELECT id, text, source_type FROM article_turns WHERE project_id=? ORDER BY id").all(id);
+  const versionsBefore = db.prepare("SELECT id, body, source_type, parent_id FROM article_versions WHERE project_id=? ORDER BY id").all(id);
+  assert.equal(versionsBefore.length, 3);
+  const synthesis = buildArticleBrief(db, id, "article_synthesis", "00000000-0000-4000-8000-000000000954", 0);
+  const draft = buildArticleBrief(db, id, "article_draft", "00000000-0000-4000-8000-000000000955", 0);
+  assert.ok(synthesis && draft);
+  storeSynthesis(db, id, "00000000-0000-4000-8000-000000000956", {
+    central_argument: "A new synthesis leaves the old drafts in place.",
+    title_options: ["New", "Also new"],
+    reader_problem: "The old draft was a summary.",
+    outline: ["Keep the old draft", "Add a new one"],
+    emerging_arguments: [],
+    personal_examples: [],
+    unresolved_questions: [],
+    gaps: [],
+    knowledge_used: [],
+  });
+  addArticleVersion(db, id, "ai_draft", "req-4", "Three", "Third fictional draft.");
+  const turnsAfter = db.prepare("SELECT id, text, source_type FROM article_turns WHERE project_id=? ORDER BY id").all(id);
+  const versionsAfter = db.prepare("SELECT id, body, source_type, parent_id FROM article_versions WHERE project_id=? ORDER BY id").all(id);
+  assert.deepEqual(turnsAfter, turnsBefore);
+  for (const prior of versionsBefore) {
+    assert.deepEqual(versionsAfter.find((row) => row.id === prior.id), prior);
+  }
+  assert.ok(versionsAfter.length > versionsBefore.length);
+  assert.equal(versionsAfter.filter((row) => row.source_type === "ai_draft").length, 4);
+  assert.equal(db.prepare("SELECT body FROM article_versions WHERE id=?").get(first)?.body, "First fictional draft.");
+  const opened = claimArticleRequest(db, id, "article_synthesis", 0, "00000000-0000-4000-8000-000000000957");
+  const again = claimArticleRequest(db, id, "article_draft", 0, "00000000-0000-4000-8000-000000000958");
+  assert.equal(opened.fresh, true);
+  assert.equal(again.fresh, false);
+  assert.equal(again.request.requestId, opened.request.requestId);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM article_requests WHERE project_id=?").get(id)?.n, 1);
 });
 
 test("method, outline and resource markers parse without changing the contract strings", () => {

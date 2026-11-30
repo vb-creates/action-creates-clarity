@@ -15,6 +15,8 @@ import { unblockTasteAction } from "@/app/settings/taste-action";
 import { releasePersonAction, resetPeopleAction, resumeDiscoveryAction } from "@/app/settings/people-reset-action";
 import { currentTaste } from "@/lib/taste";
 import { dollars, notionToken, spendCapCents, usageLabel, xConnected, xUsername } from "@/lib/xguard";
+import { articlePrepNotices } from "@/lib/article-jobs";
+import { saveContentStrategyAction } from "@/app/settings/strategy-action";
 
 export const metadata = { title: "Settings" };
 
@@ -48,7 +50,9 @@ export default async function SettingsPage({
                       ? "People queues were archived. Discovery stays paused."
                       : params.saved === "discovery"
                         ? "Discovery can run on the next open."
-                        : undefined;
+                        : params.saved === "strategy"
+                          ? "Strategy page id saved."
+                          : undefined;
   const taste = currentTaste(db);
   const weights = Object.entries(taste.token_weights);
   const liked = weights.filter(([, weight]) => weight > 0).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([word]) => word);
@@ -74,6 +78,17 @@ export default async function SettingsPage({
         </label>
         <button className="btn primary" type="submit">Save settings</button>
       </form>
+      <section className="card stack" data-strategy-warning="true">
+        <h2>Master Content Strategy</h2>
+        {articlePrepNotices(db).filter((notice) => /Strategy|Content Map|methods page|voice page/i.test(notice)).map((notice) => <p key={notice} role="status">{notice}</p>)}
+        <p className="hint">The handbook is a local file, data/strategy/master-content-strategy.md, or a Notion page id. The file stays on this machine.</p>
+        <form action={saveContentStrategyAction} className="stack">
+          <label className="field">Notion page id
+            <input name="pageId" defaultValue={getSetting(db, "content_strategy_page_id")} placeholder="Optional Notion page id" />
+          </label>
+          <button className="btn" type="submit">Save strategy page</button>
+        </form>
+      </section>
       <section className="card stack">
         <h2>Notion</h2>
         <p className="hint">{notionToken() ? "Token is set in the environment." : "No ACC_NOTION_TOKEN. Paste pages below."}</p>

@@ -36,6 +36,7 @@ import { EducationPanel } from "@/components/education-panel";
 import { ArticleWrite } from "@/components/article-write";
 import { ArticleHistory } from "@/components/article-history";
 import { openArticleAction } from "@/app/content/article-actions";
+import { articlePrepNotices } from "@/lib/article-jobs";
 import { articleView, articlesReadyToWrite, listEducation, openArticles } from "@/lib/article-store";
 import { XStudyCard } from "@/components/x-post-card";
 import {
@@ -295,7 +296,7 @@ function Journal({ entry, past, ideas, article, today }: { entry?: ReturnType<ty
         </section>;
       })}
       {developing.map((item) => <p key={item.id} className="hint">Still writing · {item.topic || "Untitled"} · <a href={`/content?tab=write&article=${item.id}`}>Continue writing now</a></p>)}
-      <ArticlePrep view={article} resumes={openArticles(db).filter((item) => item.status === "preparing")} education={listEducation(db).map((item) => ({ id: item.id, title: item.title }))} />
+      <ArticlePrep view={article} resumes={openArticles(db).filter((item) => item.status === "preparing")} education={listEducation(db).map((item) => ({ id: item.id, title: item.title }))} notices={articlePrepNotices(db)} />
       <div className="split">
       <JournalPad past={past} requestedId={entry?.id} ideaForm={<form action={ideaAction} className="tool-row">
         <input name="text" aria-label="Add an idea yourself" placeholder="Add an idea yourself" />

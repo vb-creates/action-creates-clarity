@@ -10,6 +10,7 @@ import {
   confirmArticleKnowledgeAction,
   decideArticlePieceAction,
   generateArticleDraftAction,
+  regenerateArticleAction,
   postArticleAction,
   requestSupportingAction,
   reviseArticleAction,
@@ -46,7 +47,8 @@ export function ArticleWrite({ view }: { view: ArticleView }) {
 }
 
 export function ArticleWritePanel({ view }: { view: ArticleView }) {
-  const current = view.versions.find((version) => version.id === view.currentVersionId) || view.versions.filter((version) => version.sourceType !== "confirmed_published").at(-1);
+  const drafts = view.versions.filter((version) => version.sourceType !== "ai_summary" && version.sourceType !== "confirmed_published");
+  const current = drafts.find((version) => version.id === view.currentVersionId) || drafts.at(-1);
   const approved = view.versions.find((version) => version.id === view.approvedVersionId);
   const answers = view.turns.filter((turn) => turn.sourceType === "founder_answer" && turn.text.trim());
   const busy = Boolean(view.pending);
@@ -90,9 +92,14 @@ export function ArticleWritePanel({ view }: { view: ArticleView }) {
       <h3>Future resources</h3>
       <ul>{view.resources.map((item) => <li key={item}>{item}</li>)}</ul>
     </div>}
+    {view.status !== "approved" && view.status !== "posted" && view.synthesisReady && <form action={regenerateArticleAction} className="tool-row">
+      <input type="hidden" name="projectId" value={view.id} />
+      <input type="hidden" name="purpose" value="article_synthesis" />
+      <Submit>Regenerate synthesis</Submit>
+    </form>}
     {view.status !== "approved" && view.status !== "posted" && <form action={generateArticleDraftAction} className="tool-row" data-generation-for="article_draft">
       <input type="hidden" name="projectId" value={view.id} />
-      <Submit primary disabled={busy || !view.topic}>Generate a draft</Submit>
+      <Submit primary disabled={busy || !view.topic}>{view.versions.some((version) => version.sourceType === "ai_draft") ? "Regenerate draft" : "Generate a draft"}</Submit>
       <GenerationStatus purpose="article_draft" progress={job} />
     </form>}
     {view.versions.length > 0 && <div className="stack">
@@ -101,7 +108,7 @@ export function ArticleWritePanel({ view }: { view: ArticleView }) {
         <input type="hidden" name="projectId" value={view.id} />
         <input type="hidden" name="versionId" value={version.id} />
         <span>{version.sourceType} · {version.createdAt.slice(0, 16)} · {version.body.slice(0, 80) || "Empty"}</span>
-        {view.currentVersionId === version.id ? <span className="hint">Current</span> : view.approvedVersionId === 0 && <Submit>Use this version</Submit>}
+        {view.currentVersionId === version.id ? <span className="hint">Current</span> : view.approvedVersionId === 0 && version.sourceType !== "ai_summary" && <Submit>Use this version</Submit>}
       </form>)}
     </div>}
     {current && view.approvedVersionId === 0 && <div className="stack">
