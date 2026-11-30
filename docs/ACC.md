@@ -439,3 +439,9 @@ Existing bookmarks for Share and Measure open History. Home, Weekly and Repurpos
 ### Daily article workflow · 29 November 2026
 
 Journal can prepare one article project for the next morning: topic suggestions or his own topic, one question at a time, exact answers, and a batch prompt after every five answers. The next morning Journal selects that project by status and intended date. Write keeps Study drafts and adds collaborative drafting, revision as a new version, approval, and supporting copy. History lists the projects. The Business Buddy contract is [article-workflow.md](article-workflow.md). New tables are additive. `ARTICLE_WORKFLOW=1` is required before ACC sends one of the six jobs. `npx tsc --noEmit` was clean and the suite passed 225 tests, including the mocked article flow and educational projects. Live question and draft quality still need one founder-approved run after the handler is deployed.
+
+### Active educational project in Content · 30 November 2026
+
+Journal, Write and archived Home show the active project in the existing collapsible Educational Project section. Its summary shows the desired transformation and the number of linked articles marked posted. Synthesis is available around seven published articles and asset readiness review around fifteen. Reviews remain manual. The daily topic brief prioritizes the active project's transformation and leaves topic choice with the founder.
+
+The archived Weekly view and Study → Write still use the historical weekly theme. GitHub feed syncing and validation of older writer references continue to support it. The Content banner was removed without a migration or a change to Business Buddy.

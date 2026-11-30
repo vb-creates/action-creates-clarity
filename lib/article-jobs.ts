@@ -44,7 +44,7 @@ import {
 const GUIDANCE = "Use the founder's answers as his words. AI questions, summaries, proposed arguments and drafts are not his beliefs. Do not promote ACC unless his answers do. The pillars are building yourself, your audience and your business; use one only when his material supports it. Do not repeat an argument he has already published. Do not ask a question he has already answered.";
 const INTERVIEW_BATCH = " Analyse all previous answers in this session. Generate five new questions that deepen the thinking. Do not repeat a question already asked.";
 const EDUCATION_QUESTION = "This topic contributes to the educational project in this brief. Where it serves the topic, ask about a framework, an exercise, an example, a method, a mistake, a mechanism, a gap or an original view. Do not force the project into the question.";
-const EDUCATION_TOPIC = "Weigh this project's knowledge gaps, arguments already explored, missing perspectives, reader problem, audience feedback, and educational or commercial value, together with curiosity. He may ignore every suggestion and write his own topic.";
+const EDUCATION_TOPIC = "When an educational project is active, start topic suggestions with its desired transformation. Any historical newsletter theme is secondary. Weigh this project's knowledge gaps, arguments already explored, missing perspectives, reader problem, audience feedback, and educational or commercial value, together with curiosity. He may ignore every suggestion and write his own topic.";
 
 type Env = Partial<NodeJS.ProcessEnv>;
 type Ranked = Passage & { score: number };

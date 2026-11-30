@@ -436,8 +436,9 @@ fieldset { min-width: 0; width: 100%; }
 .article-q { white-space: pre-wrap; }
 .content-foot { margin-top: 18px; color: var(--muted); font-size: 13px; }
 .content-page .page-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; }
-.theme-banner { background: var(--green); color: #f6f1e8; border-radius: 16px; padding: 16px 18px; margin: 12px 0; }
-.theme-banner strong { display: block; font-family: var(--serif); font-size: 22px; margin: 4px 0; }
+.education-summary { cursor: pointer; overflow-wrap: anywhere; }
+.education-summary > span { display: block; margin-top: 2px; }
+details[open] > .education-summary { margin-bottom: 12px; }
 .step-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 12px 0; }
 .step h2 { font-size: 18px; }
 .step.on { outline: 2px solid var(--terra); }

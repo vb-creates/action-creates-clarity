@@ -17,15 +17,19 @@ export function EducationPanel({ editing = 0, fresh = false }: { editing?: numbe
   const active = activeEducation(db);
   const articles = active ? educationArticles(db, active.id) : [];
   const posted = active ? postedEducationCount(db, active.id) : 0;
-  const prompt = educationPrompt(posted);
   const pending = active ? openEducationRequest(db, active.id) : null;
   const gaps = active?.gaps.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 3) || [];
   const chosen = fresh ? null : projects.find((item) => item.id === editing) || active;
   return <details className="card" open={fresh || editing > 0}>
-    <summary>{active ? `Educational project · ${active.title} · ${articles.length} ${articles.length === 1 ? "article" : "articles"}` : "Educational project"}</summary>
+    <summary className="education-summary">
+      {active ? <>
+        <strong>Educational project · {active.title}</strong>
+        <span>{active.transformation ? `Desired transformation: ${active.transformation}` : "Desired transformation not set."}</span>
+        <span className="hint">{posted} published {posted === 1 ? "article" : "articles"} · {educationPrompt(posted)}</span>
+      </> : projects.length ? "Create or select an educational project" : "Create an educational project"}
+    </summary>
     <div className="stack">
       {active && gaps.length > 0 && <p>Knowledge gaps: {gaps.join(" · ")}</p>}
-      {prompt && <p>{prompt}</p>}
       {active && <form action={reviewEducationAction}>
         <input type="hidden" name="id" value={active.id} />
         <button className="btn" type="submit" disabled={Boolean(pending)}>Review this project</button>

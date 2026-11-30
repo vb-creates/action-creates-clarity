@@ -140,7 +140,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   }
   ingestContentFeeds(db);
   const today = istDate();
-  const theme = placeTheme(readWeeklyTheme(), today);
+  const theme = tab === "weekly" ? placeTheme(readWeeklyTheme(), today) : null;
   const posts = savedPosts(db);
   const draft = draftOf(db);
   const compass = compassOf(db);
@@ -163,9 +163,10 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
           return <Link key={key} className="tab-pill" href={href} aria-current={key === tab ? "page" : undefined}>{label}</Link>;
         })}
       </nav>
-      {tab === "home" || tab === "journal" || tab === "write" ? <ThemeBanner theme={theme.home} missing={theme.missing} /> : null}
+      {(tab === "home" || tab === "journal" || tab === "write") &&
+        <EducationPanel editing={Number(params.education) || 0} fresh={params.education === "new"} />}
       {tab === "home" ? <Home posts={posts} draft={draft} compass={compass} journalCount={journal.length} ideas={listIdeas(db).length} sends={listSends(db)} checks={profileChecks(db)} /> : null}
-      {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} article={article} today={today} education={params.education} /> : null}
+      {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} article={article} today={today} /> : null}
       {tab === "study" ? <Study format={formatIds.find(f=>f===params.format)} feedError={feed.error} examples={examples} today={today} view={view} sort={sort} /> : null}
       {tab === "write" && params.scopeChanged==="1" && <p role="alert">The example revision or writing mode changed. Reopen the example from Study to generate. Your draft is available below.</p>}
       {tab === "write" ? <Write article={article} outlineId={Number(params.outline || 0)} conflict={params.conflict === "1"} examples={examples} draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} compass={compass} ideas={listIdeas(db)} journal={journal} /> : null}
@@ -174,7 +175,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
         <DraftHistory query={typeof params.q === "string" ? params.q : ""} page={Number(params.page)} />
         <Sent sends={listSends(db)} />
       </div>}
-      {tab === "weekly" ? <Weekly facts={weeklyFacts(db, today, theme.home)} saved={weeklyOf(db, today)} next={theme.next} /> : null}
+      {theme ? <Weekly facts={weeklyFacts(db, today, theme.home)} saved={weeklyOf(db, today)} next={theme.next} /> : null}
       {tab === "repurpose" ? <Repurpose post={posts[0]} /> : null}
       <p className="content-foot">ACC never posts, replies, DMs, likes or follows. You edit and post every word yourself. Post as often as you like.</p>
     </div>
@@ -199,16 +200,6 @@ function lede(tab: string): string {
   if (tab === "history") return "Reopen a draft or check which posts were confirmed on X.";
   if (tab === "weekly") return "Decide the next test.";
   return "Turn a winning post into something new. Structure only.";
-}
-
-function ThemeBanner({ theme, missing }: { theme: string; missing: string }) {
-  return (
-    <section className="theme-banner">
-      <p className="kicker">This week's newsletter theme · from Brand Strategist</p>
-      <strong>{theme || missing}</strong>
-      <p>set Saturdays by Brand Strategist, after the issue goes out. Theme week Mon to Sun.</p>
-    </section>
-  );
 }
 
 function Home({ posts, draft, compass, journalCount, ideas, sends, checks }: { posts: ReturnType<typeof savedPosts>; draft: ReturnType<typeof draftOf>; compass: ReturnType<typeof compassOf>; journalCount: number; ideas: number; sends: ReturnType<typeof listSends>; checks: boolean[] }) {
@@ -275,7 +266,7 @@ function Home({ posts, draft, compass, journalCount, ideas, sends, checks }: { p
   );
 }
 
-function Journal({ entry, past, ideas, article, today, education }: { entry?: ReturnType<typeof listJournal>[number]; past: ReturnType<typeof listJournal>; ideas: ReturnType<typeof listIdeas>; article: ReturnType<typeof articleView>; today: string; education?: string }) {
+function Journal({ entry, past, ideas, article, today }: { entry?: ReturnType<typeof listJournal>[number]; past: ReturnType<typeof listJournal>; ideas: ReturnType<typeof listIdeas>; article: ReturnType<typeof articleView>; today: string }) {
   const db = getDb();
   const morning = morningArticle(db, today);
   const developing = openArticles(db).filter((item) => item.status === "developing");
@@ -291,7 +282,6 @@ function Journal({ entry, past, ideas, article, today, education }: { entry?: Re
         </form>
       </section>}
       {developing.map((item) => <p key={item.id} className="hint">Still writing · {item.topic || "Untitled"} · <a href={`/content?tab=write&article=${item.id}`}>Continue writing</a></p>)}
-      <EducationPanel editing={education === "new" ? 0 : Number(education || 0)} fresh={education === "new"} />
       <ArticlePrep view={article} resumes={openArticles(db).filter((item) => item.status === "preparing")} education={listEducation(db).map((item) => ({ id: item.id, title: item.title }))} />
       <div className="split">
       <JournalPad past={past} requestedId={entry?.id} ideaForm={<form action={ideaAction} className="tool-row">
@@ -495,7 +485,6 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
   notes.unshift(...ideas.map(idea=>({source:"idea" as const,title:`Idea Bank #${idea.id}`,url:"",text:idea.text})));
   return (
     <div className="stack">
-      {article && <EducationPanel />}
       {article && <ArticleWrite view={article} />}
       <section className="pattern-picker" aria-label="Patterns">
         <h2>Pick a pattern</h2>
