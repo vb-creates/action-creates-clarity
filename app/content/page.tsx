@@ -477,8 +477,6 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
   const settings = controls && outline ? loadPreferences(db,outline.id) : undefined;
   const job = outline && get(db,"SELECT request_id,note FROM study_writes WHERE draft_id=?",[outline.id]);
   const history = outline ? all(db,"SELECT sample,sources,created_at,request_id FROM content_sample_history WHERE cache_key=? ORDER BY id DESC",["study-outline:"+outline.id]) : [];
-  const protectedJson = outline && getSetting(db,"study-editor-sample:"+outline.id);
-  const protectedSample = protectedJson ? JSON.parse(protectedJson) as {sample:string;sources:string[];requestId?:string} : null;
   const learningProps={sampleId:stored?.requestId,savedOrigin:lastSavedRequest(db,outline ? "study-outline:"+outline.id : "main"),
     decision:stored?.requestId ? reviewState(db,stored.requestId) : ""};
   const otherOwner = pending && !waitingSample && outlines.find(item=>pending.cacheKey==="study-outline:"+item.id);
@@ -559,7 +557,7 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
           <button className="btn" type="submit">Open outline</button></form>}
         {conflict && <p role="alert">Another tab saved first. Your submitted text is saved here as a separate copy.</p>}
         <form action={saveStudyAction.bind(null, outline.id, outline.revision)}>
-          <PatternDraft {...learningProps} revision={outline.revision} textCard={textCard} managedGeneration={controls} protectedSample={protectedSample ? {requestId:protectedSample.requestId,sample:protectedSample.sample,sources:builtFrom(protectedSample.sources)} : undefined} key={outline.id + ":" + outline.revision} loadHref={`?tab=write&outline=${outline.id}&load=1`} scope={`study:${outline.id}`} initial={outline.body} prefill={!outline.revision && (!outline.body || outline.body === buildStudyOutline(outline.example,outline.material))} steps={patternSteps(outline.example.how)} lines={notes} avatar={avatar}
+          <PatternDraft {...learningProps} revision={outline.revision} textCard={textCard} managedGeneration={controls} key={outline.id + ":" + outline.revision} loadHref={`?tab=write&outline=${outline.id}&load=1`} scope={`study:${outline.id}`} initial={outline.body} prefill={!outline.revision && (!outline.body || outline.body === buildStudyOutline(outline.example,outline.material))} steps={patternSteps(outline.example.how)} lines={notes} avatar={avatar}
             newInsight={outline.v3 && process.env.STUDY_WRITE_V === "3" && stored ? newStudyInsightAction.bind(null,outline.id,stored.requestId) : undefined}
             sample={stored?.sample} sources={builtFrom(stored?.sources || [])} generate={studySampleAction.bind(null, outline.id)} send={sendStudyPost.bind(null,outline.id)}
             requestId={waitingSample?.requestId || str(job?.request_id)} pendingSample={Boolean(waitingSample)} startedAt={waitingSample?.createdAt} note={job?.note===MISSING_LEARNING_SCOPE ? "" : studyWriteNote(db,outline.id)} />
@@ -583,7 +581,7 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
           <span>My draft in my words <span className="tag">you</span></span>
           {draft.pattern ? (
             <>
-              <PatternDraft {...learningProps} steps={steps} lines={notes} key={"main:" + draft.draft} requestId={waitingSample?.requestId} initial={draft.draft} sample={waitingSample ? "" : (stored?.sample || "")} sources={waitingSample ? "" : builtFrom(stored?.sources || [])} example={!waitingSample && (stored?.example || false)} pendingSample={Boolean(waitingSample)} startedAt={waitingSample?.createdAt || ""} note={sampleNote(getDb())} avatar={avatar} sentText={sent?.text || ""} waiting={sent?.status === "waiting"} confirmedUrl={sent?.status === "confirmed" ? sent.url : ""} />
+              <PatternDraft {...learningProps} steps={steps} lines={notes} key={"main:" + draft.draft} requestId={waitingSample?.requestId} initial={draft.draft} prefill={!draft.draft} sample={stored?.sample} sources={builtFrom(stored?.sources || [])} example={stored?.example} pendingSample={Boolean(waitingSample)} startedAt={waitingSample?.createdAt || ""} note={sampleNote(getDb())} avatar={avatar} sentText={sent?.text || ""} waiting={sent?.status === "waiting"} confirmedUrl={sent?.status === "confirmed" ? sent.url : ""} />
             </>
           ) : (
             <>

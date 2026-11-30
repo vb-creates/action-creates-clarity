@@ -497,3 +497,11 @@ The writing corrections are in the isolated `codex/writing-corrections` worktree
 Article briefs incorporate the backend writing improvements from PR #39, including dedicated method and voice excerpts, the synthesis handoff, reader transformation, prior arguments and bounded strategy context. Private Notion, existing response envelopes, source permissions and manual publishing remain in use. The exact corresponding routine instructions are in [Business Buddy writing corrections](business-buddy-writing-corrections.md). The live writer still needs that handoff applied before a paid quality test.
 
 Offline verification passed all 259 tests in the configured suite and the production build. The supplied Business Buddy parsers accepted mocked v3 Study and article briefs. The existing result for outline #43 was accepted by the regular reader on an isolated SQLite copy, with its saved draft intact. Chrome showed a delayed mocked draft transition from slow to ready in the editor with Journal attribution. No live requests or live database changes were made.
+
+### Write editor and delivery reliability · 1 December 2026
+
+The real private result for outline #45 arrived and was cached, but an empty browser buffer overrode it. Write now applies a completed sample in an untouched editor and preserves typed edits, saved drafts and intentional clears. When writing is already present, the separately reviewable sample opens automatically. A new sample uses the displayed request ID as its replacement precondition, so replaying that action after a replacement has finished reuses the result.
+
+Write shows immediate generation feedback, resumes polling after refresh or returning to the outline, and continues checking delayed or temporarily unreadable results. A final writer rejection displays its reason and preserves the editor and previous sample.
+
+Verified the existing 297-character #45 result and source attribution in the original regular Chrome tab after reloading. In an isolated Chrome session with mocked transport, three intentional clicks produced three requests across refresh, navigation and a transient Notion failure. The replacement preserved the unsaved edit, and a rejected request displayed its real error. The full suite passed 261 tests and the production build passed. No paid generation or live database edits were made.

@@ -25,7 +25,7 @@ export type SampleRequest = {
   flow?: string;
   idea?: string;
   privateContext?: {creator_text:string; creator_link:string; sequence?:{link:string;text:string}[]; media?:unknown; previous_edit?:string; posts:{id:string;text:string}[]; method_reference?:MethodReference; founder_voice?:string; project_context?:string};
-  newInsight?: boolean;
+  replaceRequestId?: string;
   v3?: V3Input;
   study?: {id: number; brief: {
     format: string; creator: string; structure: string; observations: string; example_evidence: string; missing_evidence: string;
@@ -276,15 +276,10 @@ export async function requestWriteSample(
   const study = input.study;
   const privateIntent=Boolean(input.privateContext && input.v3?.controls?.editorial);
   const prior = pendingSample(db);
-  // An already active private request can be reconciled here, but this click
-  // must never submit another generation after consuming its result.
+  // Clear a completed request for a different outline before taking the slot.
   if (prior && prior.cacheKey!==key && privateDelivery(db,prior.requestId)) {
     const pulled = await lookupWriteDelivery(db,prior.requestId,{env,fetchImpl});
-    if (pulled.issue) {
-      acceptWriteSample(db,pulled.issue,false,true);
-      return empty;
-    }
-    if (pendingSample(db)?.requestId !== prior.requestId) return empty;
+    if (pulled.issue) acceptWriteSample(db,pulled.issue,false,true);
   }
   if (prior && !privateIntent && !privateDelivery(db,prior.requestId)) {
     const local = localWriteSample();
@@ -306,9 +301,11 @@ export async function requestWriteSample(
       return empty;
     }
     const hit = cachedSample(db,key);
-    if (hit && ((!again || study) && !input.newInsight || hit.requestId === prior?.requestId && prior.cacheKey === key)) {
+    const replacing = study && input.replaceRequestId;
+    const recovered = hit && prior?.cacheKey === key && hit.requestId === prior.requestId;
+    if (replacing ? hit?.requestId !== replacing || recovered : hit && (study || !again || recovered)) {
       db.exec("COMMIT");
-      return {...empty, cached:true, sample:hit.sample, requestId:hit.requestId};
+      return hit ? {...empty, cached:true, sample:hit.sample, requestId:hit.requestId} : empty;
     }
     const keepActive=privateIntent || (waiting && privateDelivery(db,waiting.requestId));
     if (waiting && !keepActive && elapsedSeconds(waiting.createdAt) >= SAMPLE_SLOW_SECONDS && (waiting.cacheKey !== key || again)) {
@@ -378,7 +375,7 @@ export async function requestWriteSample(
     for (const source of study.brief.notion_sources) labels[source.id]={label:source.label,role:source.role};
     for (const id of controls.posts || []) labels[id]={label:"Published X post · "+id.slice(5),role:"published post"};
     if (controls.subject) labels[controls.subject.id]={label:"Your new idea",role:"idea"};
-    const again=input.newInsight===true;
+    const again=!!input.replaceRequestId;
     const learning=env.STUDY_WRITE_LEARNING==="1" ? writingLearning(db,{
       mode:controls.source, allowed:new Set(Object.keys(labels)), format:v3.format,
       query:[v3.topic,controls.subject?.text,controls.instructions,input.privateContext.project_context].filter(Boolean).join(" "),
@@ -403,7 +400,7 @@ export async function requestWriteSample(
       return empty;
     }
   } else if (study) {
-    const v3 = input.v3 && packV3(input.v3,requestId,input.newInsight === true);
+    const v3 = input.v3 && packV3(input.v3,requestId,!!input.replaceRequestId);
     const ids = new Set(v3 ? [...v3.body.founder,...v3.body.notion].map(s=>s.id) : []);
     const packed = input.v3 ? v3 && {serialized:v3.serialized,
       sources:[...study.brief.founder_sources,...study.brief.notion_sources].filter(s=>ids.has(s.id))} : packStudyWrite(body, study.brief);
@@ -640,9 +637,7 @@ export async function readSampleLive(
     return { phase: "idle", elapsed: 0, startedAt: "", note: "", sample: "", sources: "" };
   }
   const elapsed = elapsedSeconds(pending.createdAt, now);
-  if (elapsed >= SAMPLE_SLOW_SECONDS && !pending.cacheKey.startsWith("study-outline:")) {
-    return { phase: "slow", elapsed, startedAt: pending.createdAt, note: "", sample: "", sources: "" };
-  }
+  const study=pending.cacheKey.startsWith("study-outline:");
   const privateRow=privateDelivery(db,pending.requestId);
   const local = privateRow ? null : localWriteSample(root);
   if (local && local.request_id === pending.requestId) {
@@ -660,7 +655,7 @@ export async function readSampleLive(
     return finishSample(db, pending.createdAt, elapsed, pulled.issue,Boolean(privateRow));
   }
   if (pulled.issue) acceptWriteSample(db,pulled.issue);
-  if (!privateRow && elapsed >= SAMPLE_SLOW_SECONDS) {
+  if (study && !privateRow && elapsed >= SAMPLE_SLOW_SECONDS) {
     db.exec("BEGIN IMMEDIATE");
     try {
       if (pendingSample(db)?.requestId === pending.requestId) releasePending(db,pending);
@@ -671,13 +666,13 @@ export async function readSampleLive(
   if (pulled.error) {
     if (get(db,"SELECT 1 FROM study_writes WHERE request_id=?", [pending.requestId])) {
       return {phase:privateRow ? "slow" : "failed", elapsed, startedAt:pending.createdAt,
-        note:`Couldn't read the result. Use Load sample to check again. ${pulled.error}`, sample:"",sources:""};
+        note:`Couldn't read the draft yet. ACC is still checking. ${pulled.error}`, sample:"",sources:""};
     }
     failSample(db, pulled.error);
     return { phase: "failed", elapsed, startedAt: pending.createdAt, note: sampleNote(db), sample: "", sources: "" };
   }
-  if (privateRow && elapsed >= SAMPLE_SLOW_SECONDS)
-    return {phase:"slow",elapsed,startedAt:pending.createdAt,note:"Awaiting the private result. Use Load sample to check again, or release the request explicitly.",sample:"",sources:""};
+  if (elapsed >= SAMPLE_SLOW_SECONDS)
+    return {phase:"slow",elapsed,startedAt:pending.createdAt,note:"ACC is still checking for this draft.",sample:"",sources:""};
   const phase = elapsed < 20 ? "sent" : "writing";
   return { phase, elapsed, startedAt: pending.createdAt, note: "", sample: "", sources: "" };
 }

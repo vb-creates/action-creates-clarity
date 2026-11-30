@@ -664,7 +664,7 @@ test("a write sample names a missing webhook, a failed post, and a failed GitHub
     slowReads += 1;
     return new Response("[]");
   }, now, root, () => "");
-  assert.equal(slowReads, 0);
+  assert.equal(slowReads, 1);
   assert.equal(slow.phase, "slow");
   assert.equal(statusText({ pending: true, elapsed: 181, note: "", ready: false }), "Taking longer than usual");
   assert.equal(pendingSample(slowDb)?.requestId, "req-slow");

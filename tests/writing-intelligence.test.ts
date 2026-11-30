@@ -21,6 +21,8 @@ import { founderPassages,packV3 } from "../lib/study-v3";
 import { parseWriteSample } from "../lib/feed-issues";
 import { acceptWriteSample,cachedSample,resendEditorial } from "../lib/write-sample";
 import { validDesign } from "../lib/card-design";
+import { editorVersion } from "../lib/write-editor";
+import { requestWriteSample } from "../lib/write-sample";
 
 const rev="00419828-8eed-485b-b576-8a1fd8d1e012";
 const link="https://x.com/thedankoe/status/700";
@@ -424,7 +426,7 @@ test("combined private briefs separate craft from evidence and exclude unsynced 
   assert.equal(mock.wires.length,1);
 });
 
-test("a late private result is recovered before a different outline can send",async()=>{
+test("a late private result is recovered before one new request for a different outline",async()=>{
   const {db,id,settings,mock,send}=notionWritingFixture();
   await generateStudyDraft(db,settings,send,id);
   const requestId=JSON.parse(mock.wires[0]).request_id;
@@ -440,8 +442,52 @@ test("a late private result is recovered before a different outline can send",as
   await generateStudyDraft(db,settings,send,next);
   assert.equal(cachedSample(db,"study-outline:"+id)?.requestId,requestId);
   assert.equal(cachedSample(db,"study-outline:"+next),null);
+  assert.equal(mock.wires.length,2);
+  assert.equal(pendingSample(db)?.requestId,JSON.parse(mock.wires[1]).request_id);
+  assert.equal(pendingSample(db)?.cacheKey,"study-outline:"+next);
+  await generateStudyDraft(db,settings,send,next,true);
+  assert.equal(mock.wires.length,2);
+});
+
+test("an arriving or reopened sample replaces only an unedited or pre-generation empty editor",()=>{
+  const empty={text:"",requestId:""};
+  const previous={text:"Original sample",requestId:"previous"};
+  const delivered={text:"Completed draft",requestId:"current"};
+  const saved={text:"Saved draft",requestId:"previous"};
+  const unsaved={text:"My unfinished edit",requestId:"previous"};
+  const deliberateClear={text:"",requestId:"previous"};
+  assert.deepEqual(editorVersion(empty,empty,null),empty);
+  assert.deepEqual(editorVersion(empty,empty,delivered),delivered);
+  assert.deepEqual(editorVersion(empty,null,delivered),delivered);
+  assert.deepEqual(editorVersion(empty,null,previous),previous);
+  assert.deepEqual(editorVersion(empty,unsaved,delivered),unsaved);
+  assert.deepEqual(editorVersion(empty,deliberateClear,delivered),deliberateClear);
+  assert.deepEqual(editorVersion(saved,null,null),saved);
+  assert.deepEqual(editorVersion(saved,unsaved,null),unsaved);
+});
+
+test("a stale New sample submission cannot charge again after its replacement completed",async()=>{
+  const {db,id,settings,mock,send}=notionWritingFixture();
+  await generateStudyDraft(db,settings,send,id);
+  const first=JSON.parse(mock.wires[0]).request_id;
+  mock.result=JSON.stringify({...delivery(sequence),request_id:first});
+  mock.complete=first;
+  assert.equal((await readSampleLive(db,settings,send)).phase,"ready");
+  await generateStudyDraft(db,settings,send,id,true,first);
+  const second=JSON.parse(mock.wires[1]).request_id;
+  const newResult=delivery(sequence,"short_post","Ask which decision this changes.");
+  mock.result=JSON.stringify({...newResult,request_id:second,insight:{...newResult.insight,insight:"Set a decision threshold."}});
+  mock.complete=second;
+  assert.equal((await readSampleLive(db,settings,send)).phase,"ready");
+  const replay=await requestWriteSample(db,settings,send,{
+    pattern:"Commands",example:link,journal_today:false,journal_id:0,contextKey:"study-outline:"+id,
+    replaceRequestId:first,study:{id,brief:{format:"short_post",creator:"thedankoe",structure:"Commands",observations:"",
+      example_evidence:row.text,missing_evidence:"",founder_sources:[],notion_sources:[],instructions:""}},
+  },true);
+  assert.equal(replay.requestId,second);
   assert.equal(pendingSample(db),null);
-  assert.equal(mock.wires.length,1);
+  assert.equal(mock.wires.length,2);
+  assert.equal(cachedSample(db,"study-outline:"+id)?.requestId,second);
 });
 
 test("private writes reject public destinations and cannot consume a mismatched or invalid private response",async()=>{
