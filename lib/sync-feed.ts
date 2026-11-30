@@ -3,6 +3,7 @@ import path from "node:path";
 import { markPeopleFeedBooted, startAccSync, type GitRunner } from "./acc-sync";
 import type { DB } from "./db";
 import { syncPeopleJson, type SyncCounts } from "./import-people";
+import { fileOlderThanReset } from "./discovery";
 import { getSetting, setSetting } from "./sql";
 
 export { resetAccSyncForTests as resetPeopleFeedForTests } from "./acc-sync";
@@ -13,6 +14,9 @@ export type SyncResult = SyncCounts & { syncedAt: string };
 
 export function syncPeopleFile(db: DB, file = DEFAULT_FEED, now = new Date()): SyncResult {
   const resolved = path.resolve(file);
+  if (fileOlderThanReset(db, resolved)) {
+    return { new: 0, updated: 0, unchanged: 0, drafts: 0, rejected: [], syncedAt: now.toISOString() };
+  }
   if (!fs.existsSync(resolved)) {
     return { new: 0, updated: 0, unchanged: 0, drafts: 0, rejected: [], syncedAt: now.toISOString() };
   }

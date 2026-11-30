@@ -4,6 +4,7 @@ import { SYNC_REPO } from "./acc-sync";
 import type { DB } from "./db";
 import { dayOffset, istDate } from "./ist";
 import { isVbAccount } from "./text";
+import { emptySkipCounts, noteResetSkips, tallyResetStamp } from "./discovery";
 import { all, run, str } from "./sql";
 
 export type ChatMessage = { id: string; sender: "vb" | "them"; text: string; created_at: string };
@@ -32,11 +33,32 @@ export function readChatFile(repoDir = SYNC_REPO): ChatFile {
   return {};
 }
 
+function chatActivityStamp(raw: { last_message_at?: string; messages?: ChatMessage[] }): string {
+  const messages = Array.isArray(raw.messages) ? raw.messages : [];
+  if (messages.length) {
+    let best = "";
+    let bestMs = -Infinity;
+    for (const message of messages) {
+      const text = String(message?.created_at || "").trim();
+      const ms = Date.parse(text);
+      if (!text || !Number.isFinite(ms)) continue;
+      if (ms >= bestMs) {
+        bestMs = ms;
+        best = text;
+      }
+    }
+    return best;
+  }
+  return String(raw.last_message_at || "").trim();
+}
+
 export function ingestChats(db: DB, file = readChatFile(), today = istDate()): XChat[] {
   const chats: XChat[] = [];
+  const skipped = emptySkipCounts();
   for (const raw of file.conversations || []) {
     if (!raw?.conversation_id || !raw.participant?.username) continue;
     if (isVbAccount(raw.participant.username, raw.participant.id)) continue;
+    if (!tallyResetStamp(db, chatActivityStamp(raw), skipped)) continue;
     const parsed = new Date(raw.last_message_at || "");
     const day = Number.isNaN(parsed.getTime()) ? "" : istDate(parsed);
     const age = /^\d{4}-\d{2}-\d{2}$/.test(day) ? dayOffset(day, today) : 99;
@@ -47,6 +69,7 @@ export function ingestChats(db: DB, file = readChatFile(), today = istDate()): X
       chat.conversation_id, queue, JSON.stringify(chat),
     ]);
   }
+  noteResetSkips(db, "x_chats", skipped);
   return chats;
 }
 

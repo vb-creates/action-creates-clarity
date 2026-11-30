@@ -19,13 +19,14 @@ const file = JSON.parse(fs.readFileSync("tests/fixtures/vb-replies-sync.json", "
 test("VB's X replies fill Waiting, mark an open card, move a reply back to Keep engaging, and do not apply twice", () => {
   assert.match(String(file.note), /Synthetic test data/);
   const db = tempDb();
+  setSetting(db, "discovery_hold", "0");
   const outbox = path.join(os.tmpdir(), `acc-vb-${Date.now()}.jsonl`);
   syncPicks(db, [{
-    user_id: "7", username: "ada", name: "Ada", followers: 12000, bio: "newsletter", score: 10, reasons: [],
+    user_id: "7", username: "ada", name: "Ada", followers: 12000, bio: "newsletter", pillar: "audience", topic_id: "A5", why_match: "A peer documenting the work.", score: 10, reasons: [],
     recent_post: { id: "321", url: "https://x.com/ada/status/321", text: "I published the newsletter.", created_at: "2026-11-22T08:00:00+05:30", metrics: {} },
     matched_terms: [], last_active: "2026-11-22T08:00:00+05:30",
   }, {
-    user_id: "8", username: "bea", name: "Bea", followers: 11000, bio: "newsletter", score: 9, reasons: [],
+    user_id: "8", username: "bea", name: "Bea", followers: 11000, bio: "newsletter", pillar: "audience", topic_id: "A5", why_match: "A peer documenting the work.", score: 9, reasons: [],
     recent_post: { id: "322", url: "https://x.com/bea/status/322", text: "A second post with text.", created_at: "2026-11-22T08:00:00+05:30", metrics: {} },
     matched_terms: [], last_active: "2026-11-22T08:00:00+05:30",
   }], "2026-11-22");
@@ -106,6 +107,7 @@ test("Find 10 more and a second open the same day do not sync replies or move th
     return new Response("ok");
   };
   const env = { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" };
+  setSetting(db, "discovery_hold", "0");
   const opened = await openDailyBatch(db, env, fetchImpl, "2026-11-22");
   const reopened = await openDailyBatch(db, env, fetchImpl, "2026-11-22");
   const more = await findMoreBatch(db, env, fetchImpl);

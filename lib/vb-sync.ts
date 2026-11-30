@@ -6,6 +6,8 @@ import type { DB } from "./db";
 import { istDate } from "./ist";
 import { isVbAccount } from "./text";
 import { markReplied, theyReplied } from "./people-flow";
+import { emptySkipCounts, generatedBeforeReset, noteResetSkips, tallyResetStamp } from "./discovery";
+import { rememberVoiceExample } from "./taste";
 import { getSetting, get, run, setSetting, str } from "./sql";
 
 export type VbSyncFile = {
@@ -55,9 +57,21 @@ function markSeen(db: DB, id: string): void {
   run(db, "INSERT INTO vb_sync_seen (post_id) VALUES (?) ON CONFLICT(post_id) DO NOTHING", [id]);
 }
 
-export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waiting: number; marked: number; kept: number; skipped: number } {
-  const result = { waiting: 0, marked: 0, kept: 0, skipped: file.skipped?.length || 0 };
+export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waiting: number; marked: number; kept: number; skipped: number; excludedBeforeReset: number; excludedMissingTimestamp: number } {
+  const result = { waiting: 0, marked: 0, kept: 0, skipped: file.skipped?.length || 0, excludedBeforeReset: 0, excludedMissingTimestamp: 0 };
+  const skippedRows = emptySkipCounts();
+  if (generatedBeforeReset(db, file.generated_at || "")) {
+    for (const reply of file.vb_replies || []) rememberVoiceExample(db, reply.reply_text || "");
+    noteResetSkips(db, "vb_replies_sync", { before: (file.vb_replies || []).length + (file.replies_to_vb || []).length, missing: 0, window: 0 });
+    return { ...result, excludedBeforeReset: (file.vb_replies || []).length + (file.replies_to_vb || []).length };
+  }
   for (const reply of file.vb_replies || []) {
+    const rowKind = tallyResetStamp(db, reply.reply_created_at, skippedRows);
+    if (!rowKind) {
+      if (reply.reply_created_at) rememberVoiceExample(db, reply.reply_text || "");
+      markSeen(db, reply.reply_id);
+      continue;
+    }
     if (seen(db, reply.reply_id) || seen(db, reply.in_reply_to_post_id)) {
       markSeen(db, reply.reply_id);
       markSeen(db, reply.in_reply_to_post_id);
@@ -100,6 +114,10 @@ export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waitin
     markSeen(db, postId);
   }
   for (const reply of file.replies_to_vb || []) {
+    if (!tallyResetStamp(db, reply.created_at, skippedRows)) {
+      markSeen(db, reply.post_id);
+      continue;
+    }
     if (!/^\d+$/.test(reply.post_id) || seen(db, reply.post_id)) continue;
     const handle = reply.author?.username?.replace(/^@/, "") || "";
     if (isVbAccount(handle, reply.author?.id)) {
@@ -116,13 +134,15 @@ export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waitin
   }
   if (file.generated_at) setSetting(db, "vb_sync_at", file.generated_at);
   if (file.cursor?.since_id) setSetting(db, "vb_sync_since_id", file.cursor.since_id);
-  return result;
+  noteResetSkips(db, "vb_replies_sync", skippedRows);
+  return { ...result, excludedBeforeReset: skippedRows.before, excludedMissingTimestamp: skippedRows.missing };
 }
 
 /** Apply the morning file once. A later open the same day does not move the timestamp. */
 export function ingestMorningReplies(db: DB, today: string, file: VbSyncFile | null, outbox?: string): { applied: boolean } {
   if (getSetting(db, "vb_sync_day") === today) return { applied: false };
   if (!file?.generated_at || istDate(new Date(file.generated_at)) !== today) return { applied: false };
+  if (generatedBeforeReset(db, file.generated_at)) return { applied: false };
   applyVbSync(db, file, outbox);
   setSetting(db, "vb_sync_day", today);
   setSetting(db, "vb_sync_at", file.generated_at);

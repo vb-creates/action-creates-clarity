@@ -9,6 +9,7 @@ import { applyPersonDrafts } from "./feed-draft";
 import { saveFeedPlacement } from "./queues";
 import { shiftDay, istDate } from "./ist";
 import { all, get, run, setSetting, str } from "./sql";
+import { emptySkipCounts, noteResetSkips, tallyResetStamp } from "./discovery";
 import { normalizeHandle, profileUrlFor } from "./text";
 
 export const DM_IMPORT_NOTE = "Imported: DM already happened (from Reply guy log)";
@@ -42,15 +43,41 @@ export function importPeopleFile(db: DB, file = DEFAULT_PEOPLE_IMPORT, now = new
   return importPeopleJson(db, raw, now);
 }
 
-export function importPeopleJson(db: DB, raw: string, now = new Date()): ImportCounts {
+function latestInteraction(row: RawPerson): string {
+  const candidates: unknown[] = [row.last_reply_at, (row as { last_interaction_at?: unknown }).last_interaction_at, row.first_contact_date];
+  if (Array.isArray(row.exchanges)) {
+    for (const item of row.exchanges) {
+      if (item && typeof item === "object") candidates.push((item as Exchange).date);
+    }
+  }
+  let best = "";
+  let bestMs = -Infinity;
+  let saw = false;
+  for (const value of candidates) {
+    if (typeof value !== "string" || !value.trim()) continue;
+    saw = true;
+    const ms = Date.parse(value);
+    if (!Number.isFinite(ms)) continue;
+    if (ms >= bestMs) {
+      bestMs = ms;
+      best = value;
+    }
+  }
+  return saw ? best : "";
+}
+
+export function importPeopleJson(db: DB, raw: string, now = new Date()): ImportCounts & { excludedBeforeReset: number; excludedMissingTimestamp: number } {
   const parsed = JSON.parse(raw) as { people?: unknown };
   if (!Array.isArray(parsed.people)) throw new Error("JSON needs a people list.");
   const today = istDate(now);
+  const skipped = emptySkipCounts();
   for (const row of parsed.people) {
     if (!row || typeof row !== "object") continue;
+    if (!tallyResetStamp(db, latestInteraction(row as RawPerson), skipped)) continue;
     upsertPerson(db, row as RawPerson, today, now);
   }
-  return statusCounts(db);
+  noteResetSkips(db, "reply_guy", skipped);
+  return { ...statusCounts(db), excludedBeforeReset: skipped.before, excludedMissingTimestamp: skipped.missing };
 }
 
 function upsertPerson(db: DB, row: RawPerson, today: string, now: Date, schemaVersion = 0): number {

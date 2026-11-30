@@ -546,3 +546,5 @@ details[open] > .education-summary { margin-bottom: 12px; }
 .text-card-preview strong { display:block; font-size:clamp(1.25rem,8cqi,2.2rem); font-weight:750; line-height:1.12; }
 .text-card-preview p { margin:1em 0 0; font-size:clamp(1rem,4.8cqi,1.35rem); line-height:1.4; }
 .text-card-preview small { display:block; margin-top:1.6em; color:#ddd; }
+.skip-group { margin-top: 10px; }
+.skip-group .kicker { margin-bottom: 2px; }

@@ -200,6 +200,7 @@ test("Connie's 14-Night Sleep Reset skip is seeded once, blocks her, and weights
   assert.ok(taste.token_weights.sell < 0);
   assert.equal(taste.token_weights.sleep, undefined);
   assert.equal(fs.readFileSync(outbox, "utf8"), "");
+  setSetting(db, "discovery_hold", "0");
   syncPicks(db, [{
     user_id: CONNIE_SEED.authorId,
     username: "ConnieGreen",
@@ -210,6 +211,9 @@ test("Connie's 14-Night Sleep Reset skip is seeded once, blocks her, and weights
     reasons: [],
     recent_post: { id: CONNIE_SEED.postId, url: `https://x.com/ConnieGreen/status/${CONNIE_SEED.postId}`, text: CONNIE_SEED.postText, created_at: "2026-11-22T08:00:00+05:30", metrics: { likes: 0 } },
     matched_terms: ["lead magnet"],
+    pillar: "audience",
+    topic_id: "A5",
+    why_match: "Not a conversation.",
     last_active: "2026-11-22T08:00:00+05:30",
   }], "2026-11-22", {}, "after-seed");
   assert.equal(listFlow(db, "to_reply").some((card) => card.handle === "conniegreen"), false);

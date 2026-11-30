@@ -5,7 +5,8 @@ import { dayOffset, istDate, istStamp } from "./ist";
 import { isVbAccount } from "./text";
 import { logNetwork, type PoolPerson } from "./network5";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
-import { blockedAccounts, recordFlowSignal } from "./taste";
+import { discoveryHeld, discoveryWindowKind, emptySkipCounts, freshDiscoveryBatch, generatedBeforeReset, noteResetSkips, peopleResetAt, tallyResetStamp } from "./discovery";
+import { blockedAccounts, excludedAccounts, recordFlowSignal, skippedPostIds } from "./taste";
 
 export type FlowQueue = "to_reply" | "waiting" | "keep" | "dm_review" | "in_conversation" | "dormant";
 
@@ -27,10 +28,16 @@ export type FlowCard = {
   replyUrl: string;
   dmStartedAt: string;
   suggestions: string[];
+  bio: string;
+  profileUrl: string;
+  pillar: string;
+  topicId: string;
+  whyMatch: string;
 };
 
 const FULL = (id: string, text: string) => /^\d+$/.test(id) && text.trim().length > 0;
 const WAITING_FLOOR = "2026-11-22";
+const DAILY_CAP = 30;
 
 function shownCard(card: FlowCard): boolean {
   if (isVbAccount(card.handle)) return false;
@@ -40,7 +47,7 @@ function shownCard(card: FlowCard): boolean {
 }
 
 export function listFlow(db: DB, queue: FlowQueue, suggestions: Record<string, string[]> = {}): FlowCard[] {
-  return all(db, `SELECT people_flow.*, people.name, people.handle, people.x_user_id FROM people_flow JOIN people ON people.id = people_flow.person_id WHERE people_flow.queue = ? AND lower(people.handle) != 'vaibhavcreates' AND IFNULL(people.x_user_id, '') != '1841650704361881600' ORDER BY people_flow.entered_on, people.handle`, [queue])
+  return all(db, `SELECT people_flow.*, people.name, people.handle, people.x_user_id, people.profile_url FROM people_flow JOIN people ON people.id = people_flow.person_id WHERE people_flow.queue = ? AND lower(people.handle) != 'vaibhavcreates' AND IFNULL(people.x_user_id, '') != '1841650704361881600' ORDER BY people_flow.entered_on, people.handle`, [queue])
     .map((row) => cardFrom(row, suggestions))
     .filter(shownCard);
 }
@@ -81,39 +88,81 @@ export function countsOf(db: DB): Record<FlowQueue, number> {
   };
 }
 
-export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestions: Record<string, string[]> = {}, poolStamp = ""): { qualified: number; note: string } {
-  const known = new Set(all(db, "SELECT lower(handle) AS handle FROM people").map((row) => str(row.handle)));
-  const already = new Set(all(db, "SELECT lower(people.handle) AS handle FROM people_flow JOIN people ON people.id = people_flow.person_id").map((row) => str(row.handle)));
-  const skippedToday = new Set(all(db, "SELECT lower(username) AS username FROM network_actions WHERE day = ? AND action = 'n5_skip'", [today]).map((row) => str(row.username)));
+function relationshipHandles(db: DB): Set<string> {
+  const names = new Set(all(db, "SELECT lower(people.handle) AS handle FROM people_flow JOIN people ON people.id = people_flow.person_id").map((row) => str(row.handle)));
+  for (const row of all(db, "SELECT payload FROM x_chats")) {
+    try {
+      const payload = JSON.parse(str(row.payload)) as { participant?: { username?: string } };
+      const handle = String(payload.participant?.username || "").replace(/^@/, "").toLowerCase();
+      if (handle) names.add(handle);
+    } catch {
+      continue;
+    }
+  }
+  return names;
+}
+
+function networkAddedToday(db: DB, today: string): number {
+  return Number(get(db, "SELECT COUNT(*) AS n FROM people_flow WHERE source = 'network' AND entered_on = ?", [today])?.n || 0);
+}
+
+export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestions: Record<string, string[]> = {}, poolStamp = ""): { qualified: number; note: string; excludedBeforeReset: number; excludedMissingTimestamp: number; excludedWindow: number } {
+  if (discoveryHeld(db)) return { qualified: 0, note: "", excludedBeforeReset: 0, excludedMissingTimestamp: 0, excludedWindow: 0 };
+  const resetAt = peopleResetAt(db);
+  const pillarTagged = people.some((person) => String(person.pillar || "").trim());
+  const fresh = freshDiscoveryBatch(db, poolStamp, pillarTagged);
+  if (resetAt && poolStamp && generatedBeforeReset(db, poolStamp)) {
+    const refused = people.filter((person) => person.pillar && person.recent_post && FULL(person.recent_post.id, person.recent_post.text || "")).length;
+    const skippedBatch = { before: refused, missing: 0, window: 0 };
+    noteResetSkips(db, "syncPicks", skippedBatch);
+    return { qualified: networkAddedToday(db, today), note: "", excludedBeforeReset: refused, excludedMissingTimestamp: 0, excludedWindow: 0 };
+  }
+  const already = relationshipHandles(db);
   const blocked = blockedAccounts(db);
+  const excluded = excludedAccounts(db);
+  const seenPosts = skippedPostIds(db);
   const previous = getSetting(db, "people_pool_stamp");
-  const addOnTop = Boolean(poolStamp && previous && previous !== poolStamp);
-  let qualified = 0;
+  const addOnTop = Boolean(poolStamp && previous && previous !== poolStamp && !(resetAt && poolStamp <= resetAt));
+  const skipped = emptySkipCounts();
+  let added = 0;
   for (const person of people) {
     const post = person.recent_post;
+    if (!person.pillar) continue;
     if (!post || !FULL(post.id, post.text || "")) continue;
-    if (person.followers < 5000 || person.followers > 50000) continue;
+    if (fresh) {
+      const window = discoveryWindowKind(post.created_at, poolStamp);
+      if (window === "missing") { skipped.missing += 1; continue; }
+      if (window === "old") { skipped.window += 1; continue; }
+    } else if (!tallyResetStamp(db, post.created_at, skipped)) continue;
     const handle = person.username.replace(/^@/, "");
     if (isVbAccount(handle, person.user_id)) continue;
     if (blocked.handles.has(handle.toLowerCase()) || blocked.ids.has(String(person.user_id || ""))) continue;
-    if (skippedToday.has(handle.toLowerCase())) continue;
-    if (known.has(handle.toLowerCase()) && already.has(handle.toLowerCase())) continue;
-    qualified += 1;
-    if (!addOnTop && listFlow(db, "to_reply", suggestions).length >= 10) continue;
+    if (excluded.handles.has(handle.toLowerCase()) || excluded.ids.has(String(person.user_id || ""))) continue;
+    if (seenPosts.has(post.id)) continue;
+    if (already.has(handle.toLowerCase())) continue;
+    const room = addOnTop ? DAILY_CAP - added : DAILY_CAP - networkAddedToday(db, today);
+    if (room <= 0) continue;
     const record = getPersonByHandle(db, handle) || createPerson(db, { handle, name: person.name || handle });
     if (get(db, "SELECT person_id FROM people_flow WHERE person_id = ?", [record.id])) continue;
     const metrics = { ...(post.metrics || {}) };
     if (metrics.views == null) delete metrics.views;
     if (person.user_id) run(db, "UPDATE people SET x_user_id = ? WHERE id = ? AND (x_user_id = '' OR x_user_id IS NULL)", [person.user_id, record.id]);
-    run(db, `INSERT INTO people_flow (person_id, queue, post_id, post_text, post_url, post_created_at, metrics_json, avatar_url, tries, exchanges, entered_on, source, followers)
-      VALUES (?, 'to_reply', ?, ?, ?, ?, ?, ?, 0, 0, ?, 'network', ?)`, [
+    const profile = person.profile_url || `https://x.com/${handle}`;
+    run(db, "UPDATE people SET profile_url = ? WHERE id = ? AND profile_url = ''", [profile, record.id]);
+    run(db, `INSERT INTO people_flow (person_id, queue, post_id, post_text, post_url, post_created_at, metrics_json, avatar_url, tries, exchanges, entered_on, source, followers, pillar, topic_id, why_match, bio)
+      VALUES (?, 'to_reply', ?, ?, ?, ?, ?, ?, 0, 0, ?, 'network', ?, ?, ?, ?, ?)`, [
       record.id, post.id, post.text, post.url, post.created_at, JSON.stringify(metrics), person.avatar_url || "", today, person.followers || 0,
+      person.pillar, person.topic_id || "", person.why_match || "", person.bio || "",
     ]);
+    already.add(handle.toLowerCase());
+    added += 1;
   }
-  if (poolStamp) setSetting(db, "people_pool_stamp", poolStamp);
-  const shown = countsOf(db).to_reply;
-  const note = shown < 10 ? `${shown} of 10 qualified today` : "";
-  return { qualified: shown, note };
+  if (poolStamp && !resetAt) setSetting(db, "people_pool_stamp", poolStamp);
+  if (poolStamp && resetAt && poolStamp > resetAt) setSetting(db, "people_pool_stamp", poolStamp);
+  noteResetSkips(db, "syncPicks", skipped);
+  const shown = networkAddedToday(db, today);
+  const note = shown < DAILY_CAP ? `${shown} of ${DAILY_CAP} qualified today` : "";
+  return { qualified: shown, note, excludedBeforeReset: skipped.before, excludedMissingTimestamp: skipped.missing, excludedWindow: skipped.window };
 }
 
 export function markReplied(db: DB, personId: number, text: string, outbox?: string, now = new Date(), extra: { suggestion?: string } = {}): { ok: boolean; toast: string } {
@@ -224,5 +273,10 @@ function cardFrom(row: Record<string, unknown>, suggestions: Record<string, stri
     replyUrl: str(row.reply_url),
     dmStartedAt: str(row.dm_started_at),
     suggestions: suggestions[postId] || [],
+    bio: str(row.bio),
+    profileUrl: str(row.profile_url) || `https://x.com/${str(row.handle)}`,
+    pillar: str(row.pillar),
+    topicId: str(row.topic_id),
+    whyMatch: str(row.why_match),
   };
 }

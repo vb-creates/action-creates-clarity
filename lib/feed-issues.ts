@@ -1,6 +1,7 @@
 import { writerSample } from "./text-card";
 import { spawnSync } from "node:child_process";
 import type { DB } from "./db";
+import { discoveryWindowKind, emptySkipCounts, freshDiscoveryBatch, generatedBeforeReset, noteResetSkips, peopleResetAt, tallyResetStamp, type ResetSkipCounts } from "./discovery";
 import { acceptStudyFeed } from "./study-feed";
 import fs from "node:fs";
 import path from "node:path";
@@ -29,6 +30,12 @@ export type WriteSampleBody = {
   sample: string;
   sources: string[];
 };
+
+const PEOPLE_FEED_ISSUES = new Set([
+  "acc-feed/network5_pool.json",
+  "acc-feed/vb_replies_sync.json",
+  "acc-feed/suggested_replies.json",
+]);
 
 const ISSUE_URL = "https://api.github.com/repos/vb-creates/action-creates-clarity/issues?labels=acc-feed&state=open&per_page=20";
 const MAX_BODY = 60000;
@@ -96,8 +103,45 @@ function mergeSuggestions(previous: Record<string, unknown> | null, incoming: Re
   return { ...incoming, by_post_id: { ...before, ...after } };
 }
 
-export function applyFeedIssues(issues: FeedIssue[], root: string, db?: DB): { applied: string[]; error: string } {
+function filterPeoplePayload(db: DB, title: string, parsed: Record<string, unknown>): { body: Record<string, unknown>; counts: ResetSkipCounts } {
+  const counts = emptySkipCounts();
+  if (!peopleResetAt(db)) return { body: parsed, counts };
+  if (title.endsWith("network5_pool.json") && Array.isArray(parsed.pool)) {
+    const batch = String(parsed.generated_at || "");
+    const tagged = parsed.pool.some((person) => person && typeof person === "object" && String((person as { pillar?: unknown }).pillar || "").trim());
+    const pool = freshDiscoveryBatch(db, batch, tagged)
+      ? parsed.pool.filter((person) => {
+        if (!person || typeof person !== "object" || !String((person as { pillar?: unknown }).pillar || "").trim()) return false;
+        const post = (person as { recent_post?: { created_at?: unknown } }).recent_post;
+        const window = discoveryWindowKind(post?.created_at, batch);
+        if (window === "missing") { counts.missing += 1; return false; }
+        if (window === "old") { counts.window += 1; return false; }
+        return true;
+      })
+      : [];
+    return { body: { ...parsed, pool, reset_excluded: counts }, counts };
+  }
+  if (title.endsWith("vb_replies_sync.json")) {
+    const vb = Array.isArray(parsed.vb_replies) ? parsed.vb_replies.filter((reply) => tallyResetStamp(db, (reply as { reply_created_at?: unknown })?.reply_created_at, counts)) : parsed.vb_replies;
+    const back = Array.isArray(parsed.replies_to_vb) ? parsed.replies_to_vb.filter((reply) => tallyResetStamp(db, (reply as { created_at?: unknown })?.created_at, counts)) : parsed.replies_to_vb;
+    return { body: { ...parsed, vb_replies: vb, replies_to_vb: back, reset_excluded: counts }, counts };
+  }
+  if (title.endsWith("suggested_replies.json") && parsed.by_post_id && typeof parsed.by_post_id === "object" && !Array.isArray(parsed.by_post_id)) {
+    const kept: Record<string, unknown> = {};
+    for (const [id, value] of Object.entries(parsed.by_post_id as Record<string, unknown>)) {
+      const stamp = value && typeof value === "object"
+        ? (value as { created_at?: unknown; post_created_at?: unknown }).created_at || (value as { post_created_at?: unknown }).post_created_at
+        : "";
+      if (tallyResetStamp(db, stamp, counts)) kept[id] = value;
+    }
+    return { body: { ...parsed, by_post_id: kept, reset_excluded: counts }, counts };
+  }
+  return { body: parsed, counts };
+}
+
+export function applyFeedIssues(issues: FeedIssue[], root: string, db?: DB): { applied: string[]; error: string; resetExcluded: ResetSkipCounts } {
   const applied: string[] = [];
+  const resetExcluded = emptySkipCounts();
   let error = "";
   for (const issue of issues) {
     const title = String(issue.title || "");
@@ -118,15 +162,21 @@ export function applyFeedIssues(issues: FeedIssue[], root: string, db?: DB): { a
       if (!Array.isArray(parsed.rows) || parsed.rows.some(r=>!r || typeof r !== "object" || r.example)) continue;
     }
     const stamp = String(parsed.generated_at || "");
+    if (db && PEOPLE_FEED_ISSUES.has(title) && generatedBeforeReset(db, stamp)) continue;
+    const filtered = db && PEOPLE_FEED_ISSUES.has(title) ? filterPeoplePayload(db, title, parsed) : { body: parsed, counts: emptySkipCounts() };
+    resetExcluded.before += filtered.counts.before;
+    resetExcluded.missing += filtered.counts.missing;
+    if (db) noteResetSkips(db, title || "acc-feed", filtered.counts);
     const file = destination(root, title);
     const previous = readJson(file);
     if (previous && !newer(stamp, String(previous.generated_at || ""))) continue;
-    const next = title.endsWith("suggested_replies.json") ? mergeSuggestions(previous, parsed) : parsed;
+    const resetOn = Boolean(db && peopleResetAt(db) && PEOPLE_FEED_ISSUES.has(title));
+    const next = title.endsWith("suggested_replies.json") && !resetOn ? mergeSuggestions(previous, filtered.body) : filtered.body;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
     applied.push(title);
   }
-  return { applied, error };
+  return { applied, error, resetExcluded };
 }
 
 // Replay only a previously accepted delivery for this exact example. Do not run

@@ -12,6 +12,7 @@ import { getSetting } from "@/lib/sql";
 import { knowledgePageCount } from "@/lib/notion-tree";
 import { allowlist, knowledgeSyncStatus, listKnowledge } from "@/lib/knowledge";
 import { unblockTasteAction } from "@/app/settings/taste-action";
+import { releasePersonAction, resetPeopleAction, resumeDiscoveryAction } from "@/app/settings/people-reset-action";
 import { currentTaste } from "@/lib/taste";
 import { dollars, notionToken, spendCapCents, usageLabel, xConnected, xUsername } from "@/lib/xguard";
 
@@ -43,7 +44,11 @@ export default async function SettingsPage({
                   ? "Reply links will open on the host you picked."
                   : params.saved === "taste"
                     ? "That person can show up again."
-                    : undefined;
+                    : params.saved === "people-reset"
+                      ? "People queues were archived. Discovery stays paused."
+                      : params.saved === "discovery"
+                        ? "Discovery can run on the next open."
+                        : undefined;
   const taste = currentTaste(db);
   const weights = Object.entries(taste.token_weights);
   const liked = weights.filter(([, weight]) => weight > 0).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([word]) => word);
@@ -146,9 +151,29 @@ export default async function SettingsPage({
             <button className="text-link" type="submit">Unblock</button>
           </form>
         )) : <p className="hint">Nobody is blocked.</p>}
+        <h3>Left out of discovery</h3>
+        {taste.excluded_handles.length ? taste.excluded_handles.map((handle) => (
+          <form key={handle} action={releasePersonAction} className="inline">
+            <input type="hidden" name="handle" value={handle} />
+            <span>@{handle}</span>
+            <button className="text-link" type="submit">Allow again</button>
+          </form>
+        )) : <p className="hint">Nobody is left out.</p>}
         <p>Liked words: {liked.length ? liked.join(", ") : "none yet"}</p>
         <p>Disliked words: {disliked.length ? disliked.join(", ") : "none yet"}</p>
       </section>
+      <form action={resetPeopleAction} className="card stack">
+        <h2>Archive People and start clean</h2>
+        <p className="hint">Archives the six queues, chats, and the cadence lists on this laptop, then clears the queues. It does not touch X, Content, Journal, or Study. Type reset people to confirm. This cannot be undone from here.</p>
+        <input name="confirm" aria-label="Type reset people" placeholder="reset people" />
+        <button className="btn" type="submit">Archive and clear People</button>
+      </form>
+      <form action={resumeDiscoveryAction} className="card stack">
+        <h2>Discovery</h2>
+        <p className="hint">{getSetting(db, "discovery_hold") === "1" ? "Paused. The morning batch will not run." : "On. The next first open of the day can request people."}</p>
+        <input name="confirm" aria-label="Type resume discovery" placeholder="resume discovery" />
+        <button className="btn" type="submit">Resume discovery</button>
+      </form>
       <section className="card stack">
         <h2>X, read only</h2>
         <p className="hint">

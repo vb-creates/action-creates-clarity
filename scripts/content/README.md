@@ -7,7 +7,7 @@ ACC does not call X. The routine does, on a tap or the first open of the IST day
 | When | Body |
 |---|---|
 | First ACC open of the IST day | `{"kind":"network_batch","replies":true,"my_posts":true}` |
-| Find 10 more (People only) | `{"kind":"network_batch"}` |
+| Find more (People only) | `{"kind":"network_batch"}` |
 | Study → Sync now | `{"kind":"my_posts"}` |
 | Study → Find outlier posts | Explicit v2 request with kind outliers, schema_version 2 and an ACC-generated request_id. See docs/study-feed-v2.md. |
 | Legacy trending routine | Existing `{"kind":"trending"}` contract. Study Topics groups the stored three-creator examples. |

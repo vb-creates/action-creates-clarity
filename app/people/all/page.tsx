@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Flash } from "@/components/flash";
 import { NetworkingCard } from "@/components/networking-card";
 import { getDb } from "@/lib/db";
+import { cadenceArchived } from "@/lib/discovery";
 import { listNetworking } from "@/lib/networking";
 
 export const metadata = { title: "All people" };
@@ -21,8 +22,22 @@ export default async function AllPeoplePage({
   searchParams: Promise<{ error?: string; status?: string; stage?: string; saved?: string }>;
 }) {
   const params = await searchParams;
+  const db = getDb();
+  if (cadenceArchived(db)) {
+    return (
+      <>
+        <header className="engage-head">
+          <div>
+            <h1>All people</h1>
+            <p className="lede">This cadence list was archived with the people reset. Daily People is the working view.</p>
+          </div>
+          <Link className="btn" href="/people">Back to People</Link>
+        </header>
+      </>
+    );
+  }
   const filter = params.stage || params.status || "";
-  const people = listNetworking(getDb(), filter);
+  const people = listNetworking(db, filter);
   const returnTo = filter ? `/people/all?${params.stage ? `stage=${params.stage}` : `status=${params.status}`}` : "/people/all";
   return (
     <>

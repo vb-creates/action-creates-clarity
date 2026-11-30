@@ -9,6 +9,7 @@ import { optionsFor, readSuggestions } from "@/lib/suggested-replies";
 import { getSetting, setSetting } from "@/lib/sql";
 import { ingestMorningReplies, readVbSync } from "@/lib/vb-sync";
 import { signalCounts } from "@/lib/taste";
+import { cadenceArchived, discoveryHeld } from "@/lib/discovery";
 import { ingestChats, listChats } from "@/lib/x-chat";
 
 export const metadata = { title: "People" };
@@ -51,6 +52,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       chats={queue === "in_conversation" ? conversationChats : queue === "dormant" ? dormantChats : []}
       comments={queue === "comments" ? commentItems : []}
       learning={signalCounts(db)}
+      discoveryHeld={discoveryHeld(db)}
+      showCadence={!cadenceArchived(db)}
     />
   );
 }

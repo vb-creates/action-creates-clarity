@@ -12,7 +12,7 @@ import { advanceWaiting, listFlow, markReplied, recordDmStarted, skipCard, syncP
 import { PEOPLE_V2_RESET } from "../lib/people-reset";
 import { optionsFor, readSuggestions } from "../lib/suggested-replies";
 import { ingestChats } from "../lib/x-chat";
-import { getSetting, run } from "../lib/sql";
+import { getSetting, run, setSetting } from "../lib/sql";
 import { tempDb } from "./helpers";
 
 test("the reset runs once and clears inferred DM, old waiting, and growth-list to-reply rows", () => {
@@ -37,7 +37,7 @@ test("picks need a full post in 24 hours inside 5K to 50K, and suggestions fill 
   const config = loadConfig();
   const now = "2026-11-22T10:00:00+05:30";
   const old = scoreAuthors([readBundle({
-    data: [{ id: "100", text: "My newsletter grew.", author_id: "7", created_at: "2026-11-20T10:00:00.000Z", public_metrics: { like_count: 1, reply_count: 1, retweet_count: 0, impression_count: 10 } }],
+    data: [{ id: "100", text: "My newsletter grew.", author_id: "7", created_at: "2026-11-10T10:00:00.000Z", public_metrics: { like_count: 1, reply_count: 1, retweet_count: 0, impression_count: 10 } }],
     includes: { users: [{ id: "7", username: "old", name: "Old", description: "I write a newsletter.", public_metrics: { followers_count: 12000 } }] },
   })], config, now);
   assert.equal(old.length, 0);
@@ -45,7 +45,8 @@ test("picks need a full post in 24 hours inside 5K to 50K, and suggestions fill 
     data: [{ id: "101", text: "My newsletter grew.", author_id: "8", created_at: "2026-11-22T02:00:00.000Z", public_metrics: { like_count: 1, reply_count: 1, retweet_count: 0, impression_count: 10 } }],
     includes: { users: [{ id: "8", username: "big", name: "Big", description: "I write a newsletter.", public_metrics: { followers_count: 80000 } }] },
   })], config, now);
-  assert.equal(big.length, 0);
+  assert.equal(big.length, 1);
+  assert.equal(big[0].followers, 80000);
   const blank = scoreAuthors([readBundle({
     data: [{ id: "102", text: "   ", author_id: "9", created_at: "2026-11-22T02:00:00.000Z", public_metrics: { like_count: 1, reply_count: 0, retweet_count: 0, impression_count: 10 } }],
     includes: { users: [{ id: "9", username: "blank", name: "Blank", description: "newsletter", public_metrics: { followers_count: 12000 } }] },
@@ -59,13 +60,14 @@ test("picks need a full post in 24 hours inside 5K to 50K, and suggestions fill 
 
 test("I replied moves to Waiting with a toast, two replies reach DM review, and three quiet tries go dormant", () => {
   const db = tempDb();
+  setSetting(db, "discovery_hold", "0");
   const outbox = path.join(os.tmpdir(), `acc-v2-${Date.now()}.jsonl`);
   const result = syncPicks(db, [{
-    user_id: "7", username: "ada", name: "Ada", followers: 12000, bio: "newsletter", score: 10, reasons: ["Posted 2h ago"],
+    user_id: "7", username: "ada", name: "Ada", followers: 12000, bio: "newsletter", pillar: "audience", topic_id: "A5", why_match: "A peer documenting the work.", score: 10, reasons: ["Posted 2h ago"],
     recent_post: { id: "321", url: "https://x.com/ada/status/321", text: "I published the newsletter.", created_at: "2026-11-22T08:00:00+05:30", metrics: { replies: 2, reposts: 1, likes: 4, views: 100 } },
     matched_terms: ["newsletter"], last_active: "2026-11-22T08:00:00+05:30",
   }], "2026-11-22");
-  assert.match(result.note, /1 of 10 qualified today/);
+  assert.match(result.note, /1 of 30 qualified today/);
   const card = listFlow(db, "to_reply")[0];
   const saved = markReplied(db, card.id, "Nice piece.", outbox, new Date("2026-11-22T12:00:00+05:30"));
   assert.equal(saved.toast, "Moved to Waiting");
@@ -151,6 +153,7 @@ test("views stay blank when X omits them, Skip records n5_skip, and a later batc
   assert.equal(scored[0].avatar_url, "https://example.test/noview.png");
   assert.equal(Object.hasOwn(scored[0].recent_post.metrics, "views"), false);
   const db = tempDb();
+  setSetting(db, "discovery_hold", "0");
   const outbox = path.join(os.tmpdir(), `acc-skip-${Date.now()}.jsonl`);
   const people = Array.from({ length: 12 }, (_, index) => ({
     user_id: String(index + 1),
@@ -158,6 +161,9 @@ test("views stay blank when X omits them, Skip records n5_skip, and a later batc
     name: `P${index + 1}`,
     followers: 12000,
     bio: "newsletter",
+    pillar: "audience",
+    topic_id: "A5",
+    why_match: "A peer documenting the work.",
     score: index,
     reasons: [],
     recent_post: { id: String(2000 + index), url: `https://x.com/p${index + 1}/status/${2000 + index}`, text: "A newsletter post with real text.", created_at: "2026-11-22T08:00:00+05:30", metrics: { likes: 1, replies: 0, reposts: 0 } },
@@ -165,7 +171,7 @@ test("views stay blank when X omits them, Skip records n5_skip, and a later batc
     last_active: "2026-11-22T08:00:00+05:30",
   }));
   syncPicks(db, people, "2026-11-22", {}, "morning");
-  assert.equal(listFlow(db, "to_reply").length, 10);
+  assert.equal(listFlow(db, "to_reply").length, 12);
   const first = listFlow(db, "to_reply")[0];
   assert.equal(skipCard(db, first.id, outbox, "2026-11-22").ok, true);
   assert.equal(listFlow(db, "to_reply").some((card) => card.handle === first.handle), false);
@@ -175,7 +181,7 @@ test("views stay blank when X omits them, Skip records n5_skip, and a later batc
   syncPicks(db, people, "2026-11-22", {}, "morning");
   assert.equal(listFlow(db, "to_reply").some((card) => card.handle === first.handle), false);
   syncPicks(db, [...people, {
-    user_id: "40", username: "extra", name: "Extra", followers: 13000, bio: "newsletter", score: 1, reasons: [],
+    user_id: "40", username: "extra", name: "Extra", followers: 13000, bio: "newsletter", pillar: "audience", topic_id: "A5", why_match: "A peer documenting the work.", score: 1, reasons: [],
     recent_post: { id: "2099", url: "https://x.com/extra/status/2099", text: "Another newsletter post with text.", created_at: "2026-11-22T09:00:00+05:30", metrics: { likes: 1 } },
     matched_terms: [], last_active: "2026-11-22T09:00:00+05:30",
   }], "2026-11-22", {}, "find-more");

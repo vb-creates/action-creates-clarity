@@ -5,6 +5,7 @@ import path from "node:path";
 import type { DB } from "./db";
 import { syncPeopleJson, type SyncCounts } from "./import-people";
 import { istStamp } from "./ist";
+import { fileOlderThanReset } from "./discovery";
 import { get, getSetting, setSetting, str } from "./sql";
 
 export const ACC_SYNC_BRANCH = "acc-sync";
@@ -218,8 +219,8 @@ export async function pullFeed(db: DB, options: {
     }
     const remoteFeed = path.join(repoDir, "feed", "reply_guy_contacts.json");
     const source = fs.existsSync(remoteFeed) ? remoteFeed : fs.existsSync(fallback) ? fallback : "";
-    if (!source) {
-      setSetting(db, "sync_pull_error", error || "No feed file yet.");
+    if (!source || fileOlderThanReset(db, source)) {
+      setSetting(db, "sync_pull_error", error || (source ? "Feed is older than the people reset." : "No feed file yet."));
       return EMPTY;
     }
     const result = syncPeopleJson(db, fs.readFileSync(source, "utf8"), options.now || new Date());
