@@ -11,7 +11,7 @@ import type { CadenceCard } from "@/lib/dm-cadence";
 import type { KeepPerson } from "@/lib/keep";
 import type { EngageCard } from "@/lib/networking";
 import type { CommentItem, PoolPerson } from "@/lib/network5";
-import { peopleKeyIntent, type PeopleKeyMode } from "@/lib/people-keys";
+import { ignoresPeopleShortcut, peopleKeyIntent, type PeopleKeyMode } from "@/lib/people-keys";
 import { goHref, httpsLink, type LinkHost } from "@/lib/queues";
 
 const tabs = [
@@ -464,8 +464,7 @@ function History({ card, keep }: { card: EngageCard | null; keep: KeepPerson | n
 function useKeys(mode: PeopleKeyMode, username = "") {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      if (ignoresPeopleShortcut(event)) return;
       const intent = peopleKeyIntent(event.key, mode);
       if (!intent) return;
       event.preventDefault();

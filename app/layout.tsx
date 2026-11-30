@@ -13,6 +13,7 @@ import { refreshNotionNotes } from "@/lib/knowledge";
 import { openDailyBatch } from "@/lib/network5";
 import { bootPeopleFeed } from "@/lib/sync-feed";
 import "./globals.css";
+import "./unified-shell.css";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -32,7 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en">
       <body>
-        <Shell ai={aiConfigured()} name={direction.name} handle={getSetting(db, "x_username")}>
+        <Shell unified={process.env.ACC_UNIFIED_SHELL === "1"} ai={aiConfigured()} name={direction.name} handle={getSetting(db, "x_username")}>
           {children}
         </Shell>
       </body>

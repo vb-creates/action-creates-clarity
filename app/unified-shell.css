@@ -1,0 +1,62 @@
+/* Opt-in frame. Keep the existing page trees, editors and card previews mounted. */
+.unified-shell {
+  --cream: #f7f7f5;
+  --cream-2: #e8e8e4;
+  --white: #fff;
+  --ink: #18181b;
+  --muted: #62626b;
+  --line: #e4e4e0;
+  --terra: #15803d;
+  --terra-deep: #116431;
+  --chip: #f1f1ee;
+  --shadow: 0 1px 2px rgb(16 16 20 / 5%);
+  grid-template-columns: 224px minmax(0, 1fr);
+  background: var(--cream);
+  color: var(--ink);
+}
+.unified-shell .sidebar {
+  background: var(--white);
+  color: var(--ink);
+  border-right: 1px solid var(--line);
+  padding: 14px 10px;
+  gap: 2px;
+}
+.unified-shell .brand { padding: 4px 8px 14px; }
+.unified-shell .mark { background: var(--terra); font-family: var(--sans); }
+.unified-shell .settings-gear:hover,
+.unified-shell .settings-gear[aria-current="page"],
+.unified-shell .nav a.active { background: var(--cream-2); color: var(--ink); }
+.unified-shell .nav a {
+  color: #3f3f46;
+  border-radius: 7px;
+  padding: 7px 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.unified-shell .nav a:hover { background: var(--chip); }
+.unified-shell .sidebar a:focus-visible { outline: 2px solid var(--terra); outline-offset: 2px; }
+.unified-shell .side-foot { border-top: 1px solid var(--line); font-size: 13px; }
+.unified-shell .side-foot span { color: var(--muted); }
+.unified-shell .side-foot .avatar { color: var(--terra-deep); }
+.unified-shell .wrap { max-width: 1320px; padding: 22px 24px 64px; }
+.unified-shell :is(.page-head, .people-head) h1 {
+  font: 650 clamp(24px, 3vw, 34px)/1.2 var(--sans);
+  letter-spacing: -.025em;
+}
+.unified-shell .card { border: 1px solid var(--line); border-radius: 10px; }
+
+@media (max-width: 980px) {
+  .unified-shell { grid-template-columns: minmax(0, 1fr); }
+  .unified-shell .sidebar {
+    position: static;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 6px 12px;
+    gap: 8px;
+  }
+  .unified-shell .brand { padding: 0; }
+  .unified-shell .wrap { padding: 16px 12px 48px; }
+  .unified-shell .page-head { flex-wrap: wrap; gap: 8px; }
+  .unified-shell .main { overflow-wrap: anywhere; }
+  .unified-shell .main :is(input, select, textarea) { max-width: 100%; }
+}
