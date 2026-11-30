@@ -23,6 +23,27 @@ npm run dev
 Open http://localhost:3000. First run takes you through a three-minute setup. Everything is
 saved in one file on your machine: `acc-v2/data/acc.sqlite`.
 
+## Bring over your old ACC data
+
+If you used the original ACC app (the one in the repo root), copy everything across with one command:
+
+```bash
+cd acc-v2
+npm run import-old
+```
+
+It reads `../data/acc.sqlite`, the old app's database, and brings over:
+
+- people, with notes, photos and X ids
+- the full reply and DM history, merged from the old app's tables without double counting
+- posts still waiting for your reply, and opt-outs
+- journal entries and daily check-ins, and your published posts
+- the text you actually sent, as voice samples for drafts
+- your name, topics and voice rules, only where the new profile is still empty
+
+The old database is opened read-only and never changed. Running the command again adds nothing twice.
+To read another copy: `npm run import-old -- path/to/acc.sqlite`.
+
 ## See it with real data
 
 ```bash
@@ -95,6 +116,7 @@ Every step is something you tapped, so **Undo** always takes the last one back.
 - `lib/xpost.ts` — reading a public post from a link
 - `lib/xsearch.ts`, `lib/discover.ts` — scanning X and ranking found posts
 - `lib/insights.ts` — rates and what works
+- `lib/import-old.ts` — copying content from the original ACC app
 - `components/hotkeys.tsx`, `components/command-palette.tsx` — keyboard shortcuts and ⌘K
 - `lib/ai.ts`, `lib/drafts.ts` — Claude drafts
 - `lib/links.ts` — the links that open X with text ready
