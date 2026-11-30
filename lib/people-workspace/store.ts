@@ -1,4 +1,5 @@
 import path from "node:path";
+import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import type { DB } from "../db";
 import { all, getSetting, str } from "../sql";
@@ -83,7 +84,7 @@ export function peopleSnapshot(db: DB): PersonView[] {
         const publicTouches = history.filter(e => e.kind === "i_replied").length;
         return {
             id, handle, name: str(row.name), xUserId: str(row.x_user_id), avatarUrl: str(f?.avatar_url), note: [str(row.notes), str(row.about)].filter(Boolean).join("\n"), createdAt: str(row.created_at),
-            state: { stage, next, due: null, publicTouches, dmsSent: history.filter(e => e.kind === "dm_sent").length, theyRepliedPublic: history.some(e => e.kind === "they_replied"), theyDmed: history.some(e => e.kind === "they_dmed"), topicTouched: false,
+            state: { stage, next, due: null, publicTouches, dmsSent: history.filter(e => e.kind === "dm_sent" || e.kind === "vb_dm").length, theyRepliedPublic: history.some(e => e.kind === "they_replied"), theyDmed: history.some(e => e.kind === "they_dmed"), topicTouched: false,
                 lastActivityAt: timeline.at(-1)?.at || null, reason: blockedPerson ? "Safety block or opt-out recorded." : queued ? (f?.queue === "dm_review" ? "Review the saved DM context." : "A post is in your existing working queue.") : archived && !f && !chat ? "Historical cadence is archived." : stage === "historical" ? "Historical contact. No active queue membership." : "Showing the recorded relationship state." },
             openTarget: f && str(f.post_id) && str(f.post_text) ? { id, personId: id, url: str(f.post_url), tweetId: str(f.post_id), text: str(f.post_text), status: "open" as const, draft: "", aiDrafts: [], createdAt: str(f.post_created_at) } : null,
             events: timeline,
@@ -91,7 +92,16 @@ export function peopleSnapshot(db: DB): PersonView[] {
     });
 }
 export function queuedPeople(people: PersonView[]): PersonView[] { return people.filter(p => ["reply", "dm1", "dm2", "ask"].includes(p.state.next)); }
-export function discoverSnapshot(db: DB, pool: PoolFile | null = readPool(), now = new Date(), people = peopleSnapshot(db)): Candidate[] {
+export function cachedDiscoveryPool(): PoolFile | null {
+    const localFile = path.join("data", "import", "feed", "network5_pool.json");
+    const checkedOut = readPool();
+    try {
+        const local = JSON.parse(fs.readFileSync(localFile, "utf8")) as PoolFile;
+        if (Array.isArray(local.pool) && (!checkedOut || Date.parse(local.generated_at) >= Date.parse(checkedOut.generated_at))) return local;
+    } catch { /* An older valid feed may still be available. */ }
+    return checkedOut;
+}
+export function discoverSnapshot(db: DB, pool: PoolFile | null = cachedDiscoveryPool(), now = new Date(), people = peopleSnapshot(db)): Candidate[] {
     if (!pool || !Array.isArray(pool.pool))
         return [];
     if (generatedBeforeReset(db, pool.generated_at || ""))
@@ -131,5 +141,5 @@ export function discoverSnapshot(db: DB, pool: PoolFile | null = readPool(), now
 }
 export function workspaceCounts(db: DB) {
     const people = peopleSnapshot(db);
-    return { queue: queuedPeople(people).length, people: people.length, discover: discoverSnapshot(db, readPool(), new Date(), people).length };
+    return { queue: queuedPeople(people).length, people: people.length, discover: discoverSnapshot(db, cachedDiscoveryPool(), new Date(), people).length };
 }

@@ -27,7 +27,9 @@ const HELP: {
 }[] = [
     { keys: ["Ctrl K"], label: "Search local records and pages" },
     { keys: ["J", "K"], label: "Next and previous item" },
-    { keys: ["O"], label: "Read the original on X" },
+    { keys: ["O"], label: "Open on X" },
+    { keys: ["E", "D"], label: "Edit reply, then confirm after sending" },
+    { keys: ["A"], label: "Add a discovery to Daily Queue" },
     ...Object.entries(GO).map(([key, go]) => ({ keys: ["G", key.toUpperCase()], label: "Go to " + go.label })),
 ];
 function isTyping(target: EventTarget | null): boolean {
@@ -103,7 +105,7 @@ export function Hotkeys({ onOpenPalette }: {
                 const go = GO[key];
                 if (go) {
                     event.preventDefault();
-                    if (isPeoplePath(go.href)) router.push(go.href);
+                    if (isPeoplePath(go.href) === isPeoplePath(window.location.pathname)) router.push(go.href);
                     else window.location.assign(go.href);
                 }
                 return;

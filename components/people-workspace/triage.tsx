@@ -1,3 +1,4 @@
+import { PeopleActionForm, SkipChoices } from "./action-form";
 import Link from "next/link";
 import { ageLabel, compactNumber } from "@/lib/people-workspace/view";
 import { profileUrl } from "@/lib/people-workspace/view";
@@ -70,13 +71,14 @@ function StepLink({ to, label, hotkey }: {
       {label} {hint}
     </Link>);
 }
-function Detail({ candidate, previous, next, position, total, now, }: {
+function Detail({ candidate, previous, next, position, total, now, paused, }: {
     candidate: Candidate;
     previous: Candidate | undefined;
     next: Candidate | undefined;
     position: number;
     total: number;
     now: Date;
+    paused: boolean;
 }) {
     return (<section className="split-pane dc-pane" data-hotkey-scope="active" aria-label="Selected post">
       <div className="card">
@@ -117,15 +119,20 @@ function Detail({ candidate, previous, next, position, total, now, }: {
             Open on X <span className="kbd">O</span>
           </a>
         </div>
-        <p className="tiny muted">Cached discovery preview. Accept and skip controls return in the actions stage.</p>
+        <div className="row">
+          <PeopleActionForm fields={{ action: "accept", postId: candidate.tweetId, batch: candidate.foundAt }}
+            label="Add to Daily Queue" primary hotkey="a" disabled={paused} />
+          <SkipChoices fields={{ action: "dismiss", postId: candidate.tweetId, batch: candidate.foundAt }} />
+        </div>
       </div>
     </section>);
 }
 /** The ranked list on the left, the selected post on the right. */
-export function Triage({ candidates, selectedId, now }: {
+export function Triage({ candidates, selectedId, now, paused }: {
     candidates: Candidate[];
     selectedId: number;
     now: Date;
+    paused: boolean;
 }) {
     const index = Math.max(0, candidates.findIndex((candidate) => candidate.id === selectedId));
     const selected = candidates[index];
@@ -135,7 +142,7 @@ export function Triage({ candidates, selectedId, now }: {
           {candidates.map((candidate) => (<CandidateRow key={candidate.id} candidate={candidate} selected={candidate.id === selected.id}/>))}
         </div>
       </div>
-      <Detail candidate={selected} previous={candidates[index - 1]} next={candidates[index + 1]} position={index + 1} total={candidates.length} now={now}/>
+      <Detail key={selected.tweetId} candidate={selected} paused={paused} previous={candidates[index - 1]} next={candidates[index + 1]} position={index + 1} total={candidates.length} now={now}/>
       <ScrollToCurrent listId={LIST_ID} selected={selected.id}/>
     </div>);
 }

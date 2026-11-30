@@ -107,7 +107,7 @@ export const STAGE_LABELS: Record<Stage, string> = {
     dormant: "Dormant",
     opted_out: "Opted out",
 };
-export type EventKind = "added" | "i_replied" | "they_replied" | "dm_sent" | "they_dmed" | "topic_touched" | "ask_sent" | "won" | "opted_out" | "revived" | "note";
+export type EventKind = "added" | "i_replied" | "they_replied" | "dm_sent" | "vb_dm" | "they_dmed" | "topic_touched" | "ask_sent" | "won" | "opted_out" | "revived" | "note";
 export interface PersonEvent {
     id: number;
     personId: number;

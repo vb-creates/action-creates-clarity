@@ -36,7 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
   const db = getDb();
   bootPeopleFeed(db);
-  await openDailyBatch(db, process.env, fetch);
+  if (!unified) await openDailyBatch(db, process.env, fetch);
   await refreshNotionNotes(db, process.env, fetch);
   const direction = getDirection(db);
   return (

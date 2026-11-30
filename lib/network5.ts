@@ -207,22 +207,24 @@ async function postRoutine(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: t
   const key = env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
   if (!url || !key) return { sent: false, note: SETUP_NOTE };
   if (kind === "network_batch" && discoveryHeld(db)) return { sent: false, note: "Discovery is paused." };
-  if (str(get(db, "SELECT value FROM settings WHERE key = 'network_batch_inflight'")?.value) === "1") {
-    return { sent: false, note: "A batch is already running." };
-  }
-  setSetting(db, "network_batch_inflight", "1");
+  const acquired = db.prepare("INSERT INTO settings (key,value) VALUES ('network_batch_inflight','1') ON CONFLICT(key) DO UPDATE SET value='1' WHERE settings.value!='1'").run();
+  if (!acquired.changes) return { sent: false, note: "A batch is already running." };
   const header = env.ACC_ROUTINE_WEBHOOK_HEADER?.trim() || "Authorization";
   const body = replies ? { kind, replies: true, my_posts: true } : { kind };
   try {
-    await fetchImpl(url, {
+    const response = await fetchImpl(url, {
       method: "POST",
       headers: { "content-type": "application/json", [header]: `Bearer ${key}` },
       body: JSON.stringify(body),
+      ...(kind === "network_batch" ? { signal: AbortSignal.timeout(20000) } : {}),
     });
+    if (kind === "network_batch" && !response.ok) {
+      return { sent: false, note: "Discovery was rejected. Check the routine before requesting another batch." };
+    }
     setSetting(db, "feed_awaiting", "1");
     return { sent: true, note: "" };
   } catch {
-    return { sent: false, note: "The batch request failed. Nothing was sent." };
+    return { sent: false, note: kind === "network_batch" ? "Discovery could not be confirmed. Check the feed before requesting again." : "The batch request failed. Nothing was sent." };
   } finally {
     setSetting(db, "network_batch_inflight", "0");
   }
