@@ -1,3 +1,4 @@
+import { listChats } from "@/lib/x-chat";
 import { listReplyLogs } from "@/lib/reply-log";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -26,14 +27,14 @@ export function Workspace({ db, query }: {
     const candidates = section === "discover" ? discoverSnapshot(db) : [];
     return <div className="page">
  <nav className="tabs" aria-label="People views">{sections.map(([s, label]) => <Link key={s} className="tab" href={"/people?section=" + s} aria-current={section === s ? "page" : undefined}>{label}{s === "queue" && <span className="count">{queue.length}</span>}</Link>)}</nav>
- {section === "relationships" ? RelationshipViews({ db, query }) : section === "insights" ? Insights({ db }) : section === "discover" ? <>
+ {section === "relationships" ? <>{RelationshipViews({ db, query })}{UnmatchedConversations({db, people})}</> : section === "insights" ? Insights({ db }) : section === "discover" ? <>
    <header className="page-head"><div><h1 className="page-title">Discover</h1><p className="page-sub">Cached examples across Build Yourself, Build Your Audience and Build Your Business</p></div></header>
    <div className="row">
      <PeopleActionForm fields={{action: "request_discovery"}} label="Request today’s discovery" disabled={getSetting(db, "discovery_hold") === "1"} primary />
      <PeopleActionForm fields={{action: "check_results"}} label="Check for results" />
    </div>
    <p className="hint">{getSetting(db, "discovery_hold") === "1" ? "Discovery is paused. " : ""}{candidates.length} eligible cached examples · 72-hour window · Up to 10 per pillar and 30 overall</p>
-   {candidates.length ? <Triage candidates={candidates} selectedId={Number(query.c)} now={new Date()} paused={getSetting(db, "discovery_hold") === "1"}/> : <p className="empty">No eligible cached examples. Browsing this view starts no searches.</p>}
+   {candidates.length ? <Triage candidates={candidates} selectedId={Number(query.c)} now={new Date()} suggestions={readSuggestions()} paused={getSetting(db, "discovery_hold") === "1"}/> : <p className="empty">No eligible cached examples. Browsing this view starts no searches.</p>}
  </> : Queue({ db, query })}
  </div>;
 }
@@ -46,6 +47,7 @@ function Queue({ db, query }: {
     const index = Number(query.i);
     const selected = pickSelected(items, Number(query.p) || null, Number.isSafeInteger(index) && index >= 0 ? index : null);
     return <><header className="page-head"><div><h1 className="page-title">Daily Queue</h1><p className="page-sub">{items.length} people in the existing working queue</p></div><div className="row">
+   <PeopleActionForm fields={{action: "check_results"}} label="Check for results" />
    <PeopleActionForm fields={{action: "refresh_queue"}} label="Review follow-ups" />
    <Link className="btn" href="/people?section=relationships">All relationships</Link>
  </div></header>
@@ -74,6 +76,21 @@ export function PersonDetails({ db, id }: {
  <p className="hint">Explicit confirmations, imported exchanges and saved chat messages. Source labels are retained.</p>
  <ol className="pp-timeline">{person.events.map((e, i) => <li className="pp-event" key={i}><span className="pp-event-date">{e.at || "Date unknown"}</span><div className="grow"><strong className="small">{e.kind === "note" ? "Source record" : e.kind.replaceAll("_", " ")}</strong><p className="pp-event-text small">{e.text}</p>{safeSourceUrl(e.url) && <a href={e.url} target="_blank" rel="noreferrer">Original</a>}</div></li>)}</ol>
  {!person.events.length && <p className="muted">No interactions recorded.</p>}</section></div></div>;
+}
+function UnmatchedConversations({db, people}: {db: DB; people: ReturnType<typeof peopleSnapshot>}) {
+    const handles = new Set(people.map(person => person.handle.toLowerCase()));
+    const ids = new Set(people.map(person => person.xUserId).filter(Boolean));
+    const conversations = [...listChats(db, "in_conversation"), ...listChats(db, "dormant")].filter(chat =>
+        !ids.has(chat.participant.id) && !handles.has(chat.participant.username.replace(/^@/, "").toLowerCase())
+    );
+    if (!conversations.length) return null;
+    return <section className="card">
+      <h2 className="card-title">DM conversations without a contact record</h2>
+      {conversations.map(chat => <details key={chat.conversation_id}>
+        <summary>{chat.participant.name || chat.participant.username} · @{chat.participant.username} · {chat.queue === "dormant" ? "Dormant" : "In conversation"}</summary>
+        {chat.messages.map(message => <p className="pp-event-text small" key={message.id}>{message.sender === "vb" ? "You" : "They"} · {message.text}</p>)}
+      </details>)}
+    </section>;
 }
 export function ReadOnlyReplyLog({ db }: {
     db: DB;

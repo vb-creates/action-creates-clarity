@@ -7,7 +7,7 @@ import { istDate } from "./ist";
 import { isVbAccount } from "./text";
 import { markReplied, theyReplied } from "./people-flow";
 import { emptySkipCounts, generatedBeforeReset, noteResetSkips, tallyResetStamp } from "./discovery";
-import { rememberVoiceExample } from "./taste";
+import { blockedAccounts, rememberVoiceExample } from "./taste";
 import { getSetting, get, run, setSetting, str } from "./sql";
 
 export type VbSyncFile = {
@@ -35,17 +35,18 @@ export type VbSyncFile = {
   skipped?: Array<{ reply_id: string; reason: string }>;
 };
 
-export function readVbSync(repoDir = SYNC_REPO): VbSyncFile | null {
-  for (const file of [path.join(repoDir, "feed", "vb_replies_sync.json"), path.join("data", "import", "feed", "vb_replies_sync.json")]) {
+export function readVbSync(repoDir = SYNC_REPO, root = process.cwd()): VbSyncFile | null {
+  let newest: VbSyncFile | null = null;
+  for (const file of [path.join(repoDir, "feed", "vb_replies_sync.json"), path.join(root, "data", "import", "feed", "vb_replies_sync.json")]) {
     if (!fs.existsSync(file)) continue;
     try {
       const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as VbSyncFile;
-      if (parsed?.generated_at) return parsed;
+      if (Number.isFinite(Date.parse(parsed?.generated_at)) && (!newest || Date.parse(parsed.generated_at) >= Date.parse(newest.generated_at))) newest = parsed;
     } catch {
       continue;
     }
   }
-  return null;
+  return newest;
 }
 
 function seen(db: DB, id: string): boolean {
@@ -113,6 +114,7 @@ export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waitin
     markSeen(db, reply.reply_id);
     markSeen(db, postId);
   }
+  const blocked = blockedAccounts(db);
   for (const reply of file.replies_to_vb || []) {
     if (!tallyResetStamp(db, reply.created_at, skippedRows)) {
       markSeen(db, reply.post_id);
@@ -125,9 +127,14 @@ export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waitin
       continue;
     }
     const person = handle ? getPersonByHandle(db, handle) : undefined;
-    const flow = person ? get(db, "SELECT person_id FROM people_flow WHERE person_id = ?", [person.id]) : undefined;
-    if (flow) {
-      theyReplied(db, Number(flow.person_id), reply.created_at ? new Date(reply.created_at) : new Date(), outbox);
+    const flow = person ? get(db, "SELECT queue, last_reply_at FROM people_flow WHERE person_id = ?", [person.id]) : undefined;
+    const optedOut = person && get(db, "SELECT 1 FROM cadence WHERE person_id=? AND (status='opt_out' OR CASE WHEN json_valid(feed_dm) THEN json_extract(feed_dm, '$.do_not_engage') = 1 ELSE 0 END)", [person.id]);
+    const safetyStop = blocked.handles.has(handle.toLowerCase()) || blocked.ids.has(reply.author?.id || "") ||
+      optedOut || get(db, "SELECT 1 FROM network_actions WHERE action='n5_not_fit' AND lower(username)=?", [handle.toLowerCase()]);
+    const timestamp = Date.parse(reply.created_at || "");
+    const latestReply = Date.parse(str(flow?.last_reply_at));
+    if (person && flow && !safetyStop && (!Number.isFinite(timestamp) || !Number.isFinite(latestReply) || timestamp >= latestReply)) {
+      theyReplied(db, person.id, Number.isFinite(timestamp) ? new Date(timestamp) : new Date(), outbox, reply.text || "");
       result.kept += 1;
     }
     markSeen(db, reply.post_id);

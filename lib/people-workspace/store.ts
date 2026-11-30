@@ -46,13 +46,14 @@ export function peopleSnapshot(db: DB): PersonView[] {
     return all(db, "SELECT * FROM people ORDER BY id").filter(row => !isVbAccount(str(row.handle), str(row.x_user_id))).map(row => {
         const id = Number(row.id), handle = str(row.handle).replace(/^@/, "");
         const f = flow.get(id), c = cadence.get(id);
-        const chat = chats.find(item => {
+        const matchingChats = chats.filter(item => {
             const participant = item.payload.participant as {
                 username?: string;
                 id?: string;
             } | undefined;
             return participant && (participant.username?.replace(/^@/, "").toLowerCase() === handle.toLowerCase() || Boolean(row.x_user_id && participant.id === row.x_user_id));
         });
+        const chat = matchingChats.sort((a, b) => str(b.payload.last_message_at).localeCompare(str(a.payload.last_message_at)))[0];
         const blockedPerson = blocked.handles.has(handle.toLowerCase()) || blocked.ids.has(str(row.x_user_id)) ||
             stopHandles.has(handle.toLowerCase()) || stopIds.has(str(row.x_user_id)) || c?.status === "opt_out" || object(c?.feed_dm).do_not_engage === true || row.status === "opt_out";
         const stageByQueue: Record<string, Stage> = { to_reply: "new", waiting: "engaging", keep: "talking", dm_review: "dm_sent", in_conversation: "in_dms", dormant: "dormant" };
@@ -71,7 +72,7 @@ export function peopleSnapshot(db: DB): PersonView[] {
         const queued = !["won", "asked", "dormant", "opted_out"].includes(stage) && !blockedPerson && visible.has(id) && ["to_reply", "keep", "dm_review"].includes(str(f?.queue));
         const next: NextKind = queued ? (f?.queue === "dm_review" ? "dm1" : "reply") : stage === "in_dms" ? "chat" : stage === "engaging" ? "wait" : "none";
         const history: PersonEvent[] = events.filter(e => Number(e.person_id) === id).map(e => ({ id: Number(e.id), personId: id, kind: str(e.action) as PersonEvent["kind"], text: str(e.text), draftText: "", url: "", at: str(e.at) }));
-        const messages: PersonEvent[] = (Array.isArray(chat?.payload.messages) ? chat.payload.messages : []).map((message, i) => {
+        const messages: PersonEvent[] = matchingChats.flatMap(item => Array.isArray(item.payload.messages) ? item.payload.messages : []).map((message, i) => {
             const m = message as Record<string, unknown>;
             return { id: -1000000 - i, personId: id, kind: "note", text: `Chat · ${m.sender === "vb" ? "You" : "They"}: ${str(m.text)}`, draftText: "", url: "", at: str(m.created_at) };
         });
@@ -92,9 +93,9 @@ export function peopleSnapshot(db: DB): PersonView[] {
     });
 }
 export function queuedPeople(people: PersonView[]): PersonView[] { return people.filter(p => ["reply", "dm1", "dm2", "ask"].includes(p.state.next)); }
-export function cachedDiscoveryPool(): PoolFile | null {
-    const localFile = path.join("data", "import", "feed", "network5_pool.json");
-    const checkedOut = readPool();
+export function cachedDiscoveryPool(root = process.cwd()): PoolFile | null {
+    const localFile = path.join(root, "data", "import", "feed", "network5_pool.json");
+    const checkedOut = readPool(path.join(root, "data", "sync-repo"), root);
     try {
         const local = JSON.parse(fs.readFileSync(localFile, "utf8")) as PoolFile;
         if (Array.isArray(local.pool) && (!checkedOut || Date.parse(local.generated_at) >= Date.parse(checkedOut.generated_at))) return local;

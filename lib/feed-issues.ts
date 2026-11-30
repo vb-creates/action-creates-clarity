@@ -236,7 +236,7 @@ export async function recoverStudyScope(db:DB,link:string,env:Partial<NodeJS.Pro
 
 export async function pullAccFeed(options: {
   db?: DB;
-  onlyIssue?: string;
+  onlyIssues?: readonly string[];
   onWriteDelivery?: (issue: WriteSampleBody) => void;
   env: Partial<NodeJS.ProcessEnv>;
   root?: string;
@@ -256,19 +256,34 @@ export async function pullAccFeed(options: {
     if (!response.ok) return { applied: [], error: "Couldn't check GitHub for results." };
     const rows = await response.json() as FeedIssue[];
     if (!Array.isArray(rows)) return { applied: [], error: "Couldn't check GitHub for results." };
-    if (options.onlyIssue) {
-      let found = rows.find(issue => issue.title === options.onlyIssue);
-      let more = response.headers.get("link")?.includes('rel="next"');
-      for (let page = 2; !found && more; page++) {
-        const next = await (options.fetchImpl || fetch)(ISSUE_URL + "&page=" + page, {
-          headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + token, "User-Agent": "acc" },
-        });
-        if (!next.ok) return { applied: [], error: "Couldn't check the next GitHub page for discovery results." };
-        const items: FeedIssue[] = await next.json();
-        found = items.find(issue => issue.title === options.onlyIssue);
-        more = next.headers.get("link")?.includes('rel="next"');
+    if (options.onlyIssues) {
+      const remaining = new Set(options.onlyIssues);
+      const selected: FeedIssue[] = [];
+      function collect(items: FeedIssue[]) {
+        for (const issue of items) {
+          if (issue.title && remaining.delete(issue.title)) selected.push(issue);
+        }
       }
-      return applyFeedIssues(found ? [found] : [], options.root || process.cwd(), options.db);
+      collect(rows);
+      let more = response.headers.get("link")?.includes('rel="next"');
+      let pageError = "";
+      for (let page = 2; remaining.size && more; page++) {
+        try {
+          const next = await (options.fetchImpl || fetch)(ISSUE_URL + "&page=" + page, {
+            headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + token, "User-Agent": "acc" },
+          });
+          if (!next.ok) throw new Error();
+          const items: FeedIssue[] = await next.json();
+          if (!Array.isArray(items)) throw new Error();
+          collect(items);
+          more = next.headers.get("link")?.includes('rel="next"');
+        } catch {
+          pageError = "Could not read every page of People results.";
+          break;
+        }
+      }
+      const result = applyFeedIssues(selected, options.root || process.cwd(), options.db);
+      return { ...result, error: result.error || pageError };
     }
     function reconcileWrite(page: FeedIssue[]) {
       if (!options.onWriteDelivery) return;

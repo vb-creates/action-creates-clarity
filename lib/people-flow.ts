@@ -199,14 +199,14 @@ export function markReplied(db: DB, personId: number, text: string, outbox?: str
   return { ok: true, toast: queue === "to_reply" ? "Moved to Waiting" : "" };
 }
 
-export function theyReplied(db: DB, personId: number, now = new Date(), outbox?: string): void {
+export function theyReplied(db: DB, personId: number, now = new Date(), outbox?: string, text = ""): void {
   const row = get(db, "SELECT queue, exchanges, post_id FROM people_flow WHERE person_id = ?", [personId]);
   if (!row) return;
   const before = str(row.queue);
   const next = Number(row.exchanges || 0) + 1;
-  const queue = next >= 2 ? "dm_review" : "keep";
+  const queue = before === "in_conversation" || before === "dm_review" ? before : next >= 2 ? "dm_review" : "keep";
   run(db, "UPDATE people_flow SET queue = ?, exchanges = ?, entered_on = ? WHERE person_id = ?", [queue, next, istDate(now), personId]);
-  run(db, "INSERT INTO people_history (person_id, action, text, at) VALUES (?, 'they_replied', '', ?)", [personId, istStamp(now)]);
+  run(db, "INSERT INTO people_history (person_id, action, text, at) VALUES (?, 'they_replied', ?, ?)", [personId, text, istStamp(now)]);
   const person = get(db, "SELECT handle, x_user_id FROM people WHERE id = ?", [personId]);
   const event = buildSyncEvent({
     handle: str(person?.handle),

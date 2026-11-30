@@ -1,4 +1,5 @@
 import { PeopleActionForm, SkipChoices } from "./action-form";
+import { optionsFor, type SuggestionFile } from "@/lib/suggested-replies";
 import Link from "next/link";
 import { ageLabel, compactNumber } from "@/lib/people-workspace/view";
 import { profileUrl } from "@/lib/people-workspace/view";
@@ -71,7 +72,7 @@ function StepLink({ to, label, hotkey }: {
       {label} {hint}
     </Link>);
 }
-function Detail({ candidate, previous, next, position, total, now, paused, }: {
+function Detail({ candidate, previous, next, position, total, now, paused, suggestions, }: {
     candidate: Candidate;
     previous: Candidate | undefined;
     next: Candidate | undefined;
@@ -79,7 +80,9 @@ function Detail({ candidate, previous, next, position, total, now, paused, }: {
     total: number;
     now: Date;
     paused: boolean;
+    suggestions: SuggestionFile;
 }) {
+    const options = optionsFor(candidate.tweetId, suggestions);
     return (<section className="split-pane dc-pane" data-hotkey-scope="active" aria-label="Selected post">
       <div className="card">
         <div className="row-between">
@@ -114,6 +117,11 @@ function Detail({ candidate, previous, next, position, total, now, paused, }: {
         <AuthorStats candidate={candidate} now={now}/>
         {candidate.topic ? <p className="tiny muted">Found searching for {candidate.topic}.</p> : null}
 
+        <section className="stack-sm" aria-label="Reply suggestions">
+          <h2 className="card-title">Reply suggestions</h2>
+          {options.length > 0 ? <ol>{options.map(option => <li key={option}>{option}</li>)}</ol>
+            : <p className="hint">No suggestion delivered for this post yet.</p>}
+        </section>
         <div className="row dc-actions">
           <a className="btn" href={candidate.url} target="_blank" rel="noreferrer" data-hotkey="o">
             Open on X <span className="kbd">O</span>
@@ -128,11 +136,12 @@ function Detail({ candidate, previous, next, position, total, now, paused, }: {
     </section>);
 }
 /** The ranked list on the left, the selected post on the right. */
-export function Triage({ candidates, selectedId, now, paused }: {
+export function Triage({ candidates, selectedId, now, paused, suggestions }: {
     candidates: Candidate[];
     selectedId: number;
     now: Date;
     paused: boolean;
+    suggestions: SuggestionFile;
 }) {
     const index = Math.max(0, candidates.findIndex((candidate) => candidate.id === selectedId));
     const selected = candidates[index];
@@ -142,7 +151,7 @@ export function Triage({ candidates, selectedId, now, paused }: {
           {candidates.map((candidate) => (<CandidateRow key={candidate.id} candidate={candidate} selected={candidate.id === selected.id}/>))}
         </div>
       </div>
-      <Detail key={selected.tweetId} candidate={selected} paused={paused} previous={candidates[index - 1]} next={candidates[index + 1]} position={index + 1} total={candidates.length} now={now}/>
+      <Detail key={selected.tweetId} candidate={selected} paused={paused} suggestions={suggestions} previous={candidates[index - 1]} next={candidates[index + 1]} position={index + 1} total={candidates.length} now={now}/>
       <ScrollToCurrent listId={LIST_ID} selected={selected.id}/>
     </div>);
 }

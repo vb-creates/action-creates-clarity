@@ -483,3 +483,9 @@ People can add one eligible cached discovery, record one of the existing skip pr
 Discovery uses the existing Business Buddy webhook and GitHub feed. When the unified interface is active, request the daily batch from Discover and use Check for results to retrieve its cached delivery. The pause and one request per IST day apply. A failed or unconfirmed attempt stays reserved for that day to avoid a duplicate charge. The classic daily behavior is available through the switch.
 
 All 256 tests and the production build passed. Chrome verified the dark theme on the first HTML response, navigation through Content and People, the classic switch, local search and narrow windows. With mocked integrations, Chrome accepted one cached candidate, dispatched one discovery request across repeated clicks, checked for results and confirmed outbound and inbound replies in the disposable database.
+
+### Unified People delivery verification
+
+Check for results is available in Discover and the Daily Queue. It reads the existing GitHub issues for discoveries, suggestions and reply activity, including later result pages. It uses the existing acc-sync pull and DM importer for conversations, then reviews unanswered follow-ups after applying incoming replies. Suggestions join on X post ID in Discover and the Daily Queue. A pool that arrives before its suggestions remains available with a partial status. Existing conversations keep their messages when a newer delivery contains only recent messages.
+
+Offline verification passed all 257 tests and the production build. Chrome verified the complete mocked lifecycle in unified mode, including a suggestion on the next GitHub page, acceptance into Daily Queue, a public reply with its text, two DM conversations, an unanswered follow-up and a repeated refresh. There were zero webhook calls.

@@ -1,3 +1,7 @@
+import { refreshPeopleResults } from "../lib/people-workspace/sync";
+import { cachedDiscoveryPool } from "../lib/people-workspace/store";
+import { optionsFor, readSuggestions } from "../lib/suggested-replies";
+import { getSetting } from "../lib/sql";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -158,4 +162,86 @@ test("an explicit discovery request is held, deduplicated and reports HTTP failu
  } finally {
    db.close();
  }
+});
+
+test("unified refresh joins split discovery deliveries and imports replies, DMs and follow-ups without dispatch", async () => {
+ const db = fixture();
+ const root = fs.mkdtempSync(path.join(os.tmpdir(), "acc-people-results-"));
+ const repo = path.join(root, "data", "sync-repo"), feedDir = path.join(repo, "feed");
+ const stamp = "2026-11-30T08:20:00Z";
+ const postId = "7001";
+ const issue = (name: string, body: object) => ({ title: "acc-feed/" + name + ".json", body: JSON.stringify(body) });
+ const pool = issue("network5_pool", { generated_at: stamp, date: "2026-11-30", pool: [{
+   user_id: "99", username: "delivered", name: "Delivered example", pillar: "business", score: 80, reasons: [],
+   recent_post: { id: postId, url: "https://x.com/delivered/status/" + postId, text: "Delivered post.", created_at: "2026-11-30T08:00:00Z" },
+ }] });
+ let showSuggestions = false, pulls = 0;
+ let replyStamp = stamp, replyId = "7002";
+ const fetchImpl: typeof fetch = async (input, init) => {
+   const url = new URL(String(input));
+   assert.equal(url.hostname, "api.github.com");
+   assert.equal(init?.method || "GET", "GET");
+   if (url.searchParams.has("page")) {
+     return Response.json(showSuggestions ? [issue("suggested_replies", {
+       generated_at: stamp, date: "2026-11-30", by_post_id: { [postId]: { options: ["Suggestion for delivered post"] } },
+     })] : []);
+   }
+   return Response.json([pool, issue("vb_replies_sync", {
+     generated_at: replyStamp, replies_to_vb: [{ post_id: replyId, author: { username: "fixture4" }, text: "Incoming reply " + replyId, created_at: replyStamp },
+       { post_id: "7099", author: { username: "fixture3" }, text: "Blocked reply", created_at: replyStamp }],
+   }), issue("my_posts", { generated_at: stamp, posts: [] })], { headers: { link: '<https://api.github.com/page/2>; rel="next"' } });
+ };
+ const runner = {
+   ensure() {},
+   pullRebase() {
+     pulls++;
+     fs.mkdirSync(feedDir, { recursive: true });
+     fs.writeFileSync(path.join(feedDir, "x_chat_dms.json"), JSON.stringify({ conversations: [{
+       conversation_id: "mock-DM", participant: { id: "5", username: "fixture5", name: "DM contact" },
+       last_message_at: replyStamp,
+       messages: [{ id: replyId === "7002" ? "dm1" : "dm2", sender: "them", text: replyId === "7002" ? "Incoming DM" : "New DM after initial import", created_at: replyStamp }],
+     }] }));
+   },
+   commitEvents() { assert.fail("A feed check must not commit events"); },
+   push() { assert.fail("A feed check must not push"); },
+ };
+ const options = { root, now, runner, fetchImpl, env: { GITHUB_TOKEN: "fixture", ACC_ROUTINE_WEBHOOK_URL: "https://example.test/paid" }, outbox: path.join(root, "outbox.jsonl") };
+ try {
+   setSetting(db, "feed_awaiting", "1");
+   setSetting(db, "network_batch_at", "2026-11-30T08:15:00Z");
+   setSetting(db, "discovery_hold", "0");
+   db.prepare("UPDATE people_flow SET queue='waiting', tries=2, post_created_at='2026-11-29' WHERE person_id=2").run();
+   db.prepare("UPDATE people_flow SET tries=2 WHERE person_id=4").run();
+   const first = await refreshPeopleResults(db, options);
+   assert.match(first.message, /suggestions are still missing/);
+   assert.equal(getSetting(db, "feed_awaiting"), "1");
+   assert.deepEqual(discoverSnapshot(db, cachedDiscoveryPool(root), now).map(row => row.tweetId), [postId]);
+   const records = () => peopleSnapshot(db);
+   assert.equal(records().find(row => row.id === 2)?.state.stage, "dormant");
+   assert.equal(records().find(row => row.id === 4)?.state.stage, "talking");
+   assert.ok(records().find(row => row.id === 4)?.events.some(event => event.text === "Incoming reply 7002"));
+   assert.ok(records().find(row => row.id === 5)?.events.some(event => event.text.includes("Incoming DM")));
+   assert.equal(db.prepare("SELECT count(*) n FROM people_history WHERE person_id=3").get()?.n, 0);
+   showSuggestions = true;
+   const second = await refreshPeopleResults(db, options);
+   assert.match(second.message, /reply suggestions are ready/);
+   assert.equal(getSetting(db, "feed_awaiting"), "0");
+   const candidate = cachedDiscoveryPool(root)!;
+   const accepted = applyPeopleCommand(db, { action: "accept", postId, batch: stamp }, { now, pool: candidate });
+   assert.equal(accepted.ok, true);
+   assert.equal(records().find(row => row.id === accepted.personId)?.openTarget?.tweetId, postId);
+   assert.deepEqual(optionsFor(postId, readSuggestions(repo, root)), ["Suggestion for delivered post"]);
+   assert.equal(db.prepare("SELECT count(*) n FROM people_history WHERE person_id=4").get()?.n, 1);
+   replyStamp = "2026-11-30T08:40:00Z";
+   replyId = "7003";
+   await refreshPeopleResults(db, options);
+   assert.equal(records().find(row => row.id === 4)?.state.stage, "dm_sent");
+   assert.equal(db.prepare("SELECT count(*) n FROM people_history WHERE person_id=4").get()?.n, 2);
+   assert.equal(db.prepare("SELECT count(*) n FROM x_chats").get()?.n, 1);
+   const history = records().find(row => row.id === 5)?.events;
+   assert.equal(history?.filter(event => event.text.includes("Incoming DM")).length, 1);
+   assert.equal(history?.filter(event => event.text.includes("New DM after initial import")).length, 1);
+   assert.equal(pulls, 3);
+   assert.equal(fs.existsSync(path.join(root, "data", "import", "feed", "my_posts.json")), false);
+ } finally { db.close(); }
 });

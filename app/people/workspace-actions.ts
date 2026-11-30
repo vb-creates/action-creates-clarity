@@ -1,8 +1,7 @@
 "use server";
 
 import { getDb } from "@/lib/db";
-import { getSetting, setSetting } from "@/lib/sql";
-import { pullAccFeed } from "@/lib/feed-issues";
+import { refreshPeopleResults } from "@/lib/people-workspace/sync";
 import { applyPeopleCommand, requestPeopleDiscovery } from "@/lib/people-workspace/actions";
 import { revalidatePath } from "next/cache";
 
@@ -15,11 +14,7 @@ export async function runPeopleAction(_previous: {ok: boolean; message: string},
   if (action === "request_discovery") {
     result = await requestPeopleDiscovery(db, process.env, fetch);
   } else if (action === "check_results") {
-    const pulled = await pullAccFeed({ db, onlyIssue: "acc-feed/network5_pool.json", env: process.env, fetchImpl: fetch });
-    const imported = pulled.applied.some(name => name.endsWith("/network5_pool.json"));
-    if (imported && getSetting(db, "feed_awaiting") === "1") setSetting(db, "feed_awaiting", "0");
-    result = pulled.error ? { ok: false, message: pulled.error }
-      : { ok: true, message: imported ? "Discovery results updated." : "No newer discovery results yet." };
+    result = await refreshPeopleResults(db);
   } else if (action === "accept" || action === "dismiss") {
     result = applyPeopleCommand(db, { action, batch: value("batch"), postId: value("postId"), reason: value("reason") });
   } else if (action === "refresh_queue") {
@@ -32,6 +27,6 @@ export async function runPeopleAction(_previous: {ok: boolean; message: string},
   } else {
     return { ok: false, message: "Select a People action." };
   }
-  if (result.ok) revalidatePath("/people");
+  if (result.ok || action === "check_results") revalidatePath("/people");
   return result;
 }

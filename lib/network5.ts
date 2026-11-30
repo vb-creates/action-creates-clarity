@@ -41,8 +41,8 @@ export type CommentItem = {
 
 const ACTIONS = new Set(["n5_shown", "n5_engaged", "n5_skip", "n5_not_fit", "comment_done"]);
 
-export function readPool(repoDir = SYNC_REPO): PoolFile | null {
-  for (const file of [path.join(repoDir, "feed", "network5_pool.json"), path.join("data", "import", "feed", "network5_pool.json")]) {
+export function readPool(repoDir = SYNC_REPO, root = process.cwd()): PoolFile | null {
+  for (const file of [path.join(repoDir, "feed", "network5_pool.json"), path.join(root, "data", "import", "feed", "network5_pool.json")]) {
     if (!fs.existsSync(file)) continue;
     try {
       const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as PoolFile;
