@@ -9,6 +9,7 @@ import { useWriteBuffer } from "./write-buffer";
 import { blankCard, parseCardDraft, cardCopy } from "@/lib/text-card";
 import { TextCardEditor } from "./text-card-editor";
 import { SampleLive } from "@/components/sample-live";
+import { editorVersion } from "@/lib/write-editor";
 
 function joinSteps(parts: string[]): string {
   return parts.map((part) => part.trim()).filter(Boolean).join("\n\n");
@@ -26,7 +27,6 @@ export function PatternDraft({
   lines,
   initial,
   prefill = false,
-  protectedSample,
   sampleId="",savedOrigin="",decision="",revision,
   textCard = false,
   managedGeneration = false,
@@ -52,7 +52,6 @@ export function PatternDraft({
   initial: string;
   prefill?: boolean;
   textCard?:boolean;
-  protectedSample?: {sample:string; sources:string; requestId?:string};
   sampleId?:string; savedOrigin?:string; decision?:string; revision?:number;
   managedGeneration?:boolean;
   scope?: string;
@@ -81,8 +80,11 @@ export function PatternDraft({
   const [review,setReview]=useState(decision);
   useEffect(()=>{setLiveId(sampleId);setReview(decision);setReason("");},[sampleId,decision]);
   const [liveSources, setLiveSources] = useState(sources);
-  const shown = prefill && !edited ? protectedSample?.sample || liveSample : text;
-  const origin=edited ? bufferOrigin : prefill ? (protectedSample ? protectedSample.requestId || "" : liveId) : savedOrigin;
+  const {text: shown, requestId: origin} = editorVersion(
+    {text, requestId:savedOrigin},
+    edited ? {text, requestId:bufferOrigin} : null,
+    prefill ? {text:liveSample, requestId:liveId} : null,
+  );
   const edit=(value:string)=>updateBuffer(value,origin);
   useEffect(() => { setLiveSample(sample); setLiveSources(sources); }, [sample, sources]);
   const [sentNow, setSentNow] = useState("");
@@ -134,11 +136,10 @@ export function PatternDraft({
       {showingSample ? <p className="tag">Sample, edit before posting</p> : null}
       {example && showingSample ? <p className="tag">Example data</p> : null}
       {card ? <TextCardEditor card={card} captionRef={editorRef} edit={next=>edit(JSON.stringify(next))}/> : <textarea ref={editorRef} id="write-editor" name="draft" aria-label="My draft in my words" rows={8} value={shown} onChange={(event) => { setBase(null); setParts(steps.map(() => "")); edit(event.target.value); }} />}
-      {!showingSample && shown && shown===protectedSample?.sample && <p className="hint">{protectedSample.sources}</p>}
       {showingSample && liveSources ? <p className="hint">{liveSources}</p> : null}
       {recovery && <details><summary>Recover earlier unsaved text</summary><p className="post-copy">{displayCopy(recovery)}</p></details>}
       {warning ? <p role="alert">{warning}</p> : null}
-      {liveSample ? <details><summary>Review sample</summary><p className="post-copy">{displayCopy(liveSample)}</p>
+      {liveSample ? <details open={!showingSample}><summary>Review sample</summary><p className="post-copy">{displayCopy(liveSample)}</p>
         <p className="hint">{liveSources}</p>
         {liveId && !example && <div className="tool-row">
           <button type="button" className="btn" aria-pressed={review==="approved"} disabled={pending} onClick={()=>decide("approved")}>Approve</button>

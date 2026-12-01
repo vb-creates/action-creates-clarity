@@ -108,13 +108,6 @@ export async function patternAction(form: FormData) {
   back(String(form.get("next") || "") === "stay" ? "study" : "write#write-editor");
 }
 
-function protectDisplayedSample(db: ReturnType<typeof getDb>, id: number, previousRequest: string) {
-  const sample=cachedSample(db,"study-outline:"+id);
-  if (sample && previousRequest===sample.requestId) {
-    run(db,"INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)",["study-editor-sample:"+id,JSON.stringify(sample)]);
-  }
-}
-
 export async function configureStudyAction(form: FormData) {
   const db=getDb();
   const original=Number(form.get("outline"));
@@ -133,7 +126,6 @@ export async function configureStudyAction(form: FormData) {
   const intent=form.get("intent");
   if (intent==="generate" || intent==="new") {
     const replace=id===original && intent==="new" ? String(form.get("previousRequest") || "") : "";
-    if (replace) protectDisplayedSample(db,id,replace);
     const recovered=await generateStudyDraft(db,process.env,fetch,id,Boolean(replace),replace);
     if (recovered) back(`write&outline=${recovered}#write-editor`);
   }
@@ -259,7 +251,6 @@ export async function saveStudyAction(id: number, revision: number, form: FormDa
 }
 
 export async function newStudyInsightAction(id: number, previousRequest: string) {
-  protectDisplayedSample(getDb(),id,previousRequest);
   const target=await generateStudyDraft(getDb(), process.env, fetch, id, true, previousRequest);
   back(`write&outline=${target ?? id}`);
 }
@@ -271,7 +262,6 @@ export async function studySampleAction(id: number) {
 
 export async function approveEarlierStudyAction(id:number,previousRequest:string) {
   const db=getDb();
-  protectDisplayedSample(db,id,previousRequest);
   const target=await approveEarlierStudyDraft(db,process.env,fetch,id,previousRequest);
   back(`write&outline=${target ?? id}`);
 }

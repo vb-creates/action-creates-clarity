@@ -21,7 +21,7 @@ function SubmitSettings({again, blocked}:{again:boolean; blocked:boolean}) {
     <button type="submit" name="intent" value={again ? "new" : "generate"} className="btn primary" disabled={pending || blocked}>
       {again ? "New sample" : "Generate draft"}
     </button>
-    {pending && <span role="status">{data?.get("intent")==="save" ? "Saving settings…" : "Selecting knowledge…"}</span>}
+    {pending && <span role="status">{data?.get("intent")==="save" ? "Saving settings…" : "Starting generation…"}</span>}
   </div>;
 }
 
@@ -34,7 +34,8 @@ export function StudyWritingControls({outline, settings, evidence, original, ide
   const [prefs,setPrefs]=useState(settings);
   const matching=ideas.filter(i=>i.id===prefs.ideaId || [i.text,i.source,i.sourceNote,i.readerProblem,i.know,i.nextAction,i.pattern].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   const idea=ideas.find(i=>i.id===prefs.ideaId);
-  const same=[...new Set([...Object.keys(settings),...Object.keys(prefs)])].every(k=>settings[k as keyof WritePreferences]===prefs[k as keyof WritePreferences]);
+  const keys=new Set([...Object.keys(settings),...Object.keys(prefs)] as (keyof WritePreferences)[]);
+  const same=[...keys].every(key=>JSON.stringify(settings[key])===JSON.stringify(prefs[key]));
   return <form action={configureStudyAction} className="stack writing-controls" aria-label="Writing settings">
     <input type="hidden" name="outline" value={outline}/>
     <input type="hidden" name="previousRequest" value={previousRequest}/>
