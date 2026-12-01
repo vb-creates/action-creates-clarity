@@ -45,10 +45,11 @@ export function limitedStudyBasis(db:DB,link:string):"written_only"|"transcript"
   }
 }
 
-export function founderPassages(db:DB,query:string,ideaId:number,source:KnowledgeSource="auto",journalId=0,today=istDate(),complete=false):{label:string;source:Founder}[] {
+export function founderPassages(db:DB,query:string,ideaId:number,source:KnowledgeSource="auto",journalId=0,today=istDate(),complete=false,budgetBytes?:number):{label:string;source:Founder}[] {
   const terms=studyTerms(query);
+  const fullText=complete || budgetBytes!==undefined;
   const notes=[...listJournal(db).map(j=>({id:"journal:"+j.id,d:j.day,label:"Journal #"+j.id+" · "+j.day,body:j.body})),
-    ...listIdeas(db).map(i=>({id:"idea:"+i.id,d:"",label:"Idea Bank #"+i.id,body:[i.text,i.know,i.readerProblem,i.nextAction,...(complete ? [i.sourceNote,i.pattern] : [])].filter(Boolean).join("\n")}))];
+    ...listIdeas(db).map(i=>({id:"idea:"+i.id,d:"",label:"Idea Bank #"+i.id,body:[i.text,i.know,i.readerProblem,i.nextAction,...(fullText ? [i.sourceNote,i.pattern] : [])].filter(Boolean).join("\n")}))];
   const recent=new Set(all(db,"SELECT sent FROM study_write_v3 ORDER BY rowid DESC LIMIT 4")
     .flatMap(row=>JSON.parse(String(row.sent)).founder || []));
   const words=[...terms];
@@ -66,6 +67,34 @@ export function founderPassages(db:DB,query:string,ideaId:number,source:Knowledg
   }).filter(n=>n.text && (n.selected || n.pinned || n.score>0 || complete))
     .sort((a,b)=>Number(b.selected)-Number(a.selected)||Number(b.pinned)-Number(a.pinned)||b.score-a.score||
       Number(b.d===today)-Number(a.d===today)||Number(recent.has(a.id))-Number(recent.has(b.id)));
+  // Full-brief ceiling: keep pinned notes whole, then relevant notes whose score
+  // is at least a third of the best score, stopping at the byte ceiling. A note
+  // is not split unless it is the only relevant note and it alone exceeds the ceiling.
+  if (budgetBytes!==undefined) {
+    const pins=ranked.filter(n=>n.selected||n.pinned);
+    const rest=ranked.filter(n=>!n.selected&&!n.pinned&&n.score>0);
+    const top=Math.max(0,...rest.map(n=>n.score));
+    const floor=top/3;
+    const ordered=[...pins,...rest.filter(n=>n.score>=floor).sort((a,b)=>b.score-a.score)];
+    const chosen:typeof ranked=[];
+    let used=0;
+    for (const n of ordered) {
+      if (!n.selected&&!n.pinned&&chosen.some(old=>{
+        const common=[...n.tokens].filter(t=>old.tokens.has(t)).length;
+        return common/Math.max(1,n.tokens.size+old.tokens.size-common)>=.8||n.text===old.text;
+      })) continue;
+      const size=Buffer.byteLength(JSON.stringify({label:n.label,source:{id:n.id,t:n.body}}));
+      if (n.selected||n.pinned) {chosen.push(n);used+=size;continue;}
+      if (used+size>budgetBytes) continue;
+      chosen.push(n);used+=size;
+    }
+    if (!chosen.length&&rest[0]) {
+      const n=rest[0];
+      const t=limit(n.body,Math.max(0,budgetBytes-160));
+      if (t) return [{label:n.label,source:{id:n.id,...(n.d?{d:n.d}:{}),t,...(t!==n.body.trim()?{cut:true}:{})}}];
+    }
+    return chosen.map(n=>({label:n.label,source:{id:n.id,...(n.d?{d:n.d}:{}),t:n.body}}));
+  }
   if (complete) return ranked.map(n=>({label:n.label,source:{id:n.id,...(n.d ? {d:n.d} : {}),t:n.body}}));
   const chosen:typeof ranked=[];
   function add(n:typeof ranked[number] | undefined) {

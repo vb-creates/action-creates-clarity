@@ -1,6 +1,6 @@
 import { cardCopy, finishedCard, parseCardDraft, writerSample } from "./text-card";
 import { prepareNotionWrite, PRIVATE_WRITE, readNotionWrite } from "./notion-write";
-import { writingLearning } from "./writing-learning";
+import { LEARNING_BRIEF_BYTES, writingLearning } from "./writing-learning";
 import type { MethodReference } from "./article-reading";
 import { dropSupplementary, checkV3 } from "./study-v3-result";
 import { packV3, type V3Input } from "./study-v3";
@@ -25,6 +25,7 @@ export type SampleRequest = {
   flow?: string;
   idea?: string;
   privateContext?: {creator_text:string; creator_link:string; sequence?:{link:string;text:string}[]; media?:unknown; previous_edit?:string; posts:{id:string;text:string}[]; method_reference?:MethodReference; founder_voice?:string; project_context?:string};
+  relevanceQuery?: string;
   replaceRequestId?: string;
   v3?: V3Input;
   study?: {id: number; brief: {
@@ -378,8 +379,9 @@ export async function requestWriteSample(
     const again=!!input.replaceRequestId;
     const learning=env.STUDY_WRITE_LEARNING==="1" ? writingLearning(db,{
       mode:controls.source, allowed:new Set(Object.keys(labels)), format:v3.format,
-      query:[v3.topic,controls.subject?.text,controls.instructions,input.privateContext.project_context].filter(Boolean).join(" "),
-      focus:[controls.idea,controls.journal,controls.notion].filter((s):s is string=>Boolean(s))
+      query:input.relevanceQuery || [v3.topic,controls.subject?.text,controls.instructions,input.privateContext.project_context].filter(Boolean).join(" "),
+      focus:[controls.idea,controls.journal,controls.notion].filter((s):s is string=>Boolean(s)),
+      budgetBytes:LEARNING_BRIEF_BYTES,
     }) : undefined;
     const identity={...(learning ? {learning:learning.receipt} : {}),transport:PRIVATE_WRITE,controls,draft_id:study.id,again,creator:v3.creator,post_id:v3.post_id,
       format:v3.format,labels,notion:notionForValidation(v3.notion,study.brief.notion_sources),founder:v3.founder.map(s=>s.id),mediaBasis:v3.mediaBasis,
@@ -389,7 +391,7 @@ export async function requestWriteSample(
     const {creator,format,structure,observations,missing_evidence,instructions,founder_sources,notion_sources}=study.brief;
     const document={kind:"write_sample",v:3,request_id:requestId,transport:PRIVATE_WRITE,again,
       post_id:v3.post_id,theme:v3.theme,topic:v3.topic,voice:v3.voice,controls,media_basis:v3.mediaBasis,
-      creator,format,structure,observations,missing_evidence,instructions:learning ? instructions+" Apply the relevant writing_learning evidence. Preserve source restrictions. Editorial decisions and corrections guide craft; audience metrics are descriptive only. Distinguish explored from published. Take a genuinely different angle on earlier arguments. Return learning_review v1 with editorial_id, argument_id, application, new_perspective and an exact draft_quote as specified in the writing-learning contract." : instructions,founder_sources,notion_sources,...input.privateContext,...(learning ? {writing_learning:learning.brief} : {})};
+      creator,format,structure,observations,missing_evidence,instructions,founder_sources,notion_sources,...input.privateContext,...(learning ? {writing_learning:learning.brief} : {})};
     try {
       const pointer=await prepareNotionWrite(env,fetchImpl,requestId,document);
       if (pendingSample(db)?.requestId!==requestId) return empty;

@@ -6,7 +6,8 @@ import { WRITE_PARENT } from "../lib/notion-write";
 import { loadPrivateOutline, pendingSample, readSampleLive, releaseWriteSlot, retryStudyStatus } from "../lib/write-sample";
 import assert from "node:assert/strict";
 import { tempDb } from "./helpers";
-import { writingLearning, learningError } from "../lib/writing-learning";
+import { LEARNING_BRIEF_BYTES, writingLearning, learningError } from "../lib/writing-learning";
+import { studyTerms } from "../lib/study-outline";
 import { reviewWriting, linkWritingSend } from "../lib/writing-events";
 import { saveStudyDraft } from "../lib/study";
 import { recordSent, applyMyPosts } from "../lib/content";
@@ -253,9 +254,13 @@ test("saved corrections, decisions and independently verified X outcomes shape a
   assert.equal(pointer.brief_sha256,createHash("sha256").update(mock.brief).digest("hex"));
   assert.ok(!mock.wires[1].includes("assumption"));
   const byId=(a:{id:string},b:{id:string})=>a.id.localeCompare(b.id);
-  assert.deepEqual({...brief.writing_learning,editorial:[...brief.writing_learning.editorial].sort(byId)},
-    {...knowledge.brief,editorial:[...knowledge.brief.editorial].sort(byId)});
-  assert.ok(brief.instructions.includes("learning_review"));
+  const allowed=new Set<string>([...brief.founder_sources.map((s:{id:string})=>s.id),...brief.notion_sources.map((s:{id:string})=>s.id),...(brief.controls.posts||[])]);
+  const expected=writingLearning(db,{mode:brief.controls.source,allowed,format:brief.format,budgetBytes:LEARNING_BRIEF_BYTES,
+    query:[brief.topic,brief.controls.subject?.text,brief.controls.instructions,brief.project_context,[...studyTerms(brief.creator_text)].join(" ")].filter(Boolean).join(" "),
+    focus:[brief.controls.idea,brief.controls.journal,brief.controls.notion].filter((item:string)=>Boolean(item))});
+  assert.deepEqual({...brief.writing_learning,editorial:[...brief.writing_learning.editorial].sort(byId),arguments:[...brief.writing_learning.arguments].sort(byId)},
+    {...expected.brief,editorial:[...expected.brief.editorial].sort(byId),arguments:[...expected.brief.arguments].sort(byId)});
+  assert.doesNotMatch(brief.instructions,/learning_review|Never invent/);
   const receipt=JSON.parse(String(db.prepare("SELECT sent FROM study_write_v3 WHERE request_id=?").get(pointer.request_id)?.sent)).learning;
   const sample="Start with the assumption.\n\nAsk which observation would change your answer.";
   const applied={v:1,editorial_id:receipt.editorial[0],argument_id:receipt.arguments[0],application:"Replaced prescription with a test.",new_perspective:"Identify evidence that could disprove the first answer.",draft_quote:"Start with the assumption."};
@@ -300,7 +305,9 @@ test("private Study generation carries full scoped evidence, recovers a complete
     "creator_text","creator_link","sequence","posts","founder_voice","method_reference"].sort());
   assert.equal(brief.theme,"");
   assert.match(brief.structure,/No verified breakdown/);
-  assert.match(brief.instructions,/only when it strengthens that argument/);
+  assert.match(brief.instructions,/Format: short_post/);
+  assert.match(brief.instructions,/Length: one short post/);
+  assert.doesNotMatch(brief.instructions,/only when it strengthens that argument|Never invent/);
   assert.match(brief.founder_voice,/experienced builder/);
   assert.deepEqual([pointer.transport,pointer.kind,brief.transport,brief.kind,brief.v,brief.creator_link,brief.format],
     ["notion_write_v1","write_sample","notion_write_v1","write_sample",3,link,"short_post"]);
@@ -308,7 +315,7 @@ test("private Study generation carries full scoped evidence, recovers a complete
   assert.deepEqual(brief.controls.editorial,sequence);
   assert.deepEqual(brief.sequence.map((post:{link:string})=>post.link),[link,row.thread_posts[2].link]);
   assert.equal(brief.creator_text,"Ask a reader.\n\nExplain the next step.");
-  assert.equal(brief.founder_sources[0].text,body);
+  assert.ok(brief.founder_sources.some((s:{text:string})=>body.startsWith(s.text) && Buffer.byteLength(s.text)<=5_000 && s.text.length<body.length));
   assert.ok(!mock.brief.includes("EXCLUDED IDEA"));
   const uuid=pointer.request_id;
   const result={...delivery(sequence),request_id:uuid};
@@ -417,12 +424,12 @@ test("combined private briefs separate craft from evidence and exclude unsynced 
   const id=selectStudyDraft(db,settings,link,normalizePreferences({source:"all",format:"short_post",editorial:sequence}));
   await generateStudyDraft(db,settings,send,id);
   const brief=JSON.parse(mock.brief);
-  assert.deepEqual(brief.notion_sources.map((source:{id:string;role:string;text:string})=>[source.id,source.role,source.text]),
-    [["notion:"+evidence,"external knowledge",passage]]);
+  assert.deepEqual(brief.notion_sources,[]);
+  assert.ok(!JSON.stringify(brief).includes("UNSYNCED KNOWLEDGE"));
   assert.match(brief.method_reference.voice_long_form,/actual|real inner thought/);
   assert.match(brief.method_reference.writing_methods,/Select one method or none/);
-  assert.ok(brief.founder_sources.some((s:{text:string})=>s.text===body));
-  assert.ok(brief.founder_sources.some((s:{text:string})=>s.text==="EXCLUDED IDEA"));
+  assert.ok(brief.founder_sources.some((s:{text:string})=>s.text.startsWith("Listen")));
+  assert.ok(!brief.founder_sources.some((s:{text:string})=>s.text==="EXCLUDED IDEA"));
   assert.equal(mock.wires.length,1);
 });
 

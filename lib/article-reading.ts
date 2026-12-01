@@ -1,4 +1,5 @@
 import { CONTENT_MAP_PAGE_ID, STRATEGY_PAGE_ID, VOICE_PAGE_ID, WRITING_PAGE_ID } from "./seed";
+import { studyTerms } from "./study-outline";
 
 // method_reference is capped so craft pages cannot crowd the brief.
 // A cut is recorded by the caller. This function never shortens text quietly.
@@ -210,20 +211,50 @@ export function voiceLongFormText(body: string) {
   return packPriority(chunks, VOICE_REFERENCE_BYTES);
 }
 
-export function buildMethodReference(pages: MethodPage[], allow: CraftAllowlist = craftAllowlist()): { reference: MethodReference; dropped: number } {
+// Full briefs rank writing-method sections against the format and query.
+// Callers that omit focus keep the Branch A pack (framework, step 3, guards, then the rest).
+export function buildMethodReference(pages: MethodPage[], allow: CraftAllowlist = craftAllowlist(), focus?: {query: string; format: string; budget: number}): { reference: MethodReference; dropped: number } {
   const methods = pages.find((page) => idMatch(page, allow.methods)) || pages.find((page) => isWritingMethodsPage(page.title, page.notionId));
   const voice = pages.find((page) => idMatch(page, allow.voice)) || pages.find((page) => isFounderVoicePage(page.title, page.notionId, page.kind));
   const warnings: string[] = [];
-  const writing = methods ? writingMethodsText(methods.body) : { text: "", dropped: 0 };
   const longForm = voice ? voiceLongFormText(voice.body) : { text: "", dropped: 0 };
+  const writing = methods ? (focus ? relevantMethods(methods.body, focus, longForm.text) : writingMethodsText(methods.body)) : { text: "", dropped: 0 };
   if (!methods) warnings.push("Writing methods page was not in the synced pages. writing_methods is empty.");
-  else if (!writing.text) warnings.push("Writing methods page was found, but its decision rules were not in the stored text. writing_methods is empty.");
+  else if (!writing.text) warnings.push(focus ? "No writing-methods section matched this format and query. writing_methods is empty." : "Writing methods page was found, but its decision rules were not in the stored text. writing_methods is empty.");
   if (!voice) warnings.push("Founder voice page was not in the synced pages. voice_long_form is empty.");
   else if (!longForm.text) warnings.push("Founder voice page was found, but the spoken-raw long form lines were not in the stored text. voice_long_form is empty.");
   return {
     reference: { writing_methods: writing.text, voice_long_form: longForm.text, warnings },
     dropped: writing.dropped + longForm.dropped,
   };
+}
+
+function relevantMethods(body: string, focus: {query: string; format: string; budget: number}, voiceText: string) {
+  const sections = numberedSections(body);
+  const pieces = sections.length ? sections.map((section) => section.text) : [body];
+  const formatWords = focus.format.replaceAll("_", " ");
+  const wanted = studyTerms(`${focus.query} ${formatWords}`);
+  const scored = pieces.map((text) => ({text, score: [...studyTerms(text)].filter((word) => wanted.has(word)).length + (text.toLowerCase().includes(formatWords) ? 2 : 0)}));
+  const positive = scored.filter((item) => item.score > 0);
+  const top = Math.max(0, ...positive.map((item) => item.score));
+  const ranked = positive.filter((item) => item.score >= top / 3).sort((a, b) => b.score - a.score);
+  const voiceBytes = Buffer.byteLength(voiceText);
+  let text = "";
+  let dropped = 0;
+  for (const part of ranked) {
+    const next = text ? `${text}\n\n${part.text}` : part.text;
+    if (Buffer.byteLength(next) + voiceBytes > focus.budget) {
+      if (!text) {
+        const clipped = clipRecorded(part.text, Math.max(0, focus.budget - voiceBytes));
+        text = clipped.text;
+        dropped += clipped.dropped;
+      } else dropped += part.text.length;
+      continue;
+    }
+    text = next;
+  }
+  for (const part of scored) if (!text.includes(part.text)) dropped += part.text.length;
+  return {text, dropped};
 }
 
 export type StrategyPack = { text: string | null; source: "file" | "notion" | null; warning: string | null; dropped: number };
