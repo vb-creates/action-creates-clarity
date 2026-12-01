@@ -111,6 +111,7 @@ test("workspace knowledge paginates search and preserves nested structure while 
   const root=id(1), child=id(2), database=id(3), source=id(4), entry=id(5), transport=id(6),
     archived=id(7), calendarSource=id(8), orphan=id(9), inaccessible=id(10), nested=id(11), toggle=id(12), operational=id(13);
   const parent=(type:string,value?:string)=>({type,[type]:value || true});
+  const credentialRoot=id(14), credentialChild=id(15);
   const page=(id:string,title:string,where=parent("workspace"))=>({
     id,object:"page",parent:where,last_edited_time:"2026-01-01",
     properties:{title:{type:"title",title:[{plain_text:title}]}},
@@ -138,6 +139,7 @@ test("workspace knowledge paginates search and preserves nested structure while 
       ]) : Response.json({results:[
         rootPage,childPage,page(WRITE_PARENT,"Private transport"),
         page(transport,"Old result",parent("page_id",WRITE_PARENT)),{...page(archived,"Archived notes"),archived:true},
+        page(credentialRoot,"API keys"),page(credentialChild,"Reference notes",parent("page_id",credentialRoot)),
       ],has_more:true,next_cursor:"next"});
     }
     if(path==="/pages/"+inaccessible) return new Response(null,{status:404});
@@ -158,7 +160,7 @@ test("workspace knowledge paginates search and preserves nested structure while 
   const index=knowledgeIndex(db);
   assert.deepEqual([...index.roots].sort(),[root,orphan].sort());
   for(const page of [root,child,entry,nested,orphan]) assert.ok(index.eligible(page));
-  for(const page of [database,WRITE_PARENT,transport,CALENDAR_DATABASE_ID,archived,operational]) assert.ok(!index.eligible(page));
+  for(const page of [database,WRITE_PARENT,transport,CALENDAR_DATABASE_ID,archived,operational,credentialRoot,credentialChild]) assert.ok(!index.eligible(page));
   assert.equal(index.graph[nested].root,root);
   assert.equal(index.graph[entry].parent,database);
   assert.equal(calls.filter(path=>path==="/search").length,7);

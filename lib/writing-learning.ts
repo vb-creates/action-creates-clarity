@@ -4,21 +4,47 @@ import { all, str } from "./sql";
 import { studyTerms } from "./study-outline";
 import { cardCopy, parseCardDraft } from "./text-card";
 import { originalsSQL } from "./writing-events";
+import { hasCredentialMaterial } from "./credential-screen";
+import { REVIEW_REASON_MAX } from "./writing-feedback";
 
-type Selection = {mode:string; allowed:ReadonlySet<string>; query:string; format:string; focus?:string[]; budgetBytes?:number;creatorEvidence?:boolean;explicitScope?:boolean};
+type Selection = {mode:string; allowed:ReadonlySet<string>; query:string; format:string; focus?:string[]; budgetBytes?:number;creatorEvidence?:boolean;explicitScope?:boolean;fullReasons?:boolean};
 type Preference = {id:string; signal:string; observations?:number; before?:string; after?:string; sample?:string; reason?:string;creator?:string;feedback_scope?:"general"|"topic"};
 type Argument = {id:string; state:"published"|"explored"; text:string; source_ids:string[]; topic?:string; decision?:string; usage?:string; saved_excerpt?:string; associated_request?:string};
 type Ranked<T> = {value:T;score:number;order:number;general?:boolean};
 // Ceiling for the full-brief writing_learning object. Not a quota: a narrow
 // topic keeps fewer items. Editorial feedback is never dropped entirely.
 export const LEARNING_BRIEF_BYTES = 3_000;
+export const V3_LEARNING_BRIEF_BYTES = 8_000;
 const clip=(s:string,n:number)=>Array.from(s).slice(0,n).join("");
-function markedExcerpt(text:string,limit:number) {
+export function markedExcerpt(text:string,limit:number) {
   const chars=Array.from(text);
   const marker="[…]";
   return chars.length>limit ? chars.slice(0,limit-marker.length).join("")+marker : text;
 }
 function copy(s:string) { const card=parseCardDraft(s);return card ? cardCopy(card) : s; }
+
+export function recentWritingHistory(db:DB) {
+  const drafts=all(db,`SELECT d.request_id,d.text,json_extract(v.response,'$.insight.insight') AS subject
+    FROM (SELECT request_id,sample AS text,MAX(created_at) AS latest FROM (${originalsSQL})
+    GROUP BY request_id ORDER BY latest DESC, request_id DESC LIMIT 8) d
+    LEFT JOIN study_write_v3 v ON v.request_id=d.request_id ORDER BY d.latest DESC,d.request_id DESC`);
+  const posts=all(db,"SELECT id,text FROM content_posts WHERE example=0 AND removed=0 AND text_state='full' ORDER BY created_at DESC,id DESC LIMIT 8");
+  return [
+    ...drafts.map(row=>({id:"draft:"+row.request_id,kind:"draft" as const,text:copy(str(row.text)),subject:str(row.subject).trim()})),
+    ...posts.filter(row=>/^\d+$/.test(str(row.id))).map(row=>({id:"post:"+row.id,kind:"post" as const,text:str(row.text),subject:""})),
+  ].filter(row=>!hasCredentialMaterial([row.text,row.subject]));
+}
+
+export function recentWritingSubjects(db:DB, evidenceIds:ReadonlySet<string>) {
+  const seen=new Set<string>();
+  return recentWritingHistory(db).flatMap(({id,kind,text,subject})=>{
+    const value=subject || text.trim().split(/\r?\n/u)[0].trim();
+    if (!value || evidenceIds.has(id) || seen.has(id)) return [];
+    seen.add(id);
+    return [{id,kind,subject:markedExcerpt(value,240)}];
+  });
+}
+
 export function argumentSignature(value:string) {
   return createHash("sha256").update(value.normalize("NFKC").toLowerCase().replace(/\s+/gu," ").trim()).digest("hex");
 }
@@ -132,12 +158,14 @@ export function writingLearning(db:DB,selection:Selection) {
       const sample=copy(str(ctx.row?.sample));
       const general=e.feedback_scope==="general";
       const value:Preference={id:"review:"+e.id,signal:action};
-      if(ctx.admissible) {
+      if(ctx.admissible && !hasCredentialMaterial([sample,e.reason])) {
         value.sample=clip(sample,440);
-        if(str(e.reason).trim()) value.reason=markedExcerpt(str(e.reason),320);
+        const reason=str(e.reason);
+        if (reason.trim() && selection.fullReasons && Array.from(reason).length>REVIEW_REASON_MAX) continue;
+        if(reason.trim()) value.reason=selection.fullReasons ? reason : markedExcerpt(reason,320);
         if(selection.explicitScope && (value.reason || e.edit_id!=null)) value.feedback_scope=general ? "general" : "topic";
-        if(selection.creatorEvidence && ctx.creator) value.creator=markedExcerpt(ctx.creator,300);
-        if (e.edit_id!=null) {
+        if(selection.creatorEvidence && ctx.creator && !hasCredentialMaterial(ctx.creator)) value.creator=markedExcerpt(ctx.creator,300);
+        if (e.edit_id!=null && !hasCredentialMaterial([e.draft,e.final_text])) {
           const delta=comparison(copy(str(e.draft)),copy(str(e.final_text)));
           editorial.push({value:{id:"edit:"+e.id,signal:general ? "general preferred draft comparison" : "topic-specific preferred draft comparison",
             before:delta.before,after:delta.after},score:formatBoost+overlap(delta.before)+overlap(delta.after),order:Number(e.id),general});
@@ -149,7 +177,7 @@ export function writingLearning(db:DB,selection:Selection) {
       const delta=comparison(before,after);
       if(before===after) delta.signal="card presentation changed";
       const value:Preference={id:"edit:"+e.id,signal:delta.signal};
-      if(ctx.admissible || combined && e.authored===1) Object.assign(value,{before:delta.before,after:delta.after});
+      if((ctx.admissible || combined && e.authored===1) && !hasCredentialMaterial([before,after])) Object.assign(value,{before:delta.before,after:delta.after});
       counts.set(delta.signal,(counts.get(delta.signal)||0)+1);
       editorial.push({value,score:formatBoost+overlap(value.before||"")+overlap(value.after||""),order:Number(e.id)});
     }
@@ -167,9 +195,10 @@ export function writingLearning(db:DB,selection:Selection) {
     if(!ctx.admissible) continue;
     const text=copy(str(row.sample)),insight=str(ctx.response?.insight?.insight)||text;
     const topic=str(ctx.response?.context?.topic);
+    const saved=savedVersions.get(id);
+    if (hasCredentialMaterial([text,insight,topic,saved])) continue;
     const value:Argument={id:"draft:"+id,state:"explored",text:clip(insight,480),topic:clip(topic,140),
       source_ids:ctx.sources,decision:latest.get(id)||"no recorded decision",usage:usage.get(id)||"no recorded use"};
-    const saved=savedVersions.get(id);
     if (saved) value.saved_excerpt=clip(saved,480);
     const focus=selection.focus || [];
     explored.push({value,score:overlap(insight+" "+topic+" "+(saved||""))+Number(ctx.format===selection.format)+2*focus.filter(s=>ctx.sources.includes(s)).length,order:++order});
@@ -185,7 +214,7 @@ export function writingLearning(db:DB,selection:Selection) {
   for(const p of posts) identical.set(str(p.text),(identical.get(str(p.text))||0)+1);
   for(const p of posts) {
     const id="post:"+p.id, text=str(p.text);
-    if(!selection.allowed.has(id) || !["all","auto","posts"].includes(selection.mode) || !text.trim()) continue;
+    if(!selection.allowed.has(id) || !["all","auto","posts"].includes(selection.mode) || !text.trim() || hasCredentialMaterial(text)) continue;
     const linksForPost=links.filter(l=>l.post_id===p.id && l.text===p.text);
     const value:Argument={id,state:"published",text:clip(text,480),source_ids:[id]};
     if(combined && identical.get(text)===1 && linksForPost.length===1 && linksForPost[0].request_id)

@@ -9,7 +9,7 @@ const obj=(v:unknown):v is Obj=>!!v && typeof v==="object" && !Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==="string" && !!v.trim();
 const strings=(v:unknown):v is string[]=>Array.isArray(v) && v.every(text);
 const rows=(v:unknown):v is Obj[]=>Array.isArray(v) && v.every(obj);
-export type SentV3={creatorEvidence?:string[];learning?:LearningReceipt;mediaBasis?:string[];controls?:WriterControls;creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string;text?:string}[]};
+export type SentV3={creatorEvidence?:string[];learning?:LearningReceipt;mediaBasis?:string[];controls?:WriterControls;writer_contract?:{id:string};recent_subject_ids?:string[];creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string;text?:string}[]};
 type Ref={id:string;label:string;url?:string;use:string;origin_url?:string};
 export type Details={
   source_summary?:string; evidence_notes?:string; refs:Ref[];insight?:{insight:string;why_it_matters:string;different:string;by:string[];steps?:string[];payoff?:string};
@@ -67,16 +67,20 @@ export function contextFromBrief(brief:Record<string,unknown>):SentV3 {
   const media=Array.isArray(brief.media_basis)&&brief.media_basis.every(item=>typeof item==="string")?brief.media_basis as string[]:undefined;
   const learning=receiptForLearning(brief.writing_learning);
   const controls=brief.controls as SentV3["controls"] | undefined;
+  const contract=obj(brief.writer_contract) && text(brief.writer_contract.id) ? {id:brief.writer_contract.id} : undefined;
+  const recentSubjectIds=Array.isArray(brief.recent_subjects) ? brief.recent_subjects.filter(obj).map(item=>item.id).filter(text) : [];
   const creatorEvidence=typeof brief.founder_voice==="string" && controls?.editorial?.scope!=="inspected_media" &&
     typeof brief.creator_text==="string" ? (Array.isArray(brief.sequence) ?
       brief.sequence.filter(obj).map(post=>String(post.text||"")) : [brief.creator_text]) : undefined;
   return {...(creatorEvidence ? {creatorEvidence} : {}),...(learning?{learning}:{}),...(media?{mediaBasis:media}:{}),...(obj(brief.controls)?{controls:brief.controls as SentV3["controls"]}:{}),
+    ...(contract ? {writer_contract:contract} : {}),...(contract?.id==="acc.study.writer.v3" ? {recent_subject_ids:recentSubjectIds} : {}),
     creator:String(brief.creator||""),post_id:String(brief.post_id||""),format:String(brief.format||""),
     founder:founders.map(item=>String(item.id)),
     notion:pages.map(item=>({id:String(item.id),r:roleLetter(item.role??item.r),...(typeof item.text==="string"&&item.text?{text:item.text}:{})}))};
 }
 function refReason(r:Obj,sent:SentV3):string {
   const id=text(r.id)?r.id:"?";
+  if(sent.recent_subject_ids?.includes(id))return `ref ${id}: recent subjects are history only and cannot be cited`;
   if(!text(r.id)||!text(r.label)||!text(r.use)||!REF_USES.includes(r.use))return `ref ${id}: id, label and use must be set and use must be one of ${REF_USES.join(", ")}`;
   const url=typeof r.url==="string"&&URL.canParse(r.url)?new URL(r.url):null;
   if(r.url!==undefined&&(!url||url.protocol!=="https:"||url.username||url.password||url.port))return `ref ${id}: url must be a plain https URL`;
@@ -109,10 +113,12 @@ function refReason(r:Obj,sent:SentV3):string {
   if(url&&!(url.origin==="https://github.com"&&url.pathname.startsWith("/vb-creates/action-creates-clarity/")))return `ref ${id}: url is not allowed for this ref`;
   return "";
 }
-function claimSupported(type:string,id:string,sources:Set<string>,refs:Obj[],pages:SentV3["notion"]) {
+function claimSupported(type:string,id:string,sources:Set<string>,refs:Obj[],pages:SentV3["notion"],notionInterpretation:boolean) {
   const known=sources.has(id)||refs.some(r=>r.id===id);
   if(!known)return false;
   if(type==="framing")return true;
+  if(notionInterpretation && type==="interpretation" && id.startsWith("notion:"))return sources.has(id) &&
+    pages.some(page=>page.id===id && (page.r==="x" || page.r==="f")) && refs.some(ref=>ref.id===id && ref.use==="insight");
   if(["interpretation","belief","story","decision"].includes(type)&&refs.some(r=>r.id===id&&(r.use==="insight"||r.use==="claim")&&(/^(learning:|signature:|post:)/.test(id)||pages.some(p=>p.id===id&&p.r==="f"))))return true;
   if(sources.has(id)&&(id.startsWith("journal:")||(id.startsWith("idea:")||id.startsWith("subject:"))&&["belief","idea","opinion","interpretation"].includes(type)))return true;
   return refs.some(r=>r.id===id&&r.use==="claim"&&(id.startsWith("post:")||pages.some(p=>p.id===id&&p.r==="f")));
@@ -180,7 +186,7 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   const sources=new Set(raw.sources), pages=sent.notion;
   const controls=sent.controls;
   const allowed=new Set([...sent.founder,...pages.map(p=>p.id),...(controls?.posts || []),...(controls?.subject ? [controls.subject.id] : [])]);
-  if (!sources.size || !raw.sources.every(id=>allowed.has(id))) return bad;
+  if (!sources.size || !raw.sources.every(id=>allowed.has(id) && !sent.recent_subject_ids?.includes(id))) return bad;
   if (controls) {
     if (raw.controls_version!==1 || (!cardRequest && !completeOutput(sent.format,String(raw.sample)))) return bad;
     if ([controls.idea,controls.journal,controls.notion,controls.subject?.id].some(id=>id && !sources.has(id))) return bad;
@@ -208,9 +214,12 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   raw.claims.forEach((claim,index)=>{
     if(!text(claim.text)||!text(claim.type)||!strings(claim.by)){issues.push(`claims[${index}] needs text, a type, and a by array of source ids`);return;}
     if(!claim.by.length&&claim.type!=="framing"){issues.push(`claims[${index}] (${claim.type}) needs a supporting id. Use type framing when the sentence is not a founder claim.`);return;}
-    for(const id of claim.by)if(!claimSupported(String(claim.type),id,sources,refs,pages)){
+    const notionInterpretation=sent.writer_contract?.id==="acc.study.writer.v3";
+    for(const id of claim.by)if(!claimSupported(String(claim.type),id,sources,refs,pages,notionInterpretation)){
       const external=pages.some(page=>page.id===id&&page.r!=="f");
-      issues.push(`claims[${index}] (${claim.type}) by ${id} is not supported${external?": material from an external-knowledge or guidance Notion page is attributed as framing (a quoted or reference statement, never VB's fact), by that notion: id":""}`);
+      issues.push(`claims[${index}] (${claim.type}) by ${id} is not supported${external
+        ? ": material from an external-knowledge or guidance Notion page is attributed as framing (a quoted or reference statement, never VB's fact), by that notion: id" +
+          (notionInterpretation ? ". For an interpretation, cite a supplied external-knowledge page with use insight" : "") : ""}`);
     }
   });
   if(issues.length)return issues.join("; ");

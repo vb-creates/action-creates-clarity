@@ -4,6 +4,7 @@ import { get, getSetting, run, setSetting } from "./sql";
 import { CALENDAR_DATABASE_ID, SEED_PAGES, VOICE_PAGE_ID, WRITING_PAGE_ID } from "./seed";
 import { normalizeNotionId } from "./knowledge";
 import { WRITE_PARENT } from "./notion-write";
+import { containsSecret, REDACTED_CREDENTIAL } from "./credential-screen";
 
 type Rich = { plain_text: string }[];
 type Ref = { id: string; database: boolean; container?: string };
@@ -122,7 +123,8 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
       const id=normalizeNotionId(node.id).toLowerCase();
       if (seen.has(id)) throw new Error("Cyclic Notion ancestry");
       seen.add(id);
-      if(operational(id,pageTitle(node)) || node.archived || node.in_trash) return null;
+      const title=pageTitle(node);
+      if(operational(id,title) || containsSecret(title) || containsSecret(node.url || "") || node.archived || node.in_trash) return null;
       const parent=parentId(node);
       if(!parent) break;
       if(operational(parent)) return null;
@@ -202,13 +204,15 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
     }
     const actualParent = parentId(page);
     if (ref.container && actualParent && actualParent !== ref.container) return;
-    if (page.archived || page.in_trash || operational(id,pageTitle(page)) || !parent && !await ancestry({...page,id})) return;
+    const title=pageTitle(page) || "Untitled";
+    if (page.archived || page.in_trash || operational(id,title) || containsSecret(title) ||
+        containsSecret(page.url || "") || !parent && !await ancestry({...page,id})) return;
     const props = Object.values(page.properties || {});
     const category = page.properties?.["Evidence type"]?.select?.name?.toLowerCase() || "";
     const role = ["writing guidance", "documented founder experience", "external knowledge"].includes(category)
       ? category : sourceRole(id)==="writing guidance" || graph[parent]?.role==="writing guidance" ? "writing guidance" : sourceRole(root);
     const node: Node = {
-      role, id, database, root, parent, title: pageTitle(page) || "Untitled",
+      role, id, database, root, parent, title,
       url: page.url || "https://www.notion.so/" + id.replaceAll("-", ""), edited: page.last_edited_time || "", children: []
     };
     graph[id] = node;
@@ -229,7 +233,8 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
     } else {
       const parts = props.map(p => rich(p.rich_text)).filter(Boolean);
       await readBlocks(id, node.children, parts, new Set());
-      bodies.set(id, parts.join("\n"));
+      const body=parts.join("\n");
+      bodies.set(id, containsSecret(body) ? REDACTED_CREDENTIAL : body);
     }
     for (const child of node.children) await visit(child, root, id);
   }

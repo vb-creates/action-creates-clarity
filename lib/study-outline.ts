@@ -1,5 +1,6 @@
 import type { StudyExample } from "./study";
 import type { listIdeas, listJournal } from "./content";
+import { hasCredentialMaterial } from "./credential-screen";
 
 const stop = new Set("about after again also and are been being but can could did does don every first for from had has have how into its just like more most not only other our out she some than that the their them then there these they this those through too use very was were what when where which while who why will with would you your".split(" "));
 function terms(value: string) {
@@ -16,6 +17,49 @@ export function bestPassage(body: string, query: Set<string>) {
 }
 
 export const studyTerms = terms;
+
+export function studySimilarity(a: ReadonlySet<string>, b: ReadonlySet<string>) {
+  let shared=0;
+  for (const word of a) if (b.has(word)) shared++;
+  return shared/Math.max(1,a.size+b.size-shared);
+}
+
+export function ideaPassage(body: string, history: readonly ReadonlySet<string>[], limit=850) {
+  const original=body.trim();
+  const segmenter=new Intl.Segmenter(undefined,{granularity:"sentence"});
+  let best={text:"",score:-Infinity};
+  // Notion supplies paragraph blocks separated by newlines.
+  for (const paragraph of original.split(/\n+/u).map(line=>line.trim()).filter(Boolean)) {
+    const sentences=Array.from(segmenter.segment(paragraph), item=>item.segment);
+    for (let start=0;start<sentences.length;start++) {
+      let text="";
+      let substantive=0;
+      for (let end=start;end<sentences.length;end++) {
+        const sentence=sentences[end];
+        if (Buffer.byteLength(text+sentence)>limit) {
+          if (!text) {
+            text=contextualPassage(sentence,new Set(),limit).text;
+            substantive=Number((text.match(/\p{L}+/gu) || []).length>=8);
+          }
+          break;
+        }
+        text+=sentence;
+        substantive+=Number((sentence.match(/\p{L}+/gu) || []).length>=8);
+      }
+      text=text.trim();
+      if(!text) continue;
+      const letters=(text.match(/\p{L}/gu) || []).length;
+      const metadata=/^(?:[-*#]+\s*)?(?:status|source|accessed|timestamps?|id)\b\s*[:—-]/iu.test(text);
+      const noise=(text.match(/https?:\/\/\S+|\d{1,2}:\d{2}|[$€£₹]\s*\d+|\|/gu) || []).length;
+      const tokens=terms(text);
+      const noveltyPenalty=Math.max(0,...history.map(prior=>studySimilarity(tokens,prior)));
+      const vocabulary=Math.min(8,[...tokens].filter(word=>word.length<=30).length)/3;
+      const score=Math.min(substantive,3)*3 + vocabulary + 2*letters/Array.from(text).length - Number(metadata)*7 - Math.min(noise,4)*2 - noveltyPenalty;
+      if(score>best.score) best={text,score};
+    }
+  }
+  return {...best,...(best.text!==original ? {cut:true as const} : {})};
+}
 
 export function contextualPassage(body: string, query: Set<string>, limit = 850) {
   const original = body.trim();
@@ -64,8 +108,8 @@ export function findStudyMaterial(example: StudyExample, journals: ReturnType<ty
   if (ideaId && !selected) throw new Error("The selected idea is unavailable.");
   const query = terms([example.topic, example.text, example.evidence, selected?.text || ""].join(" "));
   const notes: Material[] = [
-    ...journals.filter(entry => entry.body.trim()).map(entry => ({key:`Journal #${entry.id}`, label:`Journal #${entry.id} · ${entry.day}`,text:entry.body})),
-    ...ideas.map(item => ({key:`Idea Bank #${item.id}`,label:`Idea Bank #${item.id}`,text:[item.text,item.know,item.readerProblem,item.nextAction].filter(Boolean).join("\n")}))
+    ...journals.filter(entry => entry.body.trim() && !hasCredentialMaterial(entry.body)).map(entry => ({key:`Journal #${entry.id}`, label:`Journal #${entry.id} · ${entry.day}`,text:entry.body})),
+    ...ideas.filter(item=>!hasCredentialMaterial(item)).map(item => ({key:`Idea Bank #${item.id}`,label:`Idea Bank #${item.id}`,text:[item.text,item.know,item.readerProblem,item.nextAction].filter(Boolean).join("\n")}))
   ];
   // Rank the best passage of each source so a long journal does not win by length alone.
   const ranked = notes.map(note => {
@@ -74,7 +118,7 @@ export function findStudyMaterial(example: StudyExample, journals: ReturnType<ty
   const primary = selected ? notes.find(n=>n.key === `Idea Bank #${selected.id}`)
     : ranked[0] || (allowTodayFallback ? notes.find(n=>n.label.endsWith(" · "+day)) : undefined);
   const chosen = primary ? [primary,...ranked.filter(n=>n.key !== primary.key && n.text !== primary.text).slice(0,2)] : [];
-  return {key:primary?.key || "My own idea", chosen, material:chosen.map(n=>`[${n.label}]\n${n.text}`).join("\n\n")};
+  return {key:primary?.key || (selected ? `Idea Bank #${selected.id}` : "My own idea"), chosen, material:chosen.map(n=>`[${n.label}]\n${n.text}`).join("\n\n")};
 }
 
 const formats: Record<string,string[]> = {

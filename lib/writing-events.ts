@@ -1,4 +1,5 @@
 import type { DB } from "./db";
+import { REVIEW_REASON_MAX, reviewReasonLength } from "./writing-feedback";
 import { all, get, run, str } from "./sql";
 
 export function ensureWritingEvents(db: DB) {
@@ -68,6 +69,7 @@ export function reviewWriting(db:DB,scope:string,id:string,action:"approved"|"re
   const sample=original(db,scope,id);
   if (!["approved","rejected"].includes(action) || !sample) throw Error("This sample is unavailable for review.");
   const note=action==="rejected" ? reason : "";
+  if(reviewReasonLength(note)>REVIEW_REASON_MAX) throw Error("Keep the reason within 1,000 characters. The full reason has not been saved.");
   const comparison=action==="rejected" && preferred.trim() && preferred!==sample.sample ? preferred : "";
   const feedbackScope=general && (note.trim() || comparison) ? "general" : "";
   writingTransaction(db,()=>{
