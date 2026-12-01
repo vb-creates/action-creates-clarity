@@ -5,10 +5,13 @@ import { studyTerms } from "./study-outline";
 import { cardCopy, parseCardDraft } from "./text-card";
 import { originalsSQL } from "./writing-events";
 
-type Selection = {mode:string; allowed:ReadonlySet<string>; query:string; format:string; focus?:string[]};
+type Selection = {mode:string; allowed:ReadonlySet<string>; query:string; format:string; focus?:string[]; budgetBytes?:number};
 type Preference = {id:string; signal:string; observations?:number; before?:string; after?:string; sample?:string; reason?:string};
 type Argument = {id:string; state:"published"|"explored"; text:string; source_ids:string[]; topic?:string; decision?:string; usage?:string; saved_excerpt?:string; associated_request?:string};
-type Ranked<T> = {value:T;score:number;order:number};
+type Ranked<T> = {value:T;score:number;order:number;formatMatch?:boolean};
+// Ceiling for the full-brief writing_learning object. Not a quota: a narrow
+// topic keeps fewer items. Editorial feedback is never dropped entirely.
+export const LEARNING_BRIEF_BYTES = 3_000;
 const clip=(s:string,n:number)=>Array.from(s).slice(0,n).join("");
 function copy(s:string) { const card=parseCardDraft(s);return card ? cardCopy(card) : s; }
 export function argumentSignature(value:string) {
@@ -26,6 +29,26 @@ export function receiptForLearning(learning:unknown): LearningReceipt | undefine
 }
 function top<T>(items:Ranked<T>[],limit:number) {
   return items.sort((a,b)=>b.score-a.score || b.order-a.order).slice(0,limit).map(r=>r.value);
+}
+function packLearning<T>(items:Ranked<T>[],budget:number,editorial:boolean):T[] {
+  let pool=items;
+  if (editorial) {
+    const matched=items.filter(item=>item.formatMatch);
+    if (matched.length) pool=matched;
+  }
+  const positive=pool.filter(item=>item.score>0);
+  const topScore=Math.max(0,...positive.map(item=>item.score));
+  let ranked=(positive.length ? positive.filter(item=>item.score>=topScore/3) : [...pool]).sort((a,b)=>b.score-a.score||b.order-a.order);
+  if (!ranked.length && pool.length) ranked=[...pool].sort((a,b)=>b.order-a.order).slice(0,1);
+  const kept:T[]=[];
+  let used=0;
+  for (const row of ranked) {
+    const size=Buffer.byteLength(JSON.stringify(row.value))+1;
+    if (editorial && !kept.length) {kept.push(row.value);used+=size;continue;}
+    if (used+size>budget) break;
+    kept.push(row.value);used+=size;
+  }
+  return kept;
 }
 
 // Locate the changed span even when the edit is buried in a long article.
@@ -91,7 +114,7 @@ export function writingLearning(db:DB,selection:Selection) {
         value.sample=clip(sample,440);
         if(e.reason) value.reason=clip(str(e.reason),320);
       }
-      editorial.push({value,score:formatBoost+overlap(value.reason||"")+overlap(value.sample||""),order:Number(e.id)});
+      editorial.push({value,score:formatBoost+overlap(value.reason||"")+overlap(value.sample||""),order:Number(e.id),formatMatch:ctx.format===selection.format});
     } else if(e.edit_id!=null) {
       const before=copy(str(e.draft)),after=copy(str(e.final_text));
       const delta=comparison(before,after);
@@ -99,7 +122,7 @@ export function writingLearning(db:DB,selection:Selection) {
       const value:Preference={id:"edit:"+e.id,signal:delta.signal};
       if(ctx.admissible || selection.mode==="all" && e.authored===1) Object.assign(value,{before:delta.before,after:delta.after});
       counts.set(delta.signal,(counts.get(delta.signal)||0)+1);
-      editorial.push({value,score:formatBoost+overlap(value.before||"")+overlap(value.after||""),order:Number(e.id)});
+      editorial.push({value,score:formatBoost+overlap(value.before||"")+overlap(value.after||""),order:Number(e.id),formatMatch:ctx.format===selection.format});
     }
   }
   // Older content edits lack request/source lineage. Reuse their form without exposing their text.
@@ -149,8 +172,17 @@ export function writingLearning(db:DB,selection:Selection) {
   const decisions=editorial.filter(e=>e.value.id.startsWith("review:"));
   const edits=editorial.filter(e=>!e.value.id.startsWith("review:"));
   const first=[...top(decisions,1),...top(edits,1)];
-  const preferences=[...first,...top(editorial.filter(e=>!first.includes(e.value)),6-first.length)];
-  const argumentsUsed=[...top(explored,4),...top(published,4)];
+  let preferences=[...first,...top(editorial.filter(e=>!first.includes(e.value)),6-first.length)];
+  let argumentsUsed=[...top(explored,4),...top(published,4)];
+  if (selection.budgetBytes) {
+    const ceiling=selection.budgetBytes;
+    preferences=packLearning(editorial, ceiling, true);
+    const spent=Buffer.byteLength(JSON.stringify(preferences));
+    argumentsUsed=packLearning([...explored,...published], Math.max(0, ceiling-spent), false);
+    const fit=()=>Buffer.byteLength(JSON.stringify({v:1,editorial:preferences,arguments:argumentsUsed,audience:argumentsUsed.filter(a=>metrics.has(a.id)).map(a=>({post_id:a.id,metrics:metrics.get(a.id)!}))}));
+    while (fit()>ceiling && argumentsUsed.length) argumentsUsed=argumentsUsed.slice(0,-1);
+    while (fit()>ceiling && preferences.length>1) preferences=preferences.slice(0,-1);
+  }
   const audience=argumentsUsed.filter(a=>metrics.has(a.id)).map(a=>({post_id:a.id,metrics:metrics.get(a.id)!}));
   const brief={v:1,editorial:preferences,arguments:argumentsUsed,audience};
   const receipt={editorial:preferences.map(e=>e.id),arguments:argumentsUsed.map(a=>a.id),hashes:[...new Set(hashes.values())]};
