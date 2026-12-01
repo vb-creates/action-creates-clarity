@@ -271,8 +271,8 @@ export async function sendStudyPost(id:number,body:string,origin="",revision?:nu
   if (body.trim()) writingTransaction(db,()=>linkWritingSend(db,"study-outline:"+id,revision ?? null,origin,recordSent(db,body)));
 }
 
-export async function reviewWritingAction(scope:string,requestId:string,decision:"approved"|"rejected",reason="") {
+export async function reviewWritingAction(scope:string,requestId:string,decision:"approved"|"rejected",reason="",preferred="",general=false) {
   const key=scope==="main" ? scope : "study-outline:"+Number(/^study:(\d+)$/.exec(scope)?.[1]);
-  reviewWriting(getDb(),key,requestId,decision,reason);
+  reviewWriting(getDb(),key,requestId,decision,reason,preferred,general);
   revalidatePath("/content");
 }

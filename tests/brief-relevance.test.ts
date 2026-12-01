@@ -5,18 +5,20 @@ import { STUDY_CREATORS } from "../lib/study";
 import { saveAllowlist, listKnowledge } from "../lib/knowledge";
 import { WRITE_PARENT } from "../lib/notion-write";
 import { acceptStudyFeed } from "../lib/study-feed";
-import { selectStudyDraft, generateStudyDraft } from "../lib/study-writer";
+import { selectStudyDraft, generateStudyDraft, FULL_BRIEF_KNOWLEDGE } from "../lib/study-writer";
 import { normalizePreferences } from "../lib/write-controls";
 import { addIdea, applyMyPosts, listIdeas, saveJournal, savedPosts } from "../lib/content";
 import { founderPassages } from "../lib/study-v3";
 import { buildMethodReference } from "../lib/article-reading";
 import { LEARNING_BRIEF_BYTES, writingLearning } from "../lib/writing-learning";
 import { checkV3 } from "../lib/study-v3-result";
-import { pendingSample } from "../lib/write-sample";
+import { ACC_WRITER_CONTRACT, pendingSample, releaseWriteSlot } from "../lib/write-sample";
 import { saveSample } from "../lib/write-sample";
 import { reviewWriting } from "../lib/writing-events";
 import { istDate } from "../lib/ist";
 import { tempDb } from "./helpers";
+import { setSetting } from "../lib/sql";
+import { createHash } from "node:crypto";
 
 // Synthetic fixtures only. No founder material.
 const rev = "00419828-8eed-485b-b576-8a1fd8d1e012";
@@ -81,7 +83,7 @@ function openWriter() {
   return {db, mock, send};
 }
 
-test("a full brief keeps relevant and pinned sources inside family ceilings", async () => {
+test("a full brief keeps relevant and pinned sources in the shared knowledge budget", async () => {
   const {db, mock, send} = openWriter();
   const pinnedIdea = "Pinned kiln idea with no shared topic.";
   addIdea(db, pinnedIdea, "you");
@@ -127,15 +129,14 @@ test("a full brief keeps relevant and pinned sources inside family ceilings", as
   assert.ok(brief.founder_sources.some((source: {text: string}) => source.text === pinnedIdea));
   assert.equal(brief.founder_sources.filter((source: {text: string}) => source.text === "Compound interest grows when a reader waits.").length, 1);
   assert.ok(brief.founder_sources.some((source: {text: string}) => source.text.includes("each year")));
-  assert.ok(!brief.founder_sources.some((source: {text: string}) => source.text.includes("kiln firing")));
+  assert.ok(brief.founder_sources.some((source: {text: string}) => source.text.includes("kiln firing")));
   assert.ok(brief.notion_sources.some((source: {text: string}) => source.text.includes("worksheet")));
-  assert.equal(brief.notion_sources.some((source: {text: string}) => source.text.includes("Inventory page")), false);
+  assert.ok(brief.notion_sources.some((source: {text: string}) => source.text.includes("Inventory page")));
   assert.match(brief.method_reference.writing_methods, /compound interest/);
   assert.doesNotMatch(brief.method_reference.writing_methods, /Kiln method/);
   assert.match(brief.method_reference.voice_long_form, /real inner thought/);
   assert.ok(bytes(brief.posts) <= 2_500);
-  assert.ok(bytes(brief.founder_sources) <= 5_000);
-  assert.ok(bytes(brief.notion_sources) <= 3_000);
+  assert.ok(bytes(brief.founder_sources)+bytes(brief.notion_sources) <= FULL_BRIEF_KNOWLEDGE);
   assert.ok(bytes(brief.method_reference) <= 3_000);
   assert.ok(bytes(brief.writing_learning) <= LEARNING_BRIEF_BYTES);
 
@@ -194,7 +195,7 @@ test("zero-score posts fall back to the newest few", async () => {
   assert.deepEqual(brief.posts.map((post: {id: string}) => post.id), brief.controls.posts);
 });
 
-test("budgeted writing_learning prefers the requested format and never drops all feedback", () => {
+test("budgeted writing learning prioritizes the latest reason across formats", () => {
   const db = tempDb();
   saveSample(db, "study-outline:1", "Hook", "Short readers sample.", [], false, "req-short");
   saveSample(db, "study-outline:2", "Hook", "Article gardens sample.", [], false, "req-article");
@@ -205,8 +206,116 @@ test("budgeted writing_learning prefers the requested format and never drops all
   const allowed = new Set(["journal:1"]);
   const focused = writingLearning(db, {mode: "all", allowed, query: "reader question", format: "short_post", budgetBytes: LEARNING_BRIEF_BYTES});
   assert.ok(focused.brief.editorial.some(item => item.reason?.includes("reader question")));
-  assert.ok(!focused.brief.editorial.some(item => item.reason?.includes("gardens")));
+  assert.match(focused.brief.editorial[0].reason || "",/gardens/);
   assert.ok(bytes(focused.brief) <= LEARNING_BRIEF_BYTES);
   const other = writingLearning(db, {mode: "all", allowed, query: "zzzz", format: "video_script", budgetBytes: LEARNING_BRIEF_BYTES});
   assert.ok(other.brief.editorial.length >= 1);
+});
+
+test("automatic and all consider the same wide corpus and prefer unseen subjects on a later brief", async () => {
+  async function fixture(source:"all"|"auto") {
+    const fixture=openWriter();
+    const {db,mock,send}=fixture;
+    db.exec("INSERT INTO education_projects(title,transformation,active,created_at,updated_at) VALUES('Sprocket marketing','Sell more sprockets',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)");
+    addIdea(db,"When the grain stores ran low, the council changed its meeting rules.","you");
+    const roots=[nid(100),nid(101),nid(102),nid(103)];
+    saveAllowlist(db,roots.join("\n"));
+    const titles=["Philosophy","Psychology","Spiritual studies","Business learning"];
+    const subjects=["ethics of truth telling","anxiety in decision making","attention in contemplative practice","Accounting for risk"];
+    const graph:Record<string,unknown>={};
+    const insert=db.prepare("INSERT INTO knowledge_pages(notion_id,title,url,kind,body,synced_at) VALUES(?,?,?,'note',?,?)");
+    for (const [i,root] of roots.entries()) {
+      graph[root]={id:root,root,parent:"",title:titles[i],database:true};
+      for(let j=0;j<9;j++) {
+        const branch=nid(200+i*10+j), id=nid(400+i*10+j);
+        graph[branch]={id:branch,root,parent:root,title:"Series "+j,database:true};
+        graph[id]={id,root,parent:branch,title:subjects[i],role:"external knowledge"};
+        const body=Array.from({length:12},(_,k)=>`Notes from lesson ${subjects[i]} ${i}0${j}0${k}. `+
+          String.fromCodePoint(0x400+i*120+j*12+k).repeat(100)+" 🧠.").join("\n");
+        insert.run(id,subjects[i],"https://www.notion.so/"+id,body,`2026-01-${String(j+1).padStart(2,"0")}`);
+      }
+    }
+    setSetting(db,"notion_sync_graph_v1",JSON.stringify(graph));
+    const id=selectStudyDraft(db,env,link,normalizePreferences({source,editorial:{v:1,scope:"root",evidence_rev:rev}}));
+    await generateStudyDraft(db,env,send,id);
+    return {...fixture,id,brief:JSON.parse(mock.brief)};
+  }
+  const auto=await fixture("auto"), all=await fixture("all");
+  assert.deepEqual(auto.brief.founder_sources,all.brief.founder_sources);
+  assert.deepEqual(auto.brief.notion_sources,all.brief.notion_sources);
+  assert.equal(auto.brief.project_context,undefined);
+  assert.equal(auto.brief.topic,"");
+  assert.equal(auto.brief.creator_text,creatorText);
+  assert.equal(auto.brief.writer_contract,undefined);
+  assert.deepEqual(auto.brief.founder_sources.map((s:{id:string})=>s.id),["idea:1"]);
+  const sources=auto.brief.notion_sources as {id:string;label:string;text:string;role:string;cut:boolean}[];
+  assert.equal(new Set(sources.slice(0,4).map(s=>s.label.split(" / ")[0])).size,4);
+  for(const title of ["Philosophy","Psychology","Spiritual studies","Business learning"]) assert.ok(sources.some(s=>s.label.includes(title)));
+  assert.ok(sources.every(s=>s.role==="external knowledge" && s.cut && bytes(s.text)<=850 && s.text.includes("lesson")));
+  assert.ok(bytes(sources)+bytes(auto.brief.founder_sources)<=FULL_BRIEF_KNOWLEDGE);
+  assert.ok(releaseWriteSlot(auto.db,pendingSample(auto.db)!.requestId,"Offline fixture"));
+  auto.mock.brief="";
+  const next=selectStudyDraft(auto.db,env,link,normalizePreferences({source:"auto",format:"long_post",editorial:{v:1,scope:"root",evidence_rev:rev}}));
+  await generateStudyDraft(auto.db,{...env,STUDY_WRITE_ACC_CONTRACT:"1"},auto.send,next);
+  const second=JSON.parse(auto.mock.brief);
+  assert.notDeepEqual(second.notion_sources.map((s:{id:string})=>s.id),sources.map(s=>s.id));
+  assert.deepEqual(second.writer_contract,ACC_WRITER_CONTRACT);
+  assert.equal(createHash("sha256").update(second.writer_contract.instructions).digest("hex"),second.writer_contract.sha256);
+  assert.match(second.writer_contract.instructions,/craft reference/);
+  assert.match(second.writer_contract.instructions,/unsupported claims/);
+  const receipt=JSON.parse(String(auto.db.prepare("SELECT sent FROM study_write_v3 WHERE request_id=?").get(pendingSample(auto.db)!.requestId)?.sent));
+  assert.deepEqual(receipt.writer_contract,{id:ACC_WRITER_CONTRACT.id,sha256:ACC_WRITER_CONTRACT.sha256});
+});
+
+test("partial Journal passages are byte bounded, preserve context and keep explicit selections whole", async () => {
+  const {db,mock,send}=openWriter();
+  const journal="The neighboring sentence introduces the premise. Tides carry sediment. The following sentence explains the consequence. "+
+    "Unrelated material in a distant paragraph. ".repeat(90);
+  const id=saveJournal(db,journal);
+  const outline=selectStudyDraft(db,env,link,normalizePreferences({source:"all",instructions:"Explain sediment and tides",editorial:{v:1,scope:"root",evidence_rev:rev}}));
+  await generateStudyDraft(db,env,send,outline);
+  const passage=JSON.parse(mock.brief).founder_sources[0];
+  assert.ok(passage.cut && bytes(passage.text)<=850);
+  assert.match(passage.text,/premise\. Tides carry sediment\. The following sentence explains the consequence\./);
+  releaseWriteSlot(db,pendingSample(db)!.requestId,"Offline fixture");
+  mock.brief="";
+  const pinned=selectStudyDraft(db,env,link,normalizePreferences({source:"journal",journalId:id,editorial:{v:1,scope:"root",evidence_rev:rev}}));
+  await generateStudyDraft(db,env,send,pinned);
+  const selected=JSON.parse(mock.brief).founder_sources[0];
+  assert.equal(selected.text,journal);
+  assert.equal(selected.cut,undefined);
+});
+
+test("complete rejection and independently preferred draft are saved while the legacy brief is bounded", () => {
+  const db=tempDb(), request="feedback-fixture";
+  const creator="X".repeat(400), reason="🙂".repeat(410)+" The closing should make the rule concrete.",
+    original="The original mental model.", preferred="An independently supplied alternative.";
+  saveSample(db,"study-outline:1","Hook",original,[],false,request);
+  db.prepare("INSERT INTO study_write_v3(request_id,sent,response) VALUES(?,?,?)").run(
+    request,JSON.stringify({format:"article",creatorEvidence:[creator]}),JSON.stringify({sources:["notion:"+nid(1)]}));
+  reviewWriting(db,"study-outline:1",request,"rejected",reason,preferred,true);
+  reviewWriting(db,"study-outline:1",request,"rejected",reason,preferred,true);
+  const row=db.prepare("SELECT e.*,v.draft,v.final_text FROM writing_events e JOIN voice_edits v ON v.id=e.edit_id").get()!;
+  assert.equal(row.reason,reason);
+  assert.equal(row.draft,original);
+  assert.equal(row.final_text,preferred);
+  assert.equal(row.feedback_scope,"general");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM writing_events WHERE action='rejected'").get()?.n,1);
+  const selection={mode:"auto",allowed:new Set(["notion:"+nid(1)]),query:"blueberries",format:"short_post",budgetBytes:LEARNING_BRIEF_BYTES};
+  const old=writingLearning(db,selection).brief;
+  assert.deepEqual(old,writingLearning(db,{...selection,creatorEvidence:false}).brief);
+  const [review,edit]=old.editorial;
+  assert.equal(review.signal,"rejected");
+  assert.equal(review.feedback_scope,undefined);
+  assert.equal(Array.from(review.reason || "").length,320);
+  assert.ok(review.reason?.endsWith("[…]"));
+  assert.equal(review.creator,undefined);
+  assert.equal(edit.after,preferred);
+  assert.equal(edit.before,original);
+  assert.match(edit.signal,/^general/);
+  assert.equal(writingLearning(db,{...selection,explicitScope:true}).brief.editorial[0].feedback_scope,"general");
+  assert.ok(bytes(old)<=LEARNING_BRIEF_BYTES);
+  assert.equal(writingLearning(db,{...selection,creatorEvidence:true}).brief.editorial[0].creator?.length,300);
+  const revoked=writingLearning(db,{...selection,allowed:new Set()}).brief.editorial;
+  assert.ok(revoked.every(item=>!item.reason && !item.after && !item.creator));
 });

@@ -498,6 +498,16 @@ Article briefs incorporate the backend writing improvements from PR #39, includi
 
 Offline verification passed all 259 tests in the configured suite and the production build. The supplied Business Buddy parsers accepted mocked v3 Study and article briefs. The existing result for outline #43 was accepted by the regular reader on an isolated SQLite copy, with its saved draft intact. Chrome showed a delayed mocked draft transition from slow to ready in the editor with Journal attribution. No live requests or live database changes were made.
 
+### Study writing knowledge and editorial feedback
+
+Automatic and Combine all now draw from the same approved corpus. With no chosen idea or writing instruction, they have no default subject and do not send the active educational project as context. A shared 10,000 UTF-8 byte budget covers the serialized Journal, Idea Bank and Notion arrays. Explicit selections remain complete. The selector rotates across roots and branches, considers earlier drafts and published posts, and supplies bounded surrounding context with source identity. When there is no subject, it prefers unused passages before similarity to earlier arguments. Published voice examples and the writing method keep separate budgets. Source permissions and result validation still apply.
+
+The optional `*` Notion allowlist line includes pages shared with this integration. Discovery paginates, retains incremental traversal and excludes the calendar, private transport, generated briefs and results, and archived or trashed items. Existing explicit roots remain in effect. The read-only audit reconciled the live sync count against accessible pages, database data sources, excluded operational pages and pages outside the configured roots. Every page in the current approved roots was accounted for. The live sync settings were left in place.
+
+One-click reviews remain available. Optional feedback stores the full reason and an independent preferred draft against the generated sample. General principles remain eligible across topics while topic-specific corrections and audience metrics retain their separate meaning. The existing handler receives a bounded reason excerpt. The optional creator comparison and repository-owned editorial instructions remain off until Business Buddy confirms the coordinated receiver update. [Exact handoff and activation](business-buddy-writing-corrections.md)
+
+All 277 tests, standalone TypeScript checks and the production build passed. Offline briefs assembled from a disposable SQLite snapshot stayed within the shared knowledge budget and rotated selections. The historical receiver parser accepted the default wire shape. The new feedback-scope field requires the coordinated receiver update before activation. Live writing quality remains an acceptance check.
+
 ### Write editor and delivery reliability · 1 December 2026
 
 The real private result for outline #45 arrived and was cached, but an empty browser buffer overrode it. Write now applies a completed sample in an untouched editor and preserves typed edits, saved drafts and intentional clears. When writing is already present, the separately reviewable sample opens automatically. A new sample uses the displayed request ID as its replacement precondition, so replaying that action after a replacement has finished reuses the result.

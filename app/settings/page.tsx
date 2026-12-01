@@ -65,6 +65,7 @@ export default async function SettingsPage({
         <label className="field">
           <span>Notion allowlist</span>
           <textarea name="allowlist" rows={6} defaultValue={allowlist(db)} />
+          <small>Use one Notion page or database per line. Add * to include everything available to the integration. Private writing requests and the publishing calendar are excluded.</small>
           <small>One page or database URL or id per line. The publishing calendar id is included. Add transcript pages here later.</small>
         </label>
         <label className="field">

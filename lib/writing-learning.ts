@@ -5,10 +5,10 @@ import { studyTerms } from "./study-outline";
 import { cardCopy, parseCardDraft } from "./text-card";
 import { originalsSQL } from "./writing-events";
 
-type Selection = {mode:string; allowed:ReadonlySet<string>; query:string; format:string; focus?:string[]; budgetBytes?:number};
-type Preference = {id:string; signal:string; observations?:number; before?:string; after?:string; sample?:string; reason?:string};
+type Selection = {mode:string; allowed:ReadonlySet<string>; query:string; format:string; focus?:string[]; budgetBytes?:number;creatorEvidence?:boolean;explicitScope?:boolean};
+type Preference = {id:string; signal:string; observations?:number; before?:string; after?:string; sample?:string; reason?:string;creator?:string;feedback_scope?:"general"|"topic"};
 type Argument = {id:string; state:"published"|"explored"; text:string; source_ids:string[]; topic?:string; decision?:string; usage?:string; saved_excerpt?:string; associated_request?:string};
-type Ranked<T> = {value:T;score:number;order:number;formatMatch?:boolean};
+type Ranked<T> = {value:T;score:number;order:number;general?:boolean};
 // Ceiling for the full-brief writing_learning object. Not a quota: a narrow
 // topic keeps fewer items. Editorial feedback is never dropped entirely.
 export const LEARNING_BRIEF_BYTES = 3_000;
@@ -30,25 +30,40 @@ export function receiptForLearning(learning:unknown): LearningReceipt | undefine
 function top<T>(items:Ranked<T>[],limit:number) {
   return items.sort((a,b)=>b.score-a.score || b.order-a.order).slice(0,limit).map(r=>r.value);
 }
-function packLearning<T>(items:Ranked<T>[],budget:number,editorial:boolean):T[] {
-  let pool=items;
-  if (editorial) {
-    const matched=items.filter(item=>item.formatMatch);
-    if (matched.length) pool=matched;
-  }
-  const positive=pool.filter(item=>item.score>0);
+function packLearning<T>(items:Ranked<T>[],budget:number):T[] {
+  const positive=items.filter(item=>item.score>0);
   const topScore=Math.max(0,...positive.map(item=>item.score));
-  let ranked=(positive.length ? positive.filter(item=>item.score>=topScore/3) : [...pool]).sort((a,b)=>b.score-a.score||b.order-a.order);
-  if (!ranked.length && pool.length) ranked=[...pool].sort((a,b)=>b.order-a.order).slice(0,1);
+  const ranked=(positive.length ? positive.filter(item=>item.score>=topScore/3) : [...items]).sort((a,b)=>b.score-a.score||b.order-a.order);
   const kept:T[]=[];
   let used=0;
   for (const row of ranked) {
     const size=Buffer.byteLength(JSON.stringify(row.value))+1;
-    if (editorial && !kept.length) {kept.push(row.value);used+=size;continue;}
-    if (used+size>budget) break;
+    if (used+size>budget) continue;
     kept.push(row.value);used+=size;
   }
   return kept;
+}
+
+function selectPreferences(items:Ranked<Preference>[],budget:number) {
+  const edits=items.filter(item=>!item.value.id.startsWith("review:"));
+  const priority=(item:Ranked<Preference>)=>item.value.reason ? 0 : /rejected|approved/.test(item.value.signal) ? 1 : 2;
+  const ordered=[...items].sort((a,b)=>priority(a)-priority(b) ||
+    (priority(a)===2 ? b.score-a.score : 0) || b.order-a.order);
+  const first=ordered[0];
+  if (!first) return [];
+  const comparison=edits.find(item=>item.order===first.order && item.value.signal.includes("preferred draft"));
+  const general=ordered.find(item=>item.general);
+  const firstItems=[first,comparison,general].filter((item):item is Ranked<Preference>=>Boolean(item));
+  const chosen:Preference[]=[];
+  let used=2;
+  for (const {value} of new Set([...firstItems,...ordered])) {
+    if(chosen.length>=6) break;
+    const size=Buffer.byteLength(JSON.stringify(value))+Number(chosen.length>0);
+    if (used+size>budget) continue;
+    chosen.push(value);
+    used+=size;
+  }
+  return chosen;
 }
 
 // Locate the changed span even when the edit is buried in a long article.
@@ -85,7 +100,8 @@ export function writingLearning(db:DB,selection:Selection) {
     // Historical Notion/post references also have to belong to today's eligible set.
     const referenced:string[]=(Array.isArray(response?.refs) ? response.refs : []).map((r:{id:string})=>r.id).filter((ref:string)=>/^(notion:|post:)/.test(ref));
     const admissible=combined && sources.length>0 && [...sources,...referenced].every(s=>selection.allowed.has(s));
-    return {row,response,sources,admissible,format:str(sent?.format)};
+    const creator=Array.isArray(sent?.creatorEvidence) ? sent.creatorEvidence.filter((text:unknown)=>typeof text==="string").join("\n\n") : "";
+    return {row,response,sources,admissible,format:str(sent?.format),creator};
   }
   const contexts=new Map([...samples.keys()].map(id=>[id,readContext(id)]));
   const unknown=readContext("");
@@ -101,7 +117,7 @@ export function writingLearning(db:DB,selection:Selection) {
   const events=all(db,`SELECT e.*,v.draft,v.final_text FROM writing_events e LEFT JOIN voice_edits v ON v.id=e.edit_id ORDER BY e.id DESC`);
   for(const e of events) {
     const id=str(e.request_id), action=str(e.action);
-    if (id && e.edit_id!=null && !savedVersions.has(id)) savedVersions.set(id,copy(str(e.final_text)));
+    if (id && action==="saved" && e.edit_id!=null && !savedVersions.has(id)) savedVersions.set(id,copy(str(e.final_text)));
     if (id && (action==="saved" || action==="send_opened") && !usage.has(id)) usage.set(id,action);
     const ctx=context(id);
     const formatBoost=Number(ctx.format===selection.format);
@@ -109,20 +125,31 @@ export function writingLearning(db:DB,selection:Selection) {
       if(latest.has(id)) continue;
       latest.set(id,action);
       const sample=copy(str(ctx.row?.sample));
+      const general=e.feedback_scope==="general";
       const value:Preference={id:"review:"+e.id,signal:action};
       if(ctx.admissible) {
         value.sample=clip(sample,440);
-        if(e.reason) value.reason=clip(str(e.reason),320);
+        if(str(e.reason).trim()) {
+          const reason=Array.from(str(e.reason));
+          value.reason=reason.length>320 ? reason.slice(0,317).join("")+"[…]" : reason.join("");
+        }
+        if(selection.explicitScope && (value.reason || e.edit_id!=null)) value.feedback_scope=general ? "general" : "topic";
+        if(selection.creatorEvidence && ctx.creator) value.creator=clip(ctx.creator,300);
+        if (e.edit_id!=null) {
+          const delta=comparison(copy(str(e.draft)),copy(str(e.final_text)));
+          editorial.push({value:{id:"edit:"+e.id,signal:general ? "general preferred draft comparison" : "topic-specific preferred draft comparison",
+            before:delta.before,after:delta.after},score:formatBoost+overlap(delta.before)+overlap(delta.after),order:Number(e.id),general});
+        }
       }
-      editorial.push({value,score:formatBoost+overlap(value.reason||"")+overlap(value.sample||""),order:Number(e.id),formatMatch:ctx.format===selection.format});
+      editorial.push({value,score:formatBoost+overlap(value.reason||"")+overlap(value.sample||""),order:Number(e.id),general});
     } else if(e.edit_id!=null) {
       const before=copy(str(e.draft)),after=copy(str(e.final_text));
       const delta=comparison(before,after);
       if(before===after) delta.signal="card presentation changed";
       const value:Preference={id:"edit:"+e.id,signal:delta.signal};
-      if(ctx.admissible || selection.mode==="all" && e.authored===1) Object.assign(value,{before:delta.before,after:delta.after});
+      if(ctx.admissible || combined && e.authored===1) Object.assign(value,{before:delta.before,after:delta.after});
       counts.set(delta.signal,(counts.get(delta.signal)||0)+1);
-      editorial.push({value,score:formatBoost+overlap(value.before||"")+overlap(value.after||""),order:Number(e.id),formatMatch:ctx.format===selection.format});
+      editorial.push({value,score:formatBoost+overlap(value.before||"")+overlap(value.after||""),order:Number(e.id)});
     }
   }
   // Older content edits lack request/source lineage. Reuse their form without exposing their text.
@@ -176,9 +203,9 @@ export function writingLearning(db:DB,selection:Selection) {
   let argumentsUsed=[...top(explored,4),...top(published,4)];
   if (selection.budgetBytes) {
     const ceiling=selection.budgetBytes;
-    preferences=packLearning(editorial, ceiling, true);
+    preferences=selectPreferences(editorial, ceiling-50);
     const spent=Buffer.byteLength(JSON.stringify(preferences));
-    argumentsUsed=packLearning([...explored,...published], Math.max(0, ceiling-spent), false);
+    argumentsUsed=packLearning([...explored,...published], Math.max(0, ceiling-spent)).slice(0,8);
     const fit=()=>Buffer.byteLength(JSON.stringify({v:1,editorial:preferences,arguments:argumentsUsed,audience:argumentsUsed.filter(a=>metrics.has(a.id)).map(a=>({post_id:a.id,metrics:metrics.get(a.id)!}))}));
     while (fit()>ceiling && argumentsUsed.length) argumentsUsed=argumentsUsed.slice(0,-1);
     while (fit()>ceiling && preferences.length>1) preferences=preferences.slice(0,-1);

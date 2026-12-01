@@ -239,6 +239,7 @@ function relevantMethods(body: string, focus: {query: string; format: string; bu
   const top = Math.max(0, ...positive.map((item) => item.score));
   const ranked = positive.filter((item) => item.score >= top / 3).sort((a, b) => b.score - a.score);
   const voiceBytes = Buffer.byteLength(voiceText);
+  if (!ranked.length) return packPriority([writingMethodsText(body).text || body], Math.max(0, focus.budget - voiceBytes));
   let text = "";
   let dropped = 0;
   for (const part of ranked) {

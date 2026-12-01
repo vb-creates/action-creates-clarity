@@ -3,24 +3,42 @@ import type { DB } from "./db";
 import { get, getSetting, run, setSetting } from "./sql";
 import { CALENDAR_DATABASE_ID, SEED_PAGES, VOICE_PAGE_ID, WRITING_PAGE_ID } from "./seed";
 import { normalizeNotionId } from "./knowledge";
+import { WRITE_PARENT } from "./notion-write";
 
 type Rich = { plain_text: string }[];
 type Ref = { id: string; database: boolean; container?: string };
 type Node = Ref & { role: string; root: string; parent: string; title: string; url: string; edited: string; children: Ref[] };
 type Graph = Record<string, Node>;
 type Property = { title?: Rich; rich_text?: Rich; select?: { name: string } };
-type Page = { parent?: Record<string, string>; data_sources?: { id: string; name: string }[]; title?: Rich; properties?: Record<string, Property>; url?: string; last_edited_time?: string; archived?: boolean; in_trash?: boolean; id: string };
-type Block = { id: string; type: string; has_children?: boolean; archived?: boolean } & Record<string, unknown>;
+type Page = { object?: string; parent?: Record<string, string>; data_sources?: { id: string; name: string }[]; title?: Rich; properties?: Record<string, Property>; url?: string; last_edited_time?: string; archived?: boolean; in_trash?: boolean; id: string };
+type Block = { id: string; type: string; has_children?: boolean; archived?: boolean; in_trash?: boolean } & Record<string, unknown>;
 const graphKey = "notion_sync_graph_v1";
+const workspaceRootsKey = "notion_workspace_roots_v1";
 const rich = (value?: Rich) => (value || []).map(part => part.plain_text).join("");
+const configLines = (value:string) => value.split("\n").map(line=>line.trim()).filter(Boolean);
+const operational = (id:string,title="") => id===WRITE_PARENT || id===CALENDAR_DATABASE_ID ||
+  /^ACC\s+(?:(?:brief|result)\s+[0-9a-f]{8}-[0-9a-f-]{27}|(?:private\s+)?(?:writer|writing)\s+transport\b)/i.test(title.trim());
+
+function pageTitle(page:Page) {
+  return rich(page.title || Object.values(page.properties || {}).find(p=>p.title)?.title);
+}
+
+function explicitRoots(config:string) {
+  return configLines(config).filter(line=>line!=="*").map(line=>normalizeNotionId(line).toLowerCase()).filter(id=>!operational(id));
+}
 
 export function approvedRoots(db: DB) {
-  const roots = new Set<string>();
-  for (const line of getSetting(db, "notion_allowlist").split("\n").filter(Boolean)) {
-    const match = line.match(/[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i);
-    if (!match) continue;
-    const id = normalizeNotionId(match[0]).toLowerCase();
-    if (id !== CALENDAR_DATABASE_ID) roots.add(id);
+  const config=getSetting(db,"notion_allowlist");
+  const roots=new Set<string>();
+  for (const line of configLines(config)) {
+    if (line==="*") {
+      for (const id of JSON.parse(getSetting(db,workspaceRootsKey)||"[]") as string[]) if(!operational(id)) roots.add(id);
+      continue;
+    }
+    try {
+      const id=normalizeNotionId(line).toLowerCase();
+      if(!operational(id)) roots.add(id);
+    } catch { /* Invalid old configuration is reported by sync. */ }
   }
   return roots;
 }
@@ -31,7 +49,15 @@ export function knowledgeIndex(db: DB) {
   const graph: Graph = JSON.parse(snapshot || "{}");
   return {
     roots, graph, eligible(id: string) {
-      return snapshot ? Boolean(graph[id] && roots.has(graph[id].root) && !graph[id].database) : roots.has(id);
+      if (operational(id)) return false;
+      if (!snapshot) return roots.has(id);
+      const node=graph[id];
+      const seen=new Set<string>();
+      for(let ancestor:string|undefined=id;ancestor&&!seen.has(ancestor);ancestor=graph[ancestor]?.parent) {
+        if(operational(ancestor,graph[ancestor]?.title)) return false;
+        seen.add(ancestor);
+      }
+      return Boolean(node && roots.has(node.root) && !node.database && !operational(node.root,graph[node.root]?.title));
     }
   };
 }
@@ -43,11 +69,11 @@ class NotionError extends Error {
 export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, now: Date) {
   const config = getSetting(db, "notion_allowlist");
   const previous = getSetting(db, graphKey);
-  for (const line of config.split("\n").filter(Boolean)) normalizeNotionId(line);
+  const workspace=configLines(config).includes("*");
   const old: Graph = JSON.parse(previous || "{}");
   const graph: Graph = {};
   const bodies = new Map<string, string>();
-  const roots = approvedRoots(db);
+  const roots = new Set(explicitRoots(config));
   async function request<T>(path: string, body?: object): Promise<T> {
     for (let attempt = 0;;attempt++) {
       const response = await fetchImpl("https://api.notion.com/v1" + path, {
@@ -55,7 +81,7 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
         headers: { Authorization: "Bearer " + token, "Notion-Version": "2025-09-03", "Content-Type": "application/json" },
         ...(body ? { body: JSON.stringify(body) } : {})
       });
-      if (response.status === 429 && attempt < 3) {
+      if (response.status === 429 && attempt < 6) {
         const seconds = Number(response.headers.get("retry-after") || "1");
         if (Number.isFinite(seconds) && seconds >= 0 && seconds <= 60) {
           await pause(seconds * 1000);
@@ -65,6 +91,45 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
       if (!response.ok) throw new NotionError(response.status);
       return response.json();
     }
+  }
+  const known=new Map<string,Page>();
+  const inaccessible=new Set<string>();
+  const databaseIds=new Set<string>();
+  const parentId=(page:Page) => {
+    const value=page.parent?.[page.parent.type];
+    return typeof value==="string" ? normalizeNotionId(value).toLowerCase() : "";
+  };
+  async function metadata(id:string,kind:string) {
+    if (known.has(id)) return known.get(id);
+    if (inaccessible.has(id)) return;
+    const endpoints:Record<string,string>={page_id:"pages",database_id:"databases",data_source_id:"data_sources",block_id:"blocks"};
+    const endpoint=endpoints[kind];
+    if (!endpoint) return;
+    try {
+      const page=await request<Page>("/"+endpoint+"/"+id);
+      known.set(id,page);
+      return page;
+    } catch(error) {
+      if (error instanceof NotionError && [403,404].includes(error.status)) {inaccessible.add(id);return;}
+      throw error;
+    }
+  }
+  async function ancestry(page:Page) {
+    const seen=new Set<string>();
+    const parents:string[]=[];
+    let node:Page|undefined=page;
+    while(node) {
+      const id=normalizeNotionId(node.id).toLowerCase();
+      if (seen.has(id)) throw new Error("Cyclic Notion ancestry");
+      seen.add(id);
+      if(operational(id,pageTitle(node)) || node.archived || node.in_trash) return null;
+      const parent=parentId(node);
+      if(!parent) break;
+      if(operational(parent)) return null;
+      node=await metadata(parent,node.parent?.type || "");
+      if (node) parents.push(parent);
+    }
+    return parents;
   }
   async function* items<T>(path: string, query = false) {
     let cursor = "";
@@ -81,11 +146,35 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
       seen.add(cursor);
     } while (cursor);
   }
+  const resolved:string[]=[];
+  const workspacePages=new Set<string>();
+  if (workspace) {
+    const searchable=new Set<string>();
+    for await(const item of items<Page>("/search",true)) {
+      const id=normalizeNotionId(item.id).toLowerCase();
+      known.set(id,item);
+      if(item.object==="page") searchable.add(id);
+      if(item.object==="data_source" && item.parent?.type==="database_id") databaseIds.add(parentId(item));
+    }
+    for(const id of databaseIds) {
+      if(!id || operational(id)) continue;
+      if(await metadata(id,"database_id")) searchable.add(id);
+    }
+    for(const id of searchable) {
+      const page=known.get(id)!;
+      const parents=await ancestry(page);
+      if (!parents) continue;
+      workspacePages.add(id);
+      if (parents.some(parent=>searchable.has(parent))) continue;
+      resolved.push(id);
+      roots.add(id);
+    }
+  }
   async function readBlocks(id: string, children: Ref[], parts: string[], seen: Set<string>) {
     if (seen.has(id)) throw new Error("Cyclic block tree");
     seen.add(id);
     for await (const block of items<Block>("/blocks/" + id + "/children")) {
-      if (block.archived) continue;
+      if (block.archived || block.in_trash) continue;
       if (block.type === "child_page" || block.type === "child_database") {
         children.push({ container: id, id: normalizeNotionId(block.id).toLowerCase(), database: block.type === "child_database" });
         continue;
@@ -100,7 +189,7 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
   }
   async function visit(ref: Ref, root: string, parent: string, supplied?: Page) {
     const { id } = ref;
-    if (graph[id] || id === CALENDAR_DATABASE_ID || (parent && roots.has(id))) return;
+    if (graph[id] || operational(id) || (parent && roots.has(id))) return;
     let database = ref.database;
     let page = supplied;
     if (!page) {
@@ -111,15 +200,15 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
         database = true;
       }
     }
-    const actualParent = page.parent?.[page.parent.type];
-    if (ref.container && typeof actualParent === "string" && normalizeNotionId(actualParent).toLowerCase() !== ref.container) return;
-    if (page.archived || page.in_trash) return;
+    const actualParent = parentId(page);
+    if (ref.container && actualParent && actualParent !== ref.container) return;
+    if (page.archived || page.in_trash || operational(id,pageTitle(page)) || !parent && !await ancestry({...page,id})) return;
     const props = Object.values(page.properties || {});
     const category = page.properties?.["Evidence type"]?.select?.name?.toLowerCase() || "";
     const role = ["writing guidance", "documented founder experience", "external knowledge"].includes(category)
-      ? category : sourceRole(root);
+      ? category : sourceRole(id)==="writing guidance" || graph[parent]?.role==="writing guidance" ? "writing guidance" : sourceRole(root);
     const node: Node = {
-      role, id, database, root, parent, title: rich(page.title || props.find(p => p.title)?.title) || "Untitled",
+      role, id, database, root, parent, title: pageTitle(page) || "Untitled",
       url: page.url || "https://www.notion.so/" + id.replaceAll("-", ""), edited: page.last_edited_time || "", children: []
     };
     graph[id] = node;
@@ -144,7 +233,13 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
     }
     for (const child of node.children) await visit(child, root, id);
   }
-  for (const id of roots) await visit({ id, database: old[id]?.database || false }, id, "");
+  for (const id of roots) await visit({ id, database: old[id]?.database || databaseIds.has(id) }, id, "", known.get(id));
+  // Search can surface a shared descendant whose parent doesn't list it as a child.
+  // Retain that directly shared page without assigning an unverified hierarchy.
+  for (const id of workspacePages) if (!graph[id]) {
+    await visit({id,database:databaseIds.has(id)},id,"",known.get(id));
+    if (graph[id] && !resolved.includes(id)) resolved.push(id);
+  }
   db.exec("BEGIN IMMEDIATE");
   try {
     if (getSetting(db, "notion_allowlist") !== config || getSetting(db, graphKey) !== previous) throw new Error("Knowledge configuration or snapshot changed during sync");
@@ -156,6 +251,7 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
         [id, node.title, node.url, kind, body, now.toISOString()]);
     }
     setSetting(db, graphKey, JSON.stringify(graph));
+    setSetting(db, workspaceRootsKey, JSON.stringify(resolved));
     setSetting(db, "notion_last_success", now.toISOString());
     setSetting(db, "notion_notes_status", "ok");
     db.exec("COMMIT");

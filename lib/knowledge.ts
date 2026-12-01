@@ -45,8 +45,8 @@ export function saveAllowlist(db: DB, value: string): void {
   const lines = value
     .split(/\n+/)
     .map((line) => line.trim())
-    .filter(Boolean)
-    .slice(0, 40);
+    .filter(Boolean);
+  if (lines.length > 40) throw new Error("Use at most 40 Notion allowlist lines, including the optional * line.");
   if (!lines.length) throw new Error("Keep at least one Notion page or database on the list.");
   setSetting(db, "notion_allowlist", lines.join("\n"));
 }
