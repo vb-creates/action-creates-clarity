@@ -34,7 +34,9 @@ Use Business Buddy's 2026-11-30 staged `article-purposes-spec.md` and optional a
 
 2. **Append to sections 3 and 4 for topic suggestions and interviews.**
 
-   > Start from the active educational project's reader problem, transformation and open questions, then connect the most useful new topic or follow-up to authorized founder material. Use a concrete contradiction, decision or unexplained result, and ask for missing evidence where it matters. Historical weekly themes do not guide topic discovery. Reach and replies can point to questions the reader cares about and do not establish subscriber attribution or writing quality.
+   > For interviews, start from the active educational project's reader problem, transformation and open questions when relevant, then connect the follow-up to authorized founder material. Use a concrete contradiction, decision or unexplained result, and ask for missing evidence where it matters.
+   >
+   > For topic suggestions, follow the [article discovery brief and response contract](article-workflow.md#topic_suggestions). Only project mode starts with the project transformation. Broad mode explores across the authorized knowledge and stored public signals. Historical weekly themes do not guide topic discovery. Reach and replies can point to questions the reader cares about and do not establish subscriber attribution or writing quality.
 
 3. **Append to sections 6 and 7 for drafting and revision.**
 

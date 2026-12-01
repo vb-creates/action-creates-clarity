@@ -70,14 +70,15 @@ Every brief has:
 | `count` | How many items to return for this job |
 | `knowledge` | Small scored selection: `id`, `label`, `role`, `url`, `text`. Not the whole knowledge base |
 | `published` | `{id, excerpt}` of posts already published, so the argument is not repeated. `id` is `post:<digits>` |
-| `education_active` | On `topic_suggestions` and `interview_questions` only. The active educational project, or `null`. Compact: title, reader, reader problem, transformation, asset, areas, gaps, article count, up to six explored arguments, up to four audience-feedback lines |
-| `education_for_article` | `{id, title}` when this article is associated, otherwise `null` |
-| `education_note` | Present only when an active project or an association exists. For questions: the topic contributes to that project, so a question may probe a framework, exercise, example, method, mistake, mechanism, gap or original view when it serves the topic. Do not force it. For topics: weigh gaps, explored arguments, missing perspectives, the reader problem, feedback, and educational or commercial value, together with curiosity. He may ignore every suggestion |
+| `education_active` | Active educational project for interviews and explicitly project-led topic suggestions. Broad discovery sends `null`. The card has title, reader, reader problem, transformation, asset, areas, gaps, article count, explored arguments and audience feedback |
+| `education_for_article` | `{id, title}` when this article is associated. Broad discovery sends `null` |
+| `education_note` | Interview guidance is unchanged. Included for topic suggestions only when project mode was explicitly requested |
 | `interests` | On `topic_suggestions` only. Neighbourhoods he chose. Do not invent one |
 | `resonant_posts` | On `topic_suggestions` only. Up to eight of his own posts: above usual reach, or marked worthwhile. `reach` is impressions. `reach_ratio` compares impressions per hour at capture with the median of posts captured at 24 hours or older. It is null when the post was under 24 hours old at capture, unmeasured, or the age-checked median has fewer than five posts. A missing capture time is not invented and the post is not ranked. This is not a subscriber count and it does not attribute signups |
 | `trims` | Sections removed or shortened so the new material would not displace the reserved knowledge. `kept` and `dropped` are item counts, or characters for `source_post` and `guidance_note` |
 | `explored_arguments` | On `topic_suggestions` and `post_rewrite`. Article topics, stored central arguments and earlier rewrite angles. Do not suggest or rewrite the same argument |
 | `audience_feedback` | On `topic_suggestions` only. Feedback he recorded on articles. It may be empty |
+| `discovery` | Versioned, local evidence for `topic_suggestions` only. See below |
 | `source_post` | Present when the article was started from one of his posts, and always on `post_rewrite`. `id` is `post:<digits>`. `reach` is impressions. Develop the idea. Do not paraphrase the post |
 
 Cite only ids present in `knowledge`, `published`, or `session[].cite`. Founder answers, journals, ideas and approved arguments can support his experience. A Notion page supports `claim` only when `role` is documented founder experience. A pasted note (`note:<integer>`) is external knowledge unless its role is documented founder experience. It follows the same rule as a non-founder Notion page: `use` cannot be `claim`, and a claim that cites it must use type `framing`. External knowledge and writing guidance are `background`, `context`, `voice`, `structure` or `insight`. A `fact` or any other non-framing claim on those sources is rejected.
@@ -106,12 +107,28 @@ ACC also rejects a well-formed success that breaks the job rules below. The proj
 
 ### `topic_suggestions`
 
-`count` is 3, or 1 when `refine` is present. `refine` is `{title, note}`. `avoid_topics` lists titles already suggested for this project.
+`count` is 3, or 1 when `refine` is present. `refine` is `{title, note}`. `avoid_topics` and `avoid_arguments` include recent recommendations across article projects. `explored_arguments` and `published` identify work already explored or published. Suggest a genuinely different question, mechanism or conclusion. Refinement may intentionally develop the chosen argument.
 
-Return exactly `count` topics. Titles unique, max 200 characters. `why` max 500. Each `why` is one or two sentences on why it is worth exploring now.
+#### Discovery brief v1
+
+`discovery.version` is `1`. With `mode: "broad"`, consider all three pillars. Treat project gaps as optional signals and use no default project, creator subject or Journal requirement. With `mode: "project"`, develop the explicitly requested active project's reader transformation and gaps. If an older request has no `discovery`, keep the legacy path for that request.
+
+- `trends` includes stored, non-example public evidence. `current: true` means both the original post and its cached snapshot are within seven days of assembly. Treat older rows as historical and give no current-trend claim without current evidence. Fields include `id`, `label`, `text`, `url`, `published_at`, `captured_at`, `current` and available `metrics`.
+- `creator_posts` contains cached Study excerpts and recorded metrics, with the same date fields and the creator's `handle`. Observed reach is not a per-creator baseline or proof of market demand. These are examples for research.
+- `audience_replies` contains substantive public replies matched to the founder's synced posts. Each row has `id`, `label`, `url`, `text`, `published_at`, `current`, and the parent `post_id`, `post_url` and `post_excerpt`. `audience_notes` are the founder's recorded article feedback. Separate direct observations, recurring patterns and hypotheses.
+- `project_gaps` includes recorded gaps as `{id, label, text, url}`. On a deliberately project-led request, the selected project's direction is also in the existing education fields. `limitations` describes missing, partial or uncomparable signals. ACC reads existing caches and makes no additional discovery calls.
+- `knowledge` rotates contextual excerpts from approved Notion roots and branches, Idea Bank, optional Journal entries and founder-approved records. `interests`, `published`, `resonant_posts` and strategy context are separate inputs. Interpret gaps, commercial potential and intellectual connections from the evidence, without inventing market demand, reader reactions or experiences.
+
+#### Recommendation response
+
+Keep the existing envelope and return exactly `count` topics. Each has a distinct `title` (max 200 characters) and `why` (one or two sentences on why to write now, max 500). For rich recommendations also return non-empty `central_idea`, `reader_change`, and `unique_perspective` (each max 500). Optionally add `basis` and up to six distinct `evidence_ids`. Use IDs from the supplied knowledge, published posts, founder answer citations, resonant posts or discovery signal arrays. Return IDs only. ACC builds links and excerpts from the original brief.
+
+Use `demand_led` only with a current trend ID, `audience_led` with a supplied reply or feedback ID, `project_led` with a supplied project ID, or `knowledge_led` for an intellectual lead. A current trend is still an observation, with commercial demand needing stronger evidence. Omit the basis when unknown. An empty evidence list is allowed for a reasoned lead with no direct evidence. Legacy `{title, why}` topics remain readable with their actual level of detail. This contract extension applies only to topic suggestions.
+
+Fictional response fragment for a one-topic refinement with the stated source ID in its brief.
 
 ```json
-{"topics":[{"title":"A short weekly review beats a perfect plan","why":"People stall when the review needs an hour."}]}
+{"topics":[{"title":"A notebook that leaves a question open","why":"The supplied reading note describes a useful tension between completing a notebook and revisiting it.","central_idea":"An open question can make a notebook more useful than a complete summary.","reader_change":"Separate preserving a question from failing to finish a note.","unique_perspective":"Compare the two activities using the supplied reading note.","basis":"knowledge_led","evidence_ids":["note:12"]}]}
 ```
 
 ### `interview_questions`

@@ -6,7 +6,8 @@ import { getDirection } from "./onboarding";
 import { ensurePersonalPosts, resonantForBrief, rewriteRepeats, saveRewrite, setPostNote, sourcePostBrief } from "./personal-posts";
 import { listKnowledge } from "./knowledge";
 import { SEED_PAGES } from "./seed";
-import { bestPassage, studyTerms } from "./study-outline";
+import { bestPassage, contextualPassage, studyTerms } from "./study-outline";
+import { discoveryEvidence, discoverySignals, type DiscoveryFeeds, type TopicMode } from "./article-discovery";
 import { knowledgeIndex, sourceRole } from "./notion-tree";
 import { prepareNotionWrite, PRIVATE_WRITE, readNotionDocument } from "./notion-write";
 import { notionToken } from "./xguard";
@@ -51,8 +52,15 @@ import {
 const GUIDANCE = "Use the founder's answers as his words. AI questions, summaries, proposed arguments and drafts are not his beliefs. Do not promote ACC unless his answers do. The pillars are building yourself, your audience and your business; use one only when his material supports it. Do not repeat an argument he has already published. Do not ask a question he has already answered.";
 const INTERVIEW_BATCH = " Analyse all previous answers in this session. Generate five new questions that deepen the thinking. Do not repeat a question already asked.";
 const EDUCATION_QUESTION = "This topic contributes to the educational project in this brief. Where it serves the topic, ask about a framework, an exercise, an example, a method, a mistake, a mechanism, a gap or an original view. Do not force the project into the question.";
-const EDUCATION_TOPIC = "When an educational project is active, start topic suggestions with its desired transformation. Any historical newsletter theme is secondary. Weigh this project's knowledge gaps, arguments already explored, missing perspectives, reader problem, audience feedback, and educational or commercial value, together with curiosity. He may ignore every suggestion and write his own topic.";
-const TOPIC_REACH = " interests are neighbourhoods he said he is drawn to. resonant_posts are his own posts that reached above his usual reach, or that he marked worthwhile. reach and reach_ratio compare impressions with his usual reach. They are not subscribers and do not attribute signups. Weigh them with the journal and notes in knowledge, the educational project's gaps, explored_arguments and audience_feedback. Do not suggest an argument already listed in explored_arguments, published or avoid_topics. A new suggestion needs a different argument, example, perspective or structure.";
+const EDUCATION_TOPIC = "The founder requested topics for the active project. Use its desired transformation, reader problem and knowledge gaps, alongside curiosity and other relevant evidence. Find distinct arguments that advance the project. He may ignore every suggestion and write his own topic.";
+const TOPIC_GUIDANCE = [
+  " Explore the three pillars using cached emerging conversations, creator performance, the founder’s relative reach, public reader questions and disagreements, recurring reader problems, authorized knowledge, documented experience, weak explanations, prior ideas worth deepening, interests and the Idea Bank, possible product needs and project gaps.",
+  "These are signals, with no quotas. Choose genuine intellectual connections and explain what changes in the reader’s understanding. Journal evidence is optional.",
+  "In broad mode the project gap is one signal. Neither it nor strategy background sets a default subject.",
+  "Take a meaningfully different position from avoid_topics, avoid_arguments, explored_arguments and published. A new title alone is insufficient.",
+  "Describe reach and reach_ratio as impressions, not subscribers. Separate audience observations, trend snapshots and intellectual potential. Treat market demand as unverified unless directly supported.",
+  "Cite supplied evidence IDs only. Return a title, central idea, why now, reader change and unique perspective, with the discovery basis and evidence IDs where available.",
+].join(" ");
 const SOURCE_NOTE = " source_post is a post he already published and this job develops that idea. Do not paraphrase it. Its reach is impressions, not subscribers.";
 const REWRITE_GUIDANCE = "Write one new standalone post from the same underlying idea as source_post. Do not paraphrase, quote or lightly edit the original. Change the argument, the example, the perspective or the structure, and name that change in angle. Do not repeat an argument in explored_arguments. Reach numbers are impressions, not subscribers. Do not claim subscriber results. Return one post. Do not publish.";
 const READER_TRANSFORMATION = "State what the reader will understand or do differently as before-belief -> after-understanding -> action. The article has to make that change. A categorised summary of the interview is not the article.";
@@ -66,7 +74,7 @@ export const BRIEF_HARD_STOP = "The brief is over the 180,000 byte hard stop. Pr
 const MIN_PRIOR_ARGUMENTS = 3;
 
 type Env = Partial<NodeJS.ProcessEnv>;
-type Ranked = Passage & { score: number };
+type Ranked = Passage & { score: number; area: string; branch: string; newest: string };
 
 function termsOf(value: string) {
   return [...new Set(value.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 3))];
@@ -92,13 +100,16 @@ function clip(value: string, max: number) {
   return text.length <= max ? text : text.slice(0, max);
 }
 
-export function articlePassages(db: DB, projectId: number, query: string, limit: number, excerptMax: number, discovery = false, prefer: string[] = []): Passage[] {
-  const topicTerms = discovery ? studyTerms(query) : null;
+export function articlePassages(db: DB, projectId: number, query: string, limit: number, excerptMax: number, discovery = false, prefer: string[] = [], breadth = false): Passage[] {
+  const topicTerms = discovery || breadth ? studyTerms(query) : null;
   const needles = topicTerms ? [...topicTerms] : termsOf(query);
   const preferred = new Set(prefer.map((id) => id.toLowerCase()));
   const wants = (id: string) => preferred.has(id.toLowerCase());
-  if (!needles.length && !preferred.size) return [];
+  if (!breadth && !needles.length && !preferred.size) return [];
   const ranked: Ranked[] = [];
+  const add = (passage: Passage & { score: number }, area = passage.role, branch = area, newest = "") => {
+    if (passage.text.trim()) ranked.push({ ...passage, area, branch, newest });
+  };
   const index = knowledgeIndex(db);
   for (const page of listKnowledge(db)) {
     if (!page.body.trim()) continue;
@@ -109,46 +120,90 @@ export function articlePassages(db: DB, projectId: number, query: string, limit:
     const node = index.graph[notionId];
     const role = node?.role || (page.kind === "voice" ? "writing guidance" : discovery ? sourceRole(notionId) : "external knowledge");
     if (excludedFromKnowledge(page, role)) continue;
-    const passage = topicTerms ? bestPassage(page.body, topicTerms) : null;
+    const passage = topicTerms ? breadth ? contextualPassage(page.body, topicTerms) : bestPassage(page.body, topicTerms) : null;
     const points = (passage?.score ?? score(page.body, needles)) + score(page.title, needles) * 2;
     const id = notionPage ? `notion:${page.notionId}` : `note:${page.id}`;
-    if (!points && !wants(id)) continue;
-    ranked.push({
+    if (!breadth && !points && !wants(id)) continue;
+    const root = node?.root || notionId;
+    let branch = notionId;
+    if (breadth) for (let parent = node?.parent; parent && parent !== root && index.graph[parent]; parent = index.graph[parent].parent) branch = parent;
+    add({
       id, label: page.title, role, url: page.url,
       text: passage?.text ?? excerpt(page.body, needles, excerptMax), score: points + (wants(id) ? 1_000 : 0) + (discovery ? 0 : 1),
-    });
+    }, "notion:" + root, branch, node?.edited || page.syncedAt);
   }
-  for (const idea of all(db, "SELECT id, text FROM content_ideas ORDER BY id DESC LIMIT 40")) {
+  for (const idea of all(db, "SELECT id, text, know, reader_problem, next_action, created_at FROM content_ideas ORDER BY id DESC LIMIT ?", [breadth ? -1 : 40])) {
     const id = `idea:${idea.id}`;
-    const points = score(str(idea.text), needles);
-    if (points || wants(id)) ranked.push({ id, label: "Idea Bank", role: "idea", url: "", text: clip(str(idea.text), excerptMax), score: points + (wants(id) ? 1_000 : 0) });
+    const body = breadth ? [idea.text, idea.know, idea.reader_problem, idea.next_action].map(str).filter(Boolean).join("\n") : str(idea.text);
+    const points = score(body, needles);
+    if (breadth || points || wants(id)) add({ id, label: "Idea Bank", role: "idea", url: "",
+      text: breadth ? contextualPassage(body, topicTerms!).text : clip(body, excerptMax), score: points + (wants(id) ? 1_000 : 0) }, "ideas", "ideas", str(idea.created_at));
   }
   for (const entry of all(db, "SELECT id, day, body FROM content_journal ORDER BY updated_at DESC LIMIT ?", [discovery ? -1 : 40])) {
     const id = `journal:${entry.id}`;
-    const passage = topicTerms ? bestPassage(str(entry.body), topicTerms) : null;
+    const passage = topicTerms ? breadth ? contextualPassage(str(entry.body), topicTerms) : bestPassage(str(entry.body), topicTerms) : null;
     const points = passage?.score ?? score(str(entry.body), needles);
-    if (points || wants(id)) ranked.push({ id, label: `Journal ${entry.day}`, role: "journal", url: "", text: passage?.text ?? excerpt(str(entry.body), needles, excerptMax), score: points + (wants(id) ? 1_000 : 0) });
+    if (breadth || points || wants(id)) add({ id, label: `Journal ${entry.day}`, role: "journal", url: "", text: passage?.text ?? excerpt(str(entry.body), needles, excerptMax), score: points + (wants(id) ? 1_000 : 0) }, "journal", "journal", str(entry.day));
   }
-  for (const answer of all(db, `SELECT t.id, t.project_id, t.text FROM article_turns t
+  for (const answer of all(db, `SELECT t.id, t.project_id, t.text, t.updated_at FROM article_turns t
       WHERE t.source_type='founder_answer' AND t.project_id!=? AND length(trim(t.text))>0`, [projectId])) {
     const id = `answer:${answer.project_id}:${answer.id}`;
     const points = score(str(answer.text), needles);
-    if (points || wants(id)) ranked.push({ id, label: "Earlier founder answer", role: "founder answer", url: "", text: str(answer.text), score: points + (wants(id) ? 1_000 : 2) });
+    if (breadth || points || wants(id)) add({ id, label: "Earlier founder answer", role: "founder answer", url: "",
+      text: breadth ? contextualPassage(str(answer.text), topicTerms!).text : str(answer.text), score: points + (wants(id) ? 1_000 : breadth ? 0 : 2) }, "interviews", str(answer.project_id), str(answer.updated_at));
   }
   for (const argument of all(db, "SELECT id, project_id, body FROM article_versions WHERE source_type='founder_approved_argument' AND project_id!=?", [projectId])) {
     const id = `argument:${argument.project_id}:${argument.id}`;
     const points = score(str(argument.body), needles);
-    if (points || wants(id)) ranked.push({ id, label: "Founder-approved argument", role: "founder answer", url: "", text: clip(str(argument.body), excerptMax), score: points + (wants(id) ? 1_000 : 2) });
+    if (breadth || points || wants(id)) add({ id, label: "Founder-approved argument", role: "founder answer", url: "",
+      text: breadth ? contextualPassage(str(argument.body), topicTerms!).text : clip(str(argument.body), excerptMax), score: points + (wants(id) ? 1_000 : breadth ? 0 : 2) }, "interviews", str(argument.project_id));
   }
   for (const turn of turnsOf(db, projectId)) {
     if (turn.sourceType !== "founder_answer" || !turn.text.trim()) continue;
     const id = `answer:${projectId}:${turn.id}`;
     if (!wants(id) || ranked.some((item) => item.id.toLowerCase() === id.toLowerCase())) continue;
-    ranked.push({ id, label: "Founder answer", role: "founder answer", url: "", text: turn.text, score: 1_000 });
+    add({ id, label: "Founder answer", role: "founder answer", url: "", text: turn.text, score: 1_000 });
   }
-  ranked.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  const ordered = breadth ? rotateDiscoveryKnowledge(db, ranked, limit) : ranked.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
   const seen = new Set<string>();
-  return ranked.filter((item) => seen.has(item.id) ? false : (seen.add(item.id), true)).slice(0, limit).map(({ score: _score, ...passage }) => passage);
+  return ordered.filter((item) => seen.has(item.id) ? false : (seen.add(item.id), true)).slice(0, limit).map(({ id, label, role, url, text }) => ({ id, label, role, url, text }));
+}
+
+function rotateDiscoveryKnowledge(db: DB, ranked: Ranked[], limit: number) {
+  const recent = new Set(all(db, `SELECT brief_json FROM article_requests
+    WHERE purpose='topic_suggestions' AND brief_json<>'' ORDER BY id DESC LIMIT 4`).flatMap(row => {
+    try {
+      const knowledge = JSON.parse(str(row.brief_json)).knowledge as { id: string }[] | undefined;
+      return (knowledge || []).map(passage => passage.id);
+    } catch { return []; }
+  }));
+  ranked.sort((a, b) => b.score - a.score || Number(recent.has(a.id)) - Number(recent.has(b.id)) ||
+    b.newest.localeCompare(a.newest) || a.id.localeCompare(b.id));
+  const areas = new Map<string, Map<string, Ranked[]>>();
+  for (const row of ranked) {
+    const area = areas.get(row.area) || new Map<string, Ranked[]>();
+    const branch = area.get(row.branch) || [];
+    branch.push(row);
+    area.set(row.branch, branch);
+    areas.set(row.area, area);
+  }
+  const selected: Ranked[] = [];
+  const byArea = [...areas.values()].map(area => [...area.values()]);
+  const hashes = new Set<string>();
+  while (selected.length < limit && byArea.length) {
+    for (let i = 0; i < byArea.length && selected.length < limit;) {
+      const branches = byArea[i], branch = branches.shift()!;
+      const row = branch.shift()!;
+      if (branch.length) branches.push(branch);
+      if (branches.length) i++;
+      else byArea.splice(i, 1);
+      const key = row.text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+      if (hashes.has(key)) continue;
+      hashes.add(key);
+      selected.push(row);
+    }
+  }
+  return selected;
 }
 
 function publishedAvoid(db: DB, query: string, limit: number) {
@@ -324,32 +379,28 @@ function synthesisContext(db: DB, projectId: number) {
   };
 }
 
-export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePurpose, requestId: string, count: number, extra: { refine?: { title: string; note: string }; section?: string; revisionNote?: string } = {}, options: { reserveOnly?: boolean } = {}) {
+export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePurpose, requestId: string, count: number, extra: { refine?: { title: string; note: string }; topicMode?: TopicMode; section?: string; revisionNote?: string } = {}, options: { reserveOnly?: boolean; now?: Date; discoveryFeeds?: DiscoveryFeeds } = {}) {
   const project = projectTopic(db, projectId);
   if (!project) return null;
   const large = purpose !== "interview_questions";
   const active = activeEducation(db);
   const linked = project.educationId ? educationCard(db, project.educationId) : null;
-  const aware = purpose === "topic_suggestions" || purpose === "interview_questions";
+  const discovery = purpose === "topic_suggestions";
+  const mode: TopicMode = extra.topicMode === "project" ? "project" : "broad";
+  if (discovery && mode === "project" && !active) return null;
+  const aware = discovery || purpose === "interview_questions";
   const activeCard = aware && active ? (active.id === linked?.id ? linked : educationCard(db, active.id)) : null;
   const compass = compassOf(db);
   const writing = purpose === "article_synthesis" || purpose === "article_draft" || purpose === "article_revision";
   const founderAnswers = turnsOf(db, projectId).filter((turn) => turn.sourceType === "founder_answer" && turn.text.trim());
   const answerScope = writing ? founderAnswers : founderAnswers.slice(-3);
   const sessionQuery = [project.topic, project.instructions, extra.revisionNote, extra.refine?.title, extra.refine?.note, ...answerScope.map((turn) => turn.text)].filter(Boolean).join("\n");
-  let query = sessionQuery;
-  const discovery = purpose === "topic_suggestions";
+  const query = discovery && mode === "project"
+    ? [sessionQuery, project.notes, activeCard?.title, activeCard?.transformation, activeCard?.reader_problem, activeCard?.areas, activeCard?.gaps].filter(Boolean).join("\n")
+    : sessionQuery;
   const source = sourcePostBrief(db, str(get(db, "SELECT source_post_id FROM article_projects WHERE id=?", [projectId])?.source_post_id));
-  if (discovery && !studyTerms(query).size) {
-    // A first suggestion is requested before the founder has chosen a topic.
-    // This query is the PR 34 retrieval. Resonant posts are a separate field and do not change it.
-    const direction = linked || activeCard;
-    query = [project.notes, direction?.title, direction?.transformation,
-      direction?.reader_problem, direction?.areas, direction?.gaps].filter(Boolean).join("\n");
-    if (!studyTerms(query).size) query = [compass.reach, compass.struggle].join("\n");
-  }
   const prefer = purpose === "article_draft" ? storedSynthesis(db, projectId)?.knowledge_used || [] : [];
-  const knowledge = articlePassages(db, projectId, query, large ? LIMITS.knowledgeLarge : LIMITS.knowledgeInterview, large ? LIMITS.excerptLarge : LIMITS.excerptInterview, discovery, prefer);
+  const knowledge = articlePassages(db, projectId, query, large ? LIMITS.knowledgeLarge : LIMITS.knowledgeInterview, large ? LIMITS.excerptLarge : LIMITS.excerptInterview, discovery, prefer, discovery && mode === "broad");
   const published = publishedAvoid(db, query, large ? LIMITS.publishedLarge : LIMITS.publishedInterview);
   const versions = versionsOf(db, projectId);
   const current = versions.find((version) => version.id === project.currentVersionId);
@@ -357,24 +408,25 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
   const decisions = decisionsOf(db, projectId).filter((item) => item.proposed || item.founder).map((item) => ({
     key: item.key, state: item.state, proposed: item.proposed, founder_text: item.state === "accepted" || item.state === "edited" ? (item.founder || item.proposed) : "",
   }));
-  const priorTopics = all(db, "SELECT result_json FROM article_requests WHERE project_id=? AND purpose='topic_suggestions' AND status='completed' ORDER BY id DESC LIMIT 4", [projectId])
+  const priorTopics = discovery ? all(db, "SELECT result_json FROM article_requests WHERE purpose='topic_suggestions' AND status='completed' ORDER BY id DESC LIMIT 8")
     .flatMap((row) => {
-      try { return (JSON.parse(str(row.result_json)).topics || []).map((topic: { title?: string }) => topic.title || ""); } catch { return []; }
-    }).filter(Boolean);
-  const pr34Guidance = purpose === "interview_questions" ? GUIDANCE + INTERVIEW_BATCH : GUIDANCE;
-  let guidance = pr34Guidance + (purpose === "topic_suggestions" ? TOPIC_REACH : "") + (source ? SOURCE_NOTE : "");
+      try { return (JSON.parse(str(row.result_json)).topics || []) as { title?: string; central_idea?: string }[]; } catch { return []; }
+    }) : [];
+  const pr34Guidance = GUIDANCE + (purpose === "interview_questions" ? INTERVIEW_BATCH : discovery ? TOPIC_GUIDANCE : "");
+  let guidance = pr34Guidance + (source ? SOURCE_NOTE : "");
   const base = {
     v: 1, job: purpose, request_id: requestId, transport: PRIVATE_WRITE, project_id: projectId,
     pillars: BRAND_PILLARS, guidance, topic: project.topic, topic_why: "",
     compass: { reader: clip(compass.reach, 300), struggle: clip(compass.struggle, 300), voice: clip(compass.mine, 300) },
     session: sessionOf(db, projectId), notes: project.notes, custom_instruction: project.instructions, count,
     ...(aware ? {
-      education_active: activeCard,
-      education_for_article: linked ? { id: linked.id, title: linked.title } : null,
-      ...(active || linked ? { education_note: purpose === "interview_questions" ? EDUCATION_QUESTION : EDUCATION_TOPIC } : {}),
+      education_active: !discovery || mode === "project" ? activeCard : null,
+      education_for_article: linked && (!discovery || mode === "project") ? { id: linked.id, title: linked.title } : null,
+      ...(!discovery && (active || linked) ? { education_note: EDUCATION_QUESTION } : discovery && mode === "project" ? { education_note: EDUCATION_TOPIC } : {}),
     } : {}),
     ...(purpose === "topic_suggestions" ? {
-      avoid_topics: priorTopics,
+      avoid_topics: [...new Set(priorTopics.map(row => row.title).filter((item): item is string => !!item))],
+      avoid_arguments: [...new Set(priorTopics.map(row => row.central_idea).filter((item): item is string => !!item))],
       ...(extra.refine ? { refine: extra.refine } : {}),
     } : {}),
     ...(purpose === "article_synthesis" || purpose === "article_draft" || purpose === "article_revision" ? { decisions } : {}),
@@ -387,7 +439,7 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
   let know = knowledge;
   let pubs = published;
   const target = purpose === "interview_questions" ? INTERVIEW_BRIEF_BYTES : LARGE_BRIEF_BYTES;
-  // Reserve the knowledge set PR 34 would send for this same input, before any new section is added.
+  // Reserve the selected knowledge before adding optional discovery or craft sections.
   const reservedBase = { ...base, guidance: pr34Guidance };
   const reserved = () => ({ ...reservedBase, knowledge: know, published: pubs, ...(learn ? { writing_learning: learn } : {}) });
   const size = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
@@ -403,9 +455,22 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
   if (options.reserveOnly) {
     return { ...reserved(), trims: [] as { section: string; kept: number; dropped: number }[] };
   }
-  let resonant = purpose === "topic_suggestions" ? resonantForBrief(db) : [];
-  let explored = purpose === "topic_suggestions" ? exploredArguments(db) : [];
+  const now = options.now || new Date();
+  let resonant = discovery ? resonantForBrief(db, now) : [];
+  let explored = discovery ? [...new Set([...exploredArguments(db), ...all(db,
+    "SELECT id FROM article_projects WHERE trim(synthesis_json)!='' ORDER BY updated_at DESC LIMIT 8")
+    .map(row => clip(storedSynthesis(db, Number(row.id))?.central_argument || "", 160)).filter(Boolean)])] : [];
   let feedback = purpose === "topic_suggestions" ? audienceNotes(db) : [];
+  let signals = discovery ? discoverySignals(db, mode, now, options.discoveryFeeds) : undefined;
+  if (signals && !resonant.some(item => item.reach_ratio != null))
+    signals.limitations.push("No above-usual founder reach is supported by the stored, age-comparable measurements.");
+  if (signals && !reservedKnowledge.length)
+    signals.limitations.push("No eligible local knowledge passages were selected for this request.");
+  const projectGaps = !discovery ? [] : mode === "project" && activeCard ? [{
+    id: "project:" + activeCard.id, label: activeCard.title, text: activeCard.gaps || activeCard.transformation || activeCard.title, url: "",
+  }] : listEducation(db).filter(project => project.gaps.trim()).slice(0, 6).map(project => ({
+    id: "project:" + project.id, label: clip(project.title, 160), text: clip(project.gaps, 500), url: "",
+  }));
   let sourceText = source?.text || "";
   let continuity = writing ? narrativeContinuity(db, projectId) : null;
   let context = purpose === "article_draft" ? synthesisContext(db, projectId) : null;
@@ -439,6 +504,7 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
       resonant_posts: resonant,
       explored_arguments: explored,
       audience_feedback: feedback,
+      ...(signals ? { discovery: { ...signals, project_gaps: projectGaps } } : {}),
     } : {}),
     ...(readerTransformation ? { reader_transformation: readerTransformation } : {}),
     ...(writing ? { development_instructions: DEVELOPMENT_INSTRUCTIONS } : {}),
@@ -453,6 +519,16 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
     trims,
   });
   while (size(document()) > target) {
+    const currentSignals = signals;
+    if (currentSignals) {
+      const optional = (["creator_posts", "trends", "audience_replies", "audience_notes"] as const).find(key => currentSignals[key].length);
+      if (optional) {
+        const before = currentSignals[optional].length;
+        signals = { ...currentSignals, [optional]: currentSignals[optional].slice(0, -1) };
+        mark(optional, before, before - 1);
+        continue;
+      }
+    }
     if (resonant.length) { const before = resonant.length; resonant = resonant.slice(0, -1); mark("resonant_posts", before, resonant.length); continue; }
     if (explored.length) { const before = explored.length; explored = explored.slice(0, -1); mark("explored_arguments", before, explored.length); continue; }
     if (feedback.length) { const before = feedback.length; feedback = feedback.slice(0, -1); mark("audience_feedback", before, feedback.length); continue; }
@@ -571,7 +647,7 @@ function preconditions(db: DB, projectId: number, purpose: ArticlePurpose, count
 export type DispatchResult = { ok: true; requestId: string; duplicate: boolean } | { ok: false; message: string };
 
 export async function dispatchArticle(db: DB, env: Env, fetchImpl: typeof fetch, input: {
-  projectId: number; educationId?: number; postId?: string; purpose: ArticlePurpose; count?: number; refine?: { title: string; note: string }; section?: string; revisionNote?: string;
+  projectId: number; educationId?: number; postId?: string; purpose: ArticlePurpose; count?: number; refine?: { title: string; note: string }; topicMode?: TopicMode; section?: string; revisionNote?: string;
 }, now = new Date()): Promise<DispatchResult> {
   const count = input.purpose === "topic_suggestions" ? (input.refine ? 1 : 3) : input.purpose === "interview_questions" ? input.count ?? 5 : input.purpose === "post_rewrite" ? 1 : 0;
   const educationId = input.educationId || 0;
@@ -583,6 +659,11 @@ export async function dispatchArticle(db: DB, env: Env, fetchImpl: typeof fetch,
     else if (educationId && input.purpose === "project_synthesis") setEducationNote(db, educationId, message);
     else if (input.projectId) setWriterNote(db, input.projectId, message);
   };
+  if (input.purpose === "topic_suggestions" && input.topicMode === "project" && !activeEducation(db)) {
+    const message = "Choose an active educational project before requesting project topics.";
+    note(message);
+    return { ok: false, message };
+  }
   if (env.ARTICLE_WORKFLOW !== "1") {
     const message = input.purpose === "post_rewrite"
       ? "The writer is not switched on (ARTICLE_WORKFLOW=1). Nothing was sent, and nothing was posted."
@@ -628,7 +709,7 @@ export async function dispatchArticle(db: DB, env: Env, fetchImpl: typeof fetch,
     ? buildProjectBrief(db, educationId, requestId)
     : input.purpose === "post_rewrite"
       ? buildRewriteBrief(db, postId, requestId)
-      : buildArticleBrief(db, input.projectId, input.purpose, requestId, count, input);
+      : buildArticleBrief(db, input.projectId, input.purpose, requestId, count, input, { now });
   if (!brief) {
     updateArticleRequest(db, requestId, { status: "provider_unavailable", errorCode: "brief_too_large", errorDetail: BRIEF_HARD_STOP });
     return { ok: false, message: BRIEF_HARD_STOP };
@@ -775,8 +856,14 @@ export async function refreshArticleRequest(db: DB, env: Env, fetchImpl: typeof 
   try { raw = JSON.parse(json); } catch { raw = null; }
   const brief = (() => { try { return JSON.parse(current.briefJson) as Record<string, unknown>; } catch { return {}; } })();
   updateArticleRequest(db, requestId, { status: "response_received", resultJson: json });
+  const passages = passagesFromBrief(brief);
   const delivery = parseArticleDelivery({
-    purpose: current.purpose, requestId, count: current.count || 1, raw, asked: askedQuestions(db, current.projectId), passages: passagesFromBrief(brief),
+    purpose: current.purpose, requestId, count: current.count || 1, raw, asked: askedQuestions(db, current.projectId), passages,
+    ...(current.purpose === "topic_suggestions" ? {
+      topicEvidence: discoveryEvidence(brief, passages),
+      avoidArguments: (brief.refine ? [] : [brief.avoid_arguments, brief.explored_arguments]).flatMap(rows =>
+        Array.isArray(rows) ? rows.filter((item): item is string => typeof item === "string") : []),
+    } : {}),
     articleIds: Array.isArray(brief.articles) ? brief.articles.flatMap((item) => {
       if (!item || typeof item !== "object") return [];
       const id = Number((item as { id?: unknown }).id);
