@@ -541,8 +541,14 @@ function pendingView(request: StoredRequest | null): ArticlePendingView | null {
 
 function suggestionsFrom(db: DB, projectId: number) {
   const row = get(db, "SELECT result_json FROM article_requests WHERE project_id=? AND purpose='topic_suggestions' AND status='completed' ORDER BY id DESC LIMIT 1", [projectId]);
-  const parsed = json<{ topics?: { title: string; why: string }[] }>(str(row?.result_json), {});
+  const parsed = json<{ topics?: ArticleView["suggestions"] }>(str(row?.result_json), {});
   return Array.isArray(parsed.topics) ? parsed.topics : [];
+}
+
+function discoveryLimitations(db: DB, projectId: number): string[] {
+  const row = get(db, "SELECT brief_json FROM article_requests WHERE project_id=? AND purpose='topic_suggestions' AND brief_json<>'' ORDER BY id DESC LIMIT 1", [projectId]);
+  const brief = json<{ discovery?: { limitations?: unknown } }>(str(row?.brief_json), {});
+  return Array.isArray(brief.discovery?.limitations) ? brief.discovery.limitations.filter((item): item is string => typeof item === "string") : [];
 }
 
 function sourcePostOf(db: DB, postId: string): ArticleView["sourcePost"] {
@@ -569,6 +575,7 @@ export function articleView(db: DB, id: number): ArticleView | null {
     checkpoint: row.batch_checkpoint, showBatch: !pending && row.status === "preparing" && answered - row.batch_checkpoint >= 5,
     writerNote: row.writer_note, turns: turns.map((turn) => ({ id: turn.id, sourceType: turn.sourceType as ArticleView["turns"][number]["sourceType"], text: turn.text, skipped: turn.skipped })),
     suggestions: suggestionsFrom(db, id), pending, pieces, versions: versions.map((version) => ({ id: version.id, sourceType: version.sourceType, title: version.title, body: version.body, createdAt: version.createdAt })),
+    ...(!row.topic ? { activeEducationTitle: activeEducation(db)?.title, discoveryLimitations: discoveryLimitations(db, id) } : {}),
     currentVersionId: row.current_version_id, approvedVersionId: row.approved_version_id, support: supportView(db, id),
     sendStatus: str(sent?.status) === "confirmed" ? "confirmed" : sent ? "waiting" : "",
     sendUrl: /^https:\/\/x\.com\/VaibhavCreates\/status\/\d+$/.test(str(sent?.url)) ? str(sent?.url) : "",

@@ -41,7 +41,9 @@ export async function suggestArticleTopicsAction(form: FormData) {
   const id = Number(form.get("projectId"));
   const mode = String(form.get("mode") || "new");
   const refine = mode === "refine" ? { title: String(form.get("title") || ""), note: String(form.get("note") || "") } : undefined;
-  await dispatchArticle(getDb(), process.env, fetch, { projectId: id, purpose: "topic_suggestions", refine });
+  await dispatchArticle(getDb(), process.env, fetch, {
+    projectId: id, purpose: "topic_suggestions", refine, topicMode: mode === "project" ? "project" : "broad",
+  });
   stay("journal", id);
 }
 

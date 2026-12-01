@@ -16,10 +16,12 @@ import {
 } from "@/app/content/article-actions";
 import { ExactField } from "./exact-field";
 
-function Submit({ children, disabled, primary = false }: { children: string; disabled?: boolean; primary?: boolean }) {
+function Submit({ children, disabled, primary = false, mode }: { children: string; disabled?: boolean; primary?: boolean; mode?: string }) {
   const { pending } = useFormStatus();
-  return <button className={primary ? "btn primary" : "btn"} disabled={pending || disabled}>{pending ? "Sending…" : children}</button>;
+  return <button className={primary ? "btn primary" : "btn"} name={mode ? "mode" : undefined} value={mode} disabled={pending || disabled}>{pending ? "Sending…" : children}</button>;
 }
+
+const basisLabel = { demand_led: "Demand-led", audience_led: "Audience-led", knowledge_led: "Knowledge-led", project_led: "Project-led" };
 
 export function ArticlePrep({ view, resumes, education = [] }: { view: ArticleView | null; resumes: ArticleResume[]; education?: { id: number; title: string }[] }) {
   const router = useRouter();
@@ -76,15 +78,29 @@ export function ArticlePrep({ view, resumes, education = [] }: { view: ArticleVi
     {!view.topic && <>
       <form action={suggestArticleTopicsAction} className="tool-row">
         <input type="hidden" name="projectId" value={view.id} />
-        <input type="hidden" name="mode" value="new" />
-        <Submit primary disabled={busy}>Suggest 3 topics</Submit>
+        <Submit primary disabled={busy} mode="new">Suggest 3 topics</Submit>
+        {view.activeEducationTitle && <Submit disabled={busy} mode="project">Suggest topics for active project</Submit>}
       </form>
+      {view.discoveryLimitations?.length ? <details>
+        <summary>Discovery evidence limits</summary>
+        <ul>{view.discoveryLimitations.map((item) => <li key={item}>{item}</li>)}</ul>
+      </details> : null}
       {view.suggestions.length > 0 && view.suggestions.map((topic) => <form key={topic.title} action={chooseArticleTopicAction} className="stack">
         <input type="hidden" name="projectId" value={view.id} />
         <input type="hidden" name="topic" value={topic.title} />
         <input type="hidden" name="why" value={topic.why} />
         <strong>{topic.title}</strong>
-        <p>{topic.why}</p>
+        {topic.basis && <p className="hint">{basisLabel[topic.basis]}</p>}
+        {topic.central_idea && <p><strong>Central idea</strong> {topic.central_idea}</p>}
+        <p>{topic.central_idea && <strong>Why now </strong>}{topic.why}</p>
+        {topic.reader_change && <p><strong>What readers will understand </strong>{topic.reader_change}</p>}
+        {topic.unique_perspective && <p><strong>Your perspective </strong>{topic.unique_perspective}</p>}
+        {topic.evidence?.length ? <details><summary>Supporting evidence</summary><ul>{topic.evidence.map((item) =>
+          <li key={item.id}>
+            {item.url ? <a href={item.url} target="_blank" rel="noopener noreferrer">{item.label}</a> : item.label}
+            {item.excerpt && <p>{item.excerpt}</p>}
+          </li>)}</ul></details>
+          : <p className="hint">No supporting sources were supplied with this recommendation.</p>}
         <Submit disabled={busy}>Use this topic</Submit>
       </form>)}
       {view.suggestions.length > 0 && <>

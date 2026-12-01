@@ -1,6 +1,7 @@
 import { quotationIssue } from "./notion-quotation";
 import { quotedUrl } from "./study-v3-result";
 import { USAGE_LIMIT_CODE, type ArticlePurpose } from "./article-status";
+import type { TopicBasis, TopicEvidence, TopicSuggestion } from "./article-discovery";
 
 // Byte budgets for the private brief. Interview stays compact. Discovery,
 // synthesis and drafts may be larger. Founder answers are never truncated to
@@ -39,6 +40,7 @@ export const LIMITS = {
 
 const NOTION_HOSTS = ["www.notion.so", "notion.so", "app.notion.com", "www.notion.com", "notion.com"];
 const REF_USES = ["structure", "voice", "claim", "background", "context", "insight"];
+const TOPIC_BASES: readonly TopicBasis[] = ["demand_led", "audience_led", "knowledge_led", "project_led"];
 
 export type Passage = { id: string; label: string; role: string; url: string; text: string };
 export type Ref = { id: string; label: string; url?: string; use: string; origin_url?: string };
@@ -77,7 +79,7 @@ export type ProjectSynthesis = {
 };
 
 export type ArticleDelivery =
-  | { ok: true; kind: "topics"; topics: { title: string; why: string }[] }
+  | { ok: true; kind: "topics"; topics: TopicSuggestion[] }
   | { ok: true; kind: "questions"; questions: string[] }
   | { ok: true; kind: "synthesis"; synthesis: Synthesis }
   | { ok: true; kind: "draft"; title: string; body: string; refs: Ref[]; claims: Claim[] }
@@ -233,6 +235,8 @@ export function parseArticleDelivery(input: {
   asked: string[];
   passages: Passage[];
   articleIds?: number[];
+  topicEvidence?: ReadonlyMap<string, TopicEvidence>;
+  avoidArguments?: string[];
 }): ArticleDelivery {
   if (typeof input.raw === "string" && Buffer.byteLength(input.raw) > RESULT_BYTES) return fail("invalid_result", "The result is larger than the allowed response.");
   const raw = input.raw;
@@ -258,13 +262,42 @@ export function parseArticleDelivery(input: {
     const topics = Array.isArray(raw.topics) ? raw.topics : null;
     const expect = input.count;
     if (!topics || topics.length !== expect) return fail("invalid_result", `Topic suggestions must contain exactly ${expect} topics.`);
-    const parsed: { title: string; why: string }[] = [];
+    const parsed: TopicSuggestion[] = [];
+    const argumentsSeen = new Set((input.avoidArguments || []).map(questionKey).filter(Boolean));
     for (const topic of topics) {
       if (!obj(topic) || !text(topic.title) || !text(topic.why)) return fail("invalid_result", "Each topic needs a title and a why.");
       if (topic.title.length > LIMITS.topicTitle || topic.why.length > LIMITS.topicWhy) return fail("invalid_result", "A topic title or why is too long.");
-      parsed.push({ title: topic.title.trim(), why: topic.why.trim() });
+      const suggestion: TopicSuggestion = { title: topic.title.trim(), why: topic.why.trim() };
+      if (["central_idea", "reader_change", "unique_perspective", "basis", "evidence_ids"].some(key => Object.hasOwn(topic, key))) {
+        for (const key of ["central_idea", "reader_change", "unique_perspective"] as const) {
+          const value = topic[key];
+          if (!text(value) || value.length > LIMITS.topicWhy) return fail("invalid_result", `Each detailed topic needs a short ${key}.`);
+          suggestion[key] = value.trim();
+        }
+        const key = questionKey(suggestion.central_idea!);
+        if (!key || argumentsSeen.has(key)) return fail("invalid_result", "A suggested central idea repeats an argument already explored or returned in this batch.");
+        argumentsSeen.add(key);
+        const ids = topic.evidence_ids === undefined ? [] : strings(topic.evidence_ids, 6, 200);
+        if (!ids || new Set(ids).size !== ids.length) return fail("invalid_result", "Topic evidence IDs must be distinct and limited to six.");
+        const evidence: TopicEvidence[] = [];
+        for (const id of ids) {
+          const item = input.topicEvidence?.get(id);
+          if (!item) return fail("invalid_result", "A topic cites evidence that was not supplied in this request.");
+          evidence.push(item);
+        }
+        if (topic.basis !== undefined) {
+          if (!TOPIC_BASES.includes(topic.basis as TopicBasis)) return fail("invalid_result", "Unknown topic recommendation basis.");
+          suggestion.basis = topic.basis as TopicBasis;
+          if ((suggestion.basis === "demand_led" && !evidence.some(row => row.kind === "trend" && row.current)) ||
+              (suggestion.basis === "audience_led" && !evidence.some(row => row.kind === "audience")) ||
+              (suggestion.basis === "project_led" && !evidence.some(row => row.kind === "project")))
+            return fail("invalid_result", "The recommendation basis needs matching evidence from this request.");
+        }
+        suggestion.evidence = evidence;
+      }
+      parsed.push(suggestion);
     }
-    if (new Set(parsed.map((topic) => topic.title)).size !== parsed.length) return fail("invalid_result", "Topic titles must be distinct.");
+    if (new Set(parsed.map((topic) => questionKey(topic.title))).size !== parsed.length) return fail("invalid_result", "Topic titles must be distinct.");
     return { ok: true, kind: "topics", topics: parsed };
   }
 

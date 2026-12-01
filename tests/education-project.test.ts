@@ -80,10 +80,11 @@ test("a first topic request retrieves project evidence before there is a topic o
     note.run(id, "Distribution", "https://www.notion.so/" + id, "note", "Email distribution helps acquire subscribers.", stamp);
   }
   note.run(seed.notionId, seed.title, seed.url, seed.kind, seed.body, "2026");
-  const build = () => buildArticleBrief(db, article, "topic_suggestions", "00000000-0000-4000-8000-000000000310", 3)!;
+  const build = (topicMode: "broad" | "project" = "broad") =>
+    buildArticleBrief(db, article, "topic_suggestions", "00000000-0000-4000-8000-000000000310", 3, { topicMode })!;
   for (const linked of [false, true]) {
     if (linked) setArticleEducation(db, article, direction);
-    const brief = build();
+    const brief = build("project");
     assert.equal(brief.topic, "");
     assert.deepEqual(brief.session, []);
     const sources = brief.knowledge;
@@ -91,17 +92,21 @@ test("a first topic request retrieves project evidence before there is a topic o
     assert.deepEqual(sources.filter(p => p.id.startsWith("notion:")).map(p => p.id), ["notion:" + approved]);
     assert.equal(sources.some(p => p.text.includes("Woodworking")), false);
   }
+  const broad = build();
+  assert.equal(broad.education_active, null);
+  assert.equal(broad.education_for_article, null);
+  assert.ok(broad.knowledge.some(p => p.text.includes("Woodworking")));
+  assert.deepEqual(broad.knowledge.filter(p => p.id.startsWith("notion:")).map(p => p.id), ["notion:" + approved]);
   setArticleTopic(db, article, "Woodworking joinery", "");
   const selected = build().knowledge;
-  assert.ok(selected.length > 0);
-  assert.ok(selected.every(p => p.text.includes("Woodworking")));
+  assert.ok(selected.some(p => p.text.includes("Woodworking")));
   setArticleTopic(db, article, "Astronomy", "");
-  assert.deepEqual(build().knowledge, []);
+  assert.ok(build().knowledge.some(p => p.id === "notion:" + approved), "a zero-overlap subject does not empty the broad corpus");
   assert.equal(db.prepare("SELECT count(*) n FROM article_requests").get()?.n, 0);
   db.close();
 });
 
-test("topic and interview briefs carry the active project without requiring it", () => {
+test("only deliberately project-led topics and existing interviews receive the active project direction", () => {
   const { db } = database();
   const article = createArticleProject(db);
   setArticleTopic(db, article, "A short weekly review", "");
@@ -111,12 +116,16 @@ test("topic and interview briefs carry the active project without requiring it",
   const project = saveEducation(db, 0, { title: "Short reviews", reader: "A planner", readerProblem: "The review takes the week.", transformation: "Stop at three lines.", asset: "sheet", areas: "reviews", gaps: "What happens on Monday", status: "exploring", active: true });
   setArticleEducation(db, article, project);
   setArticleFeedback(db, article, "A reader said the Monday line helped.");
-  const topics = buildArticleBrief(db, article, "topic_suggestions", "00000000-0000-4000-8000-000000000302", 3)!;
+  const broad = buildArticleBrief(db, article, "topic_suggestions", "00000000-0000-4000-8000-000000000302", 3)!;
+  assert.deepEqual(broad.discovery?.project_gaps, [{id:"project:"+project,label:"Short reviews",text:"What happens on Monday",url:""}]);
+  assert.equal(broad.education_active, null);
+  assert.equal(broad.education_note, undefined);
+  const topics = buildArticleBrief(db, article, "topic_suggestions", "00000000-0000-4000-8000-000000000302", 3, { topicMode: "project" })!;
   assert.ok(topics.education_active);
   assert.equal(topics.education_active.gaps.includes("Monday"), true);
   assert.equal(topics.education_for_article?.id, project);
   assert.match(topics.education_note || "", /curiosity/);
-  assert.match(topics.education_note || "", /start topic suggestions with its desired transformation/);
+  assert.match(topics.education_note || "", /requested topics for the active project/);
   assert.equal(topics.education_active.transformation, "Stop at three lines.");
   const interview = buildArticleBrief(db, article, "interview_questions", "00000000-0000-4000-8000-000000000303", 1)!;
   assert.match(interview.education_note || "", /Do not force the project/);

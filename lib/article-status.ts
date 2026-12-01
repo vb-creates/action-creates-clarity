@@ -137,7 +137,9 @@ export type ArticleView = {
   showBatch: boolean;
   writerNote: string;
   turns: ArticleTurnView[];
-  suggestions: { title: string; why: string }[];
+  suggestions: import("./article-discovery").TopicSuggestion[];
+  activeEducationTitle?: string;
+  discoveryLimitations?: string[];
   pending: ArticlePendingView | null;
   pieces: ArticlePieceView[];
   versions: ArticleVersionView[];

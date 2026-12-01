@@ -4,16 +4,18 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { openDatabase, type DB } from "../lib/db";
-import { listJournal, recordSent } from "../lib/content";
+import { applyTrending, listJournal, recordSent } from "../lib/content";
 import { retrieve, saveAllowlist } from "../lib/knowledge";
 import { VOICE_PAGE_ID, WRITING_PAGE_ID } from "../lib/seed";
 import { requestWriteSample } from "../lib/write-sample";
 import { PRIVATE_WRITE, WRITE_PARENT } from "../lib/notion-write";
 import { parseArticleDelivery } from "../lib/article-contract";
-import { buildArticleBrief, dispatchArticle, refreshArticleRequest } from "../lib/article-jobs";
+import { buildArticleBrief, dispatchArticle, passagesFromBrief, refreshArticleRequest } from "../lib/article-jobs";
+import { discoveryEvidence } from "../lib/article-discovery";
 import {
   answeredCount,
   articleView,
+  claimArticleRequest,
   createArticleProject,
   markArticleDeveloping,
   approveArticle,
@@ -26,6 +28,8 @@ import {
   setArticleTopic,
   storeSynthesis,
   turnsOf,
+  saveEducation,
+  updateArticleRequest,
 } from "../lib/article-store";
 import { istDate, shiftDay } from "../lib/ist";
 
@@ -55,7 +59,7 @@ function database() {
 }
 
 type Page = { id: string; chunks: string[]; lines: string[] | null; pending: string };
-function writer(mode: { hold?: boolean } = {}) {
+function writer(mode: { hold?: boolean; topics?: (brief: Record<string, unknown>) => unknown[] } = {}) {
   const pages = new Map<string, Page>();
   let n = 10;
   const wires: string[] = [];
@@ -100,6 +104,7 @@ function writer(mode: { hold?: boolean } = {}) {
       const brief = JSON.parse(pages.get(pointer.brief_page_id)?.chunks.join("") || "");
       briefs.push(brief);
       const result = respond(brief, pointer.request_id);
+      if (brief.job === "topic_suggestions" && mode.topics) Object.assign(result, { topics: mode.topics(brief) });
       const page = pages.get(pointer.result_page_id);
       if (page) {
         page.pending = JSON.stringify(result);
@@ -189,6 +194,101 @@ const passage = [{
   url: "https://www.notion.so/11111111111141118111111111111111",
   text: "A weekly review can stay under ten minutes. https://example.com/weekly-review",
 }];
+
+test("broad discovery rotates authorized knowledge, grounds public signals and keeps the project optional", () => {
+  const {db}=database();
+  const id=createArticleProject(db);
+  const project=saveEducation(db,0,{title:"Newsletter distribution",transformation:"Find more subscribers",gaps:"How to invite readers",reader:"A publisher",readerProblem:"No signups",areas:"Distribution",asset:"",status:"exploring",active:true});
+  const now=new Date("2026-12-02T00:00:00Z");
+  const roots=Array.from({length:4},(_,i)=>`00000000-1111-4222-8333-${String(i+1).padStart(12,"0")}`);
+  saveAllowlist(db,roots.join("\n"));
+  const insert=db.prepare("INSERT INTO knowledge_pages(notion_id,title,url,kind,body,synced_at) VALUES(?,?,?,'note',?,?)");
+  const graph:Record<string,unknown>={};
+  const labels=["Ethics", "Psychology", "Contemplation", "Operations"];
+  for(const [area,root] of roots.entries()) {
+    graph[root]={id:root,root,parent:"",title:labels[area],database:true};
+    for(let i=0;i<8;i++){
+      const uuid=`00000000-8888-4222-8333-${String(20+area*10+i).padStart(12,"0")}`;
+      graph[uuid]={id:uuid,root,parent:root,title:labels[area],role:"external knowledge"};
+      insert.run(uuid,labels[area]+" "+i,"https://www.notion.so/"+uuid,`A fictional research note about ${labels[area]} and the ${i} comparison.`,"2026-11-24");
+    }
+  }
+  db.prepare("INSERT INTO settings(key,value) VALUES('notion_sync_graph_v1',?)").run(JSON.stringify(graph));
+  applyTrending(db,{generated_at:"2026-12-01T00:00:00Z",topics:[{label:"Learning in public",posts:[
+    { id:"2001",link:"https://x.com/reader/status/2001",text:"A reader compared practice groups.",created_at:"2026-12-01T00:00:00Z",views:80 },
+    { id:"2002",link:"https://x.com/reader/status/2002",text:"An old perspective.",created_at:"2026-11-01T00:00:00Z" },
+  ]}]});
+  db.prepare("INSERT INTO study_sources(id,link,stamp,raw) VALUES(?,?,?,?)").run("3001","https://x.com/thedankoe/status/3001","2026-11-30T00:00:00Z",
+    JSON.stringify({handle:"thedankoe",text:"Learning changes the cost of deliberation.",created_at:"2026-11-29T00:00:00Z",likes:19}));
+  const reply={post_id:"4001",in_reply_to_post_id:"1001",url:"https://x.com/reader/status/4001",created_at:"2026-12-01T00:00:00Z",
+    text:"What changed when the team tried the same review on a missed deadline?"};
+  const feeds={comments:[],replies:[reply,{...reply,post_id:"4002",url:"https://x.com/reader/status/4002",in_reply_to_post_id:"9999"},
+    {...reply,post_id:"4003",url:"https://x.com/reader/status/4003",text:"Great post!"}]};
+  const uuid="00000000-0000-4000-8000-000000000188";
+  const make=(topicMode:"broad"|"project"="broad")=>buildArticleBrief(db,id,"topic_suggestions",uuid,3,{topicMode},{now,discoveryFeeds:feeds})!;
+  const first=make();
+  assert.equal(first.education_active,null);
+  assert.equal(first.education_note,undefined);
+  assert.equal(first.discovery?.mode,"broad");
+  assert.equal(first.discovery?.project_gaps[0].id,"project:"+project);
+  assert.equal(first.discovery?.trends.find(item=>item.id==="trend:2001")?.current,true);
+  assert.equal(first.discovery?.trends.find(item=>item.id==="trend:2002")?.current,false);
+  assert.equal(first.discovery?.creator_posts[0].metrics.likes,19);
+  assert.equal(first.discovery?.creator_posts[0].metrics.views,undefined);
+  assert.deepEqual(first.discovery?.audience_replies.map(item=>item.id),["reply:4001"]);
+  assert.match(first.discovery?.audience_replies[0].post_excerpt || "",/weekly review/);
+  assert.deepEqual(first.knowledge.slice(0,4).map(item=>item.label.split(" ")[0]),labels);
+  assert.ok(first.knowledge.every(item=>item.id.startsWith("notion:")), "Journal is optional and unsynced pages are excluded");
+  claimArticleRequest(db,id,"topic_suggestions",3,uuid);
+  updateArticleRequest(db,uuid,{status:"completed",briefJson:JSON.stringify(first),resultJson:JSON.stringify({topics:[{
+    title:"An earlier title",central_idea:"Trace the cost of taking another decision.",
+  }]})});
+  const next=make();
+  assert.notDeepEqual(next.knowledge.map(item=>item.id),first.knowledge.map(item=>item.id));
+  assert.deepEqual(next.avoid_arguments,["Trace the cost of taking another decision."]);
+  const focused=make("project");
+  assert.equal(focused.discovery?.mode,"project");
+  assert.equal(focused.education_active?.transformation,"Find more subscribers");
+  const topic={title:"A cost worth explaining",why:"The evidence supplies a case.",central_idea:"Trace the cost of taking another decision.",
+    reader_change:"Recognize the decision as a cost.",unique_perspective:"Compare a documented trade-off.",basis:"demand_led",evidence_ids:["trend:2001"]};
+  const raw={v:1,job:"topic_suggestions",status:"ok",request_id:uuid,generated_at:now.toISOString()};
+  const parse=(item:object,avoidArguments?:string[])=>parseArticleDelivery({
+    purpose:"topic_suggestions",count:1,requestId:uuid,raw:{...raw,topics:[item]},asked:[],passages:[],
+    topicEvidence:discoveryEvidence(first,passagesFromBrief(first)),avoidArguments,
+  });
+  assert.equal(parse(topic).ok,true);
+  assert.equal(parse({...topic,evidence_ids:["trend:2002"]}).ok,false);
+  assert.equal(parse({...topic,evidence_ids:["trend:missing"]}).ok,false);
+  assert.equal(parse({...topic,evidence_ids:["reply:4001"]}).ok,false);
+  assert.equal(parse({...topic,basis:"audience_led",evidence_ids:["reply:4001"]}).ok,true);
+  assert.equal(parse(topic,next.avoid_arguments).ok,false);
+});
+
+test("a rich recommendation is stored with excerpts and links from the exact mock delivery brief", async () => {
+  const {db}=database();
+  const id=createArticleProject(db);
+  saveAllowlist(db,NOTION);
+  db.prepare("UPDATE knowledge_pages SET synced_at=? WHERE notion_id=?").run("2026-11-27",NOTION);
+  const mock=writer({topics:()=>[{
+    title:"The overlooked cost of a second decision",why:"Week planning carries a repeated choice.",
+    central_idea:"A shorter review can prevent reopening a settled choice.",reader_change:"Separate making a plan from relitigating one.",
+    unique_perspective:"Use the note on short reviews to examine decision churn.",basis:"knowledge_led",
+    evidence_ids:["notion:"+NOTION],url:"https://example.test/invented",
+  }]});
+  const noProject=await dispatchArticle(db,env,mock.send,{projectId:id,purpose:"topic_suggestions",topicMode:"project"});
+  assert.equal(noProject.ok,false);
+  assert.equal(mock.wires.length,0);
+  const sent=await dispatchArticle(db,env,mock.send,{projectId:id,purpose:"topic_suggestions",refine:{title:"A shorter review",note:"Explore decision costs"}});
+  assert.ok(sent.ok);
+  assert.equal((await refreshArticleRequest(db,env,mock.send,sent.requestId))?.status,"completed");
+  const saved=articleView(db,id)?.suggestions[0];
+  assert.equal(saved?.basis,"knowledge_led");
+  assert.equal(saved?.reader_change,"Separate making a plan from relitigating one.");
+  assert.equal(saved?.evidence?.[0].url,passage[0].url);
+  assert.equal(saved?.evidence?.[0].excerpt,passage[0].text);
+  assert.ok(articleView(db,id)?.discoveryLimitations?.some(item=>item.includes("No recent verified trend")));
+  assert.equal(mock.wires.length,1);
+});
 
 test("fixture envelopes match the article contract", () => {
   const read = (name: string) => JSON.parse(fs.readFileSync(new URL(`./fixtures/article/${name}`, import.meta.url), "utf8"));
