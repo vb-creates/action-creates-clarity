@@ -66,7 +66,8 @@ export function founderPassages(db:DB,query:string,ideaId:number,source:Knowledg
     return {...n,...p,tokens,score:p.score+Math.min(2,related),selected:n.id==="idea:"+ideaId,pinned:n.id==="journal:"+journalId};
   }).filter(n=>n.text && (n.selected || n.pinned || n.score>0 || complete))
     .sort((a,b)=>Number(b.selected)-Number(a.selected)||Number(b.pinned)-Number(a.pinned)||b.score-a.score||
-      Number(b.d===today)-Number(a.d===today)||Number(recent.has(a.id))-Number(recent.has(b.id)));
+      Number(b.d===today)-Number(a.d===today)||Number(recent.has(a.id))-Number(recent.has(b.id))||
+      b.d.localeCompare(a.d)||Number(b.id.split(":")[1])-Number(a.id.split(":")[1]));
   // Full-brief ceiling: keep pinned notes whole, then relevant notes whose score
   // is at least a third of the best score, stopping at the byte ceiling. A note
   // is not split unless it is the only relevant note and it alone exceeds the ceiling.

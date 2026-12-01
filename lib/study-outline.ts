@@ -16,6 +16,49 @@ export function bestPassage(body: string, query: Set<string>) {
 }
 
 export const studyTerms = terms;
+
+export function contextualPassage(body: string, query: Set<string>, limit = 850) {
+  const original = body.trim();
+  const segments = Array.from(new Intl.Segmenter(undefined, {granularity:"sentence"}).segment(original), item => item.segment);
+  const ranked = segments.map((text, index) => ({index, score:[...terms(text)].filter(word => query.has(word)).length}));
+  const best = ranked.sort((a,b) => b.score-a.score)[0];
+  if (!best || Buffer.byteLength(original)<=limit) return {text:original, score:[...terms(original)].filter(word=>query.has(word)).length};
+  let start=best.index, end=start+1;
+  let text=segments[start];
+  if (Buffer.byteLength(text)>limit) {
+    const words=[...text.matchAll(/\S+\s*/gu)];
+    const pivot=Math.max(0,words.findIndex(word=>[...terms(word[0])].some(term=>query.has(term))));
+    const prefix = words.slice(0,pivot).reduce((size,word)=>size+Buffer.byteLength(word[0]),0);
+    const selected:string[]=[];
+    let bytes=0;
+    let skip=Math.max(0,prefix-Math.floor(limit/3));
+    for (const [word] of words) {
+      const size=Buffer.byteLength(word);
+      if (skip>=size) {skip-=size;continue;}
+      if (bytes+size>limit) break;
+      selected.push(word);
+      bytes+=size;
+    }
+    text=selected.join("");
+    if (!text) {
+      let bytes=0;
+      for(const char of Array.from(segments[start])) {
+        bytes+=Buffer.byteLength(char);
+        if(bytes>limit) break;
+        text+=char;
+      }
+    }
+  } else {
+    while (true) {
+      const before=start>0 && Buffer.byteLength(segments[start-1]+text)<=limit;
+      const after=end<segments.length && Buffer.byteLength(text+segments[end])<=limit;
+      if (!before && !after) break;
+      if (before) text=segments[--start]+text;
+      if (after && Buffer.byteLength(text+segments[end])<=limit) text+=segments[end++];
+    }
+  }
+  return {text:text.trim(),score:best.score,cut:true as const};
+}
 export function findStudyMaterial(example: StudyExample, journals: ReturnType<typeof listJournal>, ideas: ReturnType<typeof listIdeas>, ideaId: number, day: string, allowTodayFallback = true) {
   const selected = ideas.find(item => item.id === ideaId);
   if (ideaId && !selected) throw new Error("The selected idea is unavailable.");

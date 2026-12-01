@@ -424,12 +424,12 @@ test("combined private briefs separate craft from evidence and exclude unsynced 
   const id=selectStudyDraft(db,settings,link,normalizePreferences({source:"all",format:"short_post",editorial:sequence}));
   await generateStudyDraft(db,settings,send,id);
   const brief=JSON.parse(mock.brief);
-  assert.deepEqual(brief.notion_sources,[]);
+  assert.deepEqual(brief.notion_sources.map((s:{id:string})=>s.id),["notion:"+evidence]);
   assert.ok(!JSON.stringify(brief).includes("UNSYNCED KNOWLEDGE"));
   assert.match(brief.method_reference.voice_long_form,/actual|real inner thought/);
   assert.match(brief.method_reference.writing_methods,/Select one method or none/);
   assert.ok(brief.founder_sources.some((s:{text:string})=>s.text.startsWith("Listen")));
-  assert.ok(!brief.founder_sources.some((s:{text:string})=>s.text==="EXCLUDED IDEA"));
+  assert.ok(brief.founder_sources.some((s:{text:string})=>s.text==="EXCLUDED IDEA"));
   assert.equal(mock.wires.length,1);
 });
 

@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { readWorkspace, workspaceCounts } from "@/lib/people-workspace/store";
 import "../acc-v2/app/tokens.css";
 import "./people-workspace.css";
@@ -37,7 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const db = getDb();
   bootPeopleFeed(db);
   if (!unified) await openDailyBatch(db, process.env, fetch);
-  await refreshNotionNotes(db, process.env, fetch);
+  after(async () => { await refreshNotionNotes(db, process.env, fetch); });
   const direction = getDirection(db);
   return (
     <html lang="en" data-acc-theme={unified ? "dark" : undefined}>

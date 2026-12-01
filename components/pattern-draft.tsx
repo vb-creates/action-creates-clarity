@@ -77,8 +77,10 @@ export function PatternDraft({
   const [liveSample, setLiveSample] = useState(sample);
   const [liveId,setLiveId]=useState(sampleId);
   const [reason,setReason]=useState("");
+  const [preferred,setPreferred]=useState("");
+  const [general,setGeneral]=useState(false);
   const [review,setReview]=useState(decision);
-  useEffect(()=>{setLiveId(sampleId);setReview(decision);setReason("");},[sampleId,decision]);
+  useEffect(()=>{setLiveId(sampleId);setReview(decision);setReason("");setPreferred("");setGeneral(false);},[sampleId,decision]);
   const [liveSources, setLiveSources] = useState(sources);
   const {text: shown, requestId: origin} = editorVersion(
     {text, requestId:savedOrigin},
@@ -111,7 +113,7 @@ export function PatternDraft({
 
   function decide(value:"approved"|"rejected") {
     start(async()=>{
-      await reviewWritingAction(scope,liveId,value,reason);
+      await reviewWritingAction(scope,liveId,value,reason,preferred,general);
       setReview(value);
     });
   }
@@ -144,13 +146,18 @@ export function PatternDraft({
         {liveId && !example && <div className="tool-row">
           <button type="button" className="btn" aria-pressed={review==="approved"} disabled={pending} onClick={()=>decide("approved")}>Approve</button>
           <button type="button" className="btn" aria-pressed={review==="rejected"} disabled={pending} onClick={()=>decide("rejected")}>Reject</button>
-          <input aria-label="Optional rejection reason" placeholder="Reason (optional)" maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} />
+          <details><summary>Add optional feedback</summary>
+            <label>Reason<textarea rows={2} value={reason} onChange={e=>setReason(e.target.value)} /></label>
+            {Array.from(reason).length>320 && <small>The full reason is saved. The writing brief includes an excerpt.</small>}
+            <label>Preferred draft<textarea rows={3} value={preferred} onChange={e=>setPreferred(e.target.value)} /></label>
+            <label><input type="checkbox" checked={general} onChange={e=>setGeneral(e.target.checked)} /> Applies across topics</label>
+          </details>
           {review && <small role="status">{review==="approved" ? "Sample approved" : "Sample rejected"}</small>}
         </div>}
         <button type="button" className="btn" onClick={() => { updateBuffer(liveSample,liveId); setBase(null); setParts(steps.map(() => "")); }}>Replace editor text</button>
         {!card && <button type="button" className="btn" onClick={() => { updateBuffer(joinSteps([shown, liveSample]),shown && origin!==liveId ? "" : liveId); setBase(null); setParts(steps.map(() => "")); }}>Append sample to draft</button>}
       </details> : null}
-      <SampleLive loadHref={loadHref} key={requestId || startedAt} retry={newInsight || generate} requestId={requestId} pending={pendingSample} startedAt={startedAt} note={note} onReady={(next, from) => { setLiveSample(next); setLiveSources(from); setLiveId(requestId || ""); setReview(""); setReason(""); }} />
+      <SampleLive loadHref={loadHref} key={requestId || startedAt} retry={newInsight || generate} requestId={requestId} pending={pendingSample} startedAt={startedAt} note={note} onReady={(next, from) => { setLiveSample(next); setLiveSources(from); setLiveId(requestId || ""); setReview(""); setReason(""); setPreferred(""); setGeneral(false); }} />
       {!managedGeneration && newInsight && !pendingSample && <button className="btn" type="button" disabled={pending} onClick={() => start(newInsight)}>New sample</button>}
       <p className="hint compose-count">{postText.length} characters · no quota</p>
       <button className="btn primary" type="button" onClick={post} disabled={!postText.trim() || pending}>Post on X</button>

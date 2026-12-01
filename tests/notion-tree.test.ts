@@ -4,7 +4,8 @@ import { tempDb } from "./helpers";
 import { listKnowledge, saveAllowlist, syncAllowlist } from "../lib/knowledge";
 import { knowledgeIndex, knowledgePageCount } from "../lib/notion-tree";
 import { getSetting } from "../lib/sql";
-import { VOICE_PAGE_ID } from "../lib/seed";
+import { CALENDAR_DATABASE_ID, VOICE_PAGE_ID } from "../lib/seed";
+import { WRITE_PARENT } from "../lib/notion-write";
 import { applyOutliers, saveJournal } from "../lib/content";
 import { useStudyExample } from "../lib/study-writer";
 import { acceptWriteSample, cachedSample } from "../lib/write-sample";
@@ -102,4 +103,71 @@ test("approved knowledge traversal paginates, rechecks children, and publishes o
   assert(!knowledgeIndex(db).eligible(entry));
   saveAllowlist(db, uuid(9));
   assert(!knowledgeIndex(db).eligible(child));
+});
+
+test("workspace knowledge paginates search and preserves nested structure while excluding operational material", async () => {
+  const db=tempDb();
+  const id=(n:number)=>"30000000-2222-4333-8444-"+String(n).padStart(12,"0");
+  const root=id(1), child=id(2), database=id(3), source=id(4), entry=id(5), transport=id(6),
+    archived=id(7), calendarSource=id(8), orphan=id(9), inaccessible=id(10), nested=id(11), toggle=id(12), operational=id(13);
+  const parent=(type:string,value?:string)=>({type,[type]:value || true});
+  const page=(id:string,title:string,where=parent("workspace"))=>({
+    id,object:"page",parent:where,last_edited_time:"2026-01-01",
+    properties:{title:{type:"title",title:[{plain_text:title}]}},
+  });
+  const rootPage=page(root,"Reading");
+  const childPage=page(child,"Philosophy",parent("page_id",root));
+  const entryPage=page(entry,"Case study",parent("data_source_id",source));
+  const nestedPage=page(nested,"Psychology",parent("block_id",toggle));
+  saveAllowlist(db, "*\n"+root);
+  assert.throws(()=>saveAllowlist(db,Array.from({length:41},(_,i)=>id(100+i)).join("\n")),/40 Notion allowlist lines/);
+  const calls:string[]=[];
+  let attempts=0;
+  const fetchImpl:typeof fetch=async (url,init)=>{
+    const parsed=new URL(String(url)), path=parsed.pathname.slice(3);
+    calls.push(path);
+    const response=(results:unknown[])=>Response.json({results,has_more:false});
+    if(path==="/search") {
+      if (attempts++<5) return new Response(null,{status:429,headers:{"Retry-After":"0"}});
+      assert.equal(init?.method,"POST");
+      return JSON.parse(String(init?.body)).start_cursor ? response([
+        {id:source,object:"data_source",parent:parent("database_id",database)},
+        {id:calendarSource,object:"data_source",parent:parent("database_id",CALENDAR_DATABASE_ID)},
+        page(orphan,"A directly shared page",parent("page_id",inaccessible)), entryPage, nestedPage,
+        page(operational,"ACC brief 54444444-5555-4666-8777-888888888888"),
+      ]) : Response.json({results:[
+        rootPage,childPage,page(WRITE_PARENT,"Private transport"),
+        page(transport,"Old result",parent("page_id",WRITE_PARENT)),{...page(archived,"Archived notes"),archived:true},
+      ],has_more:true,next_cursor:"next"});
+    }
+    if(path==="/pages/"+inaccessible) return new Response(null,{status:404});
+    for(const item of [rootPage,childPage,nestedPage]) if(path==="/pages/"+item.id) return Response.json(item);
+    if(path==="/blocks/"+toggle) return Response.json({id:toggle,object:"block",parent:parent("page_id",root)});
+    if(path==="/databases/"+database) return Response.json({id:database,object:"database",parent:parent("page_id",root),data_sources:[{id:source}],title:[{plain_text:"Reading log"}]});
+    if(path==="/data_sources/"+source+"/query") return response([entryPage]);
+    if(path==="/blocks/"+root+"/children") return response([
+      {type:"child_page",id:child},{type:"child_database",id:database},{type:"toggle",id:toggle,has_children:true},
+    ]);
+    if(path==="/blocks/"+toggle+"/children") return response([{type:"child_page",id:nested}]);
+    if([child,entry,nested,orphan].some(id=>path==="/blocks/"+id+"/children"))
+      return response([{type:"paragraph",paragraph:{rich_text:[{plain_text:"A distinct, authorized source."}]}}]);
+    throw Error("Unexpected fixture request "+path);
+  };
+  const sync=()=>syncAllowlist(db,{ACC_NOTION_TOKEN:"fixture"},fetchImpl);
+  assert.equal(await sync(),5);
+  const index=knowledgeIndex(db);
+  assert.deepEqual([...index.roots].sort(),[root,orphan].sort());
+  for(const page of [root,child,entry,nested,orphan]) assert.ok(index.eligible(page));
+  for(const page of [database,WRITE_PARENT,transport,CALENDAR_DATABASE_ID,archived,operational]) assert.ok(!index.eligible(page));
+  assert.equal(index.graph[nested].root,root);
+  assert.equal(index.graph[entry].parent,database);
+  assert.equal(calls.filter(path=>path==="/search").length,7);
+  calls.length=0;
+  assert.equal(await sync(),5);
+  assert.ok(!calls.some(path=>path.endsWith("/children")));
+  saveAllowlist(db,root);
+  assert.ok(!knowledgeIndex(db).eligible(orphan));
+  calls.length=0;
+  assert.equal(await sync(),4);
+  assert.ok(!calls.includes("/search"));
 });
