@@ -1,6 +1,6 @@
 export const SAMPLE_SENT_SECONDS = 20;
-export const SAMPLE_SLOW_SECONDS = 180;
-export const SAMPLE_POLL_MS = 12000;
+export const SAMPLE_SLOW_SECONDS = 300; // measured Branch N runs: 184 s and 216 s from brief to delivery (1 Dec 2026)
+export const SAMPLE_POLL_MS = 4000; // one Notion read per poll; well under Notion's ~3 req/s average
 
 export const SAMPLE_SETUP = "Failed: ACC webhook settings missing in .env.local";
 export const SAMPLE_POST_FAILED = "Failed: The sample request didn't go through. Try again in a minute.";

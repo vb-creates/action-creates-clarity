@@ -7,15 +7,9 @@ const list=(v:unknown):v is string[]=>Array.isArray(v) && v.every(description);
 const only=(r:RecordValue,keys:string[])=>Object.keys(r).every(k=>keys.includes(k));
 const dimensions=["intent","pattern","intellectual_value","synthesis","originality","voice","evidence","presentation","instructions"];
 
-export function editorialError(raw:RecordValue,controls?:WriterControls,mediaBasis?:string[]) {
-  const expected=controls?.editorial;
-  const bad="incompatible writer response";
-  if (!expected) return raw.design!==undefined || raw.editorial!==undefined ? bad : "";
-  const e=raw.editorial;
-  if (!record(e) || !only(e,["v","scope","evidence_rev","members","pattern","review"]) ||
-      e.v!==1 || e.scope!==expected.scope || e.evidence_rev!==expected.evidence_rev ||
-      JSON.stringify(e.members)!==JSON.stringify(expected.members)) return bad;
-  const p=e.pattern;
+// Supplementary: the writer's description of the creator's pattern.
+export function patternIssue(p:unknown):string {
+  const bad="pattern analysis is incomplete or malformed";
   if (!record(p) || !only(p,["opening","sentence_form","closing","sequence","essential","flexible","repetition","paragraphs","visual_basis","override","length_range"]) ||
       ![p.opening,p.sentence_form,p.closing].every(description) ||
       ![p.sequence,p.essential].every(v=>list(v) && v.length>0) || !list(p.flexible) ||
@@ -25,6 +19,20 @@ export function editorialError(raw:RecordValue,controls?:WriterControls,mediaBas
     if (!record(r) || !only(r,["unit","min","max"]) || !["chars","words","lines"].includes(String(r.unit)) ||
         !Number.isSafeInteger(r.min) || !Number.isSafeInteger(r.max) || Number(r.min)<0 || Number(r.max)<Number(r.min)) return bad;
   }
+  return "";
+}
+
+export function editorialError(raw:RecordValue,controls?:WriterControls,mediaBasis?:string[]) {
+  const expected=controls?.editorial;
+  const bad="incompatible writer response";
+  if (!expected) return raw.design!==undefined || raw.editorial!==undefined ? bad : "";
+  const e=raw.editorial;
+  if (!record(e) || !only(e,["v","scope","evidence_rev","members","pattern","review"]) ||
+      e.v!==1 || e.scope!==expected.scope || e.evidence_rev!==expected.evidence_rev ||
+      JSON.stringify(e.members)!==JSON.stringify(expected.members)) return bad;
+  // pattern is supplementary: dropSupplementary removes an invalid one before this runs.
+  const p:RecordValue=record(e.pattern) ? e.pattern : {};
+  if (e.pattern!==undefined && patternIssue(e.pattern)) return bad;
   const review=e.review;
   if (!record(review) || !only(review,dimensions)) return bad;
   for (const key of dimensions) {

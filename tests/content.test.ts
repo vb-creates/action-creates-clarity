@@ -13,7 +13,7 @@ import { listKnowledge, refreshNotionNotes, saveAllowlist } from "../lib/knowled
 import { VOICE_PAGE_ID } from "../lib/seed";
 import { acceptWriteSample, cachedSample, saveSample, builtFrom, pendingSample, readSampleLive, requestWriteSample, SAMPLE_NOT_READY, SAMPLE_POST_FAILED, SAMPLE_SETUP, sampleKey, sampleNote } from "../lib/write-sample";
 import { istStamp } from "../lib/ist";
-import { clockLabel, statusText } from "../lib/sample-clock";
+import { clockLabel, statusText, SAMPLE_SLOW_SECONDS } from "../lib/sample-clock";
 import { pullWriteSample } from "../lib/feed-issues";
 import { agoLabel, applyMyPosts, applyOutliers, bestScores, draftOf, listOutliers, listSends, patternChoices, placeTheme, recordSent, saveCompass, saveDraft, saveJournal, saveLibraryPattern, saveWeekly, savedPosts, weekConversations, weeklyFacts, weeklyOf, weekStart } from "../lib/content";
 import { XStudyCard } from "../components/x-post-card";
@@ -657,7 +657,7 @@ test("a write sample names a missing webhook, a failed post, and a failed GitHub
 
   const slowDb = tempDb();
   slowDb.prepare(`INSERT INTO content_sample_requests (id, request_id, cache_key, pattern, created_at) VALUES (1, ?, ?, ?, ?)`).run(
-    "req-slow", key, pattern, istStamp(new Date(now.getTime() - 181_000)),
+    "req-slow", key, pattern, istStamp(new Date(now.getTime() - (SAMPLE_SLOW_SECONDS + 1) * 1000)),
   );
   let slowReads = 0;
   const slow = await readSampleLive(slowDb, { GITHUB_TOKEN: "fixture-token" }, async () => {
@@ -666,7 +666,7 @@ test("a write sample names a missing webhook, a failed post, and a failed GitHub
   }, now, root, () => "");
   assert.equal(slowReads, 1);
   assert.equal(slow.phase, "slow");
-  assert.equal(statusText({ pending: true, elapsed: 181, note: "", ready: false }), "Taking longer than usual");
+  assert.equal(statusText({ pending: true, elapsed: SAMPLE_SLOW_SECONDS + 1, note: "", ready: false }), "Taking longer than usual");
   assert.equal(pendingSample(slowDb)?.requestId, "req-slow");
 });
 
@@ -1130,7 +1130,9 @@ test("Study versions keep separate drafts, pending IDs and attribution through r
   const result={generated_at:new Date().toISOString(),request_id:id,v:3,status:"ok",draft_format:"short_post",pattern:"Question",sample:"Read by permission.",
     sources:["journal:"+journal],refs:[{id:"x:1043",label:"Creator move",url:fixtureLink,use:"structure"}],moves:[],claims:[],dropped:[],context:{theme:"",topic:"",theme_source:"none",notion_failed:["notion:"+page]}};
   assert.ok(acceptWriteSample(db,parseWriteSample(JSON.stringify(result))).matched);
-  assert.deepEqual(JSON.parse(String(db.prepare("SELECT response FROM study_write_v3 WHERE request_id=?").get(id)?.response)),result);
+  assert.deepEqual(JSON.parse(String(db.prepare("SELECT response FROM study_write_v3 WHERE request_id=?").get(id)?.response)),{
+    ...result, acc_supplementary:{notes:["Moves omitted: structural move metadata was missing."], removed:{moves:[]}},
+  });
   assert.equal(cachedSample(db,"study-outline:"+old)?.sample,"Original draft.");
   assert.equal(cachedSample(db,"study-outline:"+newer)?.sample,result.sample);
   await generateStudyDraft(db,v3env,send,newer,true,id);

@@ -1,6 +1,6 @@
-import { learningError, receiptForLearning, type LearningReceipt } from "./writing-learning";
+import { learningRepeatError, learningReviewIssue, receiptForLearning, type LearningReceipt } from "./writing-learning";
 import { quotationIssue } from "./notion-quotation";
-import { editorialError } from "./editorial-review";
+import { editorialError, patternIssue } from "./editorial-review";
 import { finishedCard } from "./text-card";
 import { completeOutput } from "./study-formats";
 import type { WriterControls } from "./write-controls";
@@ -16,6 +16,7 @@ export type Details={
   context:{theme:string;topic:string;theme_source:string;topic_source?:string;notion_failed:string[]};
   moves:{n:number;job:string;device:string;creator_line:string;draft_line:string}[];
   claims:{text:string;type:string;by:string[]}[];dropped:string[];
+  acc_supplementary?:{notes:string[];removed:Record<string,unknown>};
 };
 const messages:Record<string,string>={
   body_truncated:"The request arrived cut off. Retry.",
@@ -116,6 +117,44 @@ function claimSupported(type:string,id:string,sources:Set<string>,refs:Obj[],pag
   if(sources.has(id)&&(id.startsWith("journal:")||(id.startsWith("idea:")||id.startsWith("subject:"))&&["belief","idea","opinion","interpretation"].includes(type)))return true;
   return refs.some(r=>r.id===id&&r.use==="claim"&&(id.startsWith("post:")||pages.some(p=>p.id===id&&p.r==="f")));
 }
+// Excerpt match for moves[].creator_line. Tolerates only typography: Unicode
+// composition, whitespace and line breaks, and curly versus straight quotes.
+// Any change of words still fails.
+export function excerptKey(value:string) {
+  return value.normalize("NFC").replace(/[\u2018\u2019\u201B\u2032]/gu,"'").replace(/[\u201C\u201D\u201F\u2033]/gu,'"').replace(/\s+/gu," ").trim();
+}
+// Supplementary editorial metadata never hides a draft. An invalid item is
+// removed before checkV3 and recorded in acc_supplementary for display.
+// Essential checks (draft, format, sources, refs, claims, quotations inside the
+// draft, verbatim repeats, editorial scope and review) stay in checkV3.
+export function dropSupplementary(raw:unknown,sent:SentV3):string[] {
+  if(!obj(raw) || raw.status!=="ok") return [];
+  const notes:string[]=[], removed:Obj={};
+  const texts=sent.creatorEvidence?.map(excerptKey);
+  const movesPresent=Array.isArray(raw.moves);
+  const moves:Obj[]=movesPresent ? raw.moves as Obj[] : [];
+  const keep=moves.filter(m=>obj(m)&&Number.isSafeInteger(m.n)&&Number(m.n)>0&&[m.job,m.device,m.draft_line,m.creator_line].every(text)&&
+    Array.from(String(m.creator_line)).length<=80&&(!texts||texts.some(source=>source.includes(excerptKey(String(m.creator_line))))));
+  // Absent, null, or empty move metadata is supplementary. It is recorded and
+  // replaced with an empty list so checkV3 can accept the draft.
+  if(!movesPresent || moves.length===0 || keep.length!==moves.length) {
+    removed.moves=movesPresent ? moves.filter(m=>!keep.includes(m)) : raw.moves ?? null;
+    if(!movesPresent || moves.length===0) notes.push("Moves omitted: structural move metadata was missing.");
+    else notes.push(`${moves.length-keep.length} move${moves.length-keep.length===1?"":"s"} omitted: the quoted creator line was not an exact excerpt of the example.`);
+    raw.moves=keep;
+  }
+  const e=raw.editorial;
+  if(sent.controls?.editorial && obj(e) && (e.pattern==null || e.pattern==="" || patternIssue(e.pattern))) {
+    removed.pattern=e.pattern ?? null; delete e.pattern;
+    notes.push("Pattern analysis omitted: it was missing, empty, or malformed.");
+  }
+  if(raw.learning_review!==undefined && learningReviewIssue(raw,sent.learning)) {
+    removed.learning_review=raw.learning_review; delete raw.learning_review;
+    notes.push("Writing-learning review omitted: it did not match this draft's learning evidence.");
+  }
+  if(notes.length) raw.acc_supplementary={notes,removed};
+  return notes;
+}
 // A final card needs the same evidence checks as any other result. Its optional
 // editorial commentary can be absent. Keep the original delivery for history.
 export function cardReport(row:Obj) {
@@ -129,7 +168,7 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   if (raw.status==="rejected" && sent.controls?.editorial && ["controls_version","image_kind","caption","card_headline","card_body","card_footer","design","style","editorial"].some(k=>Object.hasOwn(raw,k))) return bad;
   if(raw.status==="rejected")return obj(raw.error)&&text(raw.error.code)&&text(raw.error.detail) && raw.sample===undefined ?
     (cardRequest ? raw.error.code+" · " : "")+(Object.hasOwn(messages,raw.error.code)?messages[raw.error.code]:raw.error.detail):bad;
-  const learningIssue=learningError(raw,sent.learning);
+  const learningIssue=learningRepeatError(raw,sent.learning);
   if (learningIssue) return learningIssue;
   const editorialIssue=editorialError(raw,sent.controls,sent.mediaBasis);
   if (editorialIssue) return editorialIssue;
@@ -161,9 +200,8 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   }
   if(!rows(raw.moves)||!raw.moves.every(m=>Number.isSafeInteger(m.n)&&Number(m.n)>0&&[m.job,m.device,m.draft_line,m.creator_line].every(text)&&Array.from(String(m.creator_line)).length<=80))return issues.join("; ")||bad;
   if (sent.creatorEvidence) {
-    const normalize=(value:string)=>value.replace(/\s+/gu," ").trim();
-    const texts=sent.creatorEvidence.map(normalize);
-    if (raw.moves.some(move=>!texts.some(source=>source.includes(normalize(String(move.creator_line))))))
+    const texts=sent.creatorEvidence.map(excerptKey);
+    if (raw.moves.some(move=>!texts.some(source=>source.includes(excerptKey(String(move.creator_line))))))
       issues.push("A quoted creator line is missing from the selected example. Use an exact excerpt or omit that move.");
   }
   if(!rows(raw.claims))return issues.join("; ")||bad;

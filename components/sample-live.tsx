@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { retrySampleAction, retryStudyRequestAction, cancelWriteRequestAction } from "@/app/content/actions";
-import { SAMPLE_POLL_MS, statusText } from "@/lib/sample-clock";
+import { SAMPLE_POLL_MS, SAMPLE_SLOW_SECONDS, statusText } from "@/lib/sample-clock";
 
 export function SampleLive({
   pending,
@@ -34,7 +34,7 @@ export function SampleLive({
   const readyRef = useRef(onReady);
   readyRef.current = onReady;
   const elapsed = startedAt ? Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000)) : 0;
-  const slow = stillPending && !failure && !ready && elapsed >= 180;
+  const slow = stillPending && !failure && !ready && elapsed >= SAMPLE_SLOW_SECONDS;
   const study = loadHref.includes("outline=");
   const statusNote = failure || (!stillPending && !ready ? note : "");
   const line = statusText({ pending: stillPending, elapsed, note: statusNote, ready });
