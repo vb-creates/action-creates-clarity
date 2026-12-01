@@ -260,6 +260,8 @@ test("automatic and all consider the same wide corpus and prefer unseen subjects
   const second=JSON.parse(auto.mock.brief);
   assert.notDeepEqual(second.notion_sources.map((s:{id:string})=>s.id),sources.map(s=>s.id));
   assert.deepEqual(second.writer_contract,ACC_WRITER_CONTRACT);
+  assert.equal(second.writer_contract.id,"acc.study.writer.v2");
+  assert.equal(second.writer_contract.sha256,"e487d5cb9b10c234ab8f301257c5eee8adbbfd529f2fc3734b81eb8ccaffc526");
   assert.equal(createHash("sha256").update(second.writer_contract.instructions).digest("hex"),second.writer_contract.sha256);
   assert.match(second.writer_contract.instructions,/craft reference/);
   assert.match(second.writer_contract.instructions,/unsupported claims/);
@@ -288,7 +290,7 @@ test("partial Journal passages are byte bounded, preserve context and keep expli
 
 test("complete rejection and independently preferred draft are saved while the legacy brief is bounded", () => {
   const db=tempDb(), request="feedback-fixture";
-  const creator="X".repeat(400), reason="🙂".repeat(410)+" The closing should make the rule concrete.",
+  const creator="🪴".repeat(400), reason="🙂".repeat(410)+" The closing should make the rule concrete.",
     original="The original mental model.", preferred="An independently supplied alternative.";
   saveSample(db,"study-outline:1","Hook",original,[],false,request);
   db.prepare("INSERT INTO study_write_v3(request_id,sent,response) VALUES(?,?,?)").run(
@@ -315,7 +317,14 @@ test("complete rejection and independently preferred draft are saved while the l
   assert.match(edit.signal,/^general/);
   assert.equal(writingLearning(db,{...selection,explicitScope:true}).brief.editorial[0].feedback_scope,"general");
   assert.ok(bytes(old)<=LEARNING_BRIEF_BYTES);
-  assert.equal(writingLearning(db,{...selection,creatorEvidence:true}).brief.editorial[0].creator?.length,300);
+  const withCreator={...selection,creatorEvidence:true};
+  const excerpt=writingLearning(db,withCreator).brief.editorial[0].creator;
+  assert.equal(Array.from(excerpt || "").length,300);
+  assert.equal(excerpt,"🪴".repeat(297)+"[…]");
+  const exactly300="🪴".repeat(300);
+  db.prepare("UPDATE study_write_v3 SET sent=? WHERE request_id=?").run(
+    JSON.stringify({format:"article",creatorEvidence:[exactly300]}),request);
+  assert.equal(writingLearning(db,withCreator).brief.editorial[0].creator,exactly300);
   const revoked=writingLearning(db,{...selection,allowed:new Set()}).brief.editorial;
   assert.ok(revoked.every(item=>!item.reason && !item.after && !item.creator));
 });

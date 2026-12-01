@@ -13,6 +13,11 @@ type Ranked<T> = {value:T;score:number;order:number;general?:boolean};
 // topic keeps fewer items. Editorial feedback is never dropped entirely.
 export const LEARNING_BRIEF_BYTES = 3_000;
 const clip=(s:string,n:number)=>Array.from(s).slice(0,n).join("");
+function markedExcerpt(text:string,limit:number) {
+  const chars=Array.from(text);
+  const marker="[…]";
+  return chars.length>limit ? chars.slice(0,limit-marker.length).join("")+marker : text;
+}
 function copy(s:string) { const card=parseCardDraft(s);return card ? cardCopy(card) : s; }
 export function argumentSignature(value:string) {
   return createHash("sha256").update(value.normalize("NFKC").toLowerCase().replace(/\s+/gu," ").trim()).digest("hex");
@@ -129,12 +134,9 @@ export function writingLearning(db:DB,selection:Selection) {
       const value:Preference={id:"review:"+e.id,signal:action};
       if(ctx.admissible) {
         value.sample=clip(sample,440);
-        if(str(e.reason).trim()) {
-          const reason=Array.from(str(e.reason));
-          value.reason=reason.length>320 ? reason.slice(0,317).join("")+"[…]" : reason.join("");
-        }
+        if(str(e.reason).trim()) value.reason=markedExcerpt(str(e.reason),320);
         if(selection.explicitScope && (value.reason || e.edit_id!=null)) value.feedback_scope=general ? "general" : "topic";
-        if(selection.creatorEvidence && ctx.creator) value.creator=clip(ctx.creator,300);
+        if(selection.creatorEvidence && ctx.creator) value.creator=markedExcerpt(ctx.creator,300);
         if (e.edit_id!=null) {
           const delta=comparison(copy(str(e.draft)),copy(str(e.final_text)));
           editorial.push({value:{id:"edit:"+e.id,signal:general ? "general preferred draft comparison" : "topic-specific preferred draft comparison",

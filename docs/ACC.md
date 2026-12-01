@@ -508,6 +508,8 @@ One-click reviews remain available. Optional feedback stores the full reason and
 
 All 277 tests, standalone TypeScript checks and the production build passed. Offline briefs assembled from a disposable SQLite snapshot stayed within the shared knowledge budget and rotated selections. The historical receiver parser accepted the default wire shape. The new feedback-scope field requires the coordinated receiver update before activation. Live writing quality remains an acceptance check.
 
+The pre-activation revision `acc.study.writer.v2` adds the founder’s voice defaults, an internal reader-understanding check and stronger editorial guidance on source selection and repeated corrections. It treats creator notes and personal examples as optional evidence for craft and argument, respectively. Shortened creator excerpts now include an omission marker within the 300-code-point limit. [Updated receiver version and digest](business-buddy-writing-corrections.md#coordinate-the-repository-owned-study-writer-contract)
+
 ### Write editor and delivery reliability · 1 December 2026
 
 The real private result for outline #45 arrived and was cached, but an empty browser buffer overrode it. Write now applies a completed sample in an untouched editor and preserves typed edits, saved drafts and intentional clears. When writing is already present, the separately reviewable sample opens automatically. A new sample uses the displayed request ID as its replacement precondition, so replaying that action after a replacement has finished reuses the result.
