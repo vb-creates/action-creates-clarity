@@ -7,6 +7,7 @@ import { verifiedPost, usableCreatorText } from "@/lib/study-v3";
 import { editorialEnabled, readScope } from "@/lib/editorial-scope";
 import { StudyWritingControls } from "@/components/study-writing-controls";
 import { loadPreferences } from "@/lib/write-controls";
+import { generalFeedbackDefault } from "@/lib/writing-feedback";
 import { lastSavedRequest, reviewState } from "@/lib/writing-events";
 import { knowledgeIndex } from "@/lib/notion-tree";
 import { all, get, getSetting, run, str } from "@/lib/sql";
@@ -478,7 +479,9 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
   const job = outline && get(db,"SELECT request_id,note FROM study_writes WHERE draft_id=?",[outline.id]);
   const history = outline ? all(db,"SELECT sample,sources,created_at,request_id FROM content_sample_history WHERE cache_key=? ORDER BY id DESC",["study-outline:"+outline.id]) : [];
   const learningProps={sampleId:stored?.requestId,savedOrigin:lastSavedRequest(db,outline ? "study-outline:"+outline.id : "main"),
-    decision:stored?.requestId ? reviewState(db,stored.requestId) : ""};
+    decision:stored?.requestId ? reviewState(db,stored.requestId) : "",
+    defaultGeneralFeedback:generalFeedbackDefault(settings?.source || ""),
+    fullFeedback:Boolean(settings?.editorial && process.env.STUDY_WRITE_NOTION==="1" && process.env.STUDY_WRITE_ACC_CONTRACT==="1")};
   const otherOwner = pending && !waitingSample && outlines.find(item=>pending.cacheKey==="study-outline:"+item.id);
   const knowledge = listKnowledge(db).filter(p=>p.syncedAt && p.body.trim());
   const index=knowledgeIndex(db);

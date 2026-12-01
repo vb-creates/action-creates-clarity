@@ -8,7 +8,7 @@ export const VOICE_RULES = `Hard rules from VB, not hypotheses:
 - Never use an "isn't X, it's Y" contrast flip, or "Not X. Y."
 - No slogan closers. "Same conversation. Very different question." is the kind of line he rejected as AI-driven.
 - Open plain and literal. "Sell before you build." and "Feedback from someone doesn't sound the same after you've actually built the thing." are the shape. Not slang, not a hook.
-- Draw on documented details from his own building work when they help the argument. Do not invent a story, a metric, a customer, or a feeling he did not record.
+- Personal detail is optional. Use a documented detail from his own building work only when it makes the argument clearer or truer; a post may have none. Do not invent a story, a metric, a customer, or a feeling he did not record.
 - Write fuller paragraphs rather than stacked one-line fragments. Keep his informal grammar when he has used it ("sometime", "advice people", "every feedback"). Do not tidy it.
 - Sometimes, not always, close with an open question like "Anyone else?"
 - No offers, no funnels, no sprints, no done-for-you pitch. Do not sound junior or like basic startup advice.

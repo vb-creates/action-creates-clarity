@@ -514,6 +514,14 @@ The pre-activation revision `acc.study.writer.v2` adds the founder’s voice def
 
 Suggest 3 topics now uses broad discovery by default. Suggest topics for active project is available when a project is active. Broad requests rotate contextual excerpts from approved knowledge and consider cached creator and trend observations, relative reach, linked public replies, earlier arguments, interests and recorded project gaps. Signal limitations stay visible. ACC preserves legacy recommendation cards and can show structured recommendations with verified source excerpts and links when Business Buddy returns the updated fields. [Article discovery contract](article-workflow.md#topic_suggestions)
 
+### Study writer V3 synthesis
+
+Combine all selects idea-bearing passages ahead of page metadata when the founder supplies no topic. The private V3 brief adds a bounded list of recent subjects for repetition checks. External Notion material can support a grounded interpretation through an insight reference. Writing guidance remains craft evidence. V3 forwards whole eligible rejection reasons and defaults combined outlines to general feedback.
+
+Credential screening covers Notion sync, writing candidates and brief assembly. Older local records and backups are left in place. The opt-in credential audit is read-only. [Receiver registration and deployment order](business-buddy-writing-corrections.md#coordinate-the-repository-owned-study-writer-contract) · [Synthetic editorial benchmarks](editorial-benchmarks.md)
+
+Offline verification passed all 289 tests and the production build. A synthetic SQLite file had the same SHA-256 before and after the credential audit. V3 activation is pending Business Buddy registration and validator alignment. Editorial quality still requires founder review.
+
 ### Write editor and delivery reliability · 1 December 2026
 
 The real private result for outline #45 arrived and was cached, but an empty browser buffer overrode it. Write now applies a completed sample in an untouched editor and preserves typed edits, saved drafts and intentional clears. When writing is already present, the separately reviewable sample opens automatically. A new sample uses the displayed request ID as its replacement precondition, so replaying that action after a replacement has finished reuses the result.

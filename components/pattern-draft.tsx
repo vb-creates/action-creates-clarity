@@ -10,6 +10,7 @@ import { blankCard, parseCardDraft, cardCopy } from "@/lib/text-card";
 import { TextCardEditor } from "./text-card-editor";
 import { SampleLive } from "@/components/sample-live";
 import { editorVersion } from "@/lib/write-editor";
+import { REVIEW_REASON_MAX, reviewReasonLength } from "@/lib/writing-feedback";
 
 function joinSteps(parts: string[]): string {
   return parts.map((part) => part.trim()).filter(Boolean).join("\n\n");
@@ -28,6 +29,8 @@ export function PatternDraft({
   initial,
   prefill = false,
   sampleId="",savedOrigin="",decision="",revision,
+  defaultGeneralFeedback=false,
+  fullFeedback=false,
   textCard = false,
   managedGeneration = false,
   scope = "main",
@@ -53,6 +56,8 @@ export function PatternDraft({
   prefill?: boolean;
   textCard?:boolean;
   sampleId?:string; savedOrigin?:string; decision?:string; revision?:number;
+  defaultGeneralFeedback?:boolean;
+  fullFeedback?:boolean;
   managedGeneration?:boolean;
   scope?: string;
   newInsight?: () => Promise<void>;
@@ -78,9 +83,11 @@ export function PatternDraft({
   const [liveId,setLiveId]=useState(sampleId);
   const [reason,setReason]=useState("");
   const [preferred,setPreferred]=useState("");
-  const [general,setGeneral]=useState(false);
+  const [general,setGeneral]=useState(defaultGeneralFeedback);
   const [review,setReview]=useState(decision);
-  useEffect(()=>{setLiveId(sampleId);setReview(decision);setReason("");setPreferred("");setGeneral(false);},[sampleId,decision]);
+  useEffect(()=>{setLiveId(sampleId);setReview(decision);setReason("");setPreferred("");setGeneral(defaultGeneralFeedback);},[sampleId,decision,defaultGeneralFeedback]);
+  const reasonLength=reviewReasonLength(reason);
+  const reasonTooLong=reasonLength>REVIEW_REASON_MAX;
   const [liveSources, setLiveSources] = useState(sources);
   const {text: shown, requestId: origin} = editorVersion(
     {text, requestId:savedOrigin},
@@ -112,6 +119,7 @@ export function PatternDraft({
   }
 
   function decide(value:"approved"|"rejected") {
+    if (value==="rejected" && reasonTooLong) return;
     start(async()=>{
       await reviewWritingAction(scope,liveId,value,reason,preferred,general);
       setReview(value);
@@ -145,10 +153,11 @@ export function PatternDraft({
         <p className="hint">{liveSources}</p>
         {liveId && !example && <div className="tool-row">
           <button type="button" className="btn" aria-pressed={review==="approved"} disabled={pending} onClick={()=>decide("approved")}>Approve</button>
-          <button type="button" className="btn" aria-pressed={review==="rejected"} disabled={pending} onClick={()=>decide("rejected")}>Reject</button>
+          <button type="button" className="btn" aria-pressed={review==="rejected"} disabled={pending || reasonTooLong} onClick={()=>decide("rejected")}>Reject</button>
           <details><summary>Add optional feedback</summary>
-            <label>Reason<textarea rows={2} value={reason} onChange={e=>setReason(e.target.value)} /></label>
-            {Array.from(reason).length>320 && <small>The full reason is saved. The writing brief includes an excerpt.</small>}
+            <label>Reason<textarea rows={2} value={reason} aria-invalid={reasonTooLong} onChange={e=>setReason(e.target.value)} /></label>
+            <small aria-live="polite">{reasonLength}/{REVIEW_REASON_MAX}{reasonTooLong ? " · Shorten the reason before saving." : ""}</small>
+            {!fullFeedback && !reasonTooLong && reasonLength>320 && <small>The full reason is saved. The writing brief includes an excerpt.</small>}
             <label>Preferred draft<textarea rows={3} value={preferred} onChange={e=>setPreferred(e.target.value)} /></label>
             <label><input type="checkbox" checked={general} onChange={e=>setGeneral(e.target.checked)} /> Applies across topics</label>
           </details>
@@ -157,7 +166,7 @@ export function PatternDraft({
         <button type="button" className="btn" onClick={() => { updateBuffer(liveSample,liveId); setBase(null); setParts(steps.map(() => "")); }}>Replace editor text</button>
         {!card && <button type="button" className="btn" onClick={() => { updateBuffer(joinSteps([shown, liveSample]),shown && origin!==liveId ? "" : liveId); setBase(null); setParts(steps.map(() => "")); }}>Append sample to draft</button>}
       </details> : null}
-      <SampleLive loadHref={loadHref} key={requestId || startedAt} retry={newInsight || generate} requestId={requestId} pending={pendingSample} startedAt={startedAt} note={note} onReady={(next, from) => { setLiveSample(next); setLiveSources(from); setLiveId(requestId || ""); setReview(""); setReason(""); setPreferred(""); setGeneral(false); }} />
+      <SampleLive loadHref={loadHref} key={requestId || startedAt} retry={newInsight || generate} requestId={requestId} pending={pendingSample} startedAt={startedAt} note={note} onReady={(next, from) => { setLiveSample(next); setLiveSources(from); setLiveId(requestId || ""); setReview(""); setReason(""); setPreferred(""); setGeneral(defaultGeneralFeedback); }} />
       {!managedGeneration && newInsight && !pendingSample && <button className="btn" type="button" disabled={pending} onClick={() => start(newInsight)}>New sample</button>}
       <p className="hint compose-count">{postText.length} characters · no quota</p>
       <button className="btn primary" type="button" onClick={post} disabled={!postText.trim() || pending}>Post on X</button>

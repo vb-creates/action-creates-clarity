@@ -5,6 +5,7 @@ import { all, get } from "./sql";
 import { bestPassage, studyTerms } from "./study-outline";
 import { listIdeas, listJournal } from "./content";
 import { STUDY_WRITE_BYTES } from "./study-write-transport";
+import { hasCredentialMaterial } from "./credential-screen";
 
 export type Founder = {id:string; d?:string; t:string; cut?:true};
 export type NotionRef = {id:string; r:"g"|"f"|"x"};
@@ -55,6 +56,7 @@ export function founderPassages(db:DB,query:string,ideaId:number,source:Knowledg
   const words=[...terms];
   const phrases=words.slice(1).map((word,i)=>words[i]+" "+word);
   const ranked=notes.filter(n=>{
+    if(hasCredentialMaterial(n.body)) return false;
     if(n.id==="idea:"+ideaId) return true;
     if(source==="journal") return n.id.startsWith("journal:") && (!journalId || n.id==="journal:"+journalId);
     if(source==="idea") return n.id.startsWith("idea:");

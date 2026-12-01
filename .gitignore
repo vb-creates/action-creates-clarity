@@ -12,3 +12,4 @@ test/fixtures/reply_guy_contacts.json
 .env.local
 *.log
 tsconfig.tsbuildinfo
+benchmarks/private/

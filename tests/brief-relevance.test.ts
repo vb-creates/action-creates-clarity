@@ -247,6 +247,7 @@ test("automatic and all consider the same wide corpus and prefer unseen subjects
   assert.equal(auto.brief.topic,"");
   assert.equal(auto.brief.creator_text,creatorText);
   assert.equal(auto.brief.writer_contract,undefined);
+  assert.equal(auto.brief.recent_subjects,undefined);
   assert.deepEqual(auto.brief.founder_sources.map((s:{id:string})=>s.id),["idea:1"]);
   const sources=auto.brief.notion_sources as {id:string;label:string;text:string;role:string;cut:boolean}[];
   assert.equal(new Set(sources.slice(0,4).map(s=>s.label.split(" / ")[0])).size,4);
@@ -260,11 +261,14 @@ test("automatic and all consider the same wide corpus and prefer unseen subjects
   const second=JSON.parse(auto.mock.brief);
   assert.notDeepEqual(second.notion_sources.map((s:{id:string})=>s.id),sources.map(s=>s.id));
   assert.deepEqual(second.writer_contract,ACC_WRITER_CONTRACT);
-  assert.equal(second.writer_contract.id,"acc.study.writer.v2");
-  assert.equal(second.writer_contract.sha256,"e487d5cb9b10c234ab8f301257c5eee8adbbfd529f2fc3734b81eb8ccaffc526");
+  assert.equal(second.writer_contract.id,"acc.study.writer.v3");
+  assert.equal(second.writer_contract.sha256,"e3ba9d3b22367381e4f7f69f4480539571969f764121b2de3146da77018be5d5");
   assert.equal(createHash("sha256").update(second.writer_contract.instructions).digest("hex"),second.writer_contract.sha256);
   assert.match(second.writer_contract.instructions,/craft reference/);
   assert.match(second.writer_contract.instructions,/unsupported claims/);
+  assert.deepEqual(second.recent_subjects,[]);
+  assert.ok(Object.keys(second).indexOf("notion_sources")<Object.keys(second).indexOf("founder_sources"));
+  assert.match(second.instructions,/a close that lands the insight/);
   const receipt=JSON.parse(String(auto.db.prepare("SELECT sent FROM study_write_v3 WHERE request_id=?").get(pendingSample(auto.db)!.requestId)?.sent));
   assert.deepEqual(receipt.writer_contract,{id:ACC_WRITER_CONTRACT.id,sha256:ACC_WRITER_CONTRACT.sha256});
 });
@@ -327,4 +331,44 @@ test("complete rejection and independently preferred draft are saved while the l
   assert.equal(writingLearning(db,withCreator).brief.editorial[0].creator,exactly300);
   const revoked=writingLearning(db,{...selection,allowed:new Set()}).brief.editorial;
   assert.ok(revoked.every(item=>!item.reason && !item.after && !item.creator));
+});
+
+test("the V3 assembled brief drops credential-bearing sources and carries full feedback and recent subjects",async()=>{
+  const {db,mock,send}=openWriter();
+  const credential=["sk","fixture_"+"z".repeat(30)].join("-");
+  const safe=nid(761), blocked=nid(762), blockedTitle=nid(763);
+  saveAllowlist(db,[safe,blocked,blockedTitle].join("\n"));
+  const put=db.prepare("INSERT INTO knowledge_pages(notion_id,title,url,kind,body,synced_at) VALUES(?,?,?,'note',?,'2026-12-02')");
+  put.run(safe,"Seedling care","https://www.notion.so/"+safe,"Status: Recorded\nSoil in the small tray dries faster after it has been moved closer to the window. Inspecting it before watering changes what needs attention first.");
+  put.run(blocked,"Fixture note","https://www.notion.so/"+blocked,"Neutral text.\n"+credential);
+  put.run(blockedTitle,"API keys","https://www.notion.so/"+blockedTitle,"A stored value without a recognized token prefix.");
+  saveJournal(db,"A note exists before the value.\n"+"Neutral filler. ".repeat(200)+credential);
+  addIdea(db,"A fixture idea followed by "+credential,"you");
+  const oldId="fixture-gardening-history";
+  saveSample(db,"study-outline:987","Observation","An earlier decision about seedlings.",[],false,oldId);
+  db.prepare("INSERT INTO study_write_v3(request_id,sent,response) VALUES(?,'{}',?)").run(oldId,JSON.stringify({
+    sources:["notion:"+safe],insight:{insight:"When should a seedling be watered?"},
+  }));
+  const reason="Explain the consequence. "+"a".repeat(1000-"Explain the consequence. ".length);
+  reviewWriting(db,"study-outline:987",oldId,"rejected",reason,"",true);
+  const flags={...env,STUDY_WRITE_ACC_CONTRACT:"1"};
+  const id=selectStudyDraft(db,flags,link,normalizePreferences({source:"all",editorial:{v:1,scope:"root",evidence_rev:rev}}));
+  await generateStudyDraft(db,flags,send,id);
+  assert.ok(mock.brief && !mock.brief.includes(credential));
+  const brief=JSON.parse(mock.brief);
+  assert.deepEqual(brief.founder_sources,[]);
+  assert.deepEqual(brief.notion_sources.map((row:{id:string})=>row.id),["notion:"+safe]);
+  assert.ok(!brief.notion_sources[0].text.includes("Status:"));
+  assert.equal(brief.notion_sources[0].cut,true);
+  assert.match(brief.instructions,/a close that lands the point/);
+  assert.equal(brief.writing_learning.editorial[0].reason,reason);
+  assert.deepEqual(brief.recent_subjects,[{id:"draft:"+oldId,kind:"draft",subject:"When should a seedling be watered?"}]);
+
+  const blank=openWriter();
+  saveJournal(blank.db,credential);
+  addIdea(blank.db,credential,"you");
+  const emptyId=selectStudyDraft(blank.db,flags,link,normalizePreferences({source:"all",editorial:{v:1,scope:"root",evidence_rev:rev}}));
+  await generateStudyDraft(blank.db,flags,async()=>{assert.fail("Research or transport was called without safe evidence.");},emptyId);
+  assert.match(String(blank.db.prepare("SELECT note FROM study_writes WHERE draft_id=?").get(emptyId)?.note),/No relevant saved material|Choose an idea/);
+  assert.equal(pendingSample(blank.db),null);
 });
