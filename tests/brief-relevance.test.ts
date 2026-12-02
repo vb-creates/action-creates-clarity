@@ -5,14 +5,18 @@ import { STUDY_CREATORS } from "../lib/study";
 import { saveAllowlist, listKnowledge } from "../lib/knowledge";
 import { WRITE_PARENT } from "../lib/notion-write";
 import { acceptStudyFeed } from "../lib/study-feed";
-import { selectStudyDraft, generateStudyDraft, FULL_BRIEF_KNOWLEDGE } from "../lib/study-writer";
+import { selectStudyDraft, generateStudyDraft, studyWriteNote, FULL_BRIEF_KNOWLEDGE } from "../lib/study-writer";
 import { normalizePreferences } from "../lib/write-controls";
 import { addIdea, applyMyPosts, listIdeas, saveJournal, savedPosts } from "../lib/content";
 import { founderPassages } from "../lib/study-v3";
 import { buildMethodReference } from "../lib/article-reading";
 import { LEARNING_BRIEF_BYTES, writingLearning } from "../lib/writing-learning";
 import { checkV3 } from "../lib/study-v3-result";
-import { ACC_WRITER_CONTRACT, pendingSample, releaseWriteSlot } from "../lib/write-sample";
+import { acceptWriteSample, ACC_WRITER_CONTRACT, cachedSample, pendingSample, releaseWriteSlot } from "../lib/write-sample";
+import { parseWriteSample } from "../lib/feed-issues";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createElement } from "react";
+import { StudyWriteDetails } from "../components/study-write-details";
 import { saveSample } from "../lib/write-sample";
 import { reviewWriting } from "../lib/writing-events";
 import { istDate } from "../lib/ist";
@@ -113,7 +117,7 @@ test("a full brief keeps relevant and pinned sources in the shared knowledge bud
   insert.run(WRITING_PAGE_ID, "Dan Koe Writing Intelligence", "https://www.notion.so/" + WRITING_PAGE_ID, methods, "2026-01-01");
   for (const page of pages) insert.run(page.id, "Notes " + page.id, "https://www.notion.so/" + page.id, page.body, "2026-01-01");
   const id = selectStudyDraft(db, env, link, normalizePreferences({
-    source: "all", format: "short_post", ideaId: idea.id, instructions: instruction,
+    source: "auto", format: "short_post", ideaId: idea.id, instructions: instruction,
     editorial: {v: 1, scope: "root", evidence_rev: rev},
   }));
   await generateStudyDraft(db, env, send, id);
@@ -186,7 +190,7 @@ test("zero-score posts fall back to the newest few", async () => {
     created_at: `2026-02-${String(index + 1).padStart(2, "0")}T00:00:00Z`,
   }))});
   const id = selectStudyDraft(db, env, link, normalizePreferences({
-    source: "all", format: "short_post", instructions: "Describe a kiln schedule.",
+    source: "auto", format: "short_post", instructions: "Describe a kiln schedule.",
     editorial: {v: 1, scope: "root", evidence_rev: rev},
   }));
   await generateStudyDraft(db, env, send, id);
@@ -212,8 +216,8 @@ test("budgeted writing learning prioritizes the latest reason across formats", (
   assert.ok(other.brief.editorial.length >= 1);
 });
 
-test("automatic and all consider the same wide corpus and prefer unseen subjects on a later brief", async () => {
-  async function fixture(source:"all"|"auto") {
+test("automatic retains its wider exploration and prefers unseen subjects on a later brief", async () => {
+  async function fixture() {
     const fixture=openWriter();
     const {db,mock,send}=fixture;
     db.exec("INSERT INTO education_projects(title,transformation,active,created_at,updated_at) VALUES('Sprocket marketing','Sell more sprockets',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)");
@@ -236,13 +240,11 @@ test("automatic and all consider the same wide corpus and prefer unseen subjects
       }
     }
     setSetting(db,"notion_sync_graph_v1",JSON.stringify(graph));
-    const id=selectStudyDraft(db,env,link,normalizePreferences({source,editorial:{v:1,scope:"root",evidence_rev:rev}}));
+    const id=selectStudyDraft(db,env,link,normalizePreferences({source:"auto",editorial:{v:1,scope:"root",evidence_rev:rev}}));
     await generateStudyDraft(db,env,send,id);
     return {...fixture,id,brief:JSON.parse(mock.brief)};
   }
-  const auto=await fixture("auto"), all=await fixture("all");
-  assert.deepEqual(auto.brief.founder_sources,all.brief.founder_sources);
-  assert.deepEqual(auto.brief.notion_sources,all.brief.notion_sources);
+  const auto=await fixture();
   assert.equal(auto.brief.project_context,undefined);
   assert.equal(auto.brief.topic,"");
   assert.equal(auto.brief.creator_text,creatorText);
@@ -261,8 +263,7 @@ test("automatic and all consider the same wide corpus and prefer unseen subjects
   const second=JSON.parse(auto.mock.brief);
   assert.notDeepEqual(second.notion_sources.map((s:{id:string})=>s.id),sources.map(s=>s.id));
   assert.deepEqual(second.writer_contract,ACC_WRITER_CONTRACT);
-  assert.equal(second.writer_contract.id,"acc.study.writer.v3");
-  assert.equal(second.writer_contract.sha256,"e3ba9d3b22367381e4f7f69f4480539571969f764121b2de3146da77018be5d5");
+  assert.equal(second.writer_contract.id,"acc.study.writer.v3.1");
   assert.equal(createHash("sha256").update(second.writer_contract.instructions).digest("hex"),second.writer_contract.sha256);
   assert.match(second.writer_contract.instructions,/craft reference/);
   assert.match(second.writer_contract.instructions,/unsupported claims/);
@@ -278,7 +279,7 @@ test("partial Journal passages are byte bounded, preserve context and keep expli
   const journal="The neighboring sentence introduces the premise. Tides carry sediment. The following sentence explains the consequence. "+
     "Unrelated material in a distant paragraph. ".repeat(90);
   const id=saveJournal(db,journal);
-  const outline=selectStudyDraft(db,env,link,normalizePreferences({source:"all",instructions:"Explain sediment and tides",editorial:{v:1,scope:"root",evidence_rev:rev}}));
+  const outline=selectStudyDraft(db,env,link,normalizePreferences({source:"auto",instructions:"Explain sediment and tides",editorial:{v:1,scope:"root",evidence_rev:rev}}));
   await generateStudyDraft(db,env,send,outline);
   const passage=JSON.parse(mock.brief).founder_sources[0];
   assert.ok(passage.cut && bytes(passage.text)<=850);
@@ -339,7 +340,8 @@ test("the V3 assembled brief drops credential-bearing sources and carries full f
   const safe=nid(761), blocked=nid(762), blockedTitle=nid(763);
   saveAllowlist(db,[safe,blocked,blockedTitle].join("\n"));
   const put=db.prepare("INSERT INTO knowledge_pages(notion_id,title,url,kind,body,synced_at) VALUES(?,?,?,'note',?,'2026-12-02')");
-  put.run(safe,"Seedling care","https://www.notion.so/"+safe,"Status: Recorded\nSoil in the small tray dries faster after it has been moved closer to the window. Inspecting it before watering changes what needs attention first.");
+  put.run(safe,"Seedling care","https://www.notion.so/"+safe,
+    "Record closed. ".repeat(120)+"\nA feedback loop in the watering process measures soil first. Use that measurement before watering the seedlings.");
   put.run(blocked,"Fixture note","https://www.notion.so/"+blocked,"Neutral text.\n"+credential);
   put.run(blockedTitle,"API keys","https://www.notion.so/"+blockedTitle,"A stored value without a recognized token prefix.");
   saveJournal(db,"A note exists before the value.\n"+"Neutral filler. ".repeat(200)+credential);
@@ -358,7 +360,7 @@ test("the V3 assembled brief drops credential-bearing sources and carries full f
   const brief=JSON.parse(mock.brief);
   assert.deepEqual(brief.founder_sources,[]);
   assert.deepEqual(brief.notion_sources.map((row:{id:string})=>row.id),["notion:"+safe]);
-  assert.ok(!brief.notion_sources[0].text.includes("Status:"));
+  assert.match(brief.notion_sources[0].text,/feedback loop/);
   assert.equal(brief.notion_sources[0].cut,true);
   assert.match(brief.instructions,/a close that lands the point/);
   assert.equal(brief.writing_learning.editorial[0].reason,reason);
@@ -369,6 +371,130 @@ test("the V3 assembled brief drops credential-bearing sources and carries full f
   addIdea(blank.db,credential,"you");
   const emptyId=selectStudyDraft(blank.db,flags,link,normalizePreferences({source:"all",editorial:{v:1,scope:"root",evidence_rev:rev}}));
   await generateStudyDraft(blank.db,flags,async()=>{assert.fail("Research or transport was called without safe evidence.");},emptyId);
-  assert.match(String(blank.db.prepare("SELECT note FROM study_writes WHERE draft_id=?").get(emptyId)?.note),/No relevant saved material|Choose an idea/);
+  assert.match(studyWriteNote(blank.db,emptyId),/Could not find a working idea.*Nothing was sent/);
   assert.equal(pendingSample(blank.db),null);
+});
+
+const currentContract={...env,STUDY_WRITE_ACC_CONTRACT:"1"};
+const messySystemsNote="09:00 | Feedback loop | Workflow bottleneck | Measurement | Dependencies | 30";
+
+function seedPillarNote(db:ReturnType<typeof tempDb>) {
+  const id=nid(999), url="https://www.notion.so/"+id;
+  saveAllowlist(db,id);
+  db.prepare("INSERT INTO knowledge_pages(notion_id,title,url,kind,body,synced_at) VALUES(?,?,?,'note',?,'2022-01-01')")
+    .run(id,"Workflow notes",url,messySystemsNote);
+  return {id,url};
+}
+
+test("Combine all searches every approved page and records relevance and budget decisions",async()=>{
+  const {db,mock,send}=openWriter();
+  const {id:anchor}=seedPillarNote(db);
+  const graph:Record<string,unknown>={[anchor]:{id:anchor,root:anchor,parent:"",title:"Workflow notes",role:"external knowledge"}};
+  const insert=db.prepare("INSERT INTO knowledge_pages(notion_id,title,url,kind,body,synced_at) VALUES(?,?,?,'note',?,'2026-12-01')");
+  for (let i=0;i<284;i++) {
+    const id=nid(1000+i), title="Reference "+i;
+    graph[id]={id,root:anchor,parent:anchor,title,role:"external knowledge"};
+    const body=i<260 ? "Saturn gains a pale outline near twilight, when the atmosphere briefly settles over the hills." :
+      (`Station ${i} workflow measurement. `+"A workflow measurement helps test a dependency in the next queue. ".repeat(18));
+    insert.run(id,title,"https://www.notion.so/"+id,body);
+  }
+  const unapproved=nid(1900);
+  insert.run(unapproved,"Unapproved","https://www.notion.so/"+unapproved,messySystemsNote);
+  setSetting(db,"notion_sync_graph_v1",JSON.stringify(graph));
+  saveJournal(db,"A workflow measurement can expose an unnoticed queue.");
+  addIdea(db,"A workflow metric needs a feedback loop.","you");
+  applyMyPosts(db,{posts:[{id:"8201",text:"Workflow measurement and feedback help locate the bottleneck.",text_state:"full",created_at:"2021-01-01T00:00:00Z"},
+    {id:"8202",text:"A kite drifts along the beach.",text_state:"full",created_at:"2026-01-02T00:00:00Z"}]});
+  const id=selectStudyDraft(db,currentContract,link,normalizePreferences({source:"all",editorial:{v:1,scope:"root",evidence_rev:rev}}));
+  await generateStudyDraft(db,currentContract,send,id);
+  const brief=JSON.parse(mock.brief), audit=brief.knowledge_selection;
+  assert.equal(brief.topic,messySystemsNote);
+  assert.equal(brief.theme_source,"authorized_knowledge");
+  assert.equal(audit.topic_source,"notion:"+anchor);
+  assert.equal(audit.pillar,"Systems thinking");
+  assert.match(brief.creator_text,/compound interest/);
+  assert.doesNotMatch(brief.topic,/compound interest|Saturn/);
+  assert.equal(brief.notion_sources[0].id,"notion:"+anchor);
+  assert.ok(audit.excluded.not_relevant.includes("notion:"+nid(1000)));
+  assert.ok(audit.excluded.byte_budget.length>0,JSON.stringify(Object.keys(audit.excluded)));
+  assert.ok(audit.excluded.not_relevant.includes("post:8202"));
+  assert.ok(audit.sent.includes("journal:1") && audit.sent.includes("idea:1") && audit.sent.includes("post:8201"));
+  const considered=[...audit.sent,...Object.values(audit.excluded).flat()];
+  assert.equal(new Set(considered).size,considered.length);
+  assert.equal(considered.filter(id=>String(id).startsWith("notion:")).length,285);
+  assert.ok(!considered.includes("notion:"+unapproved));
+  assert.ok(bytes(brief.notion_sources)+bytes(brief.founder_sources)+bytes(brief.posts)<=FULL_BRIEF_KNOWLEDGE);
+  const sent=JSON.parse(String(db.prepare("SELECT sent FROM study_write_v3 WHERE request_id=?").get(brief.request_id)?.sent));
+  assert.deepEqual(sent.knowledge_selection,audit);
+});
+
+test("Combine all preserves an explicit subject and stops before any transport without a pillar-aligned idea",async()=>{
+  const blank=openWriter();
+  saveJournal(blank.db,"A clean description of the pale cliffs around Saturn.");
+  const absent=selectStudyDraft(blank.db,currentContract,link,normalizePreferences({source:"all"}));
+  await generateStudyDraft(blank.db,currentContract,async()=>{assert.fail("No dispatch without a working idea");},absent);
+  assert.match(studyWriteNote(blank.db,absent),/Could not find a working idea.*Nothing was sent/);
+  assert.equal(pendingSample(blank.db),null);
+
+  const {db,mock,send}=openWriter();
+  seedPillarNote(db);
+  const prefs=normalizePreferences({source:"all",subject:"Find the workflow bottleneck."});
+  const selected=selectStudyDraft(db,currentContract,link,prefs);
+  await generateStudyDraft(db,env,async()=>{assert.fail("No dispatch without the current contract");},selected);
+  assert.match(studyWriteNote(db,selected),/needs the current private Study writer contract/);
+  await generateStudyDraft(db,currentContract,send,selected,true);
+  const brief=JSON.parse(mock.brief);
+  assert.equal(brief.topic,prefs.subject);
+  assert.equal(brief.theme_source,"founder_subject");
+  assert.equal(brief.knowledge_selection.pillar,"Systems thinking");
+});
+
+test("V3.1 rejects malformed pattern analysis and bare reviews, and displays a valid applied pattern",async()=>{
+  for (const variant of ["sequence","missing","review","valid"]) {
+    const {db,mock,send}=openWriter();
+    const page=seedPillarNote(db);
+    const id=selectStudyDraft(db,currentContract,link,normalizePreferences({source:"all"}));
+    await generateStudyDraft(db,currentContract,send,id);
+    const brief=JSON.parse(mock.brief);
+    const requestId=brief.request_id, notion="notion:"+page.id;
+    const pattern={opening:"Ask a narrow question",sentence_form:"Direct statements",sequence:["Ask","Answer"],
+      closing:"Point to the next action",essential:["One cause"],flexible:["Question phrasing"],paragraphs:"Two compact paragraphs",
+      applications:[{n:1,reason:"The question directs attention to the one part of the workflow worth testing."}]};
+    const review=Object.fromEntries(["intent","pattern","intellectual_value","synthesis","originality","voice","evidence","presentation","instructions"]
+      .map(key=>[key,{outcome:"pass",reason:"The draft explains the workflow bottleneck using the supplied measurement notes."}]));
+    const sample="Where is the bottleneck in this workflow?\n\nMeasure the queue before changing its size.";
+    const delivery={v:3,status:"ok",controls_version:1,request_id:requestId,generated_at:"2026-12-02T00:00:00Z",
+      draft_format:"short_post",pattern:"Narrow question",sample,sources:[notion],
+      refs:[{id:notion,label:"Workflow notes",url:page.url,use:"insight"}],
+      moves:[{n:1,job:"Narrow the decision",device:"Question",creator_line:creatorText,draft_line:sample.split("\n")[0]}],
+      claims:[{text:"The notes suggest measuring the queue first.",type:"interpretation",by:[notion]}],
+      insight:{insight:"Find the limiting step before making the queue larger.",why_it_matters:"It changes what to measure.",
+        different:"Focus on a decision rather than a taller queue.",by:[notion],steps:["Measure the queue","Find the limit"],payoff:"Act on the constraint."},
+      dropped:[],context:{theme:"",topic:brief.topic,theme_source:brief.theme_source,notion_failed:[]},
+      editorial:{...brief.controls.editorial,pattern,review}};
+    const sent=JSON.parse(String(db.prepare("SELECT sent FROM study_write_v3 WHERE request_id=?").get(requestId)?.sent));
+    const raw:unknown=variant==="sequence" ? {...delivery,editorial:{...delivery.editorial,pattern:{...pattern,sequence:"Ask then answer"}}} :
+      variant==="missing" ? {...delivery,editorial:{...delivery.editorial,pattern:undefined}} :
+      variant==="review" ? {...delivery,editorial:{...delivery.editorial,review:{...review,synthesis:"pass"}}} : delivery;
+    assert.equal(acceptWriteSample(db,parseWriteSample(JSON.stringify(raw)),false,true).matched,variant==="valid");
+    const cached=cachedSample(db,"study-outline:"+id);
+    if (variant!=="valid") {
+      assert.equal(cached,null);
+      assert.match(studyWriteNote(db,id),variant==="sequence" ? /Failed: editorial\.pattern\.sequence.*nonempty array/ :
+        variant==="missing" ? /Failed: editorial\.pattern must be an object/ : /Failed: editorial\.review\.synthesis must contain outcome and reason/);
+      continue;
+    }
+    assert.equal(cached?.sample,sample);
+    assert.equal(brief.knowledge_selection.pillar,"Systems thinking");
+    assert.doesNotMatch(sample,/compound interest/);
+    assert.match(checkV3({...delivery,context:{...delivery.context,topic:creatorText}},sent),/context\.topic/);
+    assert.match(checkV3({...delivery,editorial:{...delivery.editorial,pattern:{...pattern,applications:[]}}},sent),/editorial\.pattern\.applications/);
+    const response=JSON.parse(String(db.prepare("SELECT response FROM study_write_v3 WHERE request_id=?").get(requestId)?.response));
+    const html=renderToStaticMarkup(createElement(StudyWriteDetails,{value:response,selection:sent.knowledge_selection,labels:{[notion]:{label:"Workflow notes"}}}));
+    assert.match(html,/How this was written/);
+    assert.match(html,/Systems thinking/);
+    assert.match(html,/Two compact paragraphs/);
+    assert.match(html,/question directs attention/);
+    assert.match(html,/supplied measurement notes/);
+  }
 });

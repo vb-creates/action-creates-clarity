@@ -522,6 +522,12 @@ Credential screening covers Notion sync, writing candidates and brief assembly. 
 
 Offline verification passed all 289 tests and the production build. A synthetic SQLite file had the same SHA-256 before and after the credential audit. V3 activation is pending Business Buddy registration and validator alignment. Editorial quality still requires founder review.
 
+### Study relevance and required pattern analysis
+
+Combine all now ranks the full approved corpus using topic and pillar relevance, with no area rotation or recency preference. It uses an optional working subject, a selected idea or an evidence-backed topic from approved knowledge. An outline without an aligned topic stops before dispatch. The private brief and **How this was written** record which sources were considered, sent, excerpted and excluded. Irrelevant evidence can stay out even when space remains.
+
+The opt-in V3.1 contract adds field-specific failures for missing or malformed pattern analysis and unexplained reviews. It records how each borrowed move serves the draft. Earlier receipts retain their original validation rules. Business Buddy needs the [V3.1 receiver instructions](business-buddy-writing-corrections.md#v31-relevance-and-required-pattern-analysis) before activation.
+
 ### Write editor and delivery reliability · 1 December 2026
 
 The real private result for outline #45 arrived and was cached, but an empty browser buffer overrode it. Write now applies a completed sample in an untouched editor and preserves typed edits, saved drafts and intentional clears. When writing is already present, the separately reviewable sample opens automatically. A new sample uses the displayed request ID as its replacement precondition, so replaying that action after a replacement has finished reuses the result.

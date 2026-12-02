@@ -7,38 +7,71 @@ const list=(v:unknown):v is string[]=>Array.isArray(v) && v.every(description);
 const only=(r:RecordValue,keys:string[])=>Object.keys(r).every(k=>keys.includes(k));
 const dimensions=["intent","pattern","intellectual_value","synthesis","originality","voice","evidence","presentation","instructions"];
 
-// Supplementary: the writer's description of the creator's pattern.
-export function patternIssue(p:unknown):string {
-  const bad="pattern analysis is incomplete or malformed";
-  if (!record(p) || !only(p,["opening","sentence_form","closing","sequence","essential","flexible","repetition","paragraphs","visual_basis","override","length_range"]) ||
-      ![p.opening,p.sentence_form,p.closing].every(description) ||
-      ![p.sequence,p.essential].every(v=>list(v) && v.length>0) || !list(p.flexible) ||
-      [p.repetition,p.paragraphs,p.visual_basis,p.override].some(v=>v!==undefined && !description(v))) return bad;
+export type PatternAnalysis = {
+  opening:string; sentence_form:string; closing:string; sequence:string[]; essential:string[]; flexible:string[];
+  repetition?:string; paragraphs?:string; visual_basis?:string; override?:string;
+  length_range?:{unit:"chars"|"words"|"lines";min:number;max:number};
+  applications?:{n:number;reason:string}[];
+};
+
+export function patternIssue(p:unknown, strict=false):string {
+  const path="editorial.pattern";
+  if (!record(p)) return path+" must be an object.";
+  const fields=["opening","sentence_form","closing","sequence","essential","flexible","repetition","paragraphs","visual_basis","override","length_range"];
+  if (strict) fields.push("applications");
+  if (!only(p,fields)) return path+" contains an unknown field.";
+  for (const key of ["opening","sentence_form","closing","repetition","paragraphs","visual_basis","override"]) {
+    const required=["opening","sentence_form","closing"].includes(key);
+    if ((required || p[key]!==undefined) && !description(p[key])) return path+"."+key+" must be a nonblank string.";
+  }
+  for (const key of ["sequence","essential","flexible"]) {
+    const value=p[key];
+    if (!list(value) || key!=="flexible" && !value.length)
+      return path+"."+key+(key==="flexible" ? " must be an array of nonblank strings." : " must be a nonempty array of nonblank strings.");
+  }
   if (p.length_range!==undefined) {
     const r=p.length_range;
-    if (!record(r) || !only(r,["unit","min","max"]) || !["chars","words","lines"].includes(String(r.unit)) ||
-        !Number.isSafeInteger(r.min) || !Number.isSafeInteger(r.max) || Number(r.min)<0 || Number(r.max)<Number(r.min)) return bad;
+    if (!record(r) || !only(r,["unit","min","max"])) return path+".length_range must contain unit, min and max.";
+    if (typeof r.unit!=="string" || !["chars","words","lines"].includes(r.unit)) return path+".length_range.unit must be chars, words or lines.";
+    if (!Number.isSafeInteger(r.min) || Number(r.min)<0) return path+".length_range.min must be a nonnegative safe integer.";
+    if (!Number.isSafeInteger(r.max) || Number(r.max)<Number(r.min)) return path+".length_range.max must be a safe integer at least min.";
+  }
+  if (strict) {
+    if (!Array.isArray(p.applications)) return path+".applications must be an array.";
+    for (const [i,item] of p.applications.entries()) {
+      const field=path+".applications["+i+"]";
+      if (!record(item) || !only(item,["n","reason"])) return field+" must contain n and reason.";
+      if (!Number.isSafeInteger(item.n) || Number(item.n)<1) return field+".n must be a positive safe integer.";
+      if (!description(item.reason)) return field+".reason must explain how the move serves the draft's argument.";
+    }
   }
   return "";
 }
 
-export function editorialError(raw:RecordValue,controls?:WriterControls,mediaBasis?:string[]) {
+export function editorialError(raw:RecordValue,controls?:WriterControls,mediaBasis?:string[],strict=false) {
   const expected=controls?.editorial;
   const bad="incompatible writer response";
   if (!expected) return raw.design!==undefined || raw.editorial!==undefined ? bad : "";
   const e=raw.editorial;
-  if (!record(e) || !only(e,["v","scope","evidence_rev","members","pattern","review"]) ||
+  if (!record(e)) return strict ? "editorial.pattern is required on every successful response." : bad;
+  if (!only(e,["v","scope","evidence_rev","members","pattern","review"]) ||
       e.v!==1 || e.scope!==expected.scope || e.evidence_rev!==expected.evidence_rev ||
       JSON.stringify(e.members)!==JSON.stringify(expected.members)) return bad;
-  // pattern is supplementary: dropSupplementary removes an invalid one before this runs.
   const p:RecordValue=record(e.pattern) ? e.pattern : {};
-  if (e.pattern!==undefined && patternIssue(e.pattern)) return bad;
+  if (strict || e.pattern!==undefined) {
+    const issue=patternIssue(e.pattern,strict);
+    if (issue) return strict ? issue : bad;
+  }
   const review=e.review;
-  if (!record(review) || !only(review,dimensions)) return bad;
+  if (!record(review) || !only(review,dimensions)) return strict ? "editorial.review must contain the negotiated review dimensions." : bad;
   for (const key of dimensions) {
     const item=review[key];
-    if (item==="pass") continue;
-    if (!record(item) || !only(item,["outcome","reason"]) || !description(item.reason) || !["revised","limited"].includes(String(item.outcome))) return bad;
+    if (!strict && item==="pass") continue;
+    const field="editorial.review."+key;
+    if (!record(item) || !only(item,["outcome","reason"])) return strict ? field+" must contain outcome and reason." : bad;
+    if (typeof item.outcome!=="string" || !(strict ? ["pass","revised","limited"] : ["revised","limited"]).includes(item.outcome))
+      return strict ? field+".outcome must be pass, revised or limited." : bad;
+    if (!description(item.reason)) return strict ? field+".reason must justify the outcome." : bad;
     // A text-only selection explicitly excludes unseen visual presentation.
     // Other limitations have no machine-readable assurance of non-materiality.
     const excludedVisuals=key==="presentation" && expected.scope==="accompanying_text" &&
