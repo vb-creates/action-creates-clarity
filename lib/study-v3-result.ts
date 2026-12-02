@@ -4,7 +4,7 @@ import { editorialError, patternIssue, type PatternAnalysis } from "./editorial-
 import { finishedCard } from "./text-card";
 import { completeOutput } from "./study-formats";
 import type { WriterControls } from "./write-controls";
-import { STUDY_PATTERN_CONTRACT, STUDY_WRITER_V31, type KnowledgeSelection } from "./study-knowledge-selection";
+import { STUDY_PATTERN_CONTRACT, STUDY_WRITER_V31, STUDY_WRITER_V32, type KnowledgeSelection } from "./study-knowledge-selection";
 type Obj = Record<string,unknown>;
 const obj=(v:unknown):v is Obj=>!!v && typeof v==="object" && !Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==="string" && !!v.trim();
@@ -12,7 +12,10 @@ const strings=(v:unknown):v is string[]=>Array.isArray(v) && v.every(text);
 const rows=(v:unknown):v is Obj[]=>Array.isArray(v) && v.every(obj);
 export type SentV3={creatorEvidence?:string[];learning?:LearningReceipt;mediaBasis?:string[];controls?:WriterControls;writer_contract?:{id:string};recent_subject_ids?:string[];knowledge_selection?:Pick<KnowledgeSelection,"topic"|"theme_source">;creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string;text?:string}[]};
 type Ref={id:string;label:string;url?:string;use:string;origin_url?:string};
+const ideaFields=["idea","why_it_works","technique","own_angle"] as const;
 export type Details={
+  creator_idea?:Record<typeof ideaFields[number],string>;
+  source_fit?:{id:string;why:string}[];
   source_summary?:string; evidence_notes?:string; refs:Ref[];insight?:{insight:string;why_it_matters:string;different:string;by:string[];steps?:string[];payoff?:string};
   context:{theme:string;topic:string;theme_source:string;topic_source?:string;notion_failed:string[]};
   moves:{n:number;job:string;device:string;creator_line:string;draft_line:string}[];
@@ -21,6 +24,7 @@ export type Details={
   acc_supplementary?:{notes:string[];removed:Record<string,unknown>};
 };
 const messages:Record<string,string>={
+  no_fitting_source:"The writer found no supplied source that fits this post’s idea. Choose related knowledge or a different example.",
   body_truncated:"The request arrived cut off. Retry.",
   creator_post_unavailable:"This example's full text isn't in the writer's Study cache. Run Find outlier posts, then retry.",
   voice_guide_unavailable:"The writer's voice guide is missing. Tell Business Buddy.",
@@ -32,8 +36,9 @@ const messages:Record<string,string>={
 const REF_USES=["structure","voice","claim","background","context","insight"];
 const NOTION_HOSTS=["www.notion.so","notion.so","app.notion.com","www.notion.com","notion.com"];
 const TOKEN_EDGE=/[\s<>"'()[\]{},;!?]/;
-const supportsWriterV3=(id?:string)=>id==="acc.study.writer.v3" || id===STUDY_WRITER_V31 || id===STUDY_PATTERN_CONTRACT;
-const patternContract=(id?:string)=>id===STUDY_WRITER_V31 || id===STUDY_PATTERN_CONTRACT;
+const stopContract=(id?:string)=>id===STUDY_WRITER_V32 || id===STUDY_PATTERN_CONTRACT;
+const patternContract=(id?:string)=>id===STUDY_WRITER_V31 || stopContract(id);
+const supportsWriterV3=(id?:string)=>id==="acc.study.writer.v3" || patternContract(id);
 const POST_SENTENCE_WORDS=32;
 const POST_WORD_CEILING=100;
 const POST_WORD_CAP=140;
@@ -202,14 +207,24 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   const raw=cardRequest && obj(delivery) ? cardReport(delivery) : delivery;
   const bad="incompatible writer response";
   const strict=patternContract(sent.writer_contract?.id);
-  const stop=sent.writer_contract?.id===STUDY_PATTERN_CONTRACT;
+  const stop=stopContract(sent.writer_contract?.id);
+  const ideaCheck=sent.writer_contract?.id===STUDY_PATTERN_CONTRACT;
   if(!obj(raw)||raw.v!==3||!text(raw.generated_at)||!Number.isFinite(Date.parse(raw.generated_at)))return bad;
   if (raw.status==="rejected" && sent.controls?.editorial && ["controls_version","image_kind","caption","card_headline","card_body","card_footer","design","style","editorial"].some(k=>Object.hasOwn(raw,k))) return bad;
   if(raw.status==="rejected")return obj(raw.error)&&text(raw.error.code)&&text(raw.error.detail) && raw.sample===undefined ?
-    (cardRequest ? raw.error.code+" · " : "")+(Object.hasOwn(messages,raw.error.code)?messages[raw.error.code]:raw.error.detail):bad;
+    (cardRequest ? raw.error.code+" · " : "")+(Object.hasOwn(messages,raw.error.code) && (ideaCheck || raw.error.code!=="no_fitting_source") ?
+      messages[raw.error.code]:raw.error.detail):bad;
+  if (ideaCheck && raw.status==="ok") {
+    const idea=raw.creator_idea;
+    if (!obj(idea)) return "creator_idea must be an object.";
+    for (const key of ideaFields) if (!text(idea[key])) return "creator_idea."+key+" must be a nonblank string.";
+    if (Object.keys(idea).length!==ideaFields.length) return "creator_idea must contain only idea, why_it_works, technique and own_angle.";
+    if (strings(raw.dropped) && raw.dropped.some(entry=>/\bcreator\b/iu.test(entry) && /\b(?:meaning|idea|point)\b/iu.test(entry) &&
+        /\b(?:never reused|discarded|dropped|not used|ignored)\b/iu.test(entry))) return "dropped cannot say the creator’s idea or meaning was discarded.";
+  }
   const learningIssue=learningRepeatError(raw,sent.learning);
   if (learningIssue) return learningIssue;
-  const editorialIssue=editorialError(raw,sent.controls,sent.mediaBasis,strict,stop);
+  const editorialIssue=editorialError(raw,sent.controls,sent.mediaBasis,strict,stop,ideaCheck);
   if (editorialIssue) return editorialIssue;
   if (strict && (!obj(delivery) || !Array.isArray(delivery.moves))) return "moves must be present as an array.";
   if (cardRequest && [raw.source_summary,raw.evidence_notes].some(s=>s!==undefined && !text(s))) return bad;
@@ -218,6 +233,18 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   if ((!cardRequest || raw.pattern!==undefined) && !text(raw.pattern)) return bad;
   if(raw.status!=="ok"||raw.draft_format!==sent.format||(!cardRequest && !text(raw.sample))||!strings(raw.sources))return bad;
   const sources=new Set(raw.sources), pages=sent.notion;
+  if (ideaCheck) {
+    if (!rows(raw.source_fit)) return "source_fit must be an array with one entry for every source.";
+    const ids=new Set<string>();
+    for (const [index,fit] of raw.source_fit.entries()) {
+      const field="source_fit["+index+"]";
+      if (!text(fit.id) || !sources.has(fit.id) || ids.has(fit.id)) return field+".id must be a unique ID from sources.";
+      if (!text(fit.why)) return field+".why must explain how the source fits the idea.";
+      if (Object.keys(fit).length!==2) return field+" must contain only id and why.";
+      ids.add(fit.id);
+    }
+    if (ids.size!==sources.size || raw.sources.length!==sources.size) return "source_fit must cover every source ID exactly once.";
+  }
   const controls=sent.controls;
   const allowed=new Set([...sent.founder,...pages.map(p=>p.id),...(controls?.posts || []),...(controls?.subject ? [controls.subject.id] : [])]);
   if (!sources.size || !raw.sources.every(id=>allowed.has(id) && !sent.recent_subject_ids?.includes(id))) return bad;

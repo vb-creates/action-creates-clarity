@@ -27,11 +27,13 @@ const stamp="2026-12-02T00:00:00Z";
 const contract={id:"acc.study.writer.v3"};
 const syntheticCredential=["sk","fixture_"+"z".repeat(30)].join("-");
 
-test("the canonical writer contract matches the pinned V3.2 bytes",()=>{
+test("the canonical writer contract matches the pinned V3.3 bytes",()=>{
   const {id,sha256,instructions}=ACC_WRITER_CONTRACT;
-  assert.equal(id,"acc.study.writer.v3.2");
-  assert.equal(Buffer.byteLength(instructions),8036);
-  assert.equal(sha256,"3852ec9fc1705e1333d2dc0ffcf2f57c667efd6c6d098271a9ea901216ca6fc0");
+  assert.equal(id,"acc.study.writer.v3.3");
+  assert.equal(Buffer.byteLength(instructions),9838);
+  assert.equal(sha256,"899bc2fe648e84f4627d411b9cd693106d50703c6396bbac63ad4fbdd0c8b56f");
+  assert.match(instructions,/creator_idea[\s\S]*why_it_works[\s\S]*no_fitting_source/);
+  assert.doesNotMatch(instructions,/Never reuse the creator’s topic|use its topic within its pillar/);
   assert.equal(createHash("sha256").update(instructions,"utf8").digest("hex"),sha256);
   assert.match(instructions,/one argument and ends the moment that argument lands/);
   assert.match(instructions,/plain direct takeaway is allowed/);

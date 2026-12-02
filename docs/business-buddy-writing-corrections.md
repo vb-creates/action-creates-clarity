@@ -77,8 +77,20 @@ Register `acc.study.writer.v3.1` with SHA-256 `0e7ac694a8ddbf9de7f15feef379fd95b
 
 Register `acc.study.writer.v3.2` with SHA-256 `3852ec9fc1705e1333d2dc0ffcf2f57c667efd6c6d098271a9ea901216ca6fc0` (8,036 UTF-8 bytes). V3.2 uses the same private pointer and result envelope. Keep the registered V2, V3 and V3.1 rules for previous receipts. That includes optional V3 pattern metadata, the V3.1 review shape without `stopped`, the 2-to-6 `insight.steps` requirement, and the long-post check that requires two paragraphs.
 
-- The standing instructions require one argument that ends when it lands. Use only the sources that argument needs. Do not give each retrieved source its own paragraph. Fragments and blank-line stanzas are the founder’s default. A plain direct takeaway is allowed. Generic motivational advice stays out. The canonical finished post in the instructions is an example of done-ness, not a template: do not copy its topic, ladder or wording.
 - On every V3.2 success, keep the V3.1 pattern, moves and applications, and the nine existing review dimensions. Also return `editorial.review.stopped` as `{outcome,reason}`. The reason must say where the draft stopped, in at least six words. A bare `pass` is rejected. Allowed outcomes remain `pass`, `revised` and `limited`. Existing material limitations still fail.
 - `insight.steps` lists 1 to 6 beats the published copy actually uses. One beat is valid. A missing payoff still fails, and the failure names `insight.steps`.
 - For `short_post` and `long_post`, reject a sentence over 32 words and a draft over the word ceiling. The ceiling is 100 words when the creator example is 100 words or fewer, or when no creator text was supplied. When the example is longer, the ceiling is that example’s word count, capped at 140. The failure names `sample`. A V3.2 long post may be a single block. Threads, articles, scripts and cards keep their existing shape checks.
 - A failed result saves no successful sample.
+
+### V3.3 creator idea and source fit
+
+Register `acc.study.writer.v3.3` with SHA-256 `899bc2fe648e84f4627d411b9cd693106d50703c6396bbac63ad4fbdd0c8b56f` (9,838 UTF-8 bytes). The private pointer and result envelope stay the same. Keep the original V2, V3, V3.1 and V3.2 validation paths for their existing receipts. V3.3 retains V3.2’s stop review, length and format checks, and all creator-credit and source permissions.
+
+- In Automatic and Combine all, `creator_idea_terms` is the creator-derived search list. `knowledge_selection.topic` is the search anchor. Echo it and the brief’s `theme_source` in result `context`, including `creator_idea` for a derived anchor. V3.3 has no pillar requirement in the audit. `knowledge_selection.reasons` maps sent IDs to `{via,matched_terms}`. The allowed values of `via` are `pinned`, `selected_idea`, `idea_terms`, and `breadth`. Each entry has at most eight matched terms. The existing exclusion reasons also allow `archived`. The audit is not evidence and does not belong in the result.
+- Before choosing sources, write `creator_idea` with four nonblank strings in this order: `idea`, `why_it_works`, `technique`, and `own_angle`. This is for review, separate from the finished copy. The creator supplies an idea to engage and a craft example. Creator refs still use `structure` and the exact creator URL.
+- Every `sources` ID appears exactly once in `source_fit` as `{id,why}`. Explain how the source supports the idea in one sentence. If no source fits, use `status:"rejected"` with `error.code:"no_fitting_source"`.
+- Add `editorial.review.responds` with an `outcome` of `pass` or `revised` and a `reason` of at least eight words explaining the angle and how the sources fit. The validator rejects a `dropped` entry that says the creator’s idea or meaning was discarded. Failed results save no successful sample.
+
+Register this digest and align the validator before restarting ACC on V3.3.
+
+- The standing instructions require one argument that ends when it lands. Use only the sources that argument needs. Do not give each retrieved source its own paragraph. Fragments and blank-line stanzas are the founder’s default. A plain direct takeaway is allowed. Generic motivational advice stays out. The canonical finished post in the instructions is an example of done-ness, not a template: do not copy its topic, ladder or wording.

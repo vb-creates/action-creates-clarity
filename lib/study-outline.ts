@@ -61,12 +61,13 @@ export function ideaPassage(body: string, history: readonly ReadonlySet<string>[
   return {...best,...(best.text!==original ? {cut:true as const} : {})};
 }
 
-export function contextualPassage(body: string, query: Set<string>, limit = 850) {
+export function contextualPassage(body: string, query: Set<string>, limit = 850, weight = (_term:string)=>1) {
   const original = body.trim();
   const segments = Array.from(new Intl.Segmenter(undefined, {granularity:"sentence"}).segment(original), item => item.segment);
-  const ranked = segments.map((text, index) => ({index, score:[...terms(text)].filter(word => query.has(word)).length}));
+  const score=(text:string)=>[...terms(text)].reduce((total,word)=>total+(query.has(word) ? weight(word) : 0),0);
+  const ranked = segments.map((text, index) => ({index, score:score(text)}));
   const best = ranked.sort((a,b) => b.score-a.score)[0];
-  if (!best || Buffer.byteLength(original)<=limit) return {text:original, score:[...terms(original)].filter(word=>query.has(word)).length};
+  if (!best || Buffer.byteLength(original)<=limit) return {text:original, score:score(original)};
   let start=best.index, end=start+1;
   let text=segments[start];
   if (Buffer.byteLength(text)>limit) {

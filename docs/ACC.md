@@ -532,6 +532,10 @@ The opt-in V3.1 contract adds field-specific failures for missing or malformed p
 
 Short and long posts now stop when the one argument lands. The founder voice seed treats one-line fragments and blank-line stanzas as the default, and a plain direct takeaway is allowed. The opt-in V3.2 contract checks that the draft stopped, and it rejects an over-long sentence or a post past the word ceiling. V2, V3 and V3.1 receipts keep their original validation. Business Buddy needs the [V3.2 receiver instructions](business-buddy-writing-corrections.md#v32-stop-when-the-argument-lands) before activation.
 
+### Study creator idea and source fit
+
+V3.3 uses the creator’s idea to search all approved knowledge in Automatic and Combine all when a subject or Idea Bank entry is absent. The search excludes unpinned archives and gives less weight to project operations. The private result explains the creator’s idea, the founder’s own angle, and why each cited source fits. If nothing matches, ACC stops before sending. Earlier receipts retain their validation rules. Business Buddy must align the [V3.3 receiver](business-buddy-writing-corrections.md#v33-creator-idea-and-source-fit) before ACC restarts.
+
 ### Write editor and delivery reliability · 1 December 2026
 
 The real private result for outline #45 arrived and was cached, but an empty browser buffer overrode it. Write now applies a completed sample in an untouched editor and preserves typed edits, saved drafts and intentional clears. When writing is already present, the separately reviewable sample opens automatically. A new sample uses the displayed request ID as its replacement precondition, so replaying that action after a replacement has finished reuses the result.
