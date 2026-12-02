@@ -18,11 +18,13 @@ export function StudyWriteDetails({value,labels,selection,card=false}:{value?:De
     {selection && <section>
       <h3>Knowledge selection</h3>
       <p>{selection.topic}</p>
-      <p>{selection.pillar} · {selection.theme_source==="founder_subject" ? "Subject you supplied" :
-        selection.theme_source==="selected_idea" ? "Idea Bank selection" : "Derived from approved knowledge"}
+      <p>{selection.pillar && selection.pillar+" · "}{selection.theme_source==="founder_subject" ? "Subject you supplied" :
+        selection.theme_source==="selected_idea" ? "Idea Bank selection" :
+        selection.theme_source==="creator_idea" ? "Search terms from the creator’s idea" : "Derived from approved knowledge"}
         {selection.topic_source && " · "+source(selection.topic_source)}</p>
       <details><summary>{selection.sent.length} sent of {selection.sent.length+Object.values(selection.excluded).reduce((sum,ids)=>sum+ids.length,0)} considered</summary><ul>
-        {selection.sent.map(id=><li key={id}>{source(id)}{selection.excerpted?.includes(id) && " · excerpt"}</li>)}
+        {selection.sent.map(id=><li key={id}>{source(id)}{selection.excerpted?.includes(id) && " · excerpt"}
+          {selection.reasons?.[id] && " · "+[selection.reasons[id].via.replaceAll("_"," "),...selection.reasons[id].matched_terms].join(", ")}</li>)}
       </ul></details>
       {Object.entries(selection.excluded).map(([reason,ids])=><details key={reason}>
         <summary>{ids.length} excluded · {knowledgeExclusionLabels[reason as keyof typeof knowledgeExclusionLabels]}</summary>
@@ -54,6 +56,15 @@ export function StudyWriteDetails({value,labels,selection,card=false}:{value?:De
 function StudyResultDetails({value,labels,card}:{value:Details;card:boolean;labels:Record<string,{label:string}>}) {
   const {insight,context}=value;
   return <>
+    {value.creator_idea && <section><h3>Creator idea</h3><dl>
+      <dt>Idea</dt><dd>{value.creator_idea.idea}</dd>
+      <dt>Why it works</dt><dd>{value.creator_idea.why_it_works}</dd>
+      <dt>Technique</dt><dd>{value.creator_idea.technique}</dd>
+      <dt>Original angle</dt><dd>{value.creator_idea.own_angle}</dd>
+    </dl></section>}
+    {!!value.source_fit?.length && <section><h3>Why these sources fit</h3><ul>
+      {value.source_fit.map(item=><li key={item.id}>{labels[item.id]?.label || item.id} · {item.why}</li>)}
+    </ul></section>}
     {card && value.source_summary && <p>{value.source_summary}</p>}
     {card && value.evidence_notes && <p>{value.evidence_notes}</p>}
     {insight && <section><h3>Insight</h3><p>{insight.insight}</p><p>{insight.why_it_matters}</p>

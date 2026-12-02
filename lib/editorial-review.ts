@@ -56,10 +56,10 @@ function stopReasonIssue(reason:unknown) {
   return "";
 }
 
-export function editorialError(raw:RecordValue,controls?:WriterControls,mediaBasis?:string[],strict=false,stopCheck=false) {
+export function editorialError(raw:RecordValue,controls?:WriterControls,mediaBasis?:string[],strict=false,stopCheck=false,ideaCheck=false) {
   const expected=controls?.editorial;
   const bad="incompatible writer response";
-  const reviewKeys=stopCheck ? [...dimensions, STOP_DIMENSION] : dimensions;
+  const reviewKeys=[...dimensions,...(stopCheck ? [STOP_DIMENSION] : []),...(ideaCheck ? ["responds"] : [])];
   if (!expected) return raw.design!==undefined || raw.editorial!==undefined ? bad : "";
   const e=raw.editorial;
   if (!record(e)) return strict ? "editorial.pattern is required on every successful response." : bad;
@@ -81,6 +81,10 @@ export function editorialError(raw:RecordValue,controls?:WriterControls,mediaBas
     if (typeof item.outcome!=="string" || !(strict ? ["pass","revised","limited"] : ["revised","limited"]).includes(item.outcome))
       return strict ? field+".outcome must be pass, revised or limited." : bad;
     if (!description(item.reason)) return strict ? field+".reason must justify the outcome." : bad;
+    if (key==="responds") {
+      if (item.outcome!=="pass" && item.outcome!=="revised") return field+".outcome must be pass or revised.";
+      if (item.reason.trim().split(/\s+/u).length<8) return field+".reason must explain the response and source fit in at least eight words.";
+    }
     if (key===STOP_DIMENSION) {
       const stopped=stopReasonIssue(item.reason);
       if (stopped) return stopped;

@@ -19,7 +19,7 @@ import { bestPassage, buildStudyOutline, contextualPassage, findStudyMaterial, i
 import { recentWritingHistory } from "./writing-learning";
 import { CREDENTIAL_BRIEF_BLOCKED, hasCredentialMaterial } from "./credential-screen";
 import { cachedSample, pendingSample, requestWriteSample, type SampleRequest } from "./write-sample";
-import { FULL_BRIEF_KNOWLEDGE, selectCombinedKnowledge, STUDY_PILLAR_QUERY, type KnowledgeCandidate, type KnowledgeSelection } from "./study-knowledge-selection";
+import { FULL_BRIEF_KNOWLEDGE, NO_IDEA_MATCH, selectCombinedKnowledge, STUDY_PILLAR_QUERY, type KnowledgeCandidate, type KnowledgeSelection } from "./study-knowledge-selection";
 
 export { FULL_BRIEF_KNOWLEDGE } from "./study-knowledge-selection";
 
@@ -222,7 +222,7 @@ function combinedCandidates(db: DB, prefs:WritePreferences): KnowledgeCandidate[
     if (hasCredentialMaterial([titles,page.body,page.url])) return [];
     const role=index.graph[id]?.role || sourceRole(id);
     return [{id:"notion:"+id,label:"Notion · "+titles.join(" / "),url:page.url || "https://www.notion.so/"+id,role,body:page.body,
-      pinned:id===prefs.notionId.toLowerCase(),craft:excludedFromKnowledge(page,role)}];
+      pinned:id===prefs.notionId.toLowerCase(),craft:excludedFromKnowledge(page,role),area:"notion:"+(index.graph[id]?.root || id)}];
   });
   const founders=[
     ...listJournal(db).map(j=>({id:"journal:"+j.id,label:"Journal #"+j.id+" · "+j.day,body:j.body,pinned:j.id===prefs.journalId})),
@@ -441,12 +441,14 @@ async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fe
     if (prefs.ideaId && !idea) {stop("The selected Idea Bank item is unavailable.");return;}
     if (hasCredentialMaterial([idea,prefs.subject,prefs.instructions])) {stop(CREDENTIAL_BRIEF_BLOCKED);return;}
     if (prefs.source==="own" && !prefs.subject?.trim()) {stop("Enter your new idea before generating.");return;}
-    const combineAll=prefs.source==="all";
-    const relevant=combineAll ? selectCombinedKnowledge(combinedCandidates(db,prefs),prefs.subject || "",prefs.instructions,idea && {
+    const combined=fullBrief && ["all","auto"].includes(prefs.source);
+    const ideaDriven=combined && env.STUDY_WRITE_ACC_CONTRACT==="1";
+    const history=combined ? recentWritingHistory(db).map(row=>studyTerms(ideaDriven && row.subject ? row.subject : row.text)) : [];
+    const relevant=ideaDriven ? selectCombinedKnowledge(combinedCandidates(db,prefs),prefs.subject || "",text,idea && {
       id:"idea:"+idea.id,text:idea.text,
-    }) : undefined;
-    if (combineAll && !relevant) {
-      stop("Could not find a working idea in your approved knowledge for Writing, Distribution on X or Systems thinking. Enter a subject that fits a pillar or choose a related Idea Bank entry. Nothing was sent.");
+    },history) : undefined;
+    if (ideaDriven && !relevant) {
+      stop(NO_IDEA_MATCH);
       return;
     }
     if (relevant && prefs.notionId && !relevant.selection.sent.includes("notion:"+prefs.notionId)) {
@@ -459,7 +461,6 @@ async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fe
     if (prefs.journalId && !journal) {stop("The selected Journal entry is unavailable.");return;}
     if (journal && hasCredentialMaterial(journal.body)) {stop(CREDENTIAL_BRIEF_BLOCKED);return;}
     const subject=[topic,idea?.know,idea?.readerProblem,idea?.nextAction,prefs.instructions].filter(Boolean).join(" ");
-    const combined=fullBrief && ["all","auto"].includes(prefs.source);
     const query=(combined
       ? [topic,prefs.instructions].filter(Boolean).join(" ")
       : fullBrief ? [topic,prefs.instructions,project,
@@ -468,9 +469,8 @@ async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fe
       (fullBrief && !combined && env.STUDY_WRITE_ACC_CONTRACT==="1" ? STUDY_PILLAR_QUERY : "");
     if (fullBrief) relevanceQuery=query;
     const terms=studyTerms(query);
-    const history=combined && !combineAll ? recentWritingHistory(db).map(row=>studyTerms(row.text)) : [];
     const isNotionSource=(page:{id:string})=>/^notion:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(page.id);
-    const breadth=combined && !combineAll ? breadthPick(db,founderBreadth(db,terms,prefs,history),notionRows(db,query,prefs.notionId,true,false,history)
+    const breadth=combined && !ideaDriven ? breadthPick(db,founderBreadth(db,terms,prefs,history),notionRows(db,query,prefs.notionId,true,false,history)
       .filter(page=>isNotionSource(page) && page.body.trim() && (!page.craft || page.pinnedPage))
       .map(({id,label,url,role,text,body,pinnedPage,score,cut,area,branch,newest})=>({
         source:{id,label,url,role,text:pinnedPage ? body : text,...(!pinnedPage && cut ? {cut}: {})},
@@ -489,7 +489,7 @@ async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fe
     const allowNotion=["auto","all","notion"].includes(prefs.source);
     const notion=relevant?.included.flatMap(({id,label,text,cut,url,role})=>url && role && label ? [{id,label,text,cut,url,role}] : [])
       ?? breadth?.notion ?? (allowNotion ? notionPassages(db,query,prefs.notionId,fullBrief,fullBrief,fullBrief ? FULL_BRIEF_NOTION : undefined).filter(isNotionSource) : []);
-    const postRows=!combineAll && enabled && ["posts","auto"].includes(prefs.source) ? savedPosts(db)
+    const postRows=!ideaDriven && enabled && ["posts","auto"].includes(prefs.source) ? savedPosts(db)
       .filter(p=>p.textState==="full" && !p.example && !hasCredentialMaterial(p.text))
       .map(p=>({id:"post:"+p.id,text:p.text,score:bestPassage(p.text,terms).score,createdAt:p.createdAt})) : [];
     const postMaterial=relevant?.included.filter(row=>row.id.startsWith("post:")) ??
@@ -500,6 +500,7 @@ async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fe
     if (fullBrief) {
       const guide=Object.values(formats).find(pair=>pair[0]===format)?.[1] || "";
       privateContext={creator_text:text,creator_link:example.link,sequence:selectedSequence,media:inspectedMedia,
+        ...(relevant ? {creator_idea_terms:relevant.creatorTerms} : {}),
         ...(draft.revision && ["all","auto"].includes(prefs.source) ? {previous_edit:draft.body} : {}),
         posts:postMaterial.map(({id,text})=>({id,text})),
         method_reference:buildMethodReference(listKnowledge(db).filter(page=>!hasCredentialMaterial([page.title,page.body,page.url])),
