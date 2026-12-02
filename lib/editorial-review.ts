@@ -6,6 +6,7 @@ const description=(v:unknown):v is string=>typeof v==="string" && !!v.trim();
 const list=(v:unknown):v is string[]=>Array.isArray(v) && v.every(description);
 const only=(r:RecordValue,keys:string[])=>Object.keys(r).every(k=>keys.includes(k));
 const dimensions=["intent","pattern","intellectual_value","synthesis","originality","voice","evidence","presentation","instructions"];
+const STOP_DIMENSION="stopped";
 
 export type PatternAnalysis = {
   opening:string; sentence_form:string; closing:string; sequence:string[]; essential:string[]; flexible:string[];
@@ -48,9 +49,17 @@ export function patternIssue(p:unknown, strict=false):string {
   return "";
 }
 
-export function editorialError(raw:RecordValue,controls?:WriterControls,mediaBasis?:string[],strict=false) {
+function stopReasonIssue(reason:unknown) {
+  const words=typeof reason==="string" ? reason.trim().split(/\s+/u).filter(Boolean) : [];
+  if (words.length<6 || /^(pass|passed|ok|okay|yes|fine)\.?$/i.test(String(reason || "").trim()))
+    return "editorial.review.stopped.reason must say where the draft stopped. A bare pass is not a reason.";
+  return "";
+}
+
+export function editorialError(raw:RecordValue,controls?:WriterControls,mediaBasis?:string[],strict=false,stopCheck=false) {
   const expected=controls?.editorial;
   const bad="incompatible writer response";
+  const reviewKeys=stopCheck ? [...dimensions, STOP_DIMENSION] : dimensions;
   if (!expected) return raw.design!==undefined || raw.editorial!==undefined ? bad : "";
   const e=raw.editorial;
   if (!record(e)) return strict ? "editorial.pattern is required on every successful response." : bad;
@@ -63,8 +72,8 @@ export function editorialError(raw:RecordValue,controls?:WriterControls,mediaBas
     if (issue) return strict ? issue : bad;
   }
   const review=e.review;
-  if (!record(review) || !only(review,dimensions)) return strict ? "editorial.review must contain the negotiated review dimensions." : bad;
-  for (const key of dimensions) {
+  if (!record(review) || !only(review,reviewKeys)) return strict ? "editorial.review must contain the negotiated review dimensions." : bad;
+  for (const key of reviewKeys) {
     const item=review[key];
     if (!strict && item==="pass") continue;
     const field="editorial.review."+key;
@@ -72,6 +81,10 @@ export function editorialError(raw:RecordValue,controls?:WriterControls,mediaBas
     if (typeof item.outcome!=="string" || !(strict ? ["pass","revised","limited"] : ["revised","limited"]).includes(item.outcome))
       return strict ? field+".outcome must be pass, revised or limited." : bad;
     if (!description(item.reason)) return strict ? field+".reason must justify the outcome." : bad;
+    if (key===STOP_DIMENSION) {
+      const stopped=stopReasonIssue(item.reason);
+      if (stopped) return stopped;
+    }
     // A text-only selection explicitly excludes unseen visual presentation.
     // Other limitations have no machine-readable assurance of non-materiality.
     const excludedVisuals=key==="presentation" && expected.scope==="accompanying_text" &&
@@ -79,7 +92,9 @@ export function editorialError(raw:RecordValue,controls?:WriterControls,mediaBas
     if (item.outcome==="limited" && !excludedVisuals) return "Editorial review is incomplete ("+key+"). "+item.reason;
   }
   const insight=raw.insight;
-  if (!record(insight) || !list(insight.steps) || insight.steps.length<2 || insight.steps.length>6 || !description(insight.payoff)) return bad;
+  const minSteps=stopCheck ? 1 : 2;
+  if (!record(insight) || !list(insight.steps) || insight.steps.length<minSteps || insight.steps.length>6 || !description(insight.payoff))
+    return stopCheck ? "insight.steps must list 1 to 6 beats of the one argument, and insight.payoff must be nonblank." : bad;
   if (raw.design!==undefined && (controls.output!=="text_card" || raw.style!==undefined || !validDesign(raw.design) ||
       raw.design.basis==="image" && (expected.scope!=="inspected_media" || !mediaBasis?.includes("image")) ||
       raw.design.layout==="inline_editorial" && String(raw.card_body).trim().toLowerCase().startsWith(String(raw.card_headline).trim().toLowerCase()))) return bad;

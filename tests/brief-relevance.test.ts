@@ -263,7 +263,7 @@ test("automatic retains its wider exploration and prefers unseen subjects on a l
   const second=JSON.parse(auto.mock.brief);
   assert.notDeepEqual(second.notion_sources.map((s:{id:string})=>s.id),sources.map(s=>s.id));
   assert.deepEqual(second.writer_contract,ACC_WRITER_CONTRACT);
-  assert.equal(second.writer_contract.id,"acc.study.writer.v3.1");
+  assert.equal(second.writer_contract.id,"acc.study.writer.v3.2");
   assert.equal(createHash("sha256").update(second.writer_contract.instructions).digest("hex"),second.writer_contract.sha256);
   assert.match(second.writer_contract.instructions,/craft reference/);
   assert.match(second.writer_contract.instructions,/unsupported claims/);
@@ -449,8 +449,8 @@ test("Combine all preserves an explicit subject and stops before any transport w
   assert.equal(brief.knowledge_selection.pillar,"Systems thinking");
 });
 
-test("V3.1 rejects malformed pattern analysis and bare reviews, and displays a valid applied pattern",async()=>{
-  for (const variant of ["sequence","missing","review","valid"]) {
+test("V3.2 rejects a malformed pattern, a bare review, a bare stop, and an over-long post, and displays a valid applied pattern",async()=>{
+  for (const variant of ["sequence","missing","review","bare-stop","bloated","valid"]) {
     const {db,mock,send}=openWriter();
     const page=seedPillarNote(db);
     const id=selectStudyDraft(db,currentContract,link,normalizePreferences({source:"all"}));
@@ -460,9 +460,11 @@ test("V3.1 rejects malformed pattern analysis and bare reviews, and displays a v
     const pattern={opening:"Ask a narrow question",sentence_form:"Direct statements",sequence:["Ask","Answer"],
       closing:"Point to the next action",essential:["One cause"],flexible:["Question phrasing"],paragraphs:"Two compact paragraphs",
       applications:[{n:1,reason:"The question directs attention to the one part of the workflow worth testing."}]};
-    const review=Object.fromEntries(["intent","pattern","intellectual_value","synthesis","originality","voice","evidence","presentation","instructions"]
+    const review:Record<string,{outcome:string;reason:string}|string>=Object.fromEntries(["intent","pattern","intellectual_value","synthesis","originality","voice","evidence","presentation","instructions"]
       .map(key=>[key,{outcome:"pass",reason:"The draft explains the workflow bottleneck using the supplied measurement notes."}]));
+    review.stopped={outcome:"pass",reason:"The draft stops after the sentence about measuring the queue, which is where the argument lands."};
     const sample="Where is the bottleneck in this workflow?\n\nMeasure the queue before changing its size.";
+    const bloatedSample=sample+"\n\n"+"Measure one queue before changing it. ".repeat(20);
     const delivery={v:3,status:"ok",controls_version:1,request_id:requestId,generated_at:"2026-12-02T00:00:00Z",
       draft_format:"short_post",pattern:"Narrow question",sample,sources:[notion],
       refs:[{id:notion,label:"Workflow notes",url:page.url,use:"insight"}],
@@ -475,13 +477,20 @@ test("V3.1 rejects malformed pattern analysis and bare reviews, and displays a v
     const sent=JSON.parse(String(db.prepare("SELECT sent FROM study_write_v3 WHERE request_id=?").get(requestId)?.sent));
     const raw:unknown=variant==="sequence" ? {...delivery,editorial:{...delivery.editorial,pattern:{...pattern,sequence:"Ask then answer"}}} :
       variant==="missing" ? {...delivery,editorial:{...delivery.editorial,pattern:undefined}} :
-      variant==="review" ? {...delivery,editorial:{...delivery.editorial,review:{...review,synthesis:"pass"}}} : delivery;
+      variant==="review" ? {...delivery,editorial:{...delivery.editorial,review:{...review,synthesis:"pass"}}} :
+      variant==="bare-stop" ? {...delivery,editorial:{...delivery.editorial,review:{...review,stopped:{outcome:"pass",reason:"pass"}}}} :
+      variant==="bloated" ? {...delivery,sample:bloatedSample} : delivery;
+    assert.equal(sent.writer_contract.id,"acc.study.writer.v3.2");
     assert.equal(acceptWriteSample(db,parseWriteSample(JSON.stringify(raw)),false,true).matched,variant==="valid");
     const cached=cachedSample(db,"study-outline:"+id);
     if (variant!=="valid") {
       assert.equal(cached,null);
+      assert.equal(db.prepare("SELECT sample FROM content_samples WHERE cache_key=?").get("study-outline:"+id),undefined);
       assert.match(studyWriteNote(db,id),variant==="sequence" ? /Failed: editorial\.pattern\.sequence.*nonempty array/ :
-        variant==="missing" ? /Failed: editorial\.pattern must be an object/ : /Failed: editorial\.review\.synthesis must contain outcome and reason/);
+        variant==="missing" ? /Failed: editorial\.pattern must be an object/ :
+        variant==="bare-stop" ? /Failed: editorial\.review\.stopped\.reason must say where the draft stopped/ :
+        variant==="bloated" ? /Failed: sample: \d+ words exceeds the 100-word ceiling/ :
+        /Failed: editorial\.review\.synthesis must contain outcome and reason/);
       continue;
     }
     assert.equal(cached?.sample,sample);

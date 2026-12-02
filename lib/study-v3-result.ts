@@ -4,7 +4,7 @@ import { editorialError, patternIssue, type PatternAnalysis } from "./editorial-
 import { finishedCard } from "./text-card";
 import { completeOutput } from "./study-formats";
 import type { WriterControls } from "./write-controls";
-import { STUDY_PATTERN_CONTRACT, type KnowledgeSelection } from "./study-knowledge-selection";
+import { STUDY_PATTERN_CONTRACT, STUDY_WRITER_V31, type KnowledgeSelection } from "./study-knowledge-selection";
 type Obj = Record<string,unknown>;
 const obj=(v:unknown):v is Obj=>!!v && typeof v==="object" && !Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==="string" && !!v.trim();
@@ -32,7 +32,33 @@ const messages:Record<string,string>={
 const REF_USES=["structure","voice","claim","background","context","insight"];
 const NOTION_HOSTS=["www.notion.so","notion.so","app.notion.com","www.notion.com","notion.com"];
 const TOKEN_EDGE=/[\s<>"'()[\]{},;!?]/;
-const supportsWriterV3=(id?:string)=>id==="acc.study.writer.v3" || id===STUDY_PATTERN_CONTRACT;
+const supportsWriterV3=(id?:string)=>id==="acc.study.writer.v3" || id===STUDY_WRITER_V31 || id===STUDY_PATTERN_CONTRACT;
+const patternContract=(id?:string)=>id===STUDY_WRITER_V31 || id===STUDY_PATTERN_CONTRACT;
+const POST_SENTENCE_WORDS=32;
+const POST_WORD_CEILING=100;
+const POST_WORD_CAP=140;
+function wordCount(value:string) {
+  const trimmed=value.trim();
+  return trimmed ? trimmed.split(/\s+/u).length : 0;
+}
+// Short and long posts stop with the argument. A short example keeps the draft
+// inside the founder's usual 100-word band. A longer example is a ceiling, not
+// a quota, and 140 is the hard cap so a long craft reference is not copied.
+export function postLengthIssue(sample:string, creator:string[]=[]) {
+  const pieces=sample.split(/\n+/u).flatMap(line=>line.trim().split(/(?<=[.!?])\s+/u)).map(part=>part.trim()).filter(Boolean);
+  for (const piece of pieces) {
+    const count=wordCount(piece);
+    if (count>POST_SENTENCE_WORDS) {
+      const start=piece.split(/\s+/u).slice(0,6).join(" ");
+      return `sample: a sentence is ${count} words, over the ${POST_SENTENCE_WORDS}-word limit. It starts "${start}".`;
+    }
+  }
+  const creatorWords=creator.reduce((sum,text)=>sum+wordCount(text),0);
+  const ceiling=creatorWords>POST_WORD_CEILING ? Math.min(POST_WORD_CAP, creatorWords) : POST_WORD_CEILING;
+  const draftWords=wordCount(sample);
+  if (draftWords>ceiling) return `sample: ${draftWords} words exceeds the ${ceiling}-word ceiling for this post.`;
+  return "";
+}
 function plainHttps(value:unknown):value is string {
   if(typeof value!=="string" || !value || !URL.canParse(value))return false;
   const url=new URL(value);
@@ -78,7 +104,7 @@ export function contextFromBrief(brief:Record<string,unknown>):SentV3 {
       brief.sequence.filter(obj).map(post=>String(post.text||"")) : [brief.creator_text]) : undefined;
   return {...(creatorEvidence ? {creatorEvidence} : {}),...(learning?{learning}:{}),...(media?{mediaBasis:media}:{}),...(obj(brief.controls)?{controls:brief.controls as SentV3["controls"]}:{}),
     ...(contract ? {writer_contract:contract} : {}),...(supportsWriterV3(contract?.id) ? {recent_subject_ids:recentSubjectIds} : {}),
-    ...(contract?.id===STUDY_PATTERN_CONTRACT && knowledge ? {knowledge_selection:knowledge} : {}),
+    ...(patternContract(contract?.id) && knowledge ? {knowledge_selection:knowledge} : {}),
     creator:String(brief.creator||""),post_id:String(brief.post_id||""),format:String(brief.format||""),
     founder:founders.map(item=>String(item.id)),
     notion:pages.map(item=>({id:String(item.id),r:roleLetter(item.role??item.r),...(typeof item.text==="string"&&item.text?{text:item.text}:{})}))};
@@ -140,7 +166,7 @@ export function excerptKey(value:string) {
 export function dropSupplementary(raw:unknown,sent:SentV3):string[] {
   if(!obj(raw) || raw.status!=="ok") return [];
   const notes:string[]=[], removed:Obj={};
-  const strict=sent.writer_contract?.id===STUDY_PATTERN_CONTRACT;
+  const strict=patternContract(sent.writer_contract?.id);
   const texts=sent.creatorEvidence?.map(excerptKey);
   const movesPresent=Array.isArray(raw.moves);
   const moves:Obj[]=movesPresent ? raw.moves as Obj[] : [];
@@ -175,14 +201,15 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   const cardRequest=sent.controls?.output==="text_card";
   const raw=cardRequest && obj(delivery) ? cardReport(delivery) : delivery;
   const bad="incompatible writer response";
-  const strict=sent.writer_contract?.id===STUDY_PATTERN_CONTRACT;
+  const strict=patternContract(sent.writer_contract?.id);
+  const stop=sent.writer_contract?.id===STUDY_PATTERN_CONTRACT;
   if(!obj(raw)||raw.v!==3||!text(raw.generated_at)||!Number.isFinite(Date.parse(raw.generated_at)))return bad;
   if (raw.status==="rejected" && sent.controls?.editorial && ["controls_version","image_kind","caption","card_headline","card_body","card_footer","design","style","editorial"].some(k=>Object.hasOwn(raw,k))) return bad;
   if(raw.status==="rejected")return obj(raw.error)&&text(raw.error.code)&&text(raw.error.detail) && raw.sample===undefined ?
     (cardRequest ? raw.error.code+" · " : "")+(Object.hasOwn(messages,raw.error.code)?messages[raw.error.code]:raw.error.detail):bad;
   const learningIssue=learningRepeatError(raw,sent.learning);
   if (learningIssue) return learningIssue;
-  const editorialIssue=editorialError(raw,sent.controls,sent.mediaBasis,strict);
+  const editorialIssue=editorialError(raw,sent.controls,sent.mediaBasis,strict,stop);
   if (editorialIssue) return editorialIssue;
   if (strict && (!obj(delivery) || !Array.isArray(delivery.moves))) return "moves must be present as an array.";
   if (cardRequest && [raw.source_summary,raw.evidence_notes].some(s=>s!==undefined && !text(s))) return bad;
@@ -195,7 +222,9 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   const allowed=new Set([...sent.founder,...pages.map(p=>p.id),...(controls?.posts || []),...(controls?.subject ? [controls.subject.id] : [])]);
   if (!sources.size || !raw.sources.every(id=>allowed.has(id) && !sent.recent_subject_ids?.includes(id))) return bad;
   if (controls) {
-    if (raw.controls_version!==1 || (!cardRequest && !completeOutput(sent.format,String(raw.sample)))) return bad;
+    // V3.2 long posts may be one block. Earlier contracts still require two.
+    const finishedPost=stop && sent.format==="long_post" && text(raw.sample);
+    if (raw.controls_version!==1 || (!cardRequest && !finishedPost && !completeOutput(sent.format,String(raw.sample)))) return bad;
     if ([controls.idea,controls.journal,controls.notion,controls.subject?.id].some(id=>id && !sources.has(id))) return bad;
     const prefix={idea:"idea:",journal:"journal:",notion:"notion:",posts:"post:",own:"subject:",all:"",auto:""}[controls.source];
     if (prefix && !raw.sources.some(id=>id.startsWith(prefix))) return bad;
@@ -263,5 +292,9 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   if(i!==undefined && (!obj(i)||![i.insight,i.why_it_matters,i.different].every(text)||!strings(i.by)||!i.by.every(known)))return bad;
   if (strict && obj(i) && strings(i.by) && i.by.some(craftRef))
     return "insight.by cannot use the creator's craft references as evidence.";
+  if (stop && !cardRequest && (sent.format==="short_post" || sent.format==="long_post")) {
+    const lengthIssue=postLengthIssue(String(raw.sample||""), sent.creatorEvidence);
+    if (lengthIssue) return lengthIssue;
+  }
   return "";
 }

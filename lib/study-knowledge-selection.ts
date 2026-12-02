@@ -1,7 +1,8 @@
 import { contextualPassage, studyTerms } from "./study-outline";
 
 export const FULL_BRIEF_KNOWLEDGE = 10_000;
-export const STUDY_PATTERN_CONTRACT = "acc.study.writer.v3.1";
+export const STUDY_WRITER_V31 = "acc.study.writer.v3.1";
+export const STUDY_PATTERN_CONTRACT = "acc.study.writer.v3.2";
 
 const pillars = {
   "Writing": studyTerms("writing draft drafts editing revision revise essay essays sentences paragraph prose argument clarity storytelling reader readers"),
