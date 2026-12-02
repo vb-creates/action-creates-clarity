@@ -4,7 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { ACC_WRITER_CONTRACT, requestWriteSample, saveSample } from "../lib/write-sample";
-import { checkV3, contextFromBrief, excerptKey } from "../lib/study-v3-result";
+import { checkV3, contextFromBrief, excerptKey, postLengthIssue, type SentV3 } from "../lib/study-v3-result";
+import { STUDY_WRITER_V31 } from "../lib/study-knowledge-selection";
 import { buildMethodReference } from "../lib/article-reading";
 import { containsSecret } from "../lib/credential-screen";
 import { saveAllowlist, syncAllowlist } from "../lib/knowledge";
@@ -26,13 +27,21 @@ const stamp="2026-12-02T00:00:00Z";
 const contract={id:"acc.study.writer.v3"};
 const syntheticCredential=["sk","fixture_"+"z".repeat(30)].join("-");
 
-test("the canonical writer contract matches the pinned V3.1 bytes",()=>{
+test("the canonical writer contract matches the pinned V3.2 bytes",()=>{
   const {id,sha256,instructions}=ACC_WRITER_CONTRACT;
-  assert.equal(id,"acc.study.writer.v3.1");
-  assert.equal(instructions.split("\n").length,15);
-  assert.equal(Buffer.byteLength(instructions),6277);
-  assert.equal(sha256,"0e7ac694a8ddbf9de7f15feef379fd95b0886f23ac15fd8d0932b7828813cd5d");
+  assert.equal(id,"acc.study.writer.v3.2");
+  assert.equal(Buffer.byteLength(instructions),8036);
+  assert.equal(sha256,"3852ec9fc1705e1333d2dc0ffcf2f57c667efd6c6d098271a9ea901216ca6fc0");
   assert.equal(createHash("sha256").update(instructions,"utf8").digest("hex"),sha256);
+  assert.match(instructions,/one argument and ends the moment that argument lands/);
+  assert.match(instructions,/plain direct takeaway is allowed/);
+  assert.doesNotMatch(instructions,/lectures framed as/);
+  assert.match(instructions,/not all signs of interest are equal\.\n\nsomeone who likes your post/);
+  assert.match(instructions,/It is not a template\. Do not copy its topic, its ladder structure, or its wording/);
+  assert.match(instructions,/editorial\.review dimension[\s\S]*stopped/);
+  assert.match(VOICE_RULES,/One-line fragments are a feature, not a mistake/);
+  assert.match(VOICE_RULES,/23 are 20 words or fewer, 59 are 21–50, 26 are 51–100/);
+  assert.doesNotMatch(VOICE_RULES,/fuller paragraphs/);
   assert.match(VOICE_RULES,/Personal detail is optional/);
   const pages=[{notionId:WRITING_PAGE_ID,title:"Writing methods",kind:"writing",body:"1. Method\nA short post can develop an idea without a story."}];
   const focus={query:"short post",format:"short_post",budget:1000};
@@ -188,6 +197,74 @@ test("editorial benchmarks enumerate the patterns without implying a determinist
       catch {assert.fail("The private benchmark isolation check failed.");}
     }
   }
+});
+
+const reviewDimensions=["intent","pattern","intellectual_value","synthesis","originality","voice","evidence","presentation","instructions"];
+const stopReason="The draft stops on the last line because the argument has landed.";
+function counted(n:number, token="w") {
+  const sentences:string[]=[];
+  let left=n;
+  while (left>0) {
+    const take=Math.min(8,left);
+    sentences.push(Array.from({length:take},(_,i)=>token+i).join(" ")+".");
+    left-=take;
+  }
+  return sentences.join(" ");
+}
+function postDelivery(sample:string, contract:string|undefined, format="short_post", steps=["State the point","Stop"]) {
+  const strict=contract===STUDY_WRITER_V31 || contract==="acc.study.writer.v3.2";
+  const review=strict
+    ? {...Object.fromEntries(reviewDimensions.map(key=>[key,{outcome:"pass",reason:"The draft uses the supplied journal note and then stops."}])),
+      ...(contract==="acc.study.writer.v3.2" ? {stopped:{outcome:"pass",reason:stopReason}} : {})}
+    : Object.fromEntries(reviewDimensions.map(key=>[key,"pass"]));
+  const pattern=strict ? {opening:"Plain",sentence_form:"Fragments",sequence:["State"],closing:"Land",essential:["One point"],flexible:[],
+    override:"No creator move was borrowed.",applications:[]} : undefined;
+  return {v:3,status:"ok",controls_version:1,generated_at:stamp,draft_format:format,pattern:"Plain",sample,
+    sources:["journal:1"],refs:[],moves:[],claims:[{text:"A synthetic belief.",type:"belief",by:["journal:1"]}],
+    dropped:[],context:{theme:"",topic:"Queue",theme_source:"none",notion_failed:[]},
+    insight:{insight:"One point.",why_it_matters:"It decides the next step.",different:"It does not add a second topic.",by:["journal:1"],steps,payoff:"Stop."},
+    editorial:{v:1,scope:"root",evidence_rev:"rev",...(pattern ? {pattern} : {}),review}};
+}
+function postSent(contract:string|undefined, format="short_post", creator="alpha beta"): SentV3 {
+  return {format,founder:["journal:1"],notion:[],creator:"samplecreator",post_id:"700",
+    controls:{version:1,source:"journal",editorial:{v:1,scope:"root",evidence_rev:"rev"}},
+    ...(contract ? {writer_contract:{id:contract}} : {}),creatorEvidence:[creator]};
+}
+
+test("v2, v3 and v3.1 keep their validation while v3.2 enforces the stop",()=>{
+  const longDraft=counted(150);
+  const sentence=(n:number)=>Array.from({length:n},(_,i)=>"s"+i).join(" ")+".";
+  assert.equal(postLengthIssue(sentence(32),["alpha"]),"");
+  assert.match(postLengthIssue(sentence(33),["alpha"]),/sample: a sentence is 33 words/);
+  assert.equal(postLengthIssue(counted(100),["alpha ".repeat(58)]),"");
+  assert.match(postLengthIssue(counted(101),["alpha ".repeat(58)]),/exceeds the 100-word ceiling/);
+  assert.equal(postLengthIssue(counted(120),["alpha ".repeat(120)]),"");
+  assert.match(postLengthIssue(counted(121),["alpha ".repeat(120)]),/exceeds the 120-word ceiling/);
+  assert.equal(postLengthIssue(counted(140),["alpha ".repeat(200)]),"");
+  assert.match(postLengthIssue(counted(141),["alpha ".repeat(200)]),/exceeds the 140-word ceiling/);
+
+  for (const id of [undefined,"acc.study.writer.v2","acc.study.writer.v3",STUDY_WRITER_V31]) {
+    assert.equal(checkV3(postDelivery(longDraft,id),postSent(id)),"",id || "none");
+  }
+  assert.equal(checkV3(postDelivery("A short point.\n\nThe queue is the limit.",STUDY_WRITER_V31,"long_post"),postSent(STUDY_WRITER_V31,"long_post")),"");
+  assert.equal(checkV3(postDelivery("A short point about the queue.",STUDY_WRITER_V31,"long_post"),postSent(STUDY_WRITER_V31,"long_post")),"incompatible writer response");
+  assert.equal(checkV3(postDelivery("A short point.",STUDY_WRITER_V31,"short_post",["Only one beat"]),postSent(STUDY_WRITER_V31)),"incompatible writer response");
+  const v31WithStop=postDelivery("A short point.",STUDY_WRITER_V31);
+  (v31WithStop.editorial.review as Record<string,unknown>).stopped={outcome:"pass",reason:stopReason};
+  assert.match(checkV3(v31WithStop,postSent(STUDY_WRITER_V31)),/editorial\.review must contain the negotiated review dimensions/);
+
+  const v32="acc.study.writer.v3.2";
+  const creator=Array.from({length:58},()=>"alpha").join(" ");
+  assert.equal(checkV3(postDelivery(counted(80),v32),postSent(v32,"short_post",creator)),"");
+  assert.match(checkV3(postDelivery(counted(101),v32),postSent(v32,"short_post",creator)),/sample: 101 words exceeds the 100-word ceiling/);
+  assert.match(checkV3(postDelivery(sentence(37),v32),postSent(v32,"short_post",creator)),/sample: a sentence is 37 words/);
+  assert.equal(checkV3(postDelivery("A short point about the queue.",v32,"long_post",["Only one beat"]),postSent(v32,"long_post",creator)),"");
+  assert.match(checkV3(postDelivery("A short point.",v32,"short_post",[]),postSent(v32)),/insight\.steps must list 1 to 6 beats/);
+  const bare=postDelivery("A short point.",v32);
+  (bare.editorial.review as Record<string,{outcome:string;reason:string}>).stopped={outcome:"pass",reason:"pass"};
+  assert.match(checkV3(bare,postSent(v32)),/editorial\.review\.stopped\.reason must say where the draft stopped/);
+  const article=["## Title options","First title","Second title","","## Central argument","One argument.","","## Article body","### Section",counted(180),"","## Cover concept","A tray of seedlings."].join("\n");
+  assert.equal(checkV3(postDelivery(article,v32,"article"),postSent(v32,"article",creator)),"");
 });
 
 test("the outbound credential guard fails closed even with explicit writer instructions",async()=>{

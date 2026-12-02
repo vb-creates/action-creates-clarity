@@ -24,16 +24,16 @@ import { FULL_BRIEF_KNOWLEDGE, selectCombinedKnowledge, STUDY_PILLAR_QUERY, type
 export { FULL_BRIEF_KNOWLEDGE } from "./study-knowledge-selection";
 
 const formats: Record<string, [string, string]> = {
-  "Short post": ["short_post", "One concise standalone post with an opening, explanation and a close that lands the point."],
-  "Long post": ["long_post", "One developed post with a hook, connected reasoning and a close that lands the insight."],
+  "Short post": ["short_post", "One concise standalone post with an opening, only the explanation the point needs, and a close that lands the point. Stop when that point has landed."],
+  "Long post": ["long_post", "One post with a hook, only the reasoning that argument needs, and a close that lands the insight. Stop when that point has landed."],
   Thread: ["thread", "Separate connected posts with blank lines, numbered 1. then 2. and so on. Each advances the argument."],
   Article: ["article", "Write an introduction, developed sections with Markdown ## headings and a conclusion, separated by blank lines."],
   Video: ["video_script", "Use separate lines prefixed Scene:, Dialogue: and Visual: for scene suggestions, spoken dialogue and visual directions. Scenes are proposals for a new recording."],
   "Image post": ["image_post", "Write the finished caption and suggest an original visual."],
 };
 const lengthLine: Record<string, string> = {
-  short_post: "Length: one short post.",
-  long_post: "Length: one developed post.",
+  short_post: "Length: one short post. Stop when the argument lands. Under 100 words unless the creator example is longer, and never past 140.",
+  long_post: "Length: stop when the argument lands. Under 100 words unless the creator example is longer, and never past 140.",
   thread: "Length: a numbered thread.",
   article: "Length: an article with sections.",
   video_script: "Length: a scene-based script.",

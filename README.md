@@ -61,7 +61,7 @@ Settings has a monthly spend cap. The default is $5. ACC counts a search as $0.1
 5. **Replies** — mentions you have not answered, pulled read-only or pasted.
 6. **People** — history, follow-ups, and a warm flag when someone replies more than once, DMs, or asks about the build.
 
-Voice rules are seeded from the founder voice page: no "isn't X, it's Y" flips, plain openers, concrete building detail, fuller paragraphs, and "Anyone else?" only sometimes. Each Post or Reply stores the draft and the text you actually sent.
+Voice rules are seeded from the founder voice page: no "isn't X, it's Y" flips, plain openers, concrete building detail, one-line fragments with blank-line stanzas, and "Anyone else?" only sometimes. Each Post or Reply stores the draft and the text you actually sent.
 
 ## Candidates JSON
 

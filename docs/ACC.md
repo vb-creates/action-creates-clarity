@@ -528,6 +528,10 @@ Combine all now ranks the full approved corpus using topic and pillar relevance,
 
 The opt-in V3.1 contract adds field-specific failures for missing or malformed pattern analysis and unexplained reviews. It records how each borrowed move serves the draft. Earlier receipts retain their original validation rules. Business Buddy needs the [V3.1 receiver instructions](business-buddy-writing-corrections.md#v31-relevance-and-required-pattern-analysis) before activation.
 
+### Study posts stop when the argument lands
+
+Short and long posts now stop when the one argument lands. The founder voice seed treats one-line fragments and blank-line stanzas as the default, and a plain direct takeaway is allowed. The opt-in V3.2 contract checks that the draft stopped, and it rejects an over-long sentence or a post past the word ceiling. V2, V3 and V3.1 receipts keep their original validation. Business Buddy needs the [V3.2 receiver instructions](business-buddy-writing-corrections.md#v32-stop-when-the-argument-lands) before activation.
+
 ### Write editor and delivery reliability · 1 December 2026
 
 The real private result for outline #45 arrived and was cached, but an empty browser buffer overrode it. Write now applies a completed sample in an untouched editor and preserves typed edits, saved drafts and intentional clears. When writing is already present, the separately reviewable sample opens automatically. A new sample uses the displayed request ID as its replacement precondition, so replaying that action after a replacement has finished reuses the result.
