@@ -469,7 +469,7 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
   const exampleHref = picked?.link || (picked?.postId ? `https://x.com/VaibhavCreates/status/${picked.postId}` : "");
   const textCard=outline?.source.startsWith("settings:controls1:text-card:") ?? false;
   const stored = outline ? cachedSample(db, `study-outline:${outline.id}`) : sampleForDraft(db);
-  const explanation=stored?.requestId && get(db,"SELECT response,json_extract(sent,'$.labels') AS sources FROM study_write_v3 WHERE request_id=?",[stored.requestId]);
+  const explanation=stored?.requestId && get(db,"SELECT response,json_extract(sent,'$.labels') AS sources,json_extract(sent,'$.knowledge_selection') AS selection FROM study_write_v3 WHERE request_id=?",[stored.requestId]);
   const response = explanation ? JSON.parse(String(explanation.response)) : null;
   const details = textCard && response ? cardReport(response) : response;
   const pending = pendingSample(db);
@@ -477,6 +477,10 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
   const controls = Boolean(outline?.v3 && process.env.STUDY_WRITE_V==="3");
   const settings = controls && outline ? loadPreferences(db,outline.id) : undefined;
   const job = outline && get(db,"SELECT request_id,note FROM study_writes WHERE draft_id=?",[outline.id]);
+  const currentSelection=job && job.request_id!==stored?.requestId
+    ? get(db,"SELECT json_extract(sent,'$.knowledge_selection') AS selection FROM study_write_v3 WHERE request_id=?",[str(job.request_id)])?.selection
+    : null;
+  const selection=JSON.parse(str(currentSelection || (explanation && explanation.selection)) || "null");
   const history = outline ? all(db,"SELECT sample,sources,created_at,request_id FROM content_sample_history WHERE cache_key=? ORDER BY id DESC",["study-outline:"+outline.id]) : [];
   const learningProps={sampleId:stored?.requestId,savedOrigin:lastSavedRequest(db,outline ? "study-outline:"+outline.id : "main"),
     decision:stored?.requestId ? reviewState(db,stored.requestId) : "",
@@ -564,8 +568,12 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
             newInsight={outline.v3 && process.env.STUDY_WRITE_V === "3" && stored ? newStudyInsightAction.bind(null,outline.id,stored.requestId) : undefined}
             sample={stored?.sample} sources={builtFrom(stored?.sources || [])} generate={studySampleAction.bind(null, outline.id)} send={sendStudyPost.bind(null,outline.id)}
             requestId={waitingSample?.requestId || str(job?.request_id)} pendingSample={Boolean(waitingSample)} startedAt={waitingSample?.createdAt} note={job?.note===MISSING_LEARNING_SCOPE ? "" : studyWriteNote(db,outline.id)} />
-          {details?.acc_supplementary?.notes?.length ? <p className="hint" role="status">{details.acc_supplementary.notes.join(" ")} The draft and its sources passed every check.</p> : null}
-          {explanation && <StudyWriteDetails card={textCard} value={details} labels={JSON.parse(String(explanation.sources))} />}
+          {details?.acc_supplementary?.notes?.length ? <p className="hint" role="status">{details.acc_supplementary.notes.join(" ")}</p> : null}
+          {(details || selection) && <StudyWriteDetails card={textCard} value={details} selection={selection} labels={{
+            ...Object.fromEntries(knowledge.filter(page=>index.eligible(page.notionId.toLowerCase()))
+              .map(page=>["notion:"+page.notionId.toLowerCase(),{label:page.title}])),
+            ...JSON.parse(str(explanation && explanation.sources) || "{}"),
+          }} />}
           <button className="btn" type="submit">Save draft</button>
         </form>
         {history.length>0 && <details><summary>Sample history ({history.length})</summary>{history.map((h,i)=>{const card=textCard && parseCardDraft(str(h.sample)); return <section key={i}>

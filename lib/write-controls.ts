@@ -25,7 +25,8 @@ export function normalizePreferences(input:Partial<WritePreferences> = {}):Write
   if (input.format && !Object.hasOwn(studyFormats,input.format)) throw new Error("Unknown output format.");
   return {...(input.editorial ? {editorial:input.editorial}:{}),ideaId:source==="own" ? 0 : id(input.ideaId),source,journalId:source==="journal"?id(input.journalId):0,
     notionId:source==="notion"?(input.notionId || "").replace(/^notion:/,"").toLowerCase():"",
-    instructions:input.instructions ?? "", ...(input.format ? {format:input.format}:{}), ...(source==="own" ? {subject:input.subject || ""}:{})};
+    instructions:input.instructions ?? "", ...(input.format ? {format:input.format}:{}),
+    ...(source==="own" || source==="all" && input.subject?.trim() ? {subject:input.subject || ""}:{})};
 }
 export function preferenceKey(prefs:WritePreferences):string {
   return createHash("sha256").update(JSON.stringify(["write-v3",normalizePreferences(prefs)])).digest("hex");

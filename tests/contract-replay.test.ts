@@ -156,7 +156,7 @@ test("an accepted result is stored and the references panel shows the original U
   db.prepare("INSERT INTO knowledge_pages(notion_id,title,url,kind,body,synced_at) VALUES(?,?,?,?,?,?)")
     .run(page, "External notes", notionUrl, "note", "Permission and email. " + passage, "2026-01-01");
   const env = {ACC_ROUTINE_WEBHOOK_URL: "https://writer.invalid", ACC_ROUTINE_WEBHOOK_KEY: "fixture", STUDY_WRITE_V: "3", STUDY_WRITE_CONTROLS: "1"};
-  const id = selectStudyDraft(db, env, link, normalizePreferences({source: "all"}));
+  const id = selectStudyDraft(db, env, link, normalizePreferences({source: "auto"}));
   await generateStudyDraft(db, env, async () => new Response(null, {status: 202}), id);
   const requestId = pendingSample(db)!.requestId;
   const storedSent = JSON.parse(String(db.prepare("SELECT sent FROM study_write_v3 WHERE request_id=?").get(requestId)?.sent));

@@ -26,12 +26,12 @@ const stamp="2026-12-02T00:00:00Z";
 const contract={id:"acc.study.writer.v3"};
 const syntheticCredential=["sk","fixture_"+"z".repeat(30)].join("-");
 
-test("the canonical 13-paragraph writer contract matches the negotiated bytes",()=>{
+test("the canonical writer contract matches the pinned V3.1 bytes",()=>{
   const {id,sha256,instructions}=ACC_WRITER_CONTRACT;
-  assert.equal(id,"acc.study.writer.v3");
-  assert.equal(instructions.split("\n").length,13);
-  assert.equal(Buffer.byteLength(instructions),4810);
-  assert.equal(sha256,"e3ba9d3b22367381e4f7f69f4480539571969f764121b2de3146da77018be5d5");
+  assert.equal(id,"acc.study.writer.v3.1");
+  assert.equal(instructions.split("\n").length,15);
+  assert.equal(Buffer.byteLength(instructions),6277);
+  assert.equal(sha256,"0e7ac694a8ddbf9de7f15feef379fd95b0886f23ac15fd8d0932b7828813cd5d");
   assert.equal(createHash("sha256").update(instructions,"utf8").digest("hex"),sha256);
   assert.match(VOICE_RULES,/Personal detail is optional/);
   const pages=[{notionId:WRITING_PAGE_ID,title:"Writing methods",kind:"writing",body:"1. Method\nA short post can develop an idea without a story."}];

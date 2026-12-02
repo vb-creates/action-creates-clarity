@@ -248,7 +248,7 @@ test("saved corrections, decisions and independently verified X outcomes shape a
   assert.ok(!JSON.stringify(revoked.brief).includes("prescribes"));
   // The next real entry point is a different outline and output format. All I/O is mocked.
   mock.brief="";mock.result="";mock.complete="";
-  const next=selectStudyDraft(db,settings,link,normalizePreferences({source:"all",format:"long_post",editorial:sequence}));
+  const next=selectStudyDraft(db,settings,link,normalizePreferences({source:"auto",format:"long_post",editorial:sequence}));
   await generateStudyDraft(db,{...settings,STUDY_WRITE_LEARNING:"1"},send,next);
   const pointer=JSON.parse(mock.wires[1]),brief=JSON.parse(mock.brief);
   assert.equal(pointer.brief_sha256,createHash("sha256").update(mock.brief).digest("hex"));
@@ -339,7 +339,7 @@ test("enabling private transport while a legacy job is active preserves the exis
   const legacy=JSON.parse(mock.wires[0]);
   assert.equal(legacy.transport,undefined);
   db.prepare("UPDATE content_sample_requests SET created_at='2020-01-01T00:00:00Z'").run();
-  const other=selectStudyDraft(db,settings,link,normalizePreferences({source:"all",format:"article",editorial:sequence}));
+  const other=selectStudyDraft(db,settings,link,normalizePreferences({source:"auto",format:"article",editorial:sequence}));
   await generateStudyDraft(db,settings,send,other,true);
   assert.equal(pendingSample(db)?.requestId,legacy.request_id);
   assert.equal(mock.created,0);
@@ -381,7 +381,7 @@ test("private transport rejects through fenced Markdown even when the webhook lo
     assert.equal((await readSampleLive(db,settings,send)).phase,"slow");
     assert.equal(await retryStudyStatus(db,settings,send,requestId),"pending");
     await Promise.all([resendEditorial(db,settings,send,requestId), generateStudyDraft(db,settings,send,id,true)]);
-    const other=selectStudyDraft(db,settings,link,normalizePreferences({source:"all",format:"article",editorial:sequence}));
+    const other=selectStudyDraft(db,settings,link,normalizePreferences({source:"auto",format:"article",editorial:sequence}));
     await generateStudyDraft(db,settings,send,other);
     assert.equal(pendingSample(db)?.requestId,requestId);
     assert.equal(mock.wires.length,1);
@@ -421,7 +421,7 @@ test("combined private briefs separate craft from evidence and exclude unsynced 
   insert.run(WRITING_PAGE_ID,"Dan Koe Writing Intelligence","https://www.notion.so/"+WRITING_PAGE_ID,methods,row.created_at);
   insert.run(evidence,"Evidence","https://www.notion.so/"+evidence,passage,row.created_at);
   insert.run(unsynced,"Unsynced","https://www.notion.so/"+unsynced,"UNSYNCED KNOWLEDGE",null);
-  const id=selectStudyDraft(db,settings,link,normalizePreferences({source:"all",format:"short_post",editorial:sequence}));
+  const id=selectStudyDraft(db,settings,link,normalizePreferences({source:"auto",format:"short_post",editorial:sequence}));
   await generateStudyDraft(db,settings,send,id);
   const brief=JSON.parse(mock.brief);
   assert.deepEqual(brief.notion_sources.map((s:{id:string})=>s.id),["notion:"+evidence]);
@@ -445,7 +445,7 @@ test("a late private result is recovered before one new request for a different 
   assert.equal(checkV3(good,sent),"");
   assert.match(checkV3({...good,moves:[{...good.moves[0],creator_line:"Listen carefully."}]},sent),/missing from the selected example/);
   mock.result=JSON.stringify(good); mock.complete=requestId;
-  const next=selectStudyDraft(db,settings,link,normalizePreferences({source:"all",format:"article",editorial:sequence}));
+  const next=selectStudyDraft(db,settings,link,normalizePreferences({source:"auto",format:"article",editorial:sequence}));
   await generateStudyDraft(db,settings,send,next);
   assert.equal(cachedSample(db,"study-outline:"+id)?.requestId,requestId);
   assert.equal(cachedSample(db,"study-outline:"+next),null);

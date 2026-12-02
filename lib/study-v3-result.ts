@@ -1,21 +1,23 @@
 import { learningRepeatError, learningReviewIssue, receiptForLearning, type LearningReceipt } from "./writing-learning";
 import { quotationIssue } from "./notion-quotation";
-import { editorialError, patternIssue } from "./editorial-review";
+import { editorialError, patternIssue, type PatternAnalysis } from "./editorial-review";
 import { finishedCard } from "./text-card";
 import { completeOutput } from "./study-formats";
 import type { WriterControls } from "./write-controls";
+import { STUDY_PATTERN_CONTRACT, type KnowledgeSelection } from "./study-knowledge-selection";
 type Obj = Record<string,unknown>;
 const obj=(v:unknown):v is Obj=>!!v && typeof v==="object" && !Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==="string" && !!v.trim();
 const strings=(v:unknown):v is string[]=>Array.isArray(v) && v.every(text);
 const rows=(v:unknown):v is Obj[]=>Array.isArray(v) && v.every(obj);
-export type SentV3={creatorEvidence?:string[];learning?:LearningReceipt;mediaBasis?:string[];controls?:WriterControls;writer_contract?:{id:string};recent_subject_ids?:string[];creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string;text?:string}[]};
+export type SentV3={creatorEvidence?:string[];learning?:LearningReceipt;mediaBasis?:string[];controls?:WriterControls;writer_contract?:{id:string};recent_subject_ids?:string[];knowledge_selection?:Pick<KnowledgeSelection,"topic"|"theme_source">;creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string;text?:string}[]};
 type Ref={id:string;label:string;url?:string;use:string;origin_url?:string};
 export type Details={
   source_summary?:string; evidence_notes?:string; refs:Ref[];insight?:{insight:string;why_it_matters:string;different:string;by:string[];steps?:string[];payoff?:string};
   context:{theme:string;topic:string;theme_source:string;topic_source?:string;notion_failed:string[]};
   moves:{n:number;job:string;device:string;creator_line:string;draft_line:string}[];
   claims:{text:string;type:string;by:string[]}[];dropped:string[];
+  editorial?:{pattern?:PatternAnalysis;review?:Record<string,string|{outcome:string;reason:string}>};
   acc_supplementary?:{notes:string[];removed:Record<string,unknown>};
 };
 const messages:Record<string,string>={
@@ -30,6 +32,7 @@ const messages:Record<string,string>={
 const REF_USES=["structure","voice","claim","background","context","insight"];
 const NOTION_HOSTS=["www.notion.so","notion.so","app.notion.com","www.notion.com","notion.com"];
 const TOKEN_EDGE=/[\s<>"'()[\]{},;!?]/;
+const supportsWriterV3=(id?:string)=>id==="acc.study.writer.v3" || id===STUDY_PATTERN_CONTRACT;
 function plainHttps(value:unknown):value is string {
   if(typeof value!=="string" || !value || !URL.canParse(value))return false;
   const url=new URL(value);
@@ -68,12 +71,14 @@ export function contextFromBrief(brief:Record<string,unknown>):SentV3 {
   const learning=receiptForLearning(brief.writing_learning);
   const controls=brief.controls as SentV3["controls"] | undefined;
   const contract=obj(brief.writer_contract) && text(brief.writer_contract.id) ? {id:brief.writer_contract.id} : undefined;
+  const knowledge=brief.knowledge_selection as SentV3["knowledge_selection"];
   const recentSubjectIds=Array.isArray(brief.recent_subjects) ? brief.recent_subjects.filter(obj).map(item=>item.id).filter(text) : [];
   const creatorEvidence=typeof brief.founder_voice==="string" && controls?.editorial?.scope!=="inspected_media" &&
     typeof brief.creator_text==="string" ? (Array.isArray(brief.sequence) ?
       brief.sequence.filter(obj).map(post=>String(post.text||"")) : [brief.creator_text]) : undefined;
   return {...(creatorEvidence ? {creatorEvidence} : {}),...(learning?{learning}:{}),...(media?{mediaBasis:media}:{}),...(obj(brief.controls)?{controls:brief.controls as SentV3["controls"]}:{}),
-    ...(contract ? {writer_contract:contract} : {}),...(contract?.id==="acc.study.writer.v3" ? {recent_subject_ids:recentSubjectIds} : {}),
+    ...(contract ? {writer_contract:contract} : {}),...(supportsWriterV3(contract?.id) ? {recent_subject_ids:recentSubjectIds} : {}),
+    ...(contract?.id===STUDY_PATTERN_CONTRACT && knowledge ? {knowledge_selection:knowledge} : {}),
     creator:String(brief.creator||""),post_id:String(brief.post_id||""),format:String(brief.format||""),
     founder:founders.map(item=>String(item.id)),
     notion:pages.map(item=>({id:String(item.id),r:roleLetter(item.role??item.r),...(typeof item.text==="string"&&item.text?{text:item.text}:{})}))};
@@ -123,19 +128,19 @@ function claimSupported(type:string,id:string,sources:Set<string>,refs:Obj[],pag
   if(sources.has(id)&&(id.startsWith("journal:")||(id.startsWith("idea:")||id.startsWith("subject:"))&&["belief","idea","opinion","interpretation"].includes(type)))return true;
   return refs.some(r=>r.id===id&&r.use==="claim"&&(id.startsWith("post:")||pages.some(p=>p.id===id&&p.r==="f")));
 }
+const craftRef=(id:string)=>id.startsWith("x:") || id.startsWith("creator-notes:");
 // Excerpt match for moves[].creator_line. Tolerates only typography: Unicode
 // composition, whitespace and line breaks, and curly versus straight quotes.
 // Any change of words still fails.
 export function excerptKey(value:string) {
   return value.normalize("NFC").replace(/[\u2018\u2019\u201B\u2032]/gu,"'").replace(/[\u201C\u201D\u201F\u2033]/gu,'"').replace(/\s+/gu," ").trim();
 }
-// Supplementary editorial metadata never hides a draft. An invalid item is
-// removed before checkV3 and recorded in acc_supplementary for display.
-// Essential checks (draft, format, sources, refs, claims, quotations inside the
-// draft, verbatim repeats, editorial scope and review) stay in checkV3.
+// Earlier receipts allowed optional moves and pattern metadata. In V3.1 both
+// belong to the validated result. Learning metadata keeps its existing path.
 export function dropSupplementary(raw:unknown,sent:SentV3):string[] {
   if(!obj(raw) || raw.status!=="ok") return [];
   const notes:string[]=[], removed:Obj={};
+  const strict=sent.writer_contract?.id===STUDY_PATTERN_CONTRACT;
   const texts=sent.creatorEvidence?.map(excerptKey);
   const movesPresent=Array.isArray(raw.moves);
   const moves:Obj[]=movesPresent ? raw.moves as Obj[] : [];
@@ -143,14 +148,14 @@ export function dropSupplementary(raw:unknown,sent:SentV3):string[] {
     Array.from(String(m.creator_line)).length<=80&&(!texts||texts.some(source=>source.includes(excerptKey(String(m.creator_line))))));
   // Absent, null, or empty move metadata is supplementary. It is recorded and
   // replaced with an empty list so checkV3 can accept the draft.
-  if(!movesPresent || moves.length===0 || keep.length!==moves.length) {
+  if(!strict && (!movesPresent || moves.length===0 || keep.length!==moves.length)) {
     removed.moves=movesPresent ? moves.filter(m=>!keep.includes(m)) : raw.moves ?? null;
     if(!movesPresent || moves.length===0) notes.push("Moves omitted: structural move metadata was missing.");
     else notes.push(`${moves.length-keep.length} move${moves.length-keep.length===1?"":"s"} omitted: the quoted creator line was not an exact excerpt of the example.`);
     raw.moves=keep;
   }
   const e=raw.editorial;
-  if(sent.controls?.editorial && obj(e) && (e.pattern==null || e.pattern==="" || patternIssue(e.pattern))) {
+  if(!strict && sent.controls?.editorial && obj(e) && (e.pattern==null || e.pattern==="" || patternIssue(e.pattern))) {
     removed.pattern=e.pattern ?? null; delete e.pattern;
     notes.push("Pattern analysis omitted: it was missing, empty, or malformed.");
   }
@@ -170,14 +175,16 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   const cardRequest=sent.controls?.output==="text_card";
   const raw=cardRequest && obj(delivery) ? cardReport(delivery) : delivery;
   const bad="incompatible writer response";
+  const strict=sent.writer_contract?.id===STUDY_PATTERN_CONTRACT;
   if(!obj(raw)||raw.v!==3||!text(raw.generated_at)||!Number.isFinite(Date.parse(raw.generated_at)))return bad;
   if (raw.status==="rejected" && sent.controls?.editorial && ["controls_version","image_kind","caption","card_headline","card_body","card_footer","design","style","editorial"].some(k=>Object.hasOwn(raw,k))) return bad;
   if(raw.status==="rejected")return obj(raw.error)&&text(raw.error.code)&&text(raw.error.detail) && raw.sample===undefined ?
     (cardRequest ? raw.error.code+" · " : "")+(Object.hasOwn(messages,raw.error.code)?messages[raw.error.code]:raw.error.detail):bad;
   const learningIssue=learningRepeatError(raw,sent.learning);
   if (learningIssue) return learningIssue;
-  const editorialIssue=editorialError(raw,sent.controls,sent.mediaBasis);
+  const editorialIssue=editorialError(raw,sent.controls,sent.mediaBasis,strict);
   if (editorialIssue) return editorialIssue;
+  if (strict && (!obj(delivery) || !Array.isArray(delivery.moves))) return "moves must be present as an array.";
   if (cardRequest && [raw.source_summary,raw.evidence_notes].some(s=>s!==undefined && !text(s))) return bad;
   if (cardRequest && (sent.format!=="image_post" || !finishedCard(raw))) return "The writer must return a finished caption, headline and card body. Check the text-card handler before retrying.";
   if (!cardRequest && raw.image_kind==="text_card") return bad;
@@ -204,7 +211,23 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
     for(const ref of refs)if(["claim","background","insight"].includes(String(ref.use))&&!allowed.has(String(ref.id)))
       issues.push(`ref ${ref.id}: use ${ref.use} cites evidence outside the selected source`);
   }
-  if(!rows(raw.moves)||!raw.moves.every(m=>Number.isSafeInteger(m.n)&&Number(m.n)>0&&[m.job,m.device,m.draft_line,m.creator_line].every(text)&&Array.from(String(m.creator_line)).length<=80))return issues.join("; ")||bad;
+  if(!rows(raw.moves)||!raw.moves.every(m=>Number.isSafeInteger(m.n)&&Number(m.n)>0&&[m.job,m.device,m.draft_line,m.creator_line].every(text)&&Array.from(String(m.creator_line)).length<=80))
+    return strict ? "moves must be an array of numbered moves with draft_line, job, device and a creator_line of at most 80 characters." : issues.join("; ")||bad;
+  if (strict && sent.controls?.editorial) {
+    const pattern=(raw.editorial as {pattern:PatternAnalysis}).pattern;
+    const apps=pattern.applications!;
+    const moveIds=new Set(raw.moves.map(m=>m.n));
+    if (moveIds.size!==raw.moves.length) return "moves[].n must be unique.";
+    if (apps.length!==moveIds.size || new Set(apps.map(item=>item.n)).size!==apps.length || apps.some(item=>!moveIds.has(item.n)))
+      return "editorial.pattern.applications must explain each move exactly once by its n.";
+    if (!apps.length && !pattern.override) return "editorial.pattern.override must explain the choice to borrow no moves.";
+    const draftParts=(cardRequest ? [raw.caption,raw.card_headline,raw.card_body,raw.card_footer] : [raw.sample]).filter(text).map(excerptKey);
+    if (raw.moves.some(move=>!draftParts.some(part=>part.includes(excerptKey(String(move.draft_line))))))
+      return "moves[].draft_line must quote the actual draft.";
+    if (sent.creatorEvidence?.some(source=>source.split(/\n|(?<=[.!?])\s+/u).map(line=>excerptKey(line).toLowerCase())
+      .some(line=>line.length>=25 && line.split(" ").length>=5 && draftParts.some(part=>part.toLowerCase().includes(line)))))
+      return "The draft copies a line from the creator example. Use that example for structure only.";
+  }
   if (sent.creatorEvidence) {
     const texts=sent.creatorEvidence.map(excerptKey);
     if (raw.moves.some(move=>!texts.some(source=>source.includes(excerptKey(String(move.creator_line))))))
@@ -214,7 +237,10 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   raw.claims.forEach((claim,index)=>{
     if(!text(claim.text)||!text(claim.type)||!strings(claim.by)){issues.push(`claims[${index}] needs text, a type, and a by array of source ids`);return;}
     if(!claim.by.length&&claim.type!=="framing"){issues.push(`claims[${index}] (${claim.type}) needs a supporting id. Use type framing when the sentence is not a founder claim.`);return;}
-    const notionInterpretation=sent.writer_contract?.id==="acc.study.writer.v3";
+    if (strict && claim.by.some(craftRef)) {
+      issues.push(`claims[${index}].by cannot use the creator's craft references as evidence.`);return;
+    }
+    const notionInterpretation=supportsWriterV3(sent.writer_contract?.id);
     for(const id of claim.by)if(!claimSupported(String(claim.type),id,sources,refs,pages,notionInterpretation)){
       const external=pages.some(page=>page.id===id&&page.r!=="f");
       issues.push(`claims[${index}] (${claim.type}) by ${id} is not supported${external
@@ -229,7 +255,13 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   if(!strings(raw.dropped)||!obj(raw.context)||typeof raw.context.theme!=="string"||typeof raw.context.topic!=="string"||
      !text(raw.context.theme_source)||raw.context.topic_source!==undefined && !text(raw.context.topic_source)||!strings(raw.context.notion_failed)||
      !raw.context.notion_failed.every(id=>pages.some(p=>p.id===id)&&!sources.has(id)&&!refs.some(r=>r.id===id)))return bad;
+  if (strict && sent.knowledge_selection) {
+    if (raw.context.topic!==sent.knowledge_selection.topic) return "context.topic must echo the working idea from the brief.";
+    if (raw.context.theme_source!==sent.knowledge_selection.theme_source) return "context.theme_source must echo the brief.";
+  }
   const i=raw.insight;
   if(i!==undefined && (!obj(i)||![i.insight,i.why_it_matters,i.different].every(text)||!strings(i.by)||!i.by.every(known)))return bad;
+  if (strict && obj(i) && strings(i.by) && i.by.some(craftRef))
+    return "insight.by cannot use the creator's craft references as evidence.";
   return "";
 }

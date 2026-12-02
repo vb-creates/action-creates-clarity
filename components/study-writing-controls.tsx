@@ -74,7 +74,7 @@ export function StudyWritingControls({outline, settings, evidence, original, ide
     <label>Knowledge source<select name="source" value={prefs.source} onChange={e=>setPrefs({...prefs,ideaId:e.target.value==="own" ? 0 : prefs.ideaId,subject:undefined,source:e.target.value as WritePreferences["source"],journalId:0,notionId:""})}>
       {Object.entries(sourceNames).map(([value,title])=><option key={value} value={value}>{title}</option>)}
     </select></label>
-    {prefs.source==="own" && <label>My new idea<textarea rows={3} name="subject" value={prefs.subject || ""} onChange={e=>setPrefs({...prefs,subject:e.target.value})}/></label>}
+    {(prefs.source==="own" || prefs.source==="all") && <label>{prefs.source==="own" ? "My new idea" : "Working subject (optional)"}<textarea rows={3} name="subject" value={prefs.subject || ""} onChange={e=>setPrefs({...prefs,subject:e.target.value})}/></label>}
     {prefs.source==="journal" && <label>Journal entry<select name="journalId" value={prefs.journalId} onChange={e=>setPrefs({...prefs,journalId:Number(e.target.value)})}>
       <option value="0">Best matching Journal entries</option>
       {journals.map(j=><option key={j.id} value={j.id}>{j.label}</option>)}
