@@ -13,7 +13,7 @@ const pillars = {
 export const STUDY_PILLAR_QUERY = Object.values(pillars).flatMap(terms=>[...terms]).join(" ");
 const positioning = studyTerms("ideas useful reader audience creator practical repeatable build offer independent");
 type Pillar = keyof typeof pillars;
-type Exclusion = "writing_guidance" | "no_content" | "not_relevant" | "duplicate" | "byte_budget" | "archived";
+type Exclusion = "writing_guidance" | "no_content" | "not_relevant" | "duplicate" | "byte_budget" | "archived" | "screened";
 export type KnowledgeSelection = {
   topic: string;
   theme_source: "founder_subject" | "selected_idea" | "authorized_knowledge" | "creator_idea";
@@ -21,7 +21,8 @@ export type KnowledgeSelection = {
   topic_source?: string;
   sent: string[];
   excerpted: string[];
-  reasons?: Record<string,{via:"pinned"|"selected_idea"|"idea_terms"|"breadth";matched_terms:string[]}>;
+  reasons?: Record<string,{via:"pinned"|"selected_idea"|"idea_terms"|"breadth"|"semantic"|"hybrid"|"keyword"|"exact";matched_terms:string[]}>;
+  method?: "semantic"|"hybrid";
   excluded: Partial<Record<Exclusion, string[]>>;
 };
 export const knowledgeExclusionLabels: Record<Exclusion,string> = {
@@ -30,6 +31,7 @@ export const knowledgeExclusionLabels: Record<Exclusion,string> = {
   not_relevant: "No matching terms for the working idea.",
   duplicate: "The same passage was already selected.",
   archived: "Archived or superseded knowledge.",
+  screened: "Source did not pass credential screening.",
   byte_budget: "The excerpt did not fit the evidence budget.",
 };
 export type KnowledgeCandidate = {

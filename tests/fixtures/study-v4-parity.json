@@ -1,0 +1,1494 @@
+{
+  "schema": 1,
+  "brief": {
+    "kind": "write_sample",
+    "v": 3,
+    "request_id": "00000000-0000-4000-8000-000000000412",
+    "transport": "notion_write_v1",
+    "creator": "fixture_creator",
+    "post_id": "98765001",
+    "creator_link": "https://x.com/fixture_creator/status/98765001",
+    "creator_text": "Keep the decision above the meeting transcript.",
+    "format": "short_post",
+    "writer_contract": {
+      "id": "acc.study.writer.v4",
+      "sha256": "4ba038e44275b928dc8cea07b6b63fcd6c8aac975eb4f2bd2dd1cdb93b426b98"
+    },
+    "controls": {
+      "version": 1,
+      "source": "all",
+      "editorial": {
+        "v": 1,
+        "scope": "root",
+        "evidence_rev": "fixture-r1"
+      }
+    },
+    "founder_sources": [
+      {
+        "id": "journal:1",
+        "label": "Fictional journal",
+        "text": "Meeting notes in this fixture use a factual test outline."
+      }
+    ],
+    "notion_sources": [
+      {
+        "id": "notion:11111111-2222-4333-8444-555555555555",
+        "label": "Fictional page",
+        "url": "https://www.notion.so/11111111222243338444555555555555",
+        "role": "external knowledge",
+        "text": "https://x.com/fixture_author/status/98765002 “Record the trade-off, then file the minutes.”"
+      }
+    ],
+    "guidance": {
+      "brand_strategy": {
+        "id": "notion:guidance",
+        "title": "Synthetic guide",
+        "text": "For craft only."
+      }
+    },
+    "posts": [],
+    "knowledge_selection": {
+      "topic": "Better meeting notes",
+      "theme_source": "creator_idea",
+      "sent": [
+        "journal:1",
+        "notion:11111111-2222-4333-8444-555555555555"
+      ],
+      "excerpted": []
+    },
+    "writing_learning": {
+      "v": 1,
+      "editorial": [
+        {
+          "id": "edit:7",
+          "signal": "opening changed",
+          "before": "The old opening.",
+          "after": "Get to the decision."
+        }
+      ],
+      "arguments": [],
+      "audience": []
+    },
+    "recent_subjects": [
+      {
+        "id": "post:300",
+        "kind": "post",
+        "subject": "Historical decisions"
+      }
+    ]
+  },
+  "response": {
+    "v": 3,
+    "status": "ok",
+    "request_id": "00000000-0000-4000-8000-000000000412",
+    "generated_at": "2026-12-03T00:00:00.000Z",
+    "controls_version": 1,
+    "draft_format": "short_post",
+    "pattern": "Decision first",
+    "sample": "Record the decision in the first line. Keep the supporting notes underneath.",
+    "sources": [
+      "journal:1"
+    ],
+    "source_fit": [
+      {
+        "id": "journal:1",
+        "why": "The fixture shows what the reader needs first."
+      }
+    ],
+    "refs": [
+      {
+        "id": "x:98765001",
+        "label": "Creator example",
+        "url": "https://x.com/fixture_creator/status/98765001",
+        "use": "structure"
+      }
+    ],
+    "claims": [],
+    "moves": [],
+    "dropped": [],
+    "context": {
+      "theme": "",
+      "topic": "Better meeting notes",
+      "theme_source": "creator_idea",
+      "notion_failed": []
+    },
+    "creator_idea": {
+      "idea": "Decisions first",
+      "why_it_works": "It saves the reader searching for the outcome.",
+      "technique": "Give the answer up front.",
+      "own_angle": "Make the trade-off legible."
+    },
+    "insight": {
+      "insight": "Make the outcome easy to find.",
+      "why_it_matters": "A reader can check the decision.",
+      "different": "The notes serve the outcome.",
+      "by": [
+        "journal:1"
+      ],
+      "steps": [
+        "Place the decision first."
+      ],
+      "payoff": "A usable meeting record."
+    },
+    "editorial": {
+      "v": 1,
+      "scope": "root",
+      "evidence_rev": "fixture-r1",
+      "pattern": {
+        "opening": "Lead with a decision",
+        "sentence_form": "Direct",
+        "closing": "A next step",
+        "sequence": [
+          "Decision",
+          "Detail"
+        ],
+        "essential": [
+          "Decision"
+        ],
+        "flexible": [],
+        "applications": [],
+        "override": "Direct exposition works for this premise."
+      },
+      "review": {
+        "intent": {
+          "outcome": "pass",
+          "reason": "The reader sees the decision and understands what the detail supports."
+        },
+        "pattern": {
+          "outcome": "pass",
+          "reason": "The reader sees the decision and understands what the detail supports."
+        },
+        "intellectual_value": {
+          "outcome": "pass",
+          "reason": "The reader sees the decision and understands what the detail supports."
+        },
+        "synthesis": {
+          "outcome": "pass",
+          "reason": "The reader sees the decision and understands what the detail supports."
+        },
+        "originality": {
+          "outcome": "pass",
+          "reason": "The reader sees the decision and understands what the detail supports."
+        },
+        "voice": {
+          "outcome": "pass",
+          "reason": "The reader sees the decision and understands what the detail supports."
+        },
+        "evidence": {
+          "outcome": "pass",
+          "reason": "The reader sees the decision and understands what the detail supports."
+        },
+        "presentation": {
+          "outcome": "pass",
+          "reason": "The reader sees the decision and understands what the detail supports."
+        },
+        "instructions": {
+          "outcome": "pass",
+          "reason": "The reader sees the decision and understands what the detail supports."
+        },
+        "stopped": {
+          "outcome": "pass",
+          "reason": "The reader sees the decision and understands what the detail supports."
+        },
+        "responds": {
+          "outcome": "pass",
+          "reason": "The reader sees the decision and understands what the detail supports."
+        }
+      }
+    },
+    "learning_review": {
+      "v": 1,
+      "editorial_id": "edit:7",
+      "argument_id": null,
+      "application": "The first sentence presents the outcome.",
+      "new_perspective": "",
+      "draft_quote": "Record the decision in the first line."
+    }
+  },
+  "cases": [
+    {
+      "id": "valid-v4-root",
+      "expected": "success",
+      "set": [],
+      "remove": []
+    },
+    {
+      "id": "valid-v4-short-over-280",
+      "expected": "success",
+      "set": [
+        [
+          "response.sample",
+          "The value of recording a decision is that someone who missed the meeting can review the options, understand which evidence supported the choice, trace what remains uncertain, and find the next action without having to reread the entire transcript or ask the original participants to reconstruct it."
+        ],
+        [
+          "response.learning_review.draft_quote",
+          "The value of recording a decision is that someone who missed the meeting can review the options, understand which evidence supported the choice, trace what remains uncertain, and find the next action without having to reread the entire transcript or ask the original participants to reconstruct it."
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "legacy-v33-short-still-limited",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.sample",
+          "The value of recording a decision is that someone who missed the meeting can review the options, understand which evidence supported the choice, trace what remains uncertain, and find the next action without having to reread the entire transcript or ask the original participants to reconstruct it."
+        ],
+        [
+          "response.learning_review.draft_quote",
+          "The value of recording a decision is that someone who missed the meeting can review the options, understand which evidence supported the choice, trace what remains uncertain, and find the next action without having to reread the entire transcript or ask the original participants to reconstruct it."
+        ],
+        [
+          "brief.writer_contract.id",
+          "acc.study.writer.v3.3"
+        ],
+        [
+          "brief.founder_voice",
+          "Fictional voice"
+        ],
+        [
+          "brief.writer_contract.sha256",
+          "899bc2fe648e84f4627d411b9cd693106d50703c6396bbac63ad4fbdd0c8b56f"
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "valid-long_post",
+      "expected": "success",
+      "set": [
+        [
+          "brief.format",
+          "long_post"
+        ],
+        [
+          "response.draft_format",
+          "long_post"
+        ],
+        [
+          "response.sample",
+          "The notes you write after a meeting should help someone make the next decision. Record the trade-off you chose and the evidence that made it worth choosing. A list of everything said in the room takes longer to read and leaves a new reader guessing which facts mattered when the decision was made."
+        ],
+        [
+          "response.learning_review.draft_quote",
+          "The notes you write after a meeting should help someone make the next decision. Record the trade-off you chose and the evidence that made it worth choosing. A list of everything said in the room takes longer to read and leaves a new reader guessing which facts mattered when the decision was made."
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "valid-thread",
+      "expected": "success",
+      "set": [
+        [
+          "brief.format",
+          "thread"
+        ],
+        [
+          "response.draft_format",
+          "thread"
+        ],
+        [
+          "response.sample",
+          "1. Put the outcome before the transcript.\n\n2. Record the trade-off so someone else can check it."
+        ],
+        [
+          "response.learning_review.draft_quote",
+          "1. Put the outcome before the transcript."
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "valid-article",
+      "expected": "success",
+      "set": [
+        [
+          "brief.format",
+          "article"
+        ],
+        [
+          "response.draft_format",
+          "article"
+        ],
+        [
+          "response.sample",
+          "## Title options\nNotes that record decisions\nMeeting notes that help\n\n## Central argument\nRecord what changed.\n\n## Article body\nStart with the decision.\n\n### Evidence\nCapture the trade-off and the remaining question.\n\n## Cover concept\nOne marked notebook."
+        ],
+        [
+          "response.learning_review.draft_quote",
+          "## Title options"
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "valid-video_script",
+      "expected": "success",
+      "set": [
+        [
+          "brief.format",
+          "video_script"
+        ],
+        [
+          "response.draft_format",
+          "video_script"
+        ],
+        [
+          "response.sample",
+          "## Hook\nWhat changed in the meeting?\n\n## Spoken script\nName the decision in one sentence.\n\n## Shot list\nOpen a notebook.\n\n## Suggested visuals\nShow a single marked line.\n\n## Accompanying post\nRecord the change."
+        ],
+        [
+          "response.learning_review.draft_quote",
+          "## Hook"
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "valid-text-card",
+      "expected": "success",
+      "set": [
+        [
+          "brief.format",
+          "image_post"
+        ],
+        [
+          "brief.controls.output",
+          "text_card"
+        ],
+        [
+          "response.draft_format",
+          "image_post"
+        ],
+        [
+          "response.output_format",
+          "image_post"
+        ],
+        [
+          "response.image_kind",
+          "text_card"
+        ],
+        [
+          "response.caption",
+          "Record the decision in the first line."
+        ],
+        [
+          "response.card_headline",
+          "Start at the decision."
+        ],
+        [
+          "response.card_body",
+          "Keep the supporting material below it."
+        ]
+      ],
+      "remove": [
+        "response.sample"
+      ]
+    },
+    {
+      "id": "valid-ordered-sequence",
+      "expected": "success",
+      "set": [
+        [
+          "brief.controls.editorial.scope",
+          "sequence"
+        ],
+        [
+          "brief.controls.editorial.members",
+          [
+            "98765001",
+            "98765003"
+          ]
+        ],
+        [
+          "brief.sequence",
+          [
+            {
+              "link": "https://x.com/fixture_creator/status/98765001",
+              "text": "Keep the decision above the meeting transcript."
+            },
+            {
+              "link": "https://x.com/fixture_creator/status/98765003",
+              "text": "Do not bury the answer."
+            }
+          ]
+        ],
+        [
+          "response.editorial.scope",
+          "sequence"
+        ],
+        [
+          "response.editorial.members",
+          [
+            "98765001",
+            "98765003"
+          ]
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "reordered-sequence",
+      "expected": "invalid",
+      "set": [
+        [
+          "brief.controls.editorial.scope",
+          "sequence"
+        ],
+        [
+          "brief.controls.editorial.members",
+          [
+            "98765001",
+            "98765003"
+          ]
+        ],
+        [
+          "brief.sequence",
+          [
+            {
+              "link": "https://x.com/fixture_creator/status/98765001",
+              "text": "Keep the decision above the meeting transcript."
+            },
+            {
+              "link": "https://x.com/fixture_creator/status/98765003",
+              "text": "Do not bury the answer."
+            }
+          ]
+        ],
+        [
+          "response.editorial.scope",
+          "sequence"
+        ],
+        [
+          "response.editorial.members",
+          [
+            "98765003",
+            "98765001"
+          ]
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "wrong-evidence-revision",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.editorial.evidence_rev",
+          "old-revision"
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "wrong-request-id",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.request_id",
+          "00000000-0000-4000-8000-000000000999"
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "wrong-format",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.draft_format",
+          "long_post"
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "unsent-source",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.sources",
+          [
+            "journal:404"
+          ]
+        ],
+        [
+          "response.source_fit",
+          [
+            {
+              "id": "journal:404",
+              "why": "Unavailable."
+            }
+          ]
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "guidance-is-not-evidence",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.sources",
+          [
+            "notion:guidance"
+          ]
+        ],
+        [
+          "response.source_fit",
+          [
+            {
+              "id": "notion:guidance",
+              "why": "Guidance only."
+            }
+          ]
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "pinned-source-omitted",
+      "expected": "invalid",
+      "set": [
+        [
+          "brief.controls.notion",
+          "notion:11111111-2222-4333-8444-555555555555"
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "missing-source-fit",
+      "expected": "invalid",
+      "set": [],
+      "remove": [
+        "response.source_fit"
+      ]
+    },
+    {
+      "id": "creator-used-as-claim",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.claims",
+          [
+            {
+              "text": "Unsupported founder statement.",
+              "type": "fact",
+              "by": [
+                "x:98765001"
+              ]
+            }
+          ]
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "valid-exact-quoted-author-and-url",
+      "expected": "success",
+      "set": [
+        [
+          "response.sample",
+          "@fixture_author wrote: “Record the trade-off, then file the minutes.”"
+        ],
+        [
+          "response.learning_review.draft_quote",
+          "@fixture_author wrote: “Record the trade-off, then file the minutes.”"
+        ],
+        [
+          "response.sources",
+          [
+            "notion:11111111-2222-4333-8444-555555555555"
+          ]
+        ],
+        [
+          "response.refs",
+          [
+            {
+              "id": "notion:11111111-2222-4333-8444-555555555555",
+              "label": "@fixture_author, test post",
+              "use": "background",
+              "url": "https://www.notion.so/11111111222243338444555555555555",
+              "origin_url": "https://x.com/fixture_author/status/98765002"
+            }
+          ]
+        ],
+        [
+          "response.source_fit",
+          [
+            {
+              "id": "notion:11111111-2222-4333-8444-555555555555",
+              "why": "The exact statement is in the supplied page."
+            }
+          ]
+        ],
+        [
+          "response.claims",
+          [
+            {
+              "text": "@fixture_author wrote: “Record the trade-off, then file the minutes.”",
+              "type": "framing",
+              "by": [
+                "notion:11111111-2222-4333-8444-555555555555"
+              ]
+            }
+          ]
+        ],
+        [
+          "response.insight.by",
+          [
+            "notion:11111111-2222-4333-8444-555555555555"
+          ]
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "wrong-quoted-words",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.sample",
+          "@fixture_author wrote: “Record the trade-off, then file the minutes.”"
+        ],
+        [
+          "response.learning_review.draft_quote",
+          "@fixture_author wrote: “Record the trade-off, then file the minutes.”"
+        ],
+        [
+          "response.sources",
+          [
+            "notion:11111111-2222-4333-8444-555555555555"
+          ]
+        ],
+        [
+          "response.refs",
+          [
+            {
+              "id": "notion:11111111-2222-4333-8444-555555555555",
+              "label": "@fixture_author, test post",
+              "use": "background",
+              "url": "https://www.notion.so/11111111222243338444555555555555",
+              "origin_url": "https://x.com/fixture_author/status/98765002"
+            }
+          ]
+        ],
+        [
+          "response.source_fit",
+          [
+            {
+              "id": "notion:11111111-2222-4333-8444-555555555555",
+              "why": "The exact statement is in the supplied page."
+            }
+          ]
+        ],
+        [
+          "response.claims",
+          [
+            {
+              "text": "@fixture_author wrote: “Record the trade-off, then file the minutes.”",
+              "type": "framing",
+              "by": [
+                "notion:11111111-2222-4333-8444-555555555555"
+              ]
+            }
+          ]
+        ],
+        [
+          "response.insight.by",
+          [
+            "notion:11111111-2222-4333-8444-555555555555"
+          ]
+        ],
+        [
+          "response.sample",
+          "@fixture_author wrote: “Fake recorded minutes.”"
+        ],
+        [
+          "response.learning_review.draft_quote",
+          "@fixture_author wrote: “Fake recorded minutes.”"
+        ],
+        [
+          "response.claims",
+          [
+            {
+              "text": "@fixture_author wrote: “Fake recorded minutes.”",
+              "type": "framing",
+              "by": [
+                "notion:11111111-2222-4333-8444-555555555555"
+              ]
+            }
+          ]
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "wrong-quote-owner",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.sample",
+          "@fixture_author wrote: “Record the trade-off, then file the minutes.”"
+        ],
+        [
+          "response.learning_review.draft_quote",
+          "@fixture_author wrote: “Record the trade-off, then file the minutes.”"
+        ],
+        [
+          "response.sources",
+          [
+            "notion:11111111-2222-4333-8444-555555555555"
+          ]
+        ],
+        [
+          "response.refs",
+          [
+            {
+              "id": "notion:11111111-2222-4333-8444-555555555555",
+              "label": "@fixture_author, test post",
+              "use": "background",
+              "url": "https://www.notion.so/11111111222243338444555555555555",
+              "origin_url": "https://x.com/fixture_author/status/98765002"
+            }
+          ]
+        ],
+        [
+          "response.source_fit",
+          [
+            {
+              "id": "notion:11111111-2222-4333-8444-555555555555",
+              "why": "The exact statement is in the supplied page."
+            }
+          ]
+        ],
+        [
+          "response.claims",
+          [
+            {
+              "text": "@fixture_author wrote: “Record the trade-off, then file the minutes.”",
+              "type": "framing",
+              "by": [
+                "notion:11111111-2222-4333-8444-555555555555"
+              ]
+            }
+          ]
+        ],
+        [
+          "response.insight.by",
+          [
+            "notion:11111111-2222-4333-8444-555555555555"
+          ]
+        ],
+        [
+          "response.sample",
+          "@wrong_author wrote: “Record the trade-off, then file the minutes.”"
+        ],
+        [
+          "response.learning_review.draft_quote",
+          "@wrong_author wrote: “Record the trade-off, then file the minutes.”"
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "unauthorized-quotation-url",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.sample",
+          "@fixture_author wrote: “Record the trade-off, then file the minutes.”"
+        ],
+        [
+          "response.learning_review.draft_quote",
+          "@fixture_author wrote: “Record the trade-off, then file the minutes.”"
+        ],
+        [
+          "response.sources",
+          [
+            "notion:11111111-2222-4333-8444-555555555555"
+          ]
+        ],
+        [
+          "response.refs",
+          [
+            {
+              "id": "notion:11111111-2222-4333-8444-555555555555",
+              "label": "@fixture_author, test post",
+              "use": "background",
+              "url": "https://www.notion.so/11111111222243338444555555555555",
+              "origin_url": "https://x.com/fixture_author/status/98765002"
+            }
+          ]
+        ],
+        [
+          "response.source_fit",
+          [
+            {
+              "id": "notion:11111111-2222-4333-8444-555555555555",
+              "why": "The exact statement is in the supplied page."
+            }
+          ]
+        ],
+        [
+          "response.claims",
+          [
+            {
+              "text": "@fixture_author wrote: “Record the trade-off, then file the minutes.”",
+              "type": "framing",
+              "by": [
+                "notion:11111111-2222-4333-8444-555555555555"
+              ]
+            }
+          ]
+        ],
+        [
+          "response.insight.by",
+          [
+            "notion:11111111-2222-4333-8444-555555555555"
+          ]
+        ],
+        [
+          "response.refs.0.origin_url",
+          "https://x.com/fixture_author/status/987650023"
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "external-source-cannot-prove-founder-fact",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.sample",
+          "@fixture_author wrote: “Record the trade-off, then file the minutes.”"
+        ],
+        [
+          "response.learning_review.draft_quote",
+          "@fixture_author wrote: “Record the trade-off, then file the minutes.”"
+        ],
+        [
+          "response.sources",
+          [
+            "notion:11111111-2222-4333-8444-555555555555"
+          ]
+        ],
+        [
+          "response.refs",
+          [
+            {
+              "id": "notion:11111111-2222-4333-8444-555555555555",
+              "label": "@fixture_author, test post",
+              "use": "background",
+              "url": "https://www.notion.so/11111111222243338444555555555555",
+              "origin_url": "https://x.com/fixture_author/status/98765002"
+            }
+          ]
+        ],
+        [
+          "response.source_fit",
+          [
+            {
+              "id": "notion:11111111-2222-4333-8444-555555555555",
+              "why": "The exact statement is in the supplied page."
+            }
+          ]
+        ],
+        [
+          "response.claims",
+          [
+            {
+              "text": "@fixture_author wrote: “Record the trade-off, then file the minutes.”",
+              "type": "framing",
+              "by": [
+                "notion:11111111-2222-4333-8444-555555555555"
+              ]
+            }
+          ]
+        ],
+        [
+          "response.insight.by",
+          [
+            "notion:11111111-2222-4333-8444-555555555555"
+          ]
+        ],
+        [
+          "response.claims",
+          [
+            {
+              "text": "The founder achieved a personal result.",
+              "type": "fact",
+              "by": [
+                "notion:11111111-2222-4333-8444-555555555555"
+              ]
+            }
+          ]
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "valid-borrowed-move",
+      "expected": "success",
+      "set": [
+        [
+          "response.moves",
+          [
+            {
+              "n": 1,
+              "job": "opening",
+              "device": "decision-first",
+              "creator_line": "Keep the decision above the meeting transcript.",
+              "draft_line": "Record the decision in the first line."
+            }
+          ]
+        ],
+        [
+          "response.editorial.pattern.applications",
+          [
+            {
+              "n": 1,
+              "reason": "The decision is available without scanning the whole record."
+            }
+          ]
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "invented-creator-excerpt",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.moves",
+          [
+            {
+              "n": 1,
+              "job": "opening",
+              "device": "decision-first",
+              "creator_line": "An invented quotation long enough for the check.",
+              "draft_line": "Record the decision in the first line."
+            }
+          ]
+        ],
+        [
+          "response.editorial.pattern.applications",
+          [
+            {
+              "n": 1,
+              "reason": "The draft can be understood independently."
+            }
+          ]
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "copied-creator-line",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.sample",
+          "Keep the decision above the meeting transcript."
+        ],
+        [
+          "response.learning_review.draft_quote",
+          "Keep the decision above the meeting transcript."
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "creator-link-in-publishable-copy",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.sample",
+          "Record the decision in the first line. Keep the supporting notes underneath. https://x.com/fixture_creator/status/98765001"
+        ],
+        [
+          "response.learning_review.draft_quote",
+          "Record the decision in the first line. Keep the supporting notes underneath. https://x.com/fixture_creator/status/98765001"
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "forged-learning-quote",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.learning_review.draft_quote",
+          "This line is not in the draft."
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "learning-required",
+      "expected": "invalid",
+      "set": [],
+      "remove": [
+        "response.learning_review"
+      ]
+    },
+    {
+      "id": "material-editorial-limitation",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.editorial.review.intellectual_value.outcome",
+          "limited"
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "wrong-topic-echo",
+      "expected": "invalid",
+      "set": [
+        [
+          "response.context.topic",
+          "Other topic"
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "valid-no-fit-envelope",
+      "expected": "valid-rejection",
+      "set": [
+        [
+          "response",
+          {
+            "v": 3,
+            "status": "rejected",
+            "request_id": "00000000-0000-4000-8000-000000000412",
+            "generated_at": "2026-12-03T00:00:00.000Z",
+            "error": {
+              "code": "no_fitting_source",
+              "detail": "Which decision should this draft help the reader understand?"
+            }
+          }
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "rejection-with-success-fields",
+      "expected": "invalid",
+      "set": [
+        [
+          "response",
+          {
+            "v": 3,
+            "status": "rejected",
+            "request_id": "00000000-0000-4000-8000-000000000412",
+            "generated_at": "2026-12-03T00:00:00.000Z",
+            "error": {
+              "code": "no_fitting_source",
+              "detail": "Which decision should this draft help the reader understand?"
+            },
+            "moves": []
+          }
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "rejection-invalid-error-shape",
+      "expected": "invalid",
+      "set": [
+        [
+          "response",
+          {
+            "v": 3,
+            "status": "rejected",
+            "request_id": "00000000-0000-4000-8000-000000000412",
+            "generated_at": "2026-12-03T00:00:00.000Z",
+            "error": {
+              "code": "no_fitting_source",
+              "detail": "Which decision should this draft help the reader understand?",
+              "extra": "must fail"
+            }
+          }
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "valid-bounded-card-design",
+      "expected": "success",
+      "set": [
+        [
+          "brief.format",
+          "image_post"
+        ],
+        [
+          "brief.controls.output",
+          "text_card"
+        ],
+        [
+          "response.draft_format",
+          "image_post"
+        ],
+        [
+          "response.output_format",
+          "image_post"
+        ],
+        [
+          "response.image_kind",
+          "text_card"
+        ],
+        [
+          "response.caption",
+          "Record the decision in the first line."
+        ],
+        [
+          "response.card_headline",
+          "Start at the decision."
+        ],
+        [
+          "response.card_body",
+          "Keep the supporting material below it."
+        ],
+        [
+          "response.design",
+          {
+            "v": 1,
+            "layout": "stacked",
+            "ratio": "4:5",
+            "font": "sans",
+            "body_px": 54,
+            "lead_weight": 700,
+            "body_weight": 450,
+            "lead_scale": 1.25,
+            "align": "left",
+            "bg": "#FFFFFF",
+            "fg": "#202020",
+            "padding_pct": 7,
+            "line_height": 1.2,
+            "para_em": 0.5,
+            "basis": "instructions"
+          }
+        ]
+      ],
+      "remove": [
+        "response.sample"
+      ]
+    },
+    {
+      "id": "out-of-bounds-card-design",
+      "expected": "invalid",
+      "set": [
+        [
+          "brief.format",
+          "image_post"
+        ],
+        [
+          "brief.controls.output",
+          "text_card"
+        ],
+        [
+          "response.draft_format",
+          "image_post"
+        ],
+        [
+          "response.output_format",
+          "image_post"
+        ],
+        [
+          "response.image_kind",
+          "text_card"
+        ],
+        [
+          "response.caption",
+          "Record the decision in the first line."
+        ],
+        [
+          "response.card_headline",
+          "Start at the decision."
+        ],
+        [
+          "response.card_body",
+          "Keep the supporting material below it."
+        ],
+        [
+          "response.design",
+          {
+            "v": 1,
+            "layout": "stacked",
+            "ratio": "4:5",
+            "font": "sans",
+            "body_px": 89,
+            "lead_weight": 700,
+            "body_weight": 450,
+            "lead_scale": 1.25,
+            "align": "left",
+            "bg": "#FFFFFF",
+            "fg": "#202020",
+            "padding_pct": 7,
+            "line_height": 1.2,
+            "para_em": 0.5,
+            "basis": "instructions"
+          }
+        ]
+      ],
+      "remove": [
+        "response.sample"
+      ]
+    },
+    {
+      "id": "manual-card-design-in-writer-result",
+      "expected": "invalid",
+      "set": [
+        [
+          "brief.format",
+          "image_post"
+        ],
+        [
+          "brief.controls.output",
+          "text_card"
+        ],
+        [
+          "response.draft_format",
+          "image_post"
+        ],
+        [
+          "response.output_format",
+          "image_post"
+        ],
+        [
+          "response.image_kind",
+          "text_card"
+        ],
+        [
+          "response.caption",
+          "Record the decision in the first line."
+        ],
+        [
+          "response.card_headline",
+          "Start at the decision."
+        ],
+        [
+          "response.card_body",
+          "Keep the supporting material below it."
+        ],
+        [
+          "response.design",
+          {
+            "v": 1,
+            "layout": "stacked",
+            "ratio": "4:5",
+            "font": "sans",
+            "body_px": 54,
+            "lead_weight": 700,
+            "body_weight": 450,
+            "lead_scale": 1.25,
+            "align": "left",
+            "bg": "#FFFFFF",
+            "fg": "#202020",
+            "padding_pct": 7,
+            "line_height": 1.2,
+            "para_em": 0.5,
+            "basis": "instructions"
+          }
+        ],
+        [
+          "response.manualDesign",
+          {
+            "v": 1,
+            "layout": "stacked",
+            "ratio": "4:5",
+            "font": "sans",
+            "body_px": 54,
+            "lead_weight": 700,
+            "body_weight": 450,
+            "lead_scale": 1.25,
+            "align": "left",
+            "bg": "#FFFFFF",
+            "fg": "#202020",
+            "padding_pct": 7,
+            "line_height": 1.2,
+            "para_em": 0.5,
+            "basis": "instructions"
+          }
+        ]
+      ],
+      "remove": [
+        "response.sample"
+      ]
+    },
+    {
+      "id": "image-based-card-design-without-inspected-image",
+      "expected": "invalid",
+      "set": [
+        [
+          "brief.format",
+          "image_post"
+        ],
+        [
+          "brief.controls.output",
+          "text_card"
+        ],
+        [
+          "response.draft_format",
+          "image_post"
+        ],
+        [
+          "response.output_format",
+          "image_post"
+        ],
+        [
+          "response.image_kind",
+          "text_card"
+        ],
+        [
+          "response.caption",
+          "Record the decision in the first line."
+        ],
+        [
+          "response.card_headline",
+          "Start at the decision."
+        ],
+        [
+          "response.card_body",
+          "Keep the supporting material below it."
+        ],
+        [
+          "response.design",
+          {
+            "v": 1,
+            "layout": "stacked",
+            "ratio": "4:5",
+            "font": "sans",
+            "body_px": 54,
+            "lead_weight": 700,
+            "body_weight": 450,
+            "lead_scale": 1.25,
+            "align": "left",
+            "bg": "#FFFFFF",
+            "fg": "#202020",
+            "padding_pct": 7,
+            "line_height": 1.2,
+            "para_em": 0.5,
+            "basis": "image"
+          }
+        ]
+      ],
+      "remove": [
+        "response.sample"
+      ]
+    },
+    {
+      "id": "card-result-with-both-style-and-design",
+      "expected": "invalid",
+      "set": [
+        [
+          "brief.format",
+          "image_post"
+        ],
+        [
+          "brief.controls.output",
+          "text_card"
+        ],
+        [
+          "response.draft_format",
+          "image_post"
+        ],
+        [
+          "response.output_format",
+          "image_post"
+        ],
+        [
+          "response.image_kind",
+          "text_card"
+        ],
+        [
+          "response.caption",
+          "Record the decision in the first line."
+        ],
+        [
+          "response.card_headline",
+          "Start at the decision."
+        ],
+        [
+          "response.card_body",
+          "Keep the supporting material below it."
+        ],
+        [
+          "response.design",
+          {
+            "v": 1,
+            "layout": "stacked",
+            "ratio": "4:5",
+            "font": "sans",
+            "body_px": 54,
+            "lead_weight": 700,
+            "body_weight": 450,
+            "lead_scale": 1.25,
+            "align": "left",
+            "bg": "#FFFFFF",
+            "fg": "#202020",
+            "padding_pct": 7,
+            "line_height": 1.2,
+            "para_em": 0.5,
+            "basis": "instructions"
+          }
+        ],
+        [
+          "response.style",
+          {
+            "theme": "dark_card"
+          }
+        ]
+      ],
+      "remove": [
+        "response.sample"
+      ]
+    },
+    {
+      "id": "valid-concise-no-fit-question",
+      "expected": "valid-rejection",
+      "set": [
+        [
+          "response",
+          {
+            "v": 3,
+            "status": "rejected",
+            "request_id": "00000000-0000-4000-8000-000000000412",
+            "generated_at": "2026-12-03T00:00:00.000Z",
+            "error": {
+              "code": "no_fitting_source",
+              "detail": "Which decision?"
+            }
+          }
+        ]
+      ],
+      "remove": []
+    },
+    {
+      "id": "blank-no-fit-detail",
+      "expected": "invalid",
+      "set": [
+        [
+          "response",
+          {
+            "v": 3,
+            "status": "rejected",
+            "request_id": "00000000-0000-4000-8000-000000000412",
+            "generated_at": "2026-12-03T00:00:00.000Z",
+            "error": {
+              "code": "no_fitting_source",
+              "detail": " "
+            }
+          }
+        ]
+      ],
+      "remove": []
+    }
+  ]
+}

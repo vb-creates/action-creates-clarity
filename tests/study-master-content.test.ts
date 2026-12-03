@@ -1,0 +1,223 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { saveStudyDraft, STUDY_CREATORS } from "../lib/study";
+import { acceptStudyFeed } from "../lib/study-feed";
+import { saveAllowlist } from "../lib/knowledge";
+import { saveJournal } from "../lib/content";
+import { acceptWriteSample, ACC_WRITER_CONTRACT, cachedSample, pendingSample, saveSample } from "../lib/write-sample";
+import { writingLearning } from "../lib/writing-learning";
+import { recordWritingSave, reviewWriting } from "../lib/writing-events";
+import { parseWriteSample } from "../lib/feed-issues";
+import { WRITE_PARENT } from "../lib/notion-write";
+import { CONTENT_MAP_PAGE_ID, STRATEGY_PAGE_ID, VOICE_PAGE_ID, WRITING_PAGE_ID } from "../lib/seed";
+import { generateStudyDraft, selectStudyDraft, studyWriteNote } from "../lib/study-writer";
+import { normalizePreferences } from "../lib/write-controls";
+import { checkV3, contextFromBrief } from "../lib/study-v3-result";
+import { MASTER_STUDY_CONTRACT, masterStudyContract } from "../lib/study-master-contract";
+import { selectMasterStudyKnowledge, studyPassages } from "../lib/study-master-retrieval";
+import { tempDb } from "./helpers";
+
+test("whole documents offer several passages and rejected sources never reach embeddings", async()=>{
+  const original="### Mechanism\nThe quiet room removes cues.\n\n"+("Inventory ledger for studio equipment. ".repeat(80))+
+    "\n\n### Consequence\nThe reader can follow a chain of reasoning uninterrupted.";
+  const rows=[
+    {id:"notion:allowed",url:"https://www.notion.so/allowed",body:original,label:"Notes",role:"external knowledge"},
+    {id:"notion:guide",body:"Private guide for delivery.",craft:true},
+    {id:"notion:screened",body:"Credentials:\nFixture value."},
+    {id:"notion:archive",url:"https://www.notion.so/archive",body:"Quiet room.",label:"Archive"},
+  ];
+  assert.ok(studyPassages(rows[0]).length>3);
+  const result=await selectMasterStudyKnowledge(rows,"","Distraction scatters cognitive effort.",undefined,async(texts,queries)=>{
+    assert.ok(texts.some(text=>text.includes("removes cues")));
+    assert.ok(texts.some(text=>text.includes("reasoning uninterrupted")));
+    assert.ok(!texts.some(text=>/guide|Fixture value|Archive/u.test(text)));
+    assert.deepEqual(queries,["Distraction scatters cognitive effort."]);
+    return texts.map(text=>/removes cues|reasoning uninterrupted/u.test(text)?0.82:0.2);
+  });
+  assert.ok(result && !("tooLarge" in result));
+  assert.deepEqual(result.selection.sent,["notion:allowed"]);
+  assert.match(result.included[0].text,/Mechanism[\s\S]*removes cues[\s\S]*Separate excerpt[\s\S]*reasoning uninterrupted/u);
+  assert.equal(result.included[0].role,"external knowledge");
+  assert.deepEqual(result.selection.excluded.screened,["notion:screened"]);
+  assert.deepEqual(result.selection.excluded.writing_guidance,["notion:guide"]);
+});
+
+test("exact terms recover IDs, semantic can abstain, and a large pin is never clipped silently",async()=>{
+  const candidates=[{id:"journal:3",label:"Test",body:"Procedure XZ-456 records the maintenance steps."}];
+  const weak=async()=>[0.25];
+  const found=await selectMasterStudyKnowledge(candidates,"XZ-456","",undefined,weak,2400,"semantic");
+  assert.ok(found && !("tooLarge" in found));
+  assert.equal(found.selection.reasons?.["journal:3"].via,"exact");
+  assert.equal(await selectMasterStudyKnowledge(candidates,"Monetary psychology","",undefined,weak,2400,"semantic"),null);
+  assert.deepEqual(await selectMasterStudyKnowledge([{...candidates[0],pinned:true}],"Topic","",undefined,weak,15),{tooLarge:true});
+});
+
+const rev="00419828-8eed-485b-b576-8a1fd8d1e012";
+const link="https://x.com/thedankoe/status/7654321";
+const wireEnv={STUDY_WRITE_V:"3",STUDY_WRITE_CONTROLS:"1",STUDY_WRITE_EDITORIAL:"1",STUDY_WRITE_NOTION:"1",
+  STUDY_WRITE_MASTER_CONTENT:"1",STUDY_WRITE_ACC_CONTRACT:"1",ACC_ROUTINE_WEBHOOK_URL:"https://example.invalid/no-network",
+  ACC_ROUTINE_WEBHOOK_KEY:"fixture",ACC_NOTION_TOKEN:"mock-notion"};
+function setup() {
+  const db=tempDb();
+  const ids=[STRATEGY_PAGE_ID,CONTENT_MAP_PAGE_ID,VOICE_PAGE_ID,WRITING_PAGE_ID];
+  saveAllowlist(db,ids.join("\n"));
+  const put=db.prepare("INSERT INTO knowledge_pages(notion_id,title,kind,body,synced_at) VALUES(?,?,'note',?,'2026-01-01')");
+  for (const [index,id] of ids.entries()) put.run(id,"Synthetic document "+index,"Editorial references for the test "+index+".");
+  db.prepare("INSERT INTO study_requests(id,state) VALUES(?,'requested')").run(rev);
+  assert.ok(acceptStudyFeed(db,{schema_version:2,request_id:rev,generated_at:"2026-12-01T00:00:00.000Z",
+    creator_results:STUDY_CREATORS.map(handle=>({handle,status:"ok"})),
+    rows:[{id:"7654321",link,handle:"thedankoe",format:"short_post",text_state:"full",text:"Why does the reader leave?",missing:[],
+      created_at:"2026-12-01T00:00:00.000Z",longpost_rule:2}]
+  }));
+  const capture={brief:"",dispatch:0,pages:0,pointer:{request_id:"",brief_bytes:0,brief_sha256:""}};
+  const page=(id:string)=>Response.json({id,public_url:null,archived:false,parent:{page_id:WRITE_PARENT}});
+  const send: typeof fetch=async(url,init)=>{
+    if (String(url)===wireEnv.ACC_ROUTINE_WEBHOOK_URL) {
+      capture.dispatch++;
+      capture.pointer=JSON.parse(String(init?.body));
+      return new Response(null,{status:202});
+    }
+    const address=new URL(String(url));
+    assert.equal(address.origin,"https://api.notion.com");
+    if (address.pathname.endsWith("/pages/"+WRITE_PARENT)) return page(WRITE_PARENT);
+    if (address.pathname.endsWith("/pages")) return page(++capture.pages===1?"65555555-aaaa-bbbb-cccc-111111111111":"65555555-aaaa-bbbb-cccc-222222222222");
+    assert.equal(init?.method,"PATCH");
+    for(const block of JSON.parse(String(init?.body)).children)
+      for(const span of block.code.rich_text) capture.brief+=span.text.content;
+    return Response.json({});
+  };
+  return {db,send,capture};
+}
+const formation=[
+  ["short_post","One small change gives the reader room to think."],
+  ["long_post","The simple change explained by this example gives the reader room to think. ".repeat(24).trim()],
+  ["thread","1. A neutral test consideration.\n\n2. A further implication."],
+  ["article","## Title options\nNoise and attention\nTerms of attention\n\n## Central argument\nWork needs room.\n\n## Article body\nAn opening paragraph.\n\n### Noise and attention\nA developed argument.\n\nA concluding paragraph.\n\n## Cover concept\nOne notebook."],
+  ["video_script","## Hook\nWhere did the thought go?\n\n## Spoken script\nA coherent explanation.\n\n## Shot list\nA desk.\n\n## Suggested visuals\nA single notebook.\n\n## Accompanying post\nThe next thought takes time."],
+  ["image_post",""],
+] as const;
+const decision=(reason="The argument uses the founder seed and the reasoning closes together.")=>({outcome:"pass",reason});
+const review=Object.fromEntries(["intent","pattern","intellectual_value","synthesis","originality","voice","evidence","presentation","instructions","stopped","responds"].map(key=>[key,decision()]));
+function completed(brief:ReturnType<typeof JSON.parse>,sample:string) {
+  const id=brief.controls.subject.id;
+  return {
+    v:3,status:"ok",controls_version:1,request_id:brief.request_id,generated_at:"2026-12-01T00:00:00.000Z",
+    draft_format:brief.format,output_format:brief.format,pattern:"Guide",sample:brief.format==="image_post" ? undefined : sample,sources:[id],
+    refs:[{id:"x:7654321",label:"Creator example",url:link,use:"structure"}],claims:[],moves:[],dropped:[],
+    context:{theme:"",topic:brief.topic,theme_source:brief.theme_source,notion_failed:[]},
+    insight:{insight:"One finding.",why_it_matters:"It changes the next step.",different:"It advances the idea.",by:[id],steps:["Explain."],payoff:"A next step."},
+    creator_idea:{idea:"Reader attention.",why_it_works:"It starts with curiosity.",technique:"A short opening question.",own_angle:"A distinct friction point."},
+    source_fit:[{id,why:"The chosen idea addresses a friction point."}],
+    learning_review:{v:1,editorial_id:null,argument_id:null},
+    editorial:{...brief.controls.editorial,pattern:{opening:"A statement",sentence_form:"Direct",sequence:["Explain"],essential:["Clarity"],
+      flexible:[],closing:"Implication",applications:[],override:"Plain writing suits the chosen idea."},review},
+    ...(brief.format==="image_post" ? {image_kind:"text_card",caption:"A test caption.",card_headline:"The key idea",card_body:"A clear visual explanation."}:{})
+  };
+}
+for (const [format,sample] of formation) {
+  test("Master contract assembles and validates "+format,async()=>{
+    const {db,send,capture}=setup();
+    saveJournal(db,"This unrelated Journal material must not be in own mode.");
+    const id=selectStudyDraft(db,wireEnv,link,normalizePreferences({source:"own",subject:"Why taking notes creates space for reasoning",format}));
+    if (format==="image_post") {
+      // selectStudyDraft uses the existing text-card selection path.
+      assert.equal(db.prepare("SELECT material_key FROM study_drafts WHERE id=?").get(id)?.material_key?.toString().includes("text-card"),true);
+    }
+    await generateStudyDraft(db,wireEnv,send,id);
+    assert.equal(capture.dispatch,1,studyWriteNote(db,id));
+    const brief=JSON.parse(capture.brief);
+    assert.equal(brief.writer_contract.id,MASTER_STUDY_CONTRACT);
+    assert.equal(brief.writer_contract.sha256,masterStudyContract().sha256);
+    assert.deepEqual(Object.keys(brief.guidance),["brand_strategy","content_strategy","founder_voice","writing_system","unavailable"]);
+    assert.equal(brief.method_reference,undefined);
+    assert.equal(brief.founder_voice,undefined);
+    assert.equal(brief.project_context,undefined);
+    assert.deepEqual(brief.founder_sources,[]);
+    assert.equal(brief.knowledge_selection.excluded,undefined);
+    assert.doesNotMatch(brief.instructions,/100 words|140/u);
+    assert.equal(capture.pointer.brief_bytes,Buffer.byteLength(capture.brief));
+    assert.equal(capture.pointer.brief_sha256,createHash("sha256").update(capture.brief).digest("hex"));
+    const sent=contextFromBrief(brief);
+    assert.equal(checkV3(completed(brief,sample),sent),"");
+    if (format==="long_post") assert.match(checkV3(completed(brief,sample),{...sent,writer_contract:ACC_WRITER_CONTRACT}),/sample:/);
+    if (format==="short_post") {
+      const result=completed(brief,sample);
+      const singlePoint="The notes you write after a meeting should help someone make the next decision. Record the trade-off you chose and the evidence that made it worth choosing. A list of everything said in the room takes longer to read and leaves a new reader guessing which facts mattered when the decision was made.";
+      assert.ok(singlePoint.length>280);
+      assert.equal(checkV3({...result,sample:singlePoint},sent),"");
+      assert.match(brief.instructions,/concise standalone post with one main point/u);
+      assert.match(checkV3({...result,learning_review:undefined},sent),/matching writing-learning review/u);
+      assert.match(checkV3({...result,claims:[{type:"fact",text:"A fact",by:["x:7654321"]}]},sent),/craft references/u);
+      assert.match(checkV3({...result,editorial:{...result.editorial,pattern:{...result.editorial.pattern,sequence:"Explain"}}},sent),/editorial.pattern.sequence/u);
+      assert.equal(checkV3({v:3,status:"rejected",generated_at:result.generated_at,error:{code:"no_fitting_source",detail:"What distinction should this draft explain?"}},sent),
+        "What distinction should this draft explain?");
+    }
+    await generateStudyDraft(db,wireEnv,send,id,true);
+    assert.equal(capture.dispatch,1);
+    assert.equal(cachedSample(db,"study-outline:"+id),null);
+    if (format==="short_post") {
+      assert.ok(saveStudyDraft(db,id,0,"Existing editor text.",brief.request_id));
+      const issue=parseWriteSample(JSON.stringify(completed(brief,sample)));
+      assert.ok(issue);
+      assert.equal(acceptWriteSample(db,issue,false,true).matched,true);
+      assert.equal(cachedSample(db,"study-outline:"+id)?.sample,sample);
+      assert.equal(db.prepare("SELECT body FROM study_drafts WHERE id=?").get(id)?.body,"Existing editor text.");
+    }
+    db.close();
+  });
+}
+
+test("missing guidance and unavailable local search never dispatch",async()=>{
+  const {db,send,capture}=setup();
+  const id=selectStudyDraft(db,wireEnv,link,normalizePreferences({source:"own",subject:"A supplied perspective"}));
+  db.prepare("DELETE FROM knowledge_pages WHERE notion_id=?").run(STRATEGY_PAGE_ID);
+  await generateStudyDraft(db,wireEnv,send,id);
+  assert.match(studyWriteNote(db,id),/missing approved guidance for brand strategy/u);
+  assert.equal(pendingSample(db),null);
+  assert.equal(capture.dispatch,0);
+  saveJournal(db,"A different source that needs local search.");
+  const all=selectStudyDraft(db,wireEnv,link,normalizePreferences({source:"all"}));
+  await generateStudyDraft(db,wireEnv,send,all);
+  assert.match(studyWriteNote(db,all),/Local knowledge search is unavailable/u);
+  assert.equal(capture.dispatch,0);
+  db.close();
+});
+
+test("V4 delivers only relevant founder reasons and real edits within their source permissions",()=>{
+  const db=tempDb();
+  const scope="study-outline:1";
+  const authorised="notion:11111111-2222-4333-8444-555555555555";
+  function prior(id:string,postId:string,sources:string[],topic:string) {
+    // Use differing cache keys so each event has its own accepted original.
+    const key=scope+id;
+    const original="An example of a draft about "+topic+".";
+    saveSample(db,key,"Pattern",original,[],false,id);
+    db.prepare("INSERT INTO study_write_v3(request_id,sent,response) VALUES(?,?,?)").run(id,
+      JSON.stringify({post_id:postId,format:"short_post"}),JSON.stringify({sources,context:{topic}}));
+    return key;
+  }
+  reviewWriting(db,prior("status","123",[authorised],"attention cues"),"status","rejected");
+  reviewWriting(db,prior("reason","456",[authorised],"attention cues"),"reason","rejected","Explain the cues competing for attention before giving advice.");
+  reviewWriting(db,prior("general","456",[authorised],"fixed income"),"general","rejected","","Give one specific explanation before making a recommendation.",true);
+  const revised=prior("revision","123",[authorised],"attention cues");
+  recordWritingSave(db,revised,1,"revision","","Removing a cue can give a reader time to think.",true);
+  reviewWriting(db,prior("unrelated","456",[authorised],"fixed income"),"unrelated","rejected","Explain the bond coupon.");
+  reviewWriting(db,prior("unapproved","123",["notion:removed"],"attention cues"),"unapproved","rejected","Outside the permitted scope.", "", true);
+
+  const select={mode:"all",allowed:new Set<string>(),query:"explaining attention cues",format:"short_post",budgetBytes:8000};
+  const actionableEditorial={allowed:new Set([authorised]),query:select.query,example:{postId:"123",instructions:""}};
+  const modern=writingLearning(db,{...select,actionableEditorial});
+  const reasons=modern.brief.editorial.flatMap(row=>row.reason ? [row.reason] : []);
+  assert.deepEqual(reasons,["Explain the cues competing for attention before giving advice."]);
+  const changes=modern.brief.editorial.flatMap(row=>row.after ? [row.after] : []);
+  assert.equal(changes.length,2);
+  assert.ok(changes.some(text=>text.includes("reader time to think")));
+  assert.ok(changes.some(text=>text.includes("specific explanation before")));
+  assert.ok(modern.brief.editorial.every(row=>Boolean(row.reason || row.before!==undefined && row.after!==undefined)));
+  assert.deepEqual(modern.receipt.editorial,modern.brief.editorial.map(row=>row.id));
+  assert.deepEqual(writingLearning(db,{...select,mode:"journal",actionableEditorial}).brief.editorial,[]);
+  assert.ok(writingLearning(db,select).brief.editorial.some(row=>row.signal==="rejected"&&!row.reason));
+  assert.equal(db.prepare("SELECT count(*) AS n FROM writing_events").get()?.n,6);
+  db.close();
+});

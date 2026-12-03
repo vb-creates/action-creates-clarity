@@ -7,7 +7,8 @@ import { originalsSQL } from "./writing-events";
 import { hasCredentialMaterial } from "./credential-screen";
 import { REVIEW_REASON_MAX } from "./writing-feedback";
 
-type Selection = {mode:string; allowed:ReadonlySet<string>; query:string; format:string; focus?:string[]; budgetBytes?:number;creatorEvidence?:boolean;explicitScope?:boolean;fullReasons?:boolean};
+type Selection = {mode:string; allowed:ReadonlySet<string>; query:string; format:string; focus?:string[]; budgetBytes?:number;creatorEvidence?:boolean;explicitScope?:boolean;fullReasons?:boolean;
+  actionableEditorial?:{allowed:ReadonlySet<string>;query:string;example?:{postId:string;instructions:string}}};
 type Preference = {id:string; signal:string; observations?:number; before?:string; after?:string; sample?:string; reason?:string;creator?:string;feedback_scope?:"general"|"topic"};
 type Argument = {id:string; state:"published"|"explored"; text:string; source_ids:string[]; topic?:string; decision?:string; usage?:string; saved_excerpt?:string; associated_request?:string};
 type Ranked<T> = {value:T;score:number;order:number;general?:boolean};
@@ -75,14 +76,15 @@ function packLearning<T>(items:Ranked<T>[],budget:number):T[] {
   return kept;
 }
 
-function selectPreferences(items:Ranked<Preference>[],budget:number) {
+function selectPreferences(items:Ranked<Preference>[],budget:number,actionable=false) {
   const edits=items.filter(item=>!item.value.id.startsWith("review:"));
   const priority=(item:Ranked<Preference>)=>item.value.reason ? 0 : /rejected|approved/.test(item.value.signal) ? 1 : 2;
   const ordered=[...items].sort((a,b)=>priority(a)-priority(b) ||
     (priority(a)===2 ? b.score-a.score : 0) || b.order-a.order);
   const first=ordered[0];
   if (!first) return [];
-  const comparison=edits.find(item=>item.order===first.order && item.value.signal.includes("preferred draft"));
+  const comparison=edits.find(item=>item.order===first.order && item.value.signal.includes("preferred draft")) ||
+    (actionable ? edits.sort((a,b)=>b.score-a.score || b.order-a.order)[0] : undefined);
   const general=ordered.find(item=>item.general);
   const firstItems=[first,comparison,general].filter((item):item is Ranked<Preference>=>Boolean(item));
   const chosen:Preference[]=[];
@@ -130,9 +132,13 @@ export function writingLearning(db:DB,selection:Selection) {
     const sources:string[]=Array.isArray(response?.sources) ? response.sources : [];
     // Historical Notion/post references also have to belong to today's eligible set.
     const referenced:string[]=(Array.isArray(response?.refs) ? response.refs : []).map((r:{id:string})=>r.id).filter((ref:string)=>/^(notion:|post:)/.test(ref));
-    const admissible=combined && sources.length>0 && [...sources,...referenced].every(s=>selection.allowed.has(s));
+    const provenance=[...sources,...referenced];
+    const admissible=combined && sources.length>0 && provenance.every(s=>selection.allowed.has(s));
+    const editorialAllowed=selection.actionableEditorial?.allowed;
+    const editorialAdmissible=combined && sources.length>0 && Boolean(editorialAllowed && provenance.every(s=>editorialAllowed.has(s)));
     const creator=Array.isArray(sent?.creatorEvidence) ? sent.creatorEvidence.filter((text:unknown)=>typeof text==="string").join("\n\n") : "";
-    return {row,response,sources,admissible,format:str(sent?.format),creator};
+    return {row,response,sources,admissible,editorialAdmissible,format:str(sent?.format),postId:str(sent?.post_id),
+      instructions:str(sent?.controls?.instructions).trim(),creator};
   }
   const contexts=new Map([...samples.keys()].map(id=>[id,readContext(id)]));
   const unknown=readContext("");
@@ -145,6 +151,13 @@ export function writingLearning(db:DB,selection:Selection) {
   const counts=new Map<string,number>();
   const usage=new Map<string,string>();
   const savedVersions=new Map<string,string>();
+  const editorialTerms=studyTerms(selection.actionableEditorial?.query || "");
+  function topicalFit(ctx:ReturnType<typeof readContext>,text:string) {
+    const example=selection.actionableEditorial?.example;
+    if (example && ctx.postId===example.postId && ctx.instructions===example.instructions && ctx.format===selection.format) return true;
+    const history=[text,str(ctx.response?.context?.topic),str(ctx.response?.insight?.insight)].join(" ");
+    return [...studyTerms(history)].filter(term=>/\p{L}/u.test(term) && editorialTerms.has(term)).length>=2;
+  }
   const events=all(db,`SELECT e.*,v.draft,v.final_text FROM writing_events e LEFT JOIN voice_edits v ON v.id=e.edit_id ORDER BY e.id DESC`);
   for(const e of events) {
     const id=str(e.request_id), action=str(e.action);
@@ -158,6 +171,31 @@ export function writingLearning(db:DB,selection:Selection) {
       const sample=copy(str(ctx.row?.sample));
       const general=e.feedback_scope==="general";
       const value:Preference={id:"review:"+e.id,signal:action};
+      if (selection.actionableEditorial) {
+        // The outcome remains in history. Only a founder-authored reason or
+        // an actual authorized comparison goes in the editorial instructions.
+        if (!ctx.editorialAdmissible) continue;
+        const reason=str(e.reason);
+        const before=copy(str(e.draft)),after=copy(str(e.final_text));
+        const reasonFits=reason.trim() && Array.from(reason).length<=REVIEW_REASON_MAX && !hasCredentialMaterial(reason) &&
+          (general || topicalFit(ctx,reason));
+        const editFits=e.edit_id!=null && before!==after && !hasCredentialMaterial([before,after]) &&
+          (general || topicalFit(ctx,before+" "+after));
+        const scope=general ? "general" : "topic";
+        if (reasonFits) {
+          Object.assign(value,{reason,feedback_scope:scope});
+          // The founder's reason carries the instruction. Do not let a
+          // second copy of the rejected draft crowd out an actual correction.
+          if (selection.creatorEvidence && ctx.creator && !hasCredentialMaterial(ctx.creator)) value.creator=markedExcerpt(ctx.creator,300);
+          editorial.push({value,score:formatBoost+overlap(reason),order:Number(e.id),general});
+        }
+        if (editFits) {
+          const delta=comparison(before,after);
+          editorial.push({value:{id:"edit:"+e.id,signal:general ? "general preferred draft comparison" : "topic-specific preferred draft comparison",
+            before:delta.before,after:delta.after,feedback_scope:scope},score:formatBoost+overlap(delta.before)+overlap(delta.after),order:Number(e.id),general});
+        }
+        continue;
+      }
       if(ctx.admissible && !hasCredentialMaterial([sample,e.reason])) {
         value.sample=clip(sample,440);
         const reason=str(e.reason);
@@ -174,16 +212,20 @@ export function writingLearning(db:DB,selection:Selection) {
       editorial.push({value,score:formatBoost+overlap(value.reason||"")+overlap(value.sample||""),order:Number(e.id),general});
     } else if(e.edit_id!=null) {
       const before=copy(str(e.draft)),after=copy(str(e.final_text));
+      if (selection.actionableEditorial && (before===after || !topicalFit(ctx,before+" "+after) ||
+          !(ctx.editorialAdmissible || combined && e.authored===1) || hasCredentialMaterial([before,after]))) continue;
       const delta=comparison(before,after);
       if(before===after) delta.signal="card presentation changed";
       const value:Preference={id:"edit:"+e.id,signal:delta.signal};
-      if((ctx.admissible || combined && e.authored===1) && !hasCredentialMaterial([before,after])) Object.assign(value,{before:delta.before,after:delta.after});
+      if((selection.actionableEditorial || ctx.admissible || combined && e.authored===1) && !hasCredentialMaterial([before,after]))
+        Object.assign(value,{before:delta.before,after:delta.after});
       counts.set(delta.signal,(counts.get(delta.signal)||0)+1);
       editorial.push({value,score:formatBoost+overlap(value.before||"")+overlap(value.after||""),order:Number(e.id)});
     }
   }
   // Older content edits lack request/source lineage. Reuse their form without exposing their text.
-  for (const e of all(db,"SELECT id,draft,final_text FROM voice_edits WHERE kind='content' AND draft<>final_text AND NOT EXISTS (SELECT 1 FROM writing_events e WHERE e.edit_id=voice_edits.id) ORDER BY id")) {
+  const legacy=selection.actionableEditorial ? [] : all(db,"SELECT id,draft,final_text FROM voice_edits WHERE kind='content' AND draft<>final_text AND NOT EXISTS (SELECT 1 FROM writing_events e WHERE e.edit_id=voice_edits.id) ORDER BY id");
+  for (const e of legacy) {
     const {signal}=comparison(str(e.draft),str(e.final_text));
     counts.set(signal,(counts.get(signal)||0)+1);
     editorial.push({value:{id:"legacy-edit:"+e.id,signal},score:0,order:-1});
@@ -234,7 +276,7 @@ export function writingLearning(db:DB,selection:Selection) {
   let argumentsUsed=[...top(explored,4),...top(published,4)];
   if (selection.budgetBytes) {
     const ceiling=selection.budgetBytes;
-    preferences=selectPreferences(editorial, ceiling-50);
+    preferences=selectPreferences(editorial, ceiling-50, Boolean(selection.actionableEditorial));
     const spent=Buffer.byteLength(JSON.stringify(preferences));
     argumentsUsed=packLearning([...explored,...published], Math.max(0, ceiling-spent)).slice(0,8);
     const fit=()=>Buffer.byteLength(JSON.stringify({v:1,editorial:preferences,arguments:argumentsUsed,audience:argumentsUsed.filter(a=>metrics.has(a.id)).map(a=>({post_id:a.id,metrics:metrics.get(a.id)!}))}));
