@@ -5,6 +5,7 @@ import { finishedCard } from "./text-card";
 import { completeOutput } from "./study-formats";
 import type { WriterControls } from "./write-controls";
 import { STUDY_PATTERN_CONTRACT, STUDY_WRITER_V31, STUDY_WRITER_V32, type KnowledgeSelection } from "./study-knowledge-selection";
+import { MASTER_STUDY_CONTRACT } from "./study-master-contract";
 type Obj = Record<string,unknown>;
 const obj=(v:unknown):v is Obj=>!!v && typeof v==="object" && !Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==="string" && !!v.trim();
@@ -36,7 +37,8 @@ const messages:Record<string,string>={
 const REF_USES=["structure","voice","claim","background","context","insight"];
 const NOTION_HOSTS=["www.notion.so","notion.so","app.notion.com","www.notion.com","notion.com"];
 const TOKEN_EDGE=/[\s<>"'()[\]{},;!?]/;
-const stopContract=(id?:string)=>id===STUDY_WRITER_V32 || id===STUDY_PATTERN_CONTRACT;
+const ideaContract=(id?:string)=>id===STUDY_PATTERN_CONTRACT || id===MASTER_STUDY_CONTRACT;
+const stopContract=(id?:string)=>id===STUDY_WRITER_V32 || ideaContract(id);
 const patternContract=(id?:string)=>id===STUDY_WRITER_V31 || stopContract(id);
 const supportsWriterV3=(id?:string)=>id==="acc.study.writer.v3" || patternContract(id);
 const POST_SENTENCE_WORDS=32;
@@ -104,7 +106,8 @@ export function contextFromBrief(brief:Record<string,unknown>):SentV3 {
   const contract=obj(brief.writer_contract) && text(brief.writer_contract.id) ? {id:brief.writer_contract.id} : undefined;
   const knowledge=brief.knowledge_selection as SentV3["knowledge_selection"];
   const recentSubjectIds=Array.isArray(brief.recent_subjects) ? brief.recent_subjects.filter(obj).map(item=>item.id).filter(text) : [];
-  const creatorEvidence=typeof brief.founder_voice==="string" && controls?.editorial?.scope!=="inspected_media" &&
+  const creatorEvidence=(contract?.id===MASTER_STUDY_CONTRACT || typeof brief.founder_voice==="string") &&
+    controls?.editorial?.scope!=="inspected_media" &&
     typeof brief.creator_text==="string" ? (Array.isArray(brief.sequence) ?
       brief.sequence.filter(obj).map(post=>String(post.text||"")) : [brief.creator_text]) : undefined;
   return {...(creatorEvidence ? {creatorEvidence} : {}),...(learning?{learning}:{}),...(media?{mediaBasis:media}:{}),...(obj(brief.controls)?{controls:brief.controls as SentV3["controls"]}:{}),
@@ -190,7 +193,7 @@ export function dropSupplementary(raw:unknown,sent:SentV3):string[] {
     removed.pattern=e.pattern ?? null; delete e.pattern;
     notes.push("Pattern analysis omitted: it was missing, empty, or malformed.");
   }
-  if(raw.learning_review!==undefined && learningReviewIssue(raw,sent.learning)) {
+  if(sent.writer_contract?.id!==MASTER_STUDY_CONTRACT && raw.learning_review!==undefined && learningReviewIssue(raw,sent.learning)) {
     removed.learning_review=raw.learning_review; delete raw.learning_review;
     notes.push("Writing-learning review omitted: it did not match this draft's learning evidence.");
   }
@@ -208,18 +211,22 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   const bad="incompatible writer response";
   const strict=patternContract(sent.writer_contract?.id);
   const stop=stopContract(sent.writer_contract?.id);
-  const ideaCheck=sent.writer_contract?.id===STUDY_PATTERN_CONTRACT;
+  const master=sent.writer_contract?.id===MASTER_STUDY_CONTRACT;
+  const ideaCheck=ideaContract(sent.writer_contract?.id);
   if(!obj(raw)||raw.v!==3||!text(raw.generated_at)||!Number.isFinite(Date.parse(raw.generated_at)))return bad;
+  if (master && raw.status==="rejected" && (!obj(raw.error) ||
+      Object.keys(raw).some(key=>!["v","request_id","generated_at","status","error"].includes(key)) ||
+      Object.keys(raw.error).some(key=>!["code","detail"].includes(key)))) return bad;
   if (raw.status==="rejected" && sent.controls?.editorial && ["controls_version","image_kind","caption","card_headline","card_body","card_footer","design","style","editorial"].some(k=>Object.hasOwn(raw,k))) return bad;
   if(raw.status==="rejected")return obj(raw.error)&&text(raw.error.code)&&text(raw.error.detail) && raw.sample===undefined ?
-    (cardRequest ? raw.error.code+" · " : "")+(Object.hasOwn(messages,raw.error.code) && (ideaCheck || raw.error.code!=="no_fitting_source") ?
+    (cardRequest ? raw.error.code+" · " : "")+(Object.hasOwn(messages,raw.error.code) && !(master && raw.error.code==="no_fitting_source") && (ideaCheck || raw.error.code!=="no_fitting_source") ?
       messages[raw.error.code]:raw.error.detail):bad;
   if (ideaCheck && raw.status==="ok") {
     const idea=raw.creator_idea;
     if (!obj(idea)) return "creator_idea must be an object.";
     for (const key of ideaFields) if (!text(idea[key])) return "creator_idea."+key+" must be a nonblank string.";
     if (Object.keys(idea).length!==ideaFields.length) return "creator_idea must contain only idea, why_it_works, technique and own_angle.";
-    if (strings(raw.dropped) && raw.dropped.some(entry=>/\bcreator\b/iu.test(entry) && /\b(?:meaning|idea|point)\b/iu.test(entry) &&
+    if (!master && strings(raw.dropped) && raw.dropped.some(entry=>/\bcreator\b/iu.test(entry) && /\b(?:meaning|idea|point)\b/iu.test(entry) &&
         /\b(?:never reused|discarded|dropped|not used|ignored)\b/iu.test(entry))) return "dropped cannot say the creator’s idea or meaning was discarded.";
   }
   const learningIssue=learningRepeatError(raw,sent.learning);
@@ -278,6 +285,9 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
       return "editorial.pattern.applications must explain each move exactly once by its n.";
     if (!apps.length && !pattern.override) return "editorial.pattern.override must explain the choice to borrow no moves.";
     const draftParts=(cardRequest ? [raw.caption,raw.card_headline,raw.card_body,raw.card_footer] : [raw.sample]).filter(text).map(excerptKey);
+    if (master && draftParts.some(part=>[...part.matchAll(/https:\/\/(?:www\.)?(?:x|twitter)\.com\/([a-z0-9_]+)\/status\/(\d+)\b/giu)]
+      .some(([,handle,id])=>handle.toLowerCase()===sent.creator.toLowerCase() && id===sent.post_id)))
+      return "The draft links to the selected creator example. Keep that link in the structure reference.";
     if (raw.moves.some(move=>!draftParts.some(part=>part.includes(excerptKey(String(move.draft_line))))))
       return "moves[].draft_line must quote the actual draft.";
     if (sent.creatorEvidence?.some(source=>source.split(/\n|(?<=[.!?])\s+/u).map(line=>excerptKey(line).toLowerCase())
@@ -319,7 +329,11 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   if(i!==undefined && (!obj(i)||![i.insight,i.why_it_matters,i.different].every(text)||!strings(i.by)||!i.by.every(known)))return bad;
   if (strict && obj(i) && strings(i.by) && i.by.some(craftRef))
     return "insight.by cannot use the creator's craft references as evidence.";
-  if (stop && !cardRequest && (sent.format==="short_post" || sent.format==="long_post")) {
+  if (master) {
+    const learningIssue=learningReviewIssue(raw,sent.learning);
+    if (learningIssue) return learningIssue;
+  }
+  if (stop && !master && !cardRequest && (sent.format==="short_post" || sent.format==="long_post")) {
     const lengthIssue=postLengthIssue(String(raw.sample||""), sent.creatorEvidence);
     if (lengthIssue) return lengthIssue;
   }

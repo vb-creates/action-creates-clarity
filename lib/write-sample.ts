@@ -15,6 +15,8 @@ import { elapsedSeconds, SAMPLE_NOT_READY, SAMPLE_POST_FAILED, SAMPLE_SETUP, SAM
 import { articleRequestOpen } from "./article-store";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
 import { STUDY_PATTERN_CONTRACT, type KnowledgeSelection } from "./study-knowledge-selection";
+import { MASTER_STUDY_BRIEF_BYTES, masterStudyContract } from "./study-master-contract";
+import type { MasterStudyGuidance } from "./study-master-guidance";
 
 export { SAMPLE_NOT_READY, SAMPLE_POST_FAILED, SAMPLE_SETUP } from "./sample-clock";
 
@@ -66,9 +68,10 @@ export type SampleRequest = {
   contextKey?: string;
   flow?: string;
   idea?: string;
-  privateContext?: {creator_text:string; creator_link:string; creator_idea_terms?:string[]; sequence?:{link:string;text:string}[]; media?:unknown; previous_edit?:string; posts:{id:string;text:string}[]; method_reference?:MethodReference; founder_voice?:string; project_context?:string};
+  privateContext?: {creator_text:string; creator_link:string; creator_idea_terms?:string[]; sequence?:{link:string;text:string}[]; media?:unknown; previous_edit?:string; posts:{id:string;text:string}[]; method_reference?:MethodReference; founder_voice?:string; project_context?:string; guidance?:MasterStudyGuidance};
   relevanceQuery?: string;
   learningAllowed?: ReadonlySet<string>;
+  editorialAllowed?: ReadonlySet<string>;
   knowledgeSelection?: KnowledgeSelection;
   replaceRequestId?: string;
   v3?: V3Input;
@@ -434,17 +437,57 @@ export async function requestWriteSample(
     for (const id of controls.posts || []) labels[id]={label:"Published X post · "+id.slice(5),role:"published post"};
     if (controls.subject) labels[controls.subject.id]={label:"Your new idea",role:"idea"};
     const again=!!input.replaceRequestId;
-    const contract=env.STUDY_WRITE_ACC_CONTRACT==="1" ? ACC_WRITER_CONTRACT : undefined;
-    const learning=env.STUDY_WRITE_LEARNING==="1" ? writingLearning(db,{
+    const master=env.STUDY_WRITE_MASTER_CONTENT==="1";
+    if (master && (!input.privateContext.guidance || input.privateContext.guidance.unavailable.length ||
+        !input.knowledgeSelection || env.STUDY_WRITE_ACC_CONTRACT!=="1" || env.STUDY_WRITE_NOTION!=="1")) {
+      failSample(db,"The Master Content brief is missing required guidance or request settings. Nothing was sent.");
+      return empty;
+    }
+    let contract:typeof ACC_WRITER_CONTRACT|ReturnType<typeof masterStudyContract>|undefined;
+    try { contract=master ? masterStudyContract() : env.STUDY_WRITE_ACC_CONTRACT==="1" ? ACC_WRITER_CONTRACT : undefined; }
+    catch { failSample(db,"The Master Content writer contract is unavailable on this installation. Nothing was sent.");return empty; }
+    const recentSubjects=contract ? recentWritingSubjects(db,new Set(Object.keys(labels))) : undefined;
+    const {creator,format,structure,observations,missing_evidence,instructions,founder_sources,notion_sources}=study.brief;
+    // Extended coverage stays in the local receipt. Buddy needs the intent
+    // associated with this evidence and the authorized sources themselves.
+    const briefSelection=input.knowledgeSelection && (master ? {
+      topic:input.knowledgeSelection.topic,theme_source:input.knowledgeSelection.theme_source,
+      sent:input.knowledgeSelection.sent,excerpted:input.knowledgeSelection.excerpted
+    } : input.knowledgeSelection);
+    const baseDocument={kind:"write_sample",v:3,request_id:requestId,transport:PRIVATE_WRITE,again,
+      post_id:v3.post_id,theme:v3.theme,topic:v3.topic,voice:v3.voice,controls,media_basis:v3.mediaBasis,
+      ...(briefSelection ? {theme_source:briefSelection.theme_source,knowledge_selection:briefSelection} : {}),
+      creator,format,structure,observations,missing_evidence,instructions,notion_sources,founder_sources,...input.privateContext,
+      ...(contract ? {writer_contract:contract,recent_subjects:recentSubjects}:{})};
+    const fromCreator=master && input.knowledgeSelection?.theme_source==="creator_idea";
+    const learningLimit=contract ? V3_LEARNING_BRIEF_BYTES : LEARNING_BRIEF_BYTES;
+    const learningSelection={
       mode:controls.source, allowed:new Set([...Object.keys(labels),...(input.learningAllowed || [])]), format:v3.format,
       query:input.relevanceQuery ?? [v3.topic,controls.subject?.text,controls.instructions,input.privateContext.project_context].filter(Boolean).join(" "),
       focus:[controls.idea,controls.journal,controls.notion].filter((s):s is string=>Boolean(s)),
-      budgetBytes:contract ? V3_LEARNING_BRIEF_BYTES : LEARNING_BRIEF_BYTES,
       creatorEvidence:env.STUDY_WRITE_LEARNING_CREATOR==="1",
       explicitScope:Boolean(contract),
       fullReasons:Boolean(contract),
-    }) : undefined;
-    const recentSubjects=contract ? recentWritingSubjects(db,new Set(Object.keys(labels))) : undefined;
+      ...(master ? {actionableEditorial:{
+        allowed:new Set([...Object.keys(labels),...(input.editorialAllowed || [])]),
+        query:[v3.topic,controls.instructions,fromCreator ? input.privateContext.creator_text : ""].filter(Boolean).join(" "),
+        ...(fromCreator ? {example:{postId:v3.post_id,instructions:controls.instructions?.trim() || ""}} : {})
+      }} : {})
+    };
+    const available=()=>MASTER_STUDY_BRIEF_BYTES-Buffer.byteLength(JSON.stringify(baseDocument))-Buffer.byteLength(',"writing_learning":');
+    let learning=master || env.STUDY_WRITE_LEARNING==="1" ? writingLearning(db,{...learningSelection,budgetBytes:learningLimit}) : undefined;
+    if (master && learning) {
+      const hasEditorial=learning.brief.editorial.length>0;
+      const editorialBytes=Buffer.byteLength(JSON.stringify({...learning.brief,arguments:[],audience:[]}));
+      // Give authorized founder feedback room before optional subject history.
+      while (hasEditorial && recentSubjects?.length && available()<editorialBytes) recentSubjects.pop();
+      if (available()<learningLimit) learning=writingLearning(db,{...learningSelection,budgetBytes:Math.max(1,available())});
+      if (hasEditorial && !learning.brief.editorial.length) {
+        failSample(db,"There is no room for relevant saved editorial feedback in this private brief. Choose a narrower scope. Nothing was sent.");
+        return empty;
+      }
+    }
+    const document={...baseDocument,...(learning ? {writing_learning:learning.brief} : {})};
     const contractIdentity=contract && {id:contract.id,sha256:contract.sha256};
     const identity={...(learning ? {learning:learning.receipt} : {}),transport:PRIVATE_WRITE,controls,draft_id:study.id,again,creator:v3.creator,post_id:v3.post_id,
       format:v3.format,labels,notion:notionForValidation(v3.notion,study.brief.notion_sources),founder:v3.founder.map(s=>s.id),mediaBasis:v3.mediaBasis,
@@ -452,14 +495,12 @@ export async function requestWriteSample(
       ...(contractIdentity ? {writer_contract:contractIdentity}:{}),
       ...(recentSubjects ? {recent_subject_ids:recentSubjects.map(row=>row.id)}:{}),
       ...(controls.editorial?.scope!=="inspected_media" ? {creatorEvidence:input.privateContext.sequence?.map(post=>post.text) || [input.privateContext.creator_text]} : {})};
-    const {creator,format,structure,observations,missing_evidence,instructions,founder_sources,notion_sources}=study.brief;
-    const document={kind:"write_sample",v:3,request_id:requestId,transport:PRIVATE_WRITE,again,
-      post_id:v3.post_id,theme:v3.theme,topic:v3.topic,voice:v3.voice,controls,media_basis:v3.mediaBasis,
-      ...(input.knowledgeSelection ? {theme_source:input.knowledgeSelection.theme_source,knowledge_selection:input.knowledgeSelection} : {}),
-      creator,format,structure,observations,missing_evidence,instructions,notion_sources,founder_sources,...input.privateContext,
-      ...(contract ? {writer_contract:contract,recent_subjects:recentSubjects}:{}),...(learning ? {writing_learning:learning.brief} : {})};
     if (hasCredentialMaterial([document,identity]) || containsSecret(JSON.stringify(document))) {
       failSample(db,CREDENTIAL_BRIEF_BLOCKED);
+      return empty;
+    }
+    if (master && Buffer.byteLength(JSON.stringify(document))>MASTER_STUDY_BRIEF_BYTES) {
+      failSample(db,"The complete private brief exceeds the Master Content transport budget. Choose a narrower creator or knowledge scope. Nothing was sent.");
       return empty;
     }
     run(db,"INSERT INTO study_write_v3(request_id,sent) VALUES(?,?)",[requestId,JSON.stringify(identity)]);

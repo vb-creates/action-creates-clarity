@@ -543,3 +543,21 @@ The real private result for outline #45 arrived and was cached, but an empty bro
 Write shows immediate generation feedback, resumes polling after refresh or returning to the outline, and continues checking delayed or temporarily unreadable results. A final writer rejection displays its reason and preserves the editor and previous sample.
 
 Verified the existing 297-character #45 result and source attribution in the original regular Chrome tab after reloading. In an isolated Chrome session with mocked transport, three intentional clicks produced three requests across refresh, navigation and a transient Notion failure. The replacement preserved the unsaved edit, and a rejected request displayed its real error. The full suite passed 261 tests and the production build passed. No paid generation or live database edits were made.
+
+### Session · Master Content for Study → Use Pattern
+
+Added an offline review implementation for the founder's Master Content Creation Prompt. Its new writer contract retains the private Notion transport and the stored V3.3 receipts. The writer gets distinct intellectual evidence, strategy, voice, craft and feedback inputs. BGE-small searches passages from eligible stored documents and recovers exact identifiers. ACC keeps the full selection audit locally. Later activation requires approval, receiver registration and a verified read budget.
+
+The scoped Notion inventory comparison found no missing page rows under the approved roots. Some extracted bodies differed from the live source despite matching edit timestamps. Attachment and reference contents remain outside the verified extraction. The comparison used read-only access and did not sync. The ten-case offline replay is a retrieval and packing check. It cannot establish live writing quality.
+
+Across those ten cases, V3.3 packed nine source records with mechanism cues. BGE-small semantic-first at 16,000 evidence bytes packed eighteen. Both produced a cue in six cases. The 24,000-byte replay exceeded the provisional total transport ceiling. V4 remains disabled while the founder reviews the instructions, applicability of selected evidence, and coverage gaps.
+
+The V4 contract review removed the fixed short-post limit and requires a concise single-point short format. V4 now admits relevant founder-written reasons and actual saved corrections with approved source lineage. Bare decision status stays in history. An offline replay of saved outline #34 delivered two written reasons and one before/after comparison, and trimmed optional recent-subject history to fit. Business Buddy must verify its actual reader with a complete 51,000-byte fictional brief before activation.
+
+### V4 receiver parity and private replay
+
+ACC now reconstructs creator evidence from V4 briefs without the legacy voice field, rejects malformed V4 rejection envelopes, and reserves the selected creator's post link for the structure reference. The approved Master Content Creation Prompt and retrieval are unchanged. The shared synthetic fixture pack exercises all output formats, legacy length rules, source grounding, learning, and card design. The full ACC suite passed 347 tests and TypeScript checks passed.
+
+Business Buddy matched all 41 shared cases after routing rejected V4 results through the V4 validator and removing an unapproved three-word minimum for rejection details. The receiver passed 1,397 tests across 19 suites. The ten older failures were outdated fixtures or baseline assertions. Both sides replayed the exact captured brief for saved outline #34 with an identical deterministic response digest and rejected its tampered learning quotation. The ACC replay used an in-memory database and preserved the saved edit.
+
+The receiver's Notion tool left a system-owned cached copy of the private replay. The temporary Notion source page was archived. Business Buddy reproduced the caching behavior with synthetic evidence and reported that bot processes share access to the platform-synced cache. It could not confirm platform-side access or identify a supported no-cache read or purge operation. On 4 December 2026 the founder accepted the identified risks for the local ACC installation and approved activation after receiver verification. The feature remains off by default for other installations.

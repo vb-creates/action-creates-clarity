@@ -20,7 +20,7 @@ export function StudyWriteDetails({value,labels,selection,card=false}:{value?:De
       <p>{selection.topic}</p>
       <p>{selection.pillar && selection.pillar+" · "}{selection.theme_source==="founder_subject" ? "Subject you supplied" :
         selection.theme_source==="selected_idea" ? "Idea Bank selection" :
-        selection.theme_source==="creator_idea" ? "Search terms from the creator’s idea" : "Derived from approved knowledge"}
+        selection.theme_source==="creator_idea" ? (selection.method ? "Search based on the selected creator example" : "Search terms from the creator’s idea") : "Derived from approved knowledge"}
         {selection.topic_source && " · "+source(selection.topic_source)}</p>
       <details><summary>{selection.sent.length} sent of {selection.sent.length+Object.values(selection.excluded).reduce((sum,ids)=>sum+ids.length,0)} considered</summary><ul>
         {selection.sent.map(id=><li key={id}>{source(id)}{selection.excerpted?.includes(id) && " · excerpt"}
