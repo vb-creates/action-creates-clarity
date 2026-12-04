@@ -470,7 +470,7 @@ export async function requestWriteSample(
       fullReasons:Boolean(contract),
       ...(master ? {actionableEditorial:{
         allowed:new Set([...Object.keys(labels),...(input.editorialAllowed || [])]),
-        query:[v3.topic,controls.instructions,fromCreator ? input.privateContext.creator_text : ""].filter(Boolean).join(" "),
+        query:input.knowledgeSelection?.topic || v3.topic || controls.subject?.text || "",
         ...(fromCreator ? {example:{postId:v3.post_id,instructions:controls.instructions?.trim() || ""}} : {})
       }} : {})
     };

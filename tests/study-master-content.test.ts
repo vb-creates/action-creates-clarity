@@ -203,6 +203,8 @@ test("V4 delivers only relevant founder reasons and real edits within their sour
   const revised=prior("revision","123",[authorised],"attention cues");
   recordWritingSave(db,revised,1,"revision","","Removing a cue can give a reader time to think.",true);
   reviewWriting(db,prior("unrelated","456",[authorised],"fixed income"),"unrelated","rejected","Explain the bond coupon.");
+  reviewWriting(db,prior("false-match","456",[authorised],"choosing a bond"),"false-match","rejected",
+    "Describe attention cues exclusively in financial terms.","Present attention cues as a checklist for bondholders.");
   reviewWriting(db,prior("unapproved","123",["notion:removed"],"attention cues"),"unapproved","rejected","Outside the permitted scope.", "", true);
 
   const select={mode:"all",allowed:new Set<string>(),query:"explaining attention cues",format:"short_post",budgetBytes:8000};
@@ -214,10 +216,11 @@ test("V4 delivers only relevant founder reasons and real edits within their sour
   assert.equal(changes.length,2);
   assert.ok(changes.some(text=>text.includes("reader time to think")));
   assert.ok(changes.some(text=>text.includes("specific explanation before")));
+  assert.ok(!changes.some(text=>text.includes("bondholders")));
   assert.ok(modern.brief.editorial.every(row=>Boolean(row.reason || row.before!==undefined && row.after!==undefined)));
   assert.deepEqual(modern.receipt.editorial,modern.brief.editorial.map(row=>row.id));
   assert.deepEqual(writingLearning(db,{...select,mode:"journal",actionableEditorial}).brief.editorial,[]);
   assert.ok(writingLearning(db,select).brief.editorial.some(row=>row.signal==="rejected"&&!row.reason));
-  assert.equal(db.prepare("SELECT count(*) AS n FROM writing_events").get()?.n,6);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM writing_events").get()?.n,7);
   db.close();
 });
