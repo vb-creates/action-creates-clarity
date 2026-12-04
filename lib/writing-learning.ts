@@ -152,10 +152,10 @@ export function writingLearning(db:DB,selection:Selection) {
   const usage=new Map<string,string>();
   const savedVersions=new Map<string,string>();
   const editorialTerms=studyTerms(selection.actionableEditorial?.query || "");
-  function topicalFit(ctx:ReturnType<typeof readContext>,text:string) {
+  function topicalFit(ctx:ReturnType<typeof readContext>,editedText="") {
     const example=selection.actionableEditorial?.example;
     if (example && ctx.postId===example.postId && ctx.instructions===example.instructions && ctx.format===selection.format) return true;
-    const history=[text,str(ctx.response?.context?.topic),str(ctx.response?.insight?.insight)].join(" ");
+    const history=[str(ctx.response?.context?.topic),editedText].join(" ");
     return [...studyTerms(history)].filter(term=>/\p{L}/u.test(term) && editorialTerms.has(term)).length>=2;
   }
   const events=all(db,`SELECT e.*,v.draft,v.final_text FROM writing_events e LEFT JOIN voice_edits v ON v.id=e.edit_id ORDER BY e.id DESC`);
@@ -177,10 +177,12 @@ export function writingLearning(db:DB,selection:Selection) {
         if (!ctx.editorialAdmissible) continue;
         const reason=str(e.reason);
         const before=copy(str(e.draft)),after=copy(str(e.final_text));
-        const reasonFits=reason.trim() && Array.from(reason).length<=REVIEW_REASON_MAX && !hasCredentialMaterial(reason) &&
-          (general || topicalFit(ctx,reason));
+        // A restriction in an old review is not evidence that the two subjects
+        // match. Use the subject that was reviewed or the same Study selection.
+        const reviewFits=general || topicalFit(ctx);
+        const reasonFits=reason.trim() && Array.from(reason).length<=REVIEW_REASON_MAX && !hasCredentialMaterial(reason) && reviewFits;
         const editFits=e.edit_id!=null && before!==after && !hasCredentialMaterial([before,after]) &&
-          (general || topicalFit(ctx,before+" "+after));
+          reviewFits;
         const scope=general ? "general" : "topic";
         if (reasonFits) {
           Object.assign(value,{reason,feedback_scope:scope});
