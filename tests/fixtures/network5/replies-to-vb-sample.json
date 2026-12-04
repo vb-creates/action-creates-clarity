@@ -1,0 +1,28 @@
+{
+  "data": [
+    {
+      "id": "2120150561370640673",
+      "text": "How do you suggest people become better system thinkers VB?",
+      "author_id": "1021079555958767618",
+      "created_at": "2026-11-10T13:44:18.000Z",
+      "conversation_id": "2120140908951912921",
+      "in_reply_to_user_id": "1841650704361881600",
+      "referenced_tweets": [{ "type": "replied_to", "id": "2120140908951912921" }],
+      "public_metrics": { "like_count": 0, "reply_count": 0, "retweet_count": 0, "quote_count": 0 }
+    },
+    {
+      "id": "2120140908951912921",
+      "text": "To build a product, you need to be a systems thinker",
+      "author_id": "1841650704361881600",
+      "created_at": "2026-11-10T13:05:57.000Z",
+      "conversation_id": "2120140908951912921",
+      "public_metrics": { "like_count": 1, "reply_count": 1, "retweet_count": 0, "quote_count": 0 }
+    }
+  ],
+  "includes": {
+    "users": [
+      { "id": "1021079555958767618", "username": "MickDeBoer", "name": "Mick de Boer", "description": "", "public_metrics": { "followers_count": 1000 } },
+      { "id": "1841650704361881600", "username": "VaibhavCreates", "name": "Vaibhav", "description": "", "public_metrics": { "followers_count": 1 } }
+    ]
+  }
+}

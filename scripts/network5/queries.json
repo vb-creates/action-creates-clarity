@@ -1,0 +1,182 @@
+{
+  "note": "Replace {{start_time}} before each call. Network picks use now minus 72 hours. Comments use now minus 48 hours. Reply sync uses now minus 24 hours. All are UTC ISO-8601. since: is not valid in the query. max_results is 25. Do not run a second pass over user timelines. The search post is the post to engage. public_metrics includes impression_count. Carry that number to recent_post.metrics.views. If impression_count is absent, omit views. Never store 0 as a stand-in. Request profile_image_url. The free connector rejects post.fields in_reply_to_user_id and referenced_tweets, and the expansion referenced_tweets.id. Use expansions referenced_posts, in_reply_to_user_id, and author_id. Parent post text comes back in includes.",
+  "network5": [
+    {
+      "tool": "search_posts_all",
+      "raw": "search-business-building.json",
+      "args": {
+        "query": "(\"vibe coding\" OR \"claude code\" OR \"building with AI\" OR \"coding agent\") (stuck OR shipping OR shipped OR learning OR building) -is:retweet -is:reply lang:en",
+        "max_results": 25,
+        "sort_order": "relevancy",
+        "start_time": "{{start_time}}",
+        "expansions": "author_id",
+        "user.fields": "username,name,description,public_metrics,profile_image_url",
+        "post.fields": "text,created_at,conversation_id,public_metrics,author_id,lang"
+      }
+    },
+    {
+      "tool": "search_posts_all",
+      "raw": "search-business-customers.json",
+      "args": {
+        "query": "(\"talked to users\" OR \"talked to customers\" OR \"customer interviews\" OR \"before I build\") -is:retweet -is:reply lang:en",
+        "max_results": 25,
+        "sort_order": "relevancy",
+        "start_time": "{{start_time}}",
+        "expansions": "author_id",
+        "user.fields": "username,name,description,public_metrics,profile_image_url",
+        "post.fields": "text,created_at,conversation_id,public_metrics,author_id,lang"
+      }
+    },
+    {
+      "tool": "search_posts_all",
+      "raw": "search-business-public.json",
+      "args": {
+        "query": "(\"building in public\" OR \"build in public\" OR \"solo founder\" OR \"indie hacker\") (shipped OR failed OR stuck OR learning OR building) -is:retweet -is:reply lang:en",
+        "max_results": 25,
+        "sort_order": "relevancy",
+        "start_time": "{{start_time}}",
+        "expansions": "author_id",
+        "user.fields": "username,name,description,public_metrics,profile_image_url",
+        "post.fields": "text,created_at,conversation_id,public_metrics,author_id,lang"
+      }
+    },
+    {
+      "tool": "search_posts_all",
+      "raw": "search-audience-writing.json",
+      "args": {
+        "query": "(\"writing in public\" OR documenting OR \"showing my work\") (writing OR build OR learn OR learned) -is:retweet -is:reply lang:en",
+        "max_results": 25,
+        "sort_order": "relevancy",
+        "start_time": "{{start_time}}",
+        "expansions": "author_id",
+        "user.fields": "username,name,description,public_metrics,profile_image_url",
+        "post.fields": "text,created_at,conversation_id,public_metrics,author_id,lang"
+      }
+    },
+    {
+      "tool": "search_posts_all",
+      "raw": "search-audience-conversations.json",
+      "args": {
+        "query": "(\"real conversation\" OR \"don't want followers\" OR \"building relationships\") (reply OR replies OR networking) -is:retweet -is:reply lang:en",
+        "max_results": 25,
+        "sort_order": "relevancy",
+        "start_time": "{{start_time}}",
+        "expansions": "author_id",
+        "user.fields": "username,name,description,public_metrics,profile_image_url",
+        "post.fields": "text,created_at,conversation_id,public_metrics,author_id,lang"
+      }
+    },
+    {
+      "tool": "search_posts_all",
+      "raw": "search-audience-voice.json",
+      "args": {
+        "query": "(\"my voice\" OR storytelling OR newsletter OR essay) (writing OR draft OR learning) -is:retweet -is:reply lang:en",
+        "max_results": 25,
+        "sort_order": "relevancy",
+        "start_time": "{{start_time}}",
+        "expansions": "author_id",
+        "user.fields": "username,name,description,public_metrics,profile_image_url",
+        "post.fields": "text,created_at,conversation_id,public_metrics,author_id,lang"
+      }
+    },
+    {
+      "tool": "search_posts_all",
+      "raw": "search-yourself-path.json",
+      "args": {
+        "query": "(\"quit my job\" OR \"left my job\" OR \"default path\" OR \"genuine interest\") -is:retweet -is:reply lang:en",
+        "max_results": 25,
+        "sort_order": "relevancy",
+        "start_time": "{{start_time}}",
+        "expansions": "author_id",
+        "user.fields": "username,name,description,public_metrics,profile_image_url",
+        "post.fields": "text,created_at,conversation_id,public_metrics,author_id,lang"
+      }
+    },
+    {
+      "tool": "search_posts_all",
+      "raw": "search-yourself-focus.json",
+      "args": {
+        "query": "(focus OR discipline OR \"one thing\" OR \"open loops\") (building OR writing OR work OR learning) -is:retweet -is:reply lang:en",
+        "max_results": 25,
+        "sort_order": "relevancy",
+        "start_time": "{{start_time}}",
+        "expansions": "author_id",
+        "user.fields": "username,name,description,public_metrics,profile_image_url",
+        "post.fields": "text,created_at,conversation_id,public_metrics,author_id,lang"
+      }
+    },
+    {
+      "tool": "search_posts_all",
+      "raw": "search-yourself-behind.json",
+      "args": {
+        "query": "(\"feeling behind\" OR \"comparing myself\" OR meditation OR \"bhagavad gita\" OR osho) -is:retweet -is:reply lang:en",
+        "max_results": 25,
+        "sort_order": "relevancy",
+        "start_time": "{{start_time}}",
+        "expansions": "author_id",
+        "user.fields": "username,name,description,public_metrics,profile_image_url",
+        "post.fields": "text,created_at,conversation_id,public_metrics,author_id,lang"
+      }
+    }
+  ],
+  "vb_sync": [
+    {
+      "tool": "get_users_posts",
+      "raw": "vb-own-replies.json",
+      "reads": 1,
+      "note": "Run only when the body is {\"kind\":\"network_batch\",\"replies\":true}, the first open of the Asia/Kolkata day. Find 10 more is {\"kind\":\"network_batch\"} and must not call this. VB's own posts including replies. Do not exclude replies. Do not use a browser, a paid X API, or the X plugin. start_time is now minus 24h. max_results 25. Call another page only when this page returns 25. Each page is 1 read.",
+      "args": {
+        "user_id": "1841650704361881600",
+        "max_results": 25,
+        "start_time": "{{start_time}}",
+        "expansions": "referenced_posts,in_reply_to_user_id,author_id",
+        "user.fields": "username,name,description,public_metrics,profile_image_url",
+        "post.fields": "text,created_at,conversation_id,public_metrics,author_id,lang"
+      }
+    },
+    {
+      "tool": "search_posts_all",
+      "raw": "replies-to-vb-since.json",
+      "reads": 1,
+      "note": "Same gate as the get_users_posts above: first open only, when replies is true. One search for replies to @VaibhavCreates since start_time (now minus 24h). Do not call get_users_posts once per tracked person. Do not run this on Find 10 more. Paginate only when the page returns 25. Each page is 1 read.",
+      "args": {
+        "query": "to:VaibhavCreates is:reply",
+        "max_results": 25,
+        "start_time": "{{start_time}}",
+        "expansions": "referenced_posts,in_reply_to_user_id,author_id",
+        "user.fields": "username,name",
+        "post.fields": "text,created_at,conversation_id,public_metrics,author_id,lang"
+      }
+    }
+  ],
+  "comments": [
+    {
+      "tool": "get_users_posts",
+      "raw": "vb-posts-48h.json",
+      "args": {
+        "user_id": "1841650704361881600",
+        "username": "VaibhavCreates",
+        "max_results": 25,
+        "exclude": [
+          "retweets"
+        ],
+        "start_time": "{{start_time}}",
+        "expansions": "referenced_posts,in_reply_to_user_id,author_id",
+        "user.fields": "username,name,description,public_metrics,profile_image_url",
+        "post.fields": "text,created_at,conversation_id,public_metrics,author_id,lang"
+      }
+    },
+    {
+      "tool": "search_posts_all",
+      "raw": "replies-to-vb.json",
+      "args": {
+        "query": "to:VaibhavCreates is:reply",
+        "max_results": 25,
+        "start_time": "{{start_time}}",
+        "expansions": "referenced_posts,in_reply_to_user_id,author_id",
+        "user.fields": "username,name,description,public_metrics,profile_image_url",
+        "post.fields": "text,created_at,conversation_id,public_metrics,author_id,lang"
+      }
+    }
+  ]
+}

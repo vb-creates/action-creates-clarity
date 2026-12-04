@@ -1,0 +1,47 @@
+--- a/notion-write-v1.mjs
++++ b/notion-write-v1.mjs
+@@ -762,12 +762,33 @@
+   if (typeof u !== "string") return null;
+   try { return new URL(u); } catch { return null; }
+ }
++const TOKEN_EDGE = /[\s<>"'()[\]{},;!?]/;
++function originQuoted(passage, url) {
++  if (typeof passage !== "string" || typeof url !== "string" || !url) return false;
++  let from = 0;
++  while (from <= passage.length) {
++    const at = passage.indexOf(url, from);
++    if (at < 0) return false;
++    const before = at === 0 ? "" : passage[at - 1];
++    if (before && !TOKEN_EDGE.test(before)) { from = at + 1; continue; }
++    const end = at + url.length;
++    const after = end >= passage.length ? "" : passage[end];
++    if (!after || TOKEN_EDGE.test(after)) return true;
++    if (after === ".") {
++      const next = passage[end + 1] ?? "";
++      if (!next || TOKEN_EDGE.test(next)) return true;
++    }
++    from = at + 1;
++  }
++  return false;
++}
+ export function attributionRefError(r, brief) {
+   if (!r || typeof r !== "object") return "ref is not an object";
+   const id = r.id;
+   if (!written(id) || !written(r.label) || !written(r.use) || !REF_USES.includes(r.use)) return `ref ${isStr(id) ? id : "?"}: id, label and use must be set and use must be one of ${REF_USES.join(", ")}`;
+   const url = attrUrl(r.url);
+   if (r.url !== undefined && (!url || url.protocol !== "https:" || url.username || url.password || url.port)) return `ref ${id}: url must be a plain https URL`;
++  if ("origin_url" in r && !id.startsWith("notion:")) return `ref ${id}: origin_url is only allowed on a notion: ref. Attribute the quotation through that page and keep url as its Notion URL.`;
+   if (id.startsWith("x:")) {
+     const want = "x:" + brief.post_id, wantUrl = "https://x.com/" + brief.creator + "/status/" + brief.post_id;
+     if (id !== want) return `ref ${id}: x: is reserved for the selected creator example (${want}); attribute third-party material through its notion: source ref`;
+@@ -782,6 +803,10 @@
+     if (r.use === "claim" && notionRoleLetter(page.role) !== "f") return `ref ${id}: use claim needs a documented founder experience page; use background or context for external knowledge`;
+     const pid = id.slice(7).replaceAll("-", "").toLowerCase();
+     if (!url || !NOTION_HOSTS.includes(url.hostname) || !url.pathname.replaceAll("-", "").replace(/\/$/, "").toLowerCase().endsWith(pid)) return `ref ${id}: url must be that page's Notion URL (the original external URL cannot go here)`;
++    if (!("origin_url" in r)) return "";
++    const origin = attrUrl(r.origin_url);
++    if (typeof r.origin_url !== "string" || !r.origin_url || !origin || origin.protocol !== "https:" || origin.username || origin.password || origin.port) return `ref ${id}: origin_url must be a plain https URL with no username, password, or port`;
++    if (!originQuoted(page.text, r.origin_url)) return `ref ${id}: origin_url must occur verbatim in that Notion source's brief text, as its own URL token`;
+     return "";
+   }
+   if (/^learning:\d+$/.test(id) && url) {

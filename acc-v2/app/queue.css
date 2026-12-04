@@ -1,0 +1,28 @@
+/* Queue (home). Desktop: list and extras on the left, the selected person on the right.
+   Phones: list, then the person, then the extras. */
+
+@media (min-width: 901px) {
+  .qu-split .qu-main { grid-column: 1; grid-row: 1; }
+  .qu-split .qu-side { grid-column: 1; grid-row: 2; }
+  .qu-split .split-pane { grid-column: 2; grid-row: 1 / span 2; }
+  /* Nothing selected: the extras take the right column instead. */
+  .qu-split-empty .qu-side { grid-column: 2; grid-row: 1; }
+}
+
+.qu-progress { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 300px; }
+
+.qu-group { display: flex; align-items: center; gap: 6px; padding: 10px 12px 6px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+
+.qu-row { align-items: center; padding: 8px 12px; }
+.qu-row .grow { display: flex; flex-direction: column; gap: 1px; }
+.qu-line { flex-wrap: nowrap; }
+
+.qu-next { flex: none; font-size: 12px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 5px; }
+.qu-next-hot { color: var(--hot); font-weight: 600; }
+.qu-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--hot); }
+
+.qu-pager { padding: 0 2px; }
+
+.qu-found { align-items: center; padding: 8px 12px; }
+.qu-block { display: block; }
+.qu-note { padding: 12px 16px; }

@@ -1,0 +1,331 @@
+{
+  "schema_version": 2,
+  "generated_at": "2026-11-16T08:32:58+05:30",
+  "source": "reply_guy",
+  "cadence_stages": {
+    "dm_day1_due": 38,
+    "day4_due": 1,
+    "sell_due": 2,
+    "invited": 0,
+    "in_conversation": 1,
+    "dormant": 1,
+    "none": 224
+  },
+  "people": [
+    {
+      "handle": "@lavanya_sf",
+      "display_name": "Lavanya Saraf",
+      "x_user_id": "169389002",
+      "stage": "regular",
+      "queue": "my_comments",
+      "dm_happened": true,
+      "cadence": {
+        "stage": "sell_due",
+        "engaged_back_at": "2026-11-13T12:30:48+05:30",
+        "dm_sent_at": "2026-11-14T06:07:24+05:30",
+        "followup_sent_at": null,
+        "next_due": "2026-11-17",
+        "second_value_at": "2026-11-14T06:07:24+05:30"
+      },
+      "dm_context": {
+        "stage": "sell_due",
+        "why_dm": "They replied in DM after VB's value DMs (latest from them 14 Nov 2026, 2:01 PM IST). Second value DM went out 14 Nov 2026, 6:07 AM IST, so the soft newsletter invite is due 2026-11-17. Invite only, tied to what you talked about; any no = stop.",
+        "what_to_send": "soft invite tied to your talk on taking a step before direction; ask first or share the link once",
+        "history": [
+          {
+            "date": "2026-11-12T12:35:36+05:30",
+            "date_ist": "12 Nov 2026, 12:35 PM IST",
+            "who": "them",
+            "channel": "dm",
+            "type": "they_replied_dm",
+            "text": null,
+            "note": "They sent 1 X Chat message (read from X Chat, text not copied)",
+            "post_url": null
+          },
+          {
+            "date": "2026-11-13T12:16:23+05:30",
+            "date_ist": "13 Nov 2026, 12:16 PM IST",
+            "who": "them",
+            "channel": "public",
+            "type": "they_commented_on_vb",
+            "text": null,
+            "note": null,
+            "post_url": "https://x.com/lavanya_sf/status/2121132549988852025"
+          }
+        ]
+      },
+      "dm_drafts": {
+        "day1": [],
+        "day4": [],
+        "sell": [
+          {
+            "kind": "dm",
+            "v": 1,
+            "angle": "invite: ask first",
+            "label": "V1 · invite: ask first",
+            "text": "hey Lavanya, our back and forth on taking a step before you find a direction is pretty much what i write about in my newsletter, building ACC in public and what i learn from it. want the link?",
+            "source_post_url": "https://x.com/VaibhavCreates/status/2121136273931051514"
+          },
+          {
+            "kind": "dm",
+            "v": 2,
+            "angle": "invite: link, tied to the talk",
+            "label": "V2 · invite: link, tied to the talk",
+            "text": "hey Lavanya, you said action is everything, and that's what my newsletter is about, the actual steps while i build ACC, what worked and what went in circles. here it is if you want it: https://vaibhavvb.beehiiv.com/?utm_source=x&utm_medium=dm&utm_campaign=sell",
+            "source_post_url": "https://x.com/lavanya_sf/status/2121136177134887094"
+          },
+          {
+            "kind": "dm",
+            "v": 3,
+            "angle": "invite: latest issue",
+            "label": "V3 · invite: latest issue",
+            "text": "hey Lavanya, i just wrote about why building got cheap and distribution is the real work, after about three months going in circles with Codex before Cursor. thought of you after our chat on direction and speed. want me to send it?",
+            "source_post_url": "https://x.com/lavanya_sf/status/2121132549988852025"
+          },
+          {
+            "kind": "dm",
+            "v": 4,
+            "angle": "invite: no pressure",
+            "label": "V4 · invite: no pressure",
+            "text": "hey Lavanya, i put what i learn about taking action and getting seen into a small newsletter. if it's useful for you, it's here: https://vaibhavvb.beehiiv.com/?utm_source=x&utm_medium=dm&utm_campaign=sell no worries if not.",
+            "source_post_url": null
+          },
+          {
+            "kind": "dm",
+            "v": 5,
+            "angle": "invite: worldview",
+            "label": "V5 · invite: worldview",
+            "text": "hey Lavanya, the imagine clearly and take relevant action line from our replies is close to the core of my newsletter, doing the work first and letting clarity follow. would you like the link?",
+            "source_post_url": "https://x.com/VaibhavCreates/status/2121776856311754944"
+          }
+        ]
+      },
+      "exchanges": [
+        {
+          "date": "2026-11-12T12:35:36+05:30",
+          "side": "them",
+          "type": "they_replied_dm",
+          "link": null,
+          "note": "They sent 1 X Chat message (read from X Chat, text not copied)"
+        },
+        {
+          "date": "2026-11-13T12:16:23+05:30",
+          "side": "them",
+          "type": "they_commented_on_vb",
+          "link": "https://x.com/lavanya_sf/status/2121132549988852025",
+          "note": null
+        },
+        {
+          "date": "2026-11-13T12:29:50+05:30",
+          "side": "vb",
+          "type": "reply_by_vb",
+          "link": "https://x.com/VaibhavCreates/status/2121135937166151790",
+          "note": null
+        },
+        {
+          "date": "2026-11-13T12:30:16+05:30",
+          "side": "vb",
+          "type": "dm_by_vb",
+          "link": null,
+          "note": "VB sent 1 X Chat message (read from X Chat, text not copied)"
+        },
+        {
+          "date": "2026-11-13T12:30:48+05:30",
+          "side": "them",
+          "type": "they_replied_to_vb",
+          "link": "https://x.com/lavanya_sf/status/2121136177134887094",
+          "note": "VB's reply on Lavanya's potential/action post"
+        },
+        {
+          "date": "2026-11-13T12:31:00+05:30",
+          "side": "vb",
+          "type": "reply_by_vb",
+          "link": "https://x.com/VaibhavCreates/status/2121136273931051514",
+          "note": "answer to her 2121132549988852025"
+        },
+        {
+          "date": "2026-11-13T13:35:34+05:30",
+          "side": "them",
+          "type": "they_replied_dm",
+          "link": null,
+          "note": "They sent 1 X Chat message (read from X Chat, text not copied)"
+        },
+        {
+          "date": "2026-11-14T06:07:24+05:30",
+          "side": "vb",
+          "type": "dm_by_vb",
+          "link": null,
+          "note": "VB sent 2 X Chat messages (read from X Chat, text not copied)"
+        },
+        {
+          "date": "2026-11-14T14:01:51+05:30",
+          "side": "them",
+          "type": "they_replied_dm",
+          "link": null,
+          "note": "They sent 2 X Chat messages (read from X Chat, text not copied)"
+        },
+        {
+          "date": "2026-11-15T06:56:37+05:30",
+          "side": "vb",
+          "type": "reply_by_vb",
+          "link": "https://x.com/VaibhavCreates/status/2121776856311754944",
+          "note": null
+        }
+      ]
+    },
+    {
+      "handle": "@levimelarax",
+      "display_name": "Levi Melara",
+      "x_user_id": "1934045242380189696",
+      "stage": "regular",
+      "queue": "followup_due",
+      "dm_happened": true,
+      "cadence": {
+        "stage": "sell_due",
+        "engaged_back_at": "2026-11-11T07:59:31+05:30",
+        "dm_sent_at": null,
+        "followup_sent_at": null,
+        "next_due": "2026-11-03",
+        "second_value_at": "2026-10-31T07:22:15+05:30"
+      },
+      "dm_context": {
+        "stage": "sell_due",
+        "why_dm": "They replied in DM after VB's value DMs (latest from them 2 Nov 2026, 2:57 AM IST). Second value DM went out 31 Oct 2026, 7:22 AM IST, so the soft newsletter invite is due 2026-11-03. Invite only, tied to what you talked about; any no = stop.",
+        "what_to_send": "soft invite tied to his 'who do i understand the most' post; it's been two weeks since your last DM",
+        "history": [
+          {
+            "date": "2026-10-28T03:55:12+05:30",
+            "date_ist": "28 Oct 2026, 3:55 AM IST",
+            "who": "them",
+            "channel": "dm",
+            "type": "they_replied_dm",
+            "text": null,
+            "note": "They sent 3 X Chat messages (read from X Chat, text not copied)",
+            "post_url": null
+          },
+          {
+            "date": "2026-10-30T08:38:28+05:30",
+            "date_ist": "30 Oct 2026, 8:38 AM IST",
+            "who": "vb",
+            "channel": "dm",
+            "type": "dm_by_vb",
+            "text": null,
+            "note": "VB sent 2 X Chat messages (read from X Chat, text not copied)",
+            "post_url": null
+          }
+        ]
+      },
+      "dm_drafts": {
+        "day1": [],
+        "day4": [],
+        "sell": [
+          {
+            "kind": "dm",
+            "v": 1,
+            "angle": "invite: ask first",
+            "label": "V1 · invite: ask first",
+            "text": "hey Levi, your 'who do i understand the most' post is basically why i write my newsletter, i'm writing for my past self while i build ACC. want the link?",
+            "source_post_url": "https://x.com/levimelarax/status/2120200437047480680"
+          },
+          {
+            "kind": "dm",
+            "v": 2,
+            "angle": "invite: link, tied to the talk",
+            "label": "V2 · invite: link, tied to the talk",
+            "text": "hey Levi, you said helping your past self can be the most meaningful thing you can do. that's what my newsletter is, what i learn building ACC for my own marketing, written for the version of me who was going in circles. here if you want it: https://vaibhavvb.beehiiv.com/?utm_source=x&utm_medium=dm&utm_campaign=sell",
+            "source_post_url": "https://x.com/levimelarax/status/2120343133603176745"
+          },
+          {
+            "kind": "dm",
+            "v": 3,
+            "angle": "invite: latest issue",
+            "label": "V3 · invite: latest issue",
+            "text": "hey Levi, my latest issue is on why building got cheap and distribution is the real work, after about three months going in circles with Codex. it ties into your point about understanding your customer first. want me to send it?",
+            "source_post_url": "https://x.com/levimelarax/status/2120200437047480680"
+          },
+          {
+            "kind": "dm",
+            "v": 4,
+            "angle": "invite: no pressure",
+            "label": "V4 · invite: no pressure",
+            "text": "hey Levi, i write a small newsletter on turning what you know into income, systems for creators who know a lot and earn too little. given your post on knowing your customer, thought you might like it: https://vaibhavvb.beehiiv.com/?utm_source=x&utm_medium=dm&utm_campaign=sell no worries if not.",
+            "source_post_url": "https://x.com/levimelarax/status/2120200437047480680"
+          },
+          {
+            "kind": "dm",
+            "v": 5,
+            "angle": "invite: catch-up",
+            "label": "V5 · invite: catch-up",
+            "text": "hey Levi, been a minute since we talked here. i've been writing about what i learn building ACC in public, mostly distribution and replies, which is close to your marketing posts. want the link?",
+            "source_post_url": null
+          }
+        ]
+      },
+      "exchanges": [
+        {
+          "date": "2026-10-28T03:55:12+05:30",
+          "side": "them",
+          "type": "they_replied_dm",
+          "link": null,
+          "note": "They sent 3 X Chat messages (read from X Chat, text not copied)"
+        },
+        {
+          "date": "2026-10-30T08:38:28+05:30",
+          "side": "vb",
+          "type": "dm_by_vb",
+          "link": null,
+          "note": "VB sent 2 X Chat messages (read from X Chat, text not copied)"
+        },
+        {
+          "date": "2026-10-31T01:53:02+05:30",
+          "side": "them",
+          "type": "they_replied_dm",
+          "link": null,
+          "note": "They sent 2 X Chat messages (read from X Chat, text not copied); the other side reacted to it"
+        },
+        {
+          "date": "2026-10-31T07:22:15+05:30",
+          "side": "vb",
+          "type": "dm_by_vb",
+          "link": null,
+          "note": "VB sent 1 X Chat message (read from X Chat, text not copied)"
+        },
+        {
+          "date": "2026-11-01T00:56:17+05:30",
+          "side": "them",
+          "type": "they_replied_dm",
+          "link": null,
+          "note": "They sent 3 X Chat messages (read from X Chat, text not copied)"
+        },
+        {
+          "date": "2026-11-01T09:17:20+05:30",
+          "side": "vb",
+          "type": "dm_by_vb",
+          "link": null,
+          "note": "VB sent 1 X Chat message (read from X Chat, text not copied)"
+        },
+        {
+          "date": "2026-11-02T02:57:02+05:30",
+          "side": "them",
+          "type": "they_replied_dm",
+          "link": null,
+          "note": "They sent 1 X Chat message (read from X Chat, text not copied)"
+        },
+        {
+          "date": "2026-11-11T07:10:54+05:30",
+          "side": "vb",
+          "type": "reply_by_vb",
+          "link": "https://x.com/VaibhavCreates/status/2120330896071069885",
+          "note": "On https://x.com/levimelarax/status/2120200437047480680"
+        },
+        {
+          "date": "2026-11-11T07:59:31+05:30",
+          "side": "them",
+          "type": "they_replied_to_vb",
+          "link": "https://x.com/levimelarax/status/2120343133603176745",
+          "note": null
+        }
+      ]
+    }
+  ]
+}

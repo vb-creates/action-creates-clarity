@@ -1,0 +1,28 @@
+/* Discover: a triage list beside the selected post. */
+
+.dc-row-body { gap: 3px; }
+.dc-row-head { flex-wrap: nowrap; }
+.dc-row-head .score { flex: none; }
+.dc-decided { cursor: default; }
+.dc-decided:hover { background: transparent; }
+
+/* The list scrolls on its own beside the sticky pane, so j and k keep both in view. */
+@media (min-width: 901px) {
+  .dc-list { max-height: calc(100vh - 230px); overflow-y: auto; }
+}
+
+.dc-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.dc-stat-num { font-size: 16px; font-weight: 650; line-height: 1.2; }
+
+.dc-actions { padding-top: 2px; }
+
+.dc-failed { margin: 0; padding-left: 18px; font-size: 12px; }
+.dc-failed li { max-width: 100%; }
+
+.dc-search-links { justify-content: center; }
+
+/* On phones the selected post comes first and the list follows. */
+@media (max-width: 900px) {
+  .dc-pane { order: -1; }
+  .dc-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

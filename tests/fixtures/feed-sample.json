@@ -1,0 +1,39 @@
+{
+  "generated_at": "2026-11-15T10:31:00+05:30",
+  "source": "reply_guy",
+  "people": [
+    {
+      "handle": "@ada_example",
+      "display_name": "Ada Example",
+      "profile_url": "https://x.com/ada_example",
+      "x_user_id": "1001",
+      "stage": "regular",
+      "first_contact_date": "2026-11-15",
+      "links": ["https://x.com/ada_example/status/1"],
+      "exchanges": [
+        {"date": "2026-11-15T09:00:00+05:30", "side": "vb", "type": "reply_by_vb", "link": "https://x.com/VaibhavCreates/status/10", "note": ""},
+        {"date": "2026-11-15T09:05:00+05:30", "side": "them", "type": "they_replied_to_vb", "link": "https://x.com/ada_example/status/1", "note": "A reply."}
+      ],
+      "last_reply_by": "them",
+      "last_reply_at": "2026-11-15T09:05:00+05:30",
+      "dm_happened": false,
+      "notes": "Example only."
+    },
+    {
+      "handle": "@ben_example",
+      "display_name": "Ben Example",
+      "profile_url": "https://x.com/ben_example",
+      "x_user_id": "1002",
+      "stage": "regular",
+      "first_contact_date": "2026-11-15",
+      "links": [],
+      "exchanges": [
+        {"date": "2026-11-15T09:00:00+05:30", "side": "vb", "type": "reply_by_vb", "link": "https://x.com/VaibhavCreates/status/11", "note": ""}
+      ],
+      "last_reply_by": "vb",
+      "last_reply_at": "2026-11-15T09:00:00+05:30",
+      "dm_happened": false,
+      "notes": ""
+    }
+  ]
+}

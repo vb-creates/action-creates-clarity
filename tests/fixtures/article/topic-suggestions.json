@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "job": "topic_suggestions",
+  "request_id": "00000000-0000-4000-8000-000000000101",
+  "status": "ok",
+  "generated_at": "2026-11-29T04:00:00.000Z",
+  "topics": [
+    {"title": "A short weekly review beats a perfect plan", "why": "People stall when the review needs an hour."},
+    {"title": "Stop rewriting the plan after three lines", "why": "The extra lines rarely change the next action."},
+    {"title": "Let the audience see the unfinished week", "why": "A public review is more useful than a private polish."}
+  ]
+}

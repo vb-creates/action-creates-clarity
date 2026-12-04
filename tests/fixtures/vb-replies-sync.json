@@ -1,0 +1,42 @@
+{
+  "note": "Synthetic test data. Not a real X read.",
+  "generated_at": "2026-11-22T11:42:00+05:30",
+  "cursor": { "since_id": "9002" },
+  "read_count": 2,
+  "reads": [
+    { "tool": "get_users_posts", "user_id": "1841650704361881600", "pages": 1 },
+    { "tool": "search_posts_all", "query": "to:VaibhavCreates is:reply", "pages": 1 }
+  ],
+  "vb_replies": [
+    {
+      "reply_id": "9001",
+      "reply_text": "The welcome email is doing the selling.",
+      "reply_created_at": "2026-11-22T11:00:00+05:30",
+      "reply_url": "https://x.com/VaibhavCreates/status/9001",
+      "in_reply_to_post_id": "8001",
+      "in_reply_to_user_id": "41",
+      "author": { "id": "41", "username": "nia", "name": "Nia" },
+      "original_post": { "id": "8001", "text": "I rewrote the welcome email and the list grew.", "url": "https://x.com/nia/status/8001" }
+    },
+    {
+      "reply_id": "9002",
+      "reply_text": "Where does the first email lose people?",
+      "reply_created_at": "2026-11-22T11:20:00+05:30",
+      "reply_url": "https://x.com/VaibhavCreates/status/9002",
+      "in_reply_to_post_id": "321",
+      "in_reply_to_user_id": "7",
+      "author": { "id": "7", "username": "ada", "name": "Ada" },
+      "original_post": { "id": "321", "text": "I published the newsletter.", "url": "https://x.com/ada/status/321" }
+    }
+  ],
+  "replies_to_vb": [
+    {
+      "post_id": "9100",
+      "text": "That note helped.",
+      "created_at": "2026-11-22T11:30:00+05:30",
+      "url": "https://x.com/bea/status/9100",
+      "author": { "username": "bea", "name": "Bea" }
+    }
+  ],
+  "skipped": []
+}
