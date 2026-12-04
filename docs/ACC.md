@@ -565,3 +565,9 @@ The receiver's Notion tool left a system-owned cached copy of the private replay
 ### V4 editorial feedback scope
 
 V4 now matches a topic-specific review and its preferred draft against the subject actually reviewed or the same Study selection. Wording in a previous correction and incidental words in the full creator post cannot establish topical relevance. General feedback remains available across subjects when its original sources are still permitted. The approved Master Content Creation Prompt and receiver contract are unchanged.
+
+### Founder voice examples from published work
+
+The approved founder voice page is the living reference. Its existing Notion sync preserves headings and draft blocks so writing briefs can include a complete, relevant comparison in the existing voice field. Study and the article writing stages prefer the same format, then relevance and newer entries. The comparison keeps the original and final published text distinct, with the assistant revision and complete editorial notes when space permits. Cross-format examples guide voice and editorial judgment. They do not set the subject, supply claims, or establish X performance.
+
+For a new example, append a dated heading, `Format: …`, and separate headings for the original draft, optional assistant revision, founder-published wording, and editorial observations. Use Notion code blocks for the draft and published wording. For long work, record comparable excerpts under those headings if the full versions would exceed the voice allowance (3,000 bytes in Study, 1,536 bytes in articles). ACC skips a comparison whose required pair does not fit and keeps the existing voice guidance when no complete comparison fits. The page and SQLite remain private. The change adds no writer contract fields or model calls. The December 4 replay kept all three versions and the existing SQLite feedback pair within the existing Study transport limit.

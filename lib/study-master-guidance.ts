@@ -3,6 +3,7 @@ import { listKnowledge } from "./knowledge";
 import { knowledgeIndex } from "./notion-tree";
 import { CONTENT_MAP_PAGE_ID, SEED_PAGES, STRATEGY_PAGE_ID, VOICE_PAGE_ID, WRITING_PAGE_ID } from "./seed";
 import { hasCredentialMaterial } from "./credential-screen";
+import { founderVoiceComparison } from "./founder-voice";
 import { packMasterStrategy, packPriority, writingMethodsText } from "./article-reading";
 import { studyPassages } from "./study-master-retrieval";
 import { studyTerms } from "./study-outline";
@@ -14,7 +15,7 @@ export type MasterStudyGuidance = {
   brand_strategy:Slot|null;content_strategy:Slot|null;founder_voice:Slot|null;writing_system:Slot|null;unavailable:string[];
 };
 
-export function loadMasterStudyGuidance(db:DB, format:string):MasterStudyGuidance {
+export function loadMasterStudyGuidance(db:DB, format:string, query=""):MasterStudyGuidance {
   const index=knowledgeIndex(db);
   const pages=listKnowledge(db);
   const formatTerms=studyTerms(format.replaceAll("_"," "));
@@ -43,7 +44,7 @@ export function loadMasterStudyGuidance(db:DB, format:string):MasterStudyGuidanc
   return {
     brand_strategy:read(STRATEGY_PAGE_ID,"brand strategy",body=>packMasterStrategy(body).text),
     content_strategy:read(CONTENT_MAP_PAGE_ID,"content strategy",body=>matchFormat(body,4_000)),
-    founder_voice:read(VOICE_PAGE_ID,"founder voice",body=>matchFormat(body,3_000)),
+    founder_voice:read(VOICE_PAGE_ID,"founder voice",body=>founderVoiceComparison(body,format,query) || matchFormat(body,3_000)),
     writing_system:read(WRITING_PAGE_ID,"writing system",body=>writingMethodsText(body).text || matchFormat(body,3_000)),
     unavailable
   };

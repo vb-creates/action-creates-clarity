@@ -1,5 +1,6 @@
 import { CONTENT_MAP_PAGE_ID, STRATEGY_PAGE_ID, VOICE_PAGE_ID, WRITING_PAGE_ID } from "./seed";
 import { studyTerms } from "./study-outline";
+import { founderVoiceComparison } from "./founder-voice";
 
 // method_reference is capped so craft pages cannot crowd the brief.
 // A cut is recorded by the caller. This function never shortens text quietly.
@@ -213,11 +214,13 @@ export function voiceLongFormText(body: string) {
 
 // Full briefs rank writing-method sections against the format and query.
 // Callers that omit focus keep the Branch A pack (framework, step 3, guards, then the rest).
-export function buildMethodReference(pages: MethodPage[], allow: CraftAllowlist = craftAllowlist(), focus?: {query: string; format: string; budget: number; ideaLed?: boolean}): { reference: MethodReference; dropped: number } {
+export function buildMethodReference(pages: MethodPage[], allow: CraftAllowlist = craftAllowlist(), focus?: {query: string; format: string; budget: number; ideaLed?: boolean}, articleVoiceQuery?: string): { reference: MethodReference; dropped: number } {
   const methods = pages.find((page) => idMatch(page, allow.methods)) || pages.find((page) => isWritingMethodsPage(page.title, page.notionId));
   const voice = pages.find((page) => idMatch(page, allow.voice)) || pages.find((page) => isFounderVoicePage(page.title, page.notionId, page.kind));
   const warnings: string[] = [];
-  const longForm = voice ? voiceLongFormText(voice.body) : { text: "", dropped: 0 };
+  const centralVoice = pages.find(page=>page.notionId.toLowerCase()===VOICE_PAGE_ID);
+  const comparison = articleVoiceQuery!==undefined && centralVoice && founderVoiceComparison(centralVoice.body,"article",articleVoiceQuery,VOICE_REFERENCE_BYTES);
+  const longForm = comparison ? { text: comparison, dropped: 0 } : voice ? voiceLongFormText(voice.body) : { text: "", dropped: 0 };
   const preface = focus?.ideaLed ? "Optional structures. None requires a personal story; for an idea-led post, Pyramid Principle or BPAS fit best.\n" : "";
   const writing = methods ? (focus ? relevantMethods(methods.body, {...focus,budget:focus.budget-Buffer.byteLength(preface)}, longForm.text) : writingMethodsText(methods.body)) : { text: "", dropped: 0 };
   if (!methods) warnings.push("Writing methods page was not in the synced pages. writing_methods is empty.");

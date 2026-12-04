@@ -17,6 +17,41 @@ import { checkV3, contextFromBrief } from "../lib/study-v3-result";
 import { MASTER_STUDY_CONTRACT, masterStudyContract } from "../lib/study-master-contract";
 import { selectMasterStudyKnowledge, studyPassages } from "../lib/study-master-retrieval";
 import { tempDb } from "./helpers";
+import { founderVoiceComparison } from "../lib/founder-voice";
+import { buildMethodReference, VOICE_REFERENCE_BYTES } from "../lib/article-reading";
+import { loadMasterStudyGuidance } from "../lib/study-master-guidance";
+
+const voiceCase = (date: string, format: string, name: string) => [
+  `## ${date} — ${name}`, `Format: ${format}`, "### ACC sample (not published)", "```", `Original ${name}.`, "```",
+  "### Assistant revision (not published)", "```", `Assistant ${name}.`, "```",
+  "### Founder-published wording", "```", `Founder’s complete ${name}.`, "```",
+  "### Editorial observations", `Keep the concrete ${name} observation.`,
+].join("\n");
+
+test("Study and articles select intact founder comparisons with format priority",()=>{
+  const article=voiceCase("2026-12-01","article","meeting article");
+  const post=voiceCase("2026-12-02","short post","meeting post");
+  const newest=voiceCase("2026-12-03","short post","remote post");
+  const body=[article,post,newest,"## 2026-12-04 — Incomplete", "### Founder-published wording", "```", "Unpaired text", "```"].join("\n\n");
+  const {db}=setup();
+  db.prepare("UPDATE knowledge_pages SET body=? WHERE notion_id=?").run(body,VOICE_PAGE_ID);
+  const study=loadMasterStudyGuidance(db,"short_post","meeting").founder_voice?.text;
+  assert.match(study||"",/Original meeting post\.[\s\S]*Assistant meeting post\.[\s\S]*Founder’s complete meeting post\.[\s\S]*concrete meeting post observation/u);
+  assert.doesNotMatch(study||"",/remote post|Unpaired text|meeting article/u);
+  const fromArticle=buildMethodReference([{notionId:VOICE_PAGE_ID,title:"Fixture voice",kind:"voice",body}],undefined,undefined,"remote post").reference.voice_long_form;
+  assert.match(fromArticle,/Founder’s complete meeting article\./u);
+  assert.doesNotMatch(fromArticle,/remote post/u);
+  const expanded = article.replace("Assistant meeting article.","Assistant filler. ".repeat(110));
+  const bounded=buildMethodReference([{notionId:VOICE_PAGE_ID,title:"Fixture voice",kind:"voice",body:expanded}],undefined,undefined,"meeting").reference.voice_long_form;
+  assert.match(bounded,/Original meeting article\.[\s\S]*Founder’s complete meeting article\./u);
+  assert.doesNotMatch(bounded,/Assistant filler/u);
+  assert.ok(Buffer.byteLength(bounded)<=VOICE_REFERENCE_BYTES);
+  const fallback=founderVoiceComparison(post,"thread","meeting");
+  assert.match(fallback,/different format[\s\S]*Original meeting post\.[\s\S]*Founder’s complete meeting post\./u);
+  assert.equal(founderVoiceComparison(post,"short_post","meeting",50),"");
+  assert.equal(founderVoiceComparison(post+"\nCredentials:\nSynthetic secret.","short_post"),"");
+  db.close();
+});
 
 test("whole documents offer several passages and rejected sources never reach embeddings", async()=>{
   const original="### Mechanism\nThe quiet room removes cues.\n\n"+("Inventory ledger for studio equipment. ".repeat(80))+

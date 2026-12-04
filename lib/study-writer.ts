@@ -540,7 +540,7 @@ async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fe
     const posts=postMaterial.map(p=>p.id);
     if (fullBrief) {
       const guide=master ? MASTER_FORMAT_SHAPE[format] : Object.values(formats).find(pair=>pair[0]===format)?.[1] || "";
-      const guidance=master ? loadMasterStudyGuidance(db,format) : undefined;
+      const guidance=master ? loadMasterStudyGuidance(db,format,query) : undefined;
       if (guidance?.unavailable.length) {
         stop("The Master Content brief is missing approved guidance for "+guidance.unavailable.join(", ")+". Verify the configured documents. Nothing was sent.");
         return;

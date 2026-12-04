@@ -8,7 +8,7 @@ import { containsSecret, REDACTED_CREDENTIAL } from "./credential-screen";
 
 type Rich = { plain_text: string }[];
 type Ref = { id: string; database: boolean; container?: string };
-type Node = Ref & { role: string; root: string; parent: string; title: string; url: string; edited: string; children: Ref[] };
+type Node = Ref & { role: string; root: string; parent: string; title: string; url: string; edited: string; children: Ref[]; voice_format?: 1 };
 type Graph = Record<string, Node>;
 type Property = { title?: Rich; rich_text?: Rich; select?: { name: string } };
 type Page = { object?: string; parent?: Record<string, string>; data_sources?: { id: string; name: string }[]; title?: Rich; properties?: Record<string, Property>; url?: string; last_edited_time?: string; archived?: boolean; in_trash?: boolean; id: string };
@@ -172,7 +172,7 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
       roots.add(id);
     }
   }
-  async function readBlocks(id: string, children: Ref[], parts: string[], seen: Set<string>) {
+  async function readBlocks(id: string, children: Ref[], parts: string[], seen: Set<string>, preserveVoiceStructure: boolean) {
     if (seen.has(id)) throw new Error("Cyclic block tree");
     seen.add(id);
     for await (const block of items<Block>("/blocks/" + id + "/children")) {
@@ -183,10 +183,19 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
       }
       const data = block[block.type] as { rich_text?: Rich; cells?: Rich[]; caption?: Rich } | undefined;
       const text = [rich(data?.rich_text), rich(data?.caption), data?.cells?.map(rich).join(" | ")].filter(Boolean).join("\n");
-      if (text) parts.push(text);
+      if (text) {
+        const heading = preserveVoiceStructure && /^heading_([1-3])$/u.exec(block.type);
+        if (heading) parts.push(`${"#".repeat(Number(heading[1]))} ${text}`);
+        else if (preserveVoiceStructure && block.type === "code") {
+          const copy = rich(data?.rich_text);
+          const fence = "`".repeat(Math.max(3, ...[...copy.matchAll(/`+/gu)].map(match=>match[0].length+1)));
+          if (copy) parts.push(`${fence}\n${copy}\n${fence}`);
+          if (rich(data?.caption)) parts.push(rich(data?.caption));
+        } else parts.push(text);
+      }
       // A synced-block reference may point outside the approved hierarchy.
       if (block.has_children && block.type !== "link_to_page" && !(block.type === "synced_block" && (data as { synced_from?: unknown })?.synced_from))
-        await readBlocks(block.id, children, parts, seen);
+        await readBlocks(block.id, children, parts, seen, preserveVoiceStructure);
     }
   }
   async function visit(ref: Ref, root: string, parent: string, supplied?: Page) {
@@ -228,11 +237,15 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
       }
       return;
     }
-    if (node.edited && old[id]?.edited === node.edited && get(db, "SELECT 1 FROM knowledge_pages WHERE notion_id=?", [id])) {
+    const cached = get(db, "SELECT body FROM knowledge_pages WHERE notion_id=?", [id]);
+    const voicePage = id===VOICE_PAGE_ID;
+    const voiceNeedsStructure = voicePage && old[id]?.voice_format!==1;
+    if (voicePage) node.voice_format=1;
+    if (node.edited && old[id]?.edited === node.edited && cached && !voiceNeedsStructure) {
       node.children = old[id].children;
     } else {
       const parts = props.map(p => rich(p.rich_text)).filter(Boolean);
-      await readBlocks(id, node.children, parts, new Set());
+      await readBlocks(id, node.children, parts, new Set(), voicePage);
       const body=parts.join("\n");
       bodies.set(id, containsSecret(body) ? REDACTED_CREDENTIAL : body);
     }

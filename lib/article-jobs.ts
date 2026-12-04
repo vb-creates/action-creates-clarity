@@ -474,7 +474,7 @@ export function buildArticleBrief(db: DB, projectId: number, purpose: ArticlePur
   let sourceText = source?.text || "";
   let continuity = writing ? narrativeContinuity(db, projectId) : null;
   let context = purpose === "article_draft" ? synthesisContext(db, projectId) : null;
-  const craft = writing || discovery ? craftBundle(db) : null;
+  const craft = writing || discovery ? craftBundle(db,writing ? query : undefined) : null;
   const methodReference = craft?.method.reference || null;
   let brainText = craft?.brain || "";
   let mapText = craft?.map || "";
@@ -581,14 +581,14 @@ function readStrategyFile(filePath: string) {
   }
 }
 
-function craftBundle(db: DB) {
+function craftBundle(db: DB, articleVoiceQuery?: string) {
   const pages = listKnowledge(db);
   const allow = craftAllowlist({
     article_methods_page_id: getSetting(db, "article_methods_page_id"),
     article_voice_page_id: getSetting(db, "article_voice_page_id"),
     content_strategy_page_id: getSetting(db, "content_strategy_page_id"),
   });
-  const method = buildMethodReference(pages, allow);
+  const method = buildMethodReference(pages, allow, undefined, articleVoiceQuery);
   const configured = getSetting(db, "content_strategy_path");
   const notion = pages.find((page) => allow.contentStrategy.some((id) => id.toLowerCase() === page.notionId.toLowerCase()));
   const master = masterStrategyFrom(readStrategyFile(configured || MASTER_STRATEGY_PATH), notion?.body || null);
