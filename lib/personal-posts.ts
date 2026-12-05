@@ -71,6 +71,8 @@ export type WinnersBoard = {
   query: string;
   learning: Pick<ReturnType<typeof winnerLearning>, "ideas"|"structures">;
   sync: ReturnType<typeof myPostSyncStatus>;
+  automaticCheckedAt: string;
+  automaticError: string;
 };
 
 type BaselineKind = "ok" | "no_baseline" | "thin_baseline";
@@ -487,6 +489,8 @@ export function personalWinners(db: DB, window: ReachWindow, now = new Date(), s
     older,
     query,
     sync:myPostSyncStatus(db,now),
+    automaticCheckedAt:getSetting(db,"my_posts_background_checked_at"),
+    automaticError:getSetting(db,"my_posts_background_error"),
     learning:{ideas:learning?.ideas ?? [],structures:learning?.structures ?? []},
     education: education.map((item) => ({ id: item.id, title: item.title, asset: item.asset, active: item.active })),
   };

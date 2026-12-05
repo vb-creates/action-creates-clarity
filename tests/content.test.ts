@@ -803,6 +803,10 @@ test("first open asks for my posts, and Sync now and Find outliers send their ow
   const env = { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "secret-key" };
   setSetting(db, "discovery_hold", "0");
   assert.equal((await openDailyBatch(db, env, fetchImpl, "2026-11-22")).sent, true);
+  assert.equal((await requestMyPosts(db, env, fetchImpl)).sent, false);
+  const requestedAt=db.prepare("SELECT value FROM settings WHERE key='my_posts_requested_at'").get()?.value;
+  assert.equal(typeof requestedAt,"string");
+  applyMyPosts(db,{generated_at:new Date(Date.parse(String(requestedAt))+1000).toISOString(),posts:[]});
   assert.equal((await requestMyPosts(db, env, fetchImpl)).sent, true);
   assert.equal((await requestOutliers(db, env, fetchImpl)).sent, true);
   assert.equal((await requestTrending(db, env, fetchImpl)).sent, true);

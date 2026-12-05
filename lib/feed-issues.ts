@@ -266,16 +266,19 @@ export async function pullAccFeed(options: {
     if (!Array.isArray(rows)) return { applied: [], error: "Couldn't check GitHub for results." };
     if (options.onlyIssues) {
       const remaining = new Set(options.onlyIssues);
+      const allMyPosts=remaining.has(MY_POST_FEED) && options.includeMyPostsPages;
       const selected: FeedIssue[] = [];
       function collect(items: FeedIssue[]) {
         for (const issue of items) {
-          if (issue.title && remaining.delete(issue.title)) selected.push(issue);
+          if (!issue.title) continue;
+          const expected=remaining.delete(issue.title);
+          if (expected || allMyPosts && issue.title===MY_POST_FEED) selected.push(issue);
         }
       }
       collect(rows);
       let more = response.headers.get("link")?.includes('rel="next"');
       let pageError = "";
-      for (let page = 2; remaining.size && more; page++) {
+      for (let page = 2; (remaining.size || allMyPosts) && more; page++) {
         try {
           const next = await (options.fetchImpl || fetch)(ISSUE_URL + "&page=" + page, {
             headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + token, "User-Agent": "acc" },
@@ -286,7 +289,7 @@ export async function pullAccFeed(options: {
           collect(items);
           more = next.headers.get("link")?.includes('rel="next"');
         } catch {
-          pageError = "Could not read every page of People results.";
+          pageError = allMyPosts ? "Could not read every page of published-post results." : "Could not read every page of People results.";
           break;
         }
       }

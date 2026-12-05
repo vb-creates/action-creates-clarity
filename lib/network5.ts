@@ -7,7 +7,7 @@ import { istDate, istStamp } from "./ist";
 import { isVbAccount } from "./text";
 import { discoveryHeld } from "./discovery";
 import { all, get, run, setSetting, str } from "./sql";
-import { beginMyPostSync, myPostSyncStatus } from "./my-post-sync";
+import { beginMyPostSync, myPostsAttemptedToday, myPostSyncStatus } from "./my-post-sync";
 
 export type PoolPerson = {
   user_id: string;
@@ -198,12 +198,12 @@ export function lastBatchClock(db: DB): string {
  *       That one request also pulls VB's replies, replies to him, and his new standalone posts.
  * Body: {"kind":"network_batch"} for Find 10 more. People only. No reply sync and no extra X reads.
  * Body: {"kind":"comments"} for Refresh comments only.
- * Body: {"kind":"my_posts"} for Study → Sync now.
+ * Body: {"kind":"my_posts"} for the daily post-only sync or Study → Sync now.
  * Body: {"kind":"outliers"} for Study → Find outlier posts.
  * Body: {"kind":"trending"} for Study → Find trending. Not sent on first open.
- * No cron, no timer, no second call while a batch is in flight.
+ * The post-only worker controls its own cadence. Discovery stays independent.
  */
-async function postRoutine(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: typeof fetch, kind: "network_batch" | "comments" | "my_posts" | "outliers" | "trending", replies = false): Promise<{ sent: boolean; note: string }> {
+async function postRoutine(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: typeof fetch, kind: "network_batch" | "comments" | "my_posts" | "outliers" | "trending", replies = false, dailyPostCheck = false, now=new Date(), day=istDate(now)): Promise<{ sent: boolean; note: string }> {
   const url = env.ACC_ROUTINE_WEBHOOK_URL?.trim() || "";
   const key = env.ACC_ROUTINE_WEBHOOK_KEY?.trim() || "";
   if (!url || !key) return { sent: false, note: SETUP_NOTE };
@@ -211,9 +211,16 @@ async function postRoutine(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: t
   const acquired = db.prepare("INSERT INTO settings (key,value) VALUES ('network_batch_inflight','1') ON CONFLICT(key) DO UPDATE SET value='1' WHERE settings.value!='1'").run();
   if (!acquired.changes) return { sent: false, note: "A batch is already running." };
   const header = env.ACC_ROUTINE_WEBHOOK_HEADER?.trim() || "Authorization";
-  const body = replies ? { kind, replies: true, my_posts: true } : { kind };
+  let postsRequested=false;
   try {
-    if (kind === "my_posts" && !beginMyPostSync(db)) return {sent:false,note:"A published-post sync is already waiting for results."};
+    const alreadyAttempted=myPostsAttemptedToday(db,day);
+    if (kind==="my_posts" && dailyPostCheck && alreadyAttempted) return {sent:false,note:"Today's published-post sync was already requested."};
+    if (kind==="my_posts" || replies && !alreadyAttempted) {
+      postsRequested=beginMyPostSync(db,now);
+      if (postsRequested) setSetting(db,"my_posts_attempt_day",day);
+      else if (kind==="my_posts") return {sent:false,note:"A published-post sync is already waiting for results."};
+    }
+    const body = replies ? { kind, replies: true, my_posts: postsRequested } : { kind };
     const response = await fetchImpl(url, {
       method: "POST",
       headers: { "content-type": "application/json", [header]: `Bearer ${key}` },
@@ -221,6 +228,7 @@ async function postRoutine(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: t
       ...(kind === "network_batch" || kind === "my_posts" ? { signal: AbortSignal.timeout(20000) } : {}),
     });
     if (kind === "network_batch" && !response.ok) {
+      if (postsRequested) setSetting(db,"my_posts_request_note","rejected");
       return { sent: false, note: "Discovery was rejected. Check the routine before requesting another batch." };
     }
     if (kind === "my_posts" && !response.ok) {
@@ -230,8 +238,8 @@ async function postRoutine(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: t
     setSetting(db, "feed_awaiting", "1");
     return { sent: true, note: "" };
   } catch {
+    if (postsRequested) setSetting(db,"my_posts_request_note","uncertain");
     if (kind === "my_posts") {
-      setSetting(db,"my_posts_request_note","uncertain");
       return {sent:false,note:"Post sync could not be confirmed. Check GitHub before requesting another."};
     }
     return { sent: false, note: kind === "network_batch" ? "Discovery could not be confirmed. Check the feed before requesting again." : "The batch request failed. Nothing was sent." };
@@ -244,7 +252,7 @@ export async function openDailyBatch(db: DB, env: Partial<NodeJS.ProcessEnv>, fe
   if (str(get(db, "SELECT value FROM settings WHERE key = 'network_batch_day'")?.value) === today) {
     return { sent: false, note: "", at: lastBatchClock(db) };
   }
-  const result = await postRoutine(db, env, fetchImpl, "network_batch", true);
+  const result = await postRoutine(db, env, fetchImpl, "network_batch", true, false, new Date(), today);
   if (!result.sent) return { ...result, at: lastBatchClock(db) };
   const at = istStamp();
   setSetting(db, "network_batch_at", at);
@@ -270,6 +278,10 @@ export async function requestMyPosts(db: DB, env: Partial<NodeJS.ProcessEnv>, fe
   if (!result.sent && myPostSyncStatus(db).phase!=="waiting" &&
       (result.note===SETUP_NOTE || result.note==="A batch is already running.")) setSetting(db,"my_posts_request_note","blocked");
   return result;
+}
+
+export function requestDailyMyPosts(db:DB, env:Partial<NodeJS.ProcessEnv>, fetchImpl:typeof fetch, now=new Date()) {
+  return postRoutine(db,env,fetchImpl,"my_posts",false,true,now);
 }
 
 export async function requestOutliers(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string }> {

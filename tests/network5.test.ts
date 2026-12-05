@@ -4,8 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { buildComments, loadConfig, readBundle, run, scoreAuthors } from "../scripts/network5/build-feed.mjs";
-import { findMoreBatch, finishComment, maybeDailyWebhook, pickFive, refreshComments, requestMyPosts, todaysFive, type CommentItem } from "../lib/network5";
+import { findMoreBatch, finishComment, maybeDailyWebhook, pickFive, refreshComments, requestDailyMyPosts, requestMyPosts, todaysFive, type CommentItem } from "../lib/network5";
 import { myPostSyncStatus } from "../lib/my-post-sync";
+import { runMyPostSyncCheck } from "../lib/my-post-sync-worker";
 import { setSetting } from "../lib/sql";
 import { tempDb } from "./helpers";
 
@@ -30,6 +31,56 @@ test("published-post sync works with discovery paused, reports rejection, and pr
   assert.deepEqual(requests,[{kind:"my_posts"},{kind:"my_posts"}]);
   assert.equal(myPostSyncStatus(db,new Date(Date.now()+6*60000)).phase,"slow");
   db.close();
+});
+
+test("automatic post sync runs while discovery is paused and imports the late result on a later check",async()=>{
+  const db=tempDb();
+  setSetting(db,"discovery_hold","1");
+  const out=fs.mkdtempSync(path.join(os.tmpdir(),"acc-daily-posts-"));
+  const env={ACC_ROUTINE_WEBHOOK_URL:"https://example.invalid/hook",ACC_ROUTINE_WEBHOOK_KEY:"fixture",GITHUB_TOKEN:"fixture"};
+  const posted:unknown[]=[];
+  let delivery:unknown[]=[];
+  const send:typeof fetch=async(url,init)=>{
+    if (String(url)===env.ACC_ROUTINE_WEBHOOK_URL) {
+      posted.push(JSON.parse(String(init?.body)));
+      return new Response(null,{status:202});
+    }
+    return Response.json(delivery);
+  };
+  const tick=(iso:string)=>runMyPostSyncCheck(db,env,{fetchImpl:send,root:out,now:new Date(iso)});
+  await tick("2026-12-06T03:00:00Z");
+  await tick("2026-12-06T03:10:00Z");
+  assert.deepEqual(posted,[{kind:"my_posts"}]);
+  delivery=[{title:"acc-feed/my_posts.json",body:JSON.stringify({generated_at:"2026-12-06T03:12:00Z",posts:[
+    {id:"91901",text:"Synthetic published original",created_at:"2026-12-05T03:00:00Z",text_state:"full",views:150,likes:10,replies:5,reposts:1,bookmarks:2}
+  ]})}];
+  await tick("2026-12-06T03:20:00Z");
+  assert.equal(myPostSyncStatus(db,new Date("2026-12-06T03:20:00Z")).phase,"imported");
+  assert.equal(db.prepare("SELECT views FROM content_posts WHERE id='91901'").get()?.views,150);
+  await tick("2026-12-06T18:31:00Z");
+  assert.deepEqual(posted,[{kind:"my_posts"},{kind:"my_posts"}]);
+  db.close();
+});
+
+test("the daily People batch and automatic own-post sync share one post request in either order",async()=>{
+  const env={ACC_ROUTINE_WEBHOOK_URL:"https://example.invalid/hook",ACC_ROUTINE_WEBHOOK_KEY:"fixture"};
+  for (const standaloneFirst of [true,false]) {
+    const db=tempDb();
+    setSetting(db,"discovery_hold","0");
+    const posted:Record<string,unknown>[]=[];
+    const send:typeof fetch=async(_url,init)=>{
+      posted.push(JSON.parse(String(init?.body)));
+      return new Response(null,{status:202});
+    };
+    if (standaloneFirst) await requestDailyMyPosts(db,env,send);
+    await maybeDailyWebhook(db,env,send);
+    if (!standaloneFirst) await requestDailyMyPosts(db,env,send);
+    assert.equal(posted.filter(row=>row.kind==="my_posts" || row.my_posts===true).length,1);
+    const people=posted.find(row=>row.kind==="network_batch");
+    assert.equal(people?.replies,true);
+    assert.equal(people?.my_posts,!standaloneFirst);
+    db.close();
+  }
 });
 
 test("real search fixtures stay out of the pool, and an on-topic account in the band is scored from the numbers", () => {

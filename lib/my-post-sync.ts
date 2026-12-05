@@ -1,5 +1,6 @@
 import type { DB } from "./db";
 import { getSetting, setSetting } from "./sql";
+import { istDate } from "./ist";
 
 export const MY_POST_FEED = "acc-feed/my_posts.json";
 const WAIT_MS=5*60*1000;
@@ -22,4 +23,10 @@ export function beginMyPostSync(db:DB, now=new Date()) {
   setSetting(db,"my_posts_requested_at",now.toISOString());
   setSetting(db,"my_posts_request_note","");
   return true;
+}
+
+export function myPostsAttemptedToday(db:DB, day:string) {
+  if (getSetting(db,"my_posts_attempt_day")===day || getSetting(db,"network_batch_day")===day) return true;
+  const requested=Date.parse(getSetting(db,"my_posts_requested_at"));
+  return Number.isFinite(requested) && istDate(new Date(requested))===day;
 }

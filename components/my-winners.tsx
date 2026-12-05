@@ -141,6 +141,8 @@ export function MyWinners({ board, feedError="" }: { board: WinnersBoard; feedEr
           <a className="btn" href={`/content?tab=study&lens=mine&window=${board.window}${board.query ? `&q=${encodeURIComponent(board.query)}` : ""}`}>Check results</a>}
       </div>
       <p role="status">{board.sync.message}</p>
+      {board.automaticCheckedAt && <p className="hint">Automatic daily sync is on while ACC is running. Last feed check · {board.automaticCheckedAt}</p>}
+      {board.automaticError && !feedError && <p role="alert">{board.automaticError}</p>}
       {feedError && <p role="alert">{feedError}</p>}
       <form action="/content" className="tool-row">
         <input type="hidden" name="tab" value="study"/><input type="hidden" name="lens" value="mine"/>
