@@ -14,10 +14,10 @@ test("approved knowledge traversal paginates, rechecks children, and publishes o
   const db = tempDb();
   const root = VOICE_PAGE_ID;
   const uuid = (n: number) => "10000000-1234-1234-1234-" + String(n).padStart(12, "0");
-  const child = uuid(2), database = uuid(3), entry = uuid(4), toggle = uuid(5);
+  const child = uuid(2), database = uuid(3), entry = uuid(4), toggle = uuid(5), newChild=uuid(7);
   const sourceUrl = (id: string) => "https://www.notion.so/" + id.replaceAll("-", "");
   saveAllowlist(db, root);
-  let revision = 1, fail = false, removed = false;
+  let revision = 1, fail = false, removed = false, added = false;
   const reads: string[] = [];
   const rich = (text: string) => [{ plain_text: text }];
   const page = (id: string, title: string) => ({
@@ -30,6 +30,7 @@ test("approved knowledge traversal paginates, rechecks children, and publishes o
     reads.push(path);
     if (path === "/pages/" + root) return Response.json(page(root, "Voice"));
     if (path === "/pages/" + child) return Response.json(page(child, "Revision notes"));
+    if (path === "/pages/" + newChild) return Response.json(page(newChild,"New transcript"));
     if (path === "/databases/" + database) return Response.json({ title: rich("Evidence log"), url: sourceUrl(database), data_sources: [{ id: uuid(6), name: "Entries" }] });
     if (path === "/data_sources/" + uuid(6) + "/query") {
       if (fail) return new Response("", { status: 503 });
@@ -47,8 +48,9 @@ test("approved knowledge traversal paginates, rechecks children, and publishes o
     if (path === "/blocks/" + root + "/children") {
       if (!url.searchParams.has("start_cursor")) return Response.json({ results: [{ type: "toggle", id: toggle, has_children: true }], has_more: true, next_cursor: "next" });
       rows = [{ type: "child_database", id: database }];
-    } else if (path === "/blocks/" + toggle + "/children") rows = [paragraph("Revision guidance"), { type: "child_page", id: child }];
+    } else if (path === "/blocks/" + toggle + "/children") rows = [paragraph("Revision guidance"), { type: "child_page", id: child }, ...(added ? [{type:"child_page",id:newChild}] : [])];
     else if (path === "/blocks/" + child + "/children") rows = [paragraph("Revision technique " + revision)];
+    else if (path === "/blocks/" + newChild + "/children") rows = [paragraph("An approved descendant added without an edit timestamp change.")];
     else if (path === "/blocks/" + entry + "/children") rows = [paragraph("I recorded a revision interview.")];
     else throw Error("Unexpected fixture endpoint " + path);
     return Response.json({ results: rows });
@@ -63,8 +65,11 @@ test("approved knowledge traversal paginates, rechecks children, and publishes o
   assert.equal(index.graph[child].role, "writing guidance");
   assert.equal(index.graph[entry].role, "documented founder experience");
   reads.length = 0;
+  added = true;
   await sync();
-  assert(!reads.some(path => path.startsWith("/blocks/")));
+  assert(knowledgeIndex(db).eligible(newChild));
+  assert(reads.includes("/blocks/"+root+"/children"));
+  assert(!reads.includes("/blocks/"+child+"/children"));
   const lastSuccess = getSetting(db, "notion_last_success");
   revision++; fail = true;
   await assert.rejects(sync(), /503/);
@@ -166,7 +171,8 @@ test("workspace knowledge paginates search and preserves nested structure while 
   assert.equal(calls.filter(path=>path==="/search").length,7);
   calls.length=0;
   assert.equal(await sync(),5);
-  assert.ok(!calls.some(path=>path.endsWith("/children")));
+  assert.ok(calls.includes("/blocks/"+root+"/children"));
+  assert.ok(![child,entry,nested].some(id=>calls.includes("/blocks/"+id+"/children")));
   saveAllowlist(db,root);
   assert.ok(!knowledgeIndex(db).eligible(orphan));
   calls.length=0;

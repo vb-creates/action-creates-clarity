@@ -17,6 +17,10 @@ export type KnowledgePage = {
 
 export type SourceHit = { title: string; notionId: string; excerpt: string; kind: string };
 
+export function hasUnlabelledSpeakers(body: string) {
+  return /speakers are not label(?:l)?ed\b/iu.test(body.slice(0,1_500));
+}
+
 export function listKnowledge(db: DB): KnowledgePage[] {
   const index = knowledgeIndex(db);
   return all(db, "SELECT * FROM knowledge_pages ORDER BY kind, title").map(pageFrom)

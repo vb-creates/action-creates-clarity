@@ -159,7 +159,7 @@ export function PatternDraft({
             <small aria-live="polite">{reasonLength}/{REVIEW_REASON_MAX}{reasonTooLong ? " · Shorten the reason before saving." : ""}</small>
             {!fullFeedback && !reasonTooLong && reasonLength>320 && <small>The full reason is saved. The writing brief includes an excerpt.</small>}
             <label>Preferred draft<textarea rows={3} value={preferred} onChange={e=>setPreferred(e.target.value)} /></label>
-            <label><input type="checkbox" checked={general} onChange={e=>setGeneral(e.target.checked)} /> Applies across topics</label>
+            <label><input type="checkbox" checked={general} onChange={e=>setGeneral(e.target.checked)} /> Reuse writing advice across topics</label>
           </details>
           {review && <small role="status">{review==="approved" ? "Sample approved" : "Sample rejected"}</small>}
         </div>}

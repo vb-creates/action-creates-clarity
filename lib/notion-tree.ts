@@ -172,7 +172,7 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
       roots.add(id);
     }
   }
-  async function readBlocks(id: string, children: Ref[], parts: string[], seen: Set<string>, preserveVoiceStructure: boolean) {
+  async function readBlocks(id: string, children: Ref[], parts: string[] | undefined, seen: Set<string>, preserveVoiceStructure: boolean) {
     if (seen.has(id)) throw new Error("Cyclic block tree");
     seen.add(id);
     for await (const block of items<Block>("/blocks/" + id + "/children")) {
@@ -182,16 +182,18 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
         continue;
       }
       const data = block[block.type] as { rich_text?: Rich; cells?: Rich[]; caption?: Rich } | undefined;
-      const text = [rich(data?.rich_text), rich(data?.caption), data?.cells?.map(rich).join(" | ")].filter(Boolean).join("\n");
-      if (text) {
-        const heading = preserveVoiceStructure && /^heading_([1-3])$/u.exec(block.type);
-        if (heading) parts.push(`${"#".repeat(Number(heading[1]))} ${text}`);
-        else if (preserveVoiceStructure && block.type === "code") {
-          const copy = rich(data?.rich_text);
-          const fence = "`".repeat(Math.max(3, ...[...copy.matchAll(/`+/gu)].map(match=>match[0].length+1)));
-          if (copy) parts.push(`${fence}\n${copy}\n${fence}`);
-          if (rich(data?.caption)) parts.push(rich(data?.caption));
-        } else parts.push(text);
+      if (parts) {
+        const text = [rich(data?.rich_text), rich(data?.caption), data?.cells?.map(rich).join(" | ")].filter(Boolean).join("\n");
+        if (text) {
+          const heading = preserveVoiceStructure && /^heading_([1-3])$/u.exec(block.type);
+          if (heading) parts.push(`${"#".repeat(Number(heading[1]))} ${text}`);
+          else if (preserveVoiceStructure && block.type === "code") {
+            const copy = rich(data?.rich_text);
+            const fence = "`".repeat(Math.max(3, ...[...copy.matchAll(/`+/gu)].map(match=>match[0].length+1)));
+            if (copy) parts.push(`${fence}\n${copy}\n${fence}`);
+            if (rich(data?.caption)) parts.push(rich(data?.caption));
+          } else parts.push(text);
+        }
       }
       // A synced-block reference may point outside the approved hierarchy.
       if (block.has_children && block.type !== "link_to_page" && !(block.type === "synced_block" && (data as { synced_from?: unknown })?.synced_from))
@@ -242,7 +244,9 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
     const voiceNeedsStructure = voicePage && old[id]?.voice_format!==1;
     if (voicePage) node.voice_format=1;
     if (node.edited && old[id]?.edited === node.edited && cached && !voiceNeedsStructure) {
-      node.children = old[id].children;
+      // Adding a child page may leave the parent's last_edited_time unchanged.
+      // Recheck container links while reusing the cached body and leaf pages.
+      if (roots.has(id) || old[id].children.length) await readBlocks(id,node.children,undefined,new Set(),false);
     } else {
       const parts = props.map(p => rich(p.rich_text)).filter(Boolean);
       await readBlocks(id, node.children, parts, new Set(), voicePage);

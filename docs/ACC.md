@@ -566,6 +566,14 @@ The receiver's Notion tool left a system-owned cached copy of the private replay
 
 V4 now matches a topic-specific review and its preferred draft against the subject actually reviewed or the same Study selection. Wording in a previous correction and incidental words in the full creator post cannot establish topical relevance. General feedback remains available across subjects when its original sources are still permitted. The approved Master Content Creation Prompt and receiver contract are unchanged.
 
+### Dec 5 — Topic-scoped feedback and X Spaces
+
+Current Study briefs keep previous draft comparisons and the full reason with their original subject. A review marked reusable across topics contributes only standalone writing advice outside that subject. The complete feedback and the exact historical brief stay in SQLite. Unpinned Study sources share the existing evidence budget, with an individual context cap so one document cannot dominate. The writer contract and publication controls are unchanged.
+
+Incremental Notion sync checks the child lists of approved roots and known containers even when the parent edit timestamp stays unchanged. It still reuses unchanged leaf bodies. This recovered the transcript index and three X Spaces transcripts within an existing approved root. Timestamped excerpts are eligible contextual evidence. A machine transcript with unlabeled speakers cannot establish a founder claim without a separately confirmed passage. No generation was started.
+
+Study searches consecutive timestamped turns as overlapping windows and sends one continuous window per transcript. In the offline replay, the full topic-specific comparison stayed out and the research passage stayed in. The automatic creator query did not rank the intended December 4 discussion highly enough to select it. A narrower topic query located the relevant timestamped window. The existing local index was warmed for the new passages. All 352 tests and TypeScript checks passed.
+
 ### Founder voice examples from published work
 
 The approved founder voice page is the living reference. Its existing Notion sync preserves headings and draft blocks so writing briefs can include a complete, relevant comparison in the existing voice field. Study and the article writing stages prefer the same format, then relevance and newer entries. The comparison keeps the original and final published text distinct, with the assistant revision and complete editorial notes when space permits. Cross-format examples guide voice and editorial judgment. They do not set the subject, supply claims, or establish X performance.

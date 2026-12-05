@@ -4,7 +4,7 @@ import type { DB } from "./db";
 import { compassOf } from "./content";
 import { getDirection } from "./onboarding";
 import { ensurePersonalPosts, resonantForBrief, rewriteRepeats, saveRewrite, setPostNote, sourcePostBrief } from "./personal-posts";
-import { listKnowledge } from "./knowledge";
+import { hasUnlabelledSpeakers, listKnowledge } from "./knowledge";
 import { SEED_PAGES } from "./seed";
 import { bestPassage, contextualPassage, studyTerms } from "./study-outline";
 import { discoveryEvidence, discoverySignals, type DiscoveryFeeds, type TopicMode } from "./article-discovery";
@@ -118,7 +118,9 @@ export function articlePassages(db: DB, projectId: number, query: string, limit:
     if (discovery && notionPage && (!page.syncedAt || !index.eligible(notionId) ||
         SEED_PAGES.some(seed => seed.notionId === notionId && seed.body === page.body))) continue;
     const node = index.graph[notionId];
-    const role = node?.role || (page.kind === "voice" ? "writing guidance" : discovery ? sourceRole(notionId) : "external knowledge");
+    const storedRole = node?.role || (page.kind === "voice" ? "writing guidance" : discovery ? sourceRole(notionId) : "external knowledge");
+    const unlabelled=hasUnlabelledSpeakers(page.body);
+    const role=unlabelled && storedRole==="documented founder experience" ? "external knowledge" : storedRole;
     if (excludedFromKnowledge(page, role)) continue;
     const passage = topicTerms ? breadth ? contextualPassage(page.body, topicTerms) : bestPassage(page.body, topicTerms) : null;
     const points = (passage?.score ?? score(page.body, needles)) + score(page.title, needles) * 2;
@@ -128,7 +130,7 @@ export function articlePassages(db: DB, projectId: number, query: string, limit:
     let branch = notionId;
     if (breadth) for (let parent = node?.parent; parent && parent !== root && index.graph[parent]; parent = index.graph[parent].parent) branch = parent;
     add({
-      id, label: page.title, role, url: page.url,
+      id, label: page.title+(unlabelled ? " (unverified transcript, speaker labels unavailable)" : ""), role, url: page.url,
       text: passage?.text ?? excerpt(page.body, needles, excerptMax), score: points + (wants(id) ? 1_000 : 0) + (discovery ? 0 : 1),
     }, "notion:" + root, branch, node?.edited || page.syncedAt);
   }

@@ -5,13 +5,41 @@ import { MASTER_STUDY_EVIDENCE_BYTES } from "./study-master-contract";
 import { studyTerms } from "./study-outline";
 import type { KnowledgeCandidate, KnowledgeSelection } from "./study-knowledge-selection";
 
-export type StudyPassage = {source: KnowledgeCandidate; text: string; section: string; index: number};
+export type StudyPassage = {source: KnowledgeCandidate; text: string; section: string; index: number; timed?: true};
 type Choice = {id:string;label?:string;url?:string;role?:string;text:string;cut?:true};
 type Scores = (passages: string[], queries: string[]) => Promise<number[]>;
 const bytes = (value:string) => Buffer.byteLength(value);
+const SOURCE_CONTEXT_BYTES = 2_600;
 const heading = /^\s{0,3}#{1,6}\s+(.+)/u;
 const archive = /\b(?:archive|archived|historical|deprecated|superseded)\b/iu;
 const identifier = /\b(?:[A-Z][A-Z0-9]{1,16}-\d+|(?:notion|journal|idea|post):[a-f\d-]+)\b/gu;
+
+const timestamp = /^\[(\d{2,3}):(\d{2}):(\d{2})\]\s+\S/u;
+
+function transcriptWindows(source:KnowledgeCandidate, lines:string[]):StudyPassage[] {
+  const entries=lines.flatMap(line=>{
+    const text=line.trim();
+    const time=timestamp.exec(text);
+    return time ? [{text,second:Number(time[1])*3600+Number(time[2])*60+Number(time[3])}] : [];
+  });
+  if (entries.length<8 || entries.some((entry,i)=>i>0 && entry.second<entries[i-1].second)) return [];
+  const rows:StudyPassage[]=[];
+  for (let start=0; start<entries.length;) {
+    const startSecond=entries[start].second;
+    let end=start, text="";
+    while (end<entries.length && entries[end].second-startSecond<=75) {
+      const next=text ? text+"\n"+entries[end].text : entries[end].text;
+      if (text && bytes(next)>1_650) break;
+      text=next;
+      end++;
+    }
+    if (end-start>=3) rows.push({source,text,section:"",index:rows.length,timed:true});
+    let next=start+1;
+    while (next<end && entries[next].second-startSecond<35) next++;
+    start=next;
+  }
+  return rows;
+}
 
 function pieces(block:string) {
   const result:string[]=[];
@@ -29,6 +57,9 @@ function pieces(block:string) {
 }
 
 export function studyPassages(source: KnowledgeCandidate): StudyPassage[] {
+  const lines=source.body.split(/\r?\n/u);
+  const timed=transcriptWindows(source,lines);
+  if (timed.length) return timed;
   const rows:StudyPassage[]=[];
   let section="";
   let current="";
@@ -38,7 +69,7 @@ export function studyPassages(source: KnowledgeCandidate): StudyPassage[] {
   }
   // Keep a short sequence of related blocks together, including consecutive
   // table rows and list items. Long blocks are split without discarding text.
-  for (const line of source.body.split(/\r?\n/u)) {
+  for (const line of lines) {
     const title=heading.exec(line)?.[1];
     if (title) { flush(); section=title.trim(); continue; }
     if (!line.trim()) { flush(); continue; }
@@ -139,11 +170,12 @@ export async function selectMasterStudyKnowledge(
     const {row}=hit;
     const source=row.source;
     const previous=spans.get(source.id) || [];
-    if (previous.some(part=>part.index===row.index)) continue;
+    if ((row.timed && previous.length) || previous.some(part=>part.index===row.index)) continue;
     const normalized=row.text.replace(/\s+/gu," ").trim().toLowerCase();
     if (copied.has(normalized)) { duplicates.add(source.id);continue; }
     const adjacent=bySource.get(source.id)?.[row.index+1];
-    const expansion=adjacent && adjacent.section===row.section && bytes(adjacent.text)+bytes(row.text)<=2_600 ? [adjacent] : [];
+    const expansion=!row.timed && adjacent && !adjacent.timed && adjacent.section===row.section &&
+      bytes(adjacent.text)+bytes(row.text)<=SOURCE_CONTEXT_BYTES ? [adjacent] : [];
     function withSpans(parts:StudyPassage[]) {
       const next=[...new Map([...previous,...parts].map(part=>[part.index,part])).values()].sort((a,b)=>a.index-b.index);
       let text="";
@@ -152,7 +184,7 @@ export async function selectMasterStudyKnowledge(
         text+=prior ? (prior.index+1===part.index ? "\n" : "\n\n[Separate excerpt]\n\n") : "";
         text+=prior?.index+1===part.index && prior.section===part.section ? part.text : selectionBody(part);
       }
-      if (!offer(format(source,text))) return false;
+      if (bytes(text)>SOURCE_CONTEXT_BYTES || !offer(format(source,text))) return false;
       spans.set(source.id,next);
       return true;
     }

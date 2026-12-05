@@ -78,9 +78,9 @@ function packLearning<T>(items:Ranked<T>[],budget:number):T[] {
 
 function selectPreferences(items:Ranked<Preference>[],budget:number,actionable=false) {
   const edits=items.filter(item=>!item.value.id.startsWith("review:"));
-  const priority=(item:Ranked<Preference>)=>item.value.reason ? 0 : /rejected|approved/.test(item.value.signal) ? 1 : 2;
+  const priority=(item:Ranked<Preference>)=>item.value.reason ? (actionable && item.general ? 1 : 0) : /rejected|approved/.test(item.value.signal) ? 2 : 3;
   const ordered=[...items].sort((a,b)=>priority(a)-priority(b) ||
-    (priority(a)===2 ? b.score-a.score : 0) || b.order-a.order);
+    (priority(a)===3 ? b.score-a.score : 0) || b.order-a.order);
   const first=ordered[0];
   if (!first) return [];
   const comparison=edits.find(item=>item.order===first.order && item.value.signal.includes("preferred draft")) ||
@@ -97,6 +97,17 @@ function selectPreferences(items:Ranked<Preference>[],budget:number,actionable=f
     used+=size;
   }
   return chosen;
+}
+
+// Older "general" reviews contain whole arguments and examples alongside
+// craft advice. Reuse only standalone writing directions across subjects.
+function portableWritingAdvice(reason:string) {
+  const standalone=/^(?:prefer (?:natural|conversational|plain|simple|direct|concrete|specific|shorter|clear)\b|use (?:plain|simple|direct|conversational) (?:language|wording|phrasing|sentences)\b|(?:add|use) (?:a |the )?(?:list|framework)\b|avoid (?:manufactur\w+|generic|formulaic|forced|repetiti\w+|unnecessary|stock)\b|keep (?:the scope of the underlying idea|the creator.s central idea)\b)/iu;
+  const craft=/\b(?:language|wording|phrasing|sentences?|progression|openings?|endings?|lines?|lists?|frameworks?|scope|voice|tone|clever|depth|rhythm|hooks?|structure)\b/iu;
+  const topicDependent=/\b(?:this (?:example|post|draft|subject|topic|argument)|that (?:example|post|draft|subject|topic|argument)|above|below|here|(?:about|discussing|regarding|such as)\b)/iu;
+  return reason.trim().split(/(?<=[.!?])\s+|\n+/u).map(line=>line.trim().replace(/^[-*]\s+/u,"")).filter(line=>
+    standalone.test(line) && (craft.test(line) || /^keep the creator.s central idea\b/iu.test(line)) && !topicDependent.test(line)
+  ).join(" ");
 }
 
 // Locate the changed span even when the edit is buried in a long article.
@@ -151,11 +162,11 @@ export function writingLearning(db:DB,selection:Selection) {
   const counts=new Map<string,number>();
   const usage=new Map<string,string>();
   const savedVersions=new Map<string,string>();
-  const editorialTerms=studyTerms(selection.actionableEditorial?.query || "");
+  const editorialTerms=studyTerms(selection.actionableEditorial?.query || selection.query);
   function topicalFit(ctx:ReturnType<typeof readContext>,editedText="") {
     const example=selection.actionableEditorial?.example;
     if (example && ctx.postId===example.postId && ctx.instructions===example.instructions && ctx.format===selection.format) return true;
-    const history=[str(ctx.response?.context?.topic),editedText].join(" ");
+    const history=[str(ctx.response?.context?.topic),str(ctx.response?.creator_idea?.idea),editedText].join(" ");
     return [...studyTerms(history)].filter(term=>/\p{L}/u.test(term) && editorialTerms.has(term)).length>=2;
   }
   const events=all(db,`SELECT e.*,v.draft,v.final_text FROM writing_events e LEFT JOIN voice_edits v ON v.id=e.edit_id ORDER BY e.id DESC`);
@@ -170,31 +181,32 @@ export function writingLearning(db:DB,selection:Selection) {
       latest.set(id,action);
       const sample=copy(str(ctx.row?.sample));
       const general=e.feedback_scope==="general";
+      const sameTopic=topicalFit(ctx);
+      const originalReason=str(e.reason).trim();
+      const portable=general ? portableWritingAdvice(originalReason) : "";
       const value:Preference={id:"review:"+e.id,signal:action};
       if (selection.actionableEditorial) {
         // The outcome remains in history. Only a founder-authored reason or
         // an actual authorized comparison goes in the editorial instructions.
         if (!ctx.editorialAdmissible) continue;
-        const reason=str(e.reason);
+        const reason=sameTopic ? originalReason : portable;
         const before=copy(str(e.draft)),after=copy(str(e.final_text));
-        // A restriction in an old review is not evidence that the two subjects
-        // match. Use the subject that was reviewed or the same Study selection.
-        const reviewFits=general || topicalFit(ctx);
-        const reasonFits=reason.trim() && Array.from(reason).length<=REVIEW_REASON_MAX && !hasCredentialMaterial(reason) && reviewFits;
+        const reasonFits=reason && Array.from(reason).length<=REVIEW_REASON_MAX && !hasCredentialMaterial([reason,originalReason]);
         const editFits=e.edit_id!=null && before!==after && !hasCredentialMaterial([before,after]) &&
-          reviewFits;
-        const scope=general ? "general" : "topic";
+          sameTopic;
+        const scope=portable && reason===portable ? "general" : "topic";
         if (reasonFits) {
           Object.assign(value,{reason,feedback_scope:scope});
           // The founder's reason carries the instruction. Do not let a
           // second copy of the rejected draft crowd out an actual correction.
-          if (selection.creatorEvidence && ctx.creator && !hasCredentialMaterial(ctx.creator)) value.creator=markedExcerpt(ctx.creator,300);
-          editorial.push({value,score:formatBoost+overlap(reason),order:Number(e.id),general});
+          if (sameTopic && selection.creatorEvidence && ctx.creator && !hasCredentialMaterial(ctx.creator)) value.creator=markedExcerpt(ctx.creator,300);
+          editorial.push({value,score:formatBoost+overlap(reason),order:Number(e.id),general:!sameTopic});
         }
         if (editFits) {
           const delta=comparison(before,after);
-          editorial.push({value:{id:"edit:"+e.id,signal:general ? "general preferred draft comparison" : "topic-specific preferred draft comparison",
-            before:delta.before,after:delta.after,feedback_scope:scope},score:formatBoost+overlap(delta.before)+overlap(delta.after),order:Number(e.id),general});
+          // The receiver accepts feedback_scope only on the decision entry.
+          editorial.push({value:{id:"edit:"+e.id,signal:"topic-specific preferred draft comparison",
+            before:delta.before,after:delta.after},score:formatBoost+overlap(delta.before)+overlap(delta.after),order:Number(e.id)});
         }
         continue;
       }
@@ -214,7 +226,7 @@ export function writingLearning(db:DB,selection:Selection) {
       editorial.push({value,score:formatBoost+overlap(value.reason||"")+overlap(value.sample||""),order:Number(e.id),general});
     } else if(e.edit_id!=null) {
       const before=copy(str(e.draft)),after=copy(str(e.final_text));
-      if (selection.actionableEditorial && (before===after || !topicalFit(ctx,before+" "+after) ||
+      if (selection.actionableEditorial && (before===after || !topicalFit(ctx,ctx.row ? "" : before+" "+after) ||
           !(ctx.editorialAdmissible || combined && e.authored===1) || hasCredentialMaterial([before,after]))) continue;
       const delta=comparison(before,after);
       if(before===after) delta.signal="card presentation changed";

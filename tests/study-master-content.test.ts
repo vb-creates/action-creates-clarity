@@ -88,6 +88,29 @@ test("exact terms recover IDs, semantic can abstain, and a large pin is never cl
   assert.deepEqual(await selectMasterStudyKnowledge([{...candidates[0],pinned:true}],"Topic","",undefined,weak,15),{tooLarge:true});
 });
 
+test("an unpinned document cannot take most of the Study evidence budget",async()=>{
+  const theme="What makes someone keep useful skills after a project ends?";
+  const large={id:"notion:large",body:Array.from({length:7},(_,i)=>(`View ${i} offers different research about keeping useful skills after a project ends. `).repeat(10)).join("\n\n")};
+  const other={id:"notion:other",body:"A different perspective explains what former teammates can carry to the next collaboration."};
+  const result=await selectMasterStudyKnowledge([large,other],theme,"",undefined,async texts=>texts.map(text=>text===other.body ? 0.74 : 0.86));
+  assert.ok(result && !("tooLarge" in result));
+  assert.ok(Buffer.byteLength(result.included.find(item=>item.id===large.id)!.text)<=2600);
+  assert.ok(result.included.some(item=>item.id===other.id));
+});
+
+test("timestamped conversations retain nearby turns and send one continuous window",async()=>{
+  const body=Array.from({length:12},(_,i)=>`[00:${String(Math.floor(i/6)).padStart(2,"0")}:${String(i%6*10).padStart(2,"0")}] Conversation turn ${i} about a topic.`).join("\n\n");
+  const source={id:"notion:transcript",body,role:"external knowledge"};
+  const windows=studyPassages(source);
+  assert.ok(windows.length>1 && windows.every(row=>row.timed && row.text.split("\n").length>=3));
+  assert.match(windows[0].text,/turn 0[\s\S]*turn 6/u);
+  assert.doesNotMatch(windows[0].text,/turn 11/u);
+  const packed=await selectMasterStudyKnowledge([source],"conversation topic","",undefined,async texts=>texts.map((_text,i)=>i ? 0.7 : 0.8));
+  assert.ok(packed && !("tooLarge" in packed));
+  assert.equal(packed.included[0].text,windows[0].text);
+  assert.equal(packed.included[0].role,"external knowledge");
+});
+
 const rev="00419828-8eed-485b-b576-8a1fd8d1e012";
 const link="https://x.com/thedankoe/status/7654321";
 const wireEnv={STUDY_WRITE_V:"3",STUDY_WRITE_CONTROLS:"1",STUDY_WRITE_EDITORIAL:"1",STUDY_WRITE_NOTION:"1",
@@ -234,7 +257,9 @@ test("V4 delivers only relevant founder reasons and real edits within their sour
   }
   reviewWriting(db,prior("status","123",[authorised],"attention cues"),"status","rejected");
   reviewWriting(db,prior("reason","456",[authorised],"attention cues"),"reason","rejected","Explain the cues competing for attention before giving advice.");
-  reviewWriting(db,prior("general","456",[authorised],"fixed income"),"general","rejected","","Give one specific explanation before making a recommendation.",true);
+  const portable="Prefer natural progression and simple language.";
+  const generalReason="Preserve the comparison between fixed income and short-term bond risk. ".repeat(11)+portable;
+  reviewWriting(db,prior("general","789",[authorised],"fixed income"),"general","rejected",generalReason,"Give one concrete bond example before making a recommendation.",true);
   const revised=prior("revision","123",[authorised],"attention cues");
   recordWritingSave(db,revised,1,"revision","","Removing a cue can give a reader time to think.",true);
   reviewWriting(db,prior("unrelated","456",[authorised],"fixed income"),"unrelated","rejected","Explain the bond coupon.");
@@ -246,12 +271,20 @@ test("V4 delivers only relevant founder reasons and real edits within their sour
   const actionableEditorial={allowed:new Set([authorised]),query:select.query,example:{postId:"123",instructions:""}};
   const modern=writingLearning(db,{...select,actionableEditorial});
   const reasons=modern.brief.editorial.flatMap(row=>row.reason ? [row.reason] : []);
-  assert.deepEqual(reasons,["Explain the cues competing for attention before giving advice."]);
+  assert.deepEqual(reasons,["Explain the cues competing for attention before giving advice.",portable]);
+  const generalReview=modern.brief.editorial.find(row=>row.reason===portable);
+  assert.equal(generalReview?.feedback_scope,"general");
+  assert.ok(!modern.brief.editorial.some(row=>row.id==="edit:"+generalReview?.id.split(":")[1]));
+  assert.ok(modern.brief.editorial.filter(row=>row.id.startsWith("edit:")).every(row=>!Object.hasOwn(row,"feedback_scope")));
   const changes=modern.brief.editorial.flatMap(row=>row.after ? [row.after] : []);
-  assert.equal(changes.length,2);
+  assert.equal(changes.length,1);
   assert.ok(changes.some(text=>text.includes("reader time to think")));
-  assert.ok(changes.some(text=>text.includes("specific explanation before")));
-  assert.ok(!changes.some(text=>text.includes("bondholders")));
+  const onTopic=writingLearning(db,{...select,query:"fixed income",actionableEditorial:{...actionableEditorial,query:"fixed income",example:{postId:"789",instructions:""}}});
+  const review=onTopic.brief.editorial.find(row=>row.reason===generalReason);
+  assert.equal(review?.feedback_scope,"topic");
+  const onTopicEdit=onTopic.brief.editorial.find(row=>row.id==="edit:"+review?.id.split(":")[1]);
+  assert.ok(onTopicEdit?.before && onTopicEdit.after?.includes("concrete bond example"));
+  assert.ok(!Object.hasOwn(onTopicEdit,"feedback_scope"));
   assert.ok(modern.brief.editorial.every(row=>Boolean(row.reason || row.before!==undefined && row.after!==undefined)));
   assert.deepEqual(modern.receipt.editorial,modern.brief.editorial.map(row=>row.id));
   assert.deepEqual(writingLearning(db,{...select,mode:"journal",actionableEditorial}).brief.editorial,[]);

@@ -8,7 +8,7 @@ import { founderPassages, limitedStudyBasis, usableCreatorText, type NotionRef, 
 import { istDate } from "./ist";
 import type { DB } from "./db";
 import { listIdeas, listJournal, savedPosts, compassOf } from "./content";
-import { listKnowledge } from "./knowledge";
+import { hasUnlabelledSpeakers, listKnowledge } from "./knowledge";
 import { knowledgeIndex, sourceRole } from "./notion-tree";
 import { SEED_PAGES, VOICE_RULES } from "./seed";
 import { buildMethodReference, excludedFromKnowledge } from "./article-reading";
@@ -225,8 +225,10 @@ export function combinedCandidates(db: DB, prefs:WritePreferences, master = fals
       seen.add(parent);
     }
     if (hasCredentialMaterial([titles,page.body,page.url])) return [];
-    const role=index.graph[id]?.role || sourceRole(id);
-    return [{id:"notion:"+id,label:"Notion · "+titles.join(" / "),url:page.url || "https://www.notion.so/"+id,role,body:page.body,
+    const storedRole=index.graph[id]?.role || sourceRole(id);
+    const unlabelled=master && hasUnlabelledSpeakers(page.body);
+    const role=unlabelled && storedRole==="documented founder experience" ? "external knowledge" : storedRole;
+    return [{id:"notion:"+id,label:"Notion · "+titles.join(" / ")+(unlabelled ? " (unverified transcript, speaker labels unavailable)" : ""),url:page.url || "https://www.notion.so/"+id,role,body:page.body,
       pinned:id===prefs.notionId.toLowerCase(),craft:excludedFromKnowledge(page,role) ||
         (master && MASTER_GUIDANCE_IDS.has(id)),area:"notion:"+(index.graph[id]?.root || id)}];
   });
