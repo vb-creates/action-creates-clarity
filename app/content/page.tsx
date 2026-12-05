@@ -177,7 +177,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
           <Link className="tab-pill" href={`/content?tab=study&lens=mine&window=${reachDays}`} aria-current={lens === "mine" ? "page" : undefined}>My winners</Link>
           <Link className="tab-pill" href="/content?tab=study" aria-current={lens === "creators" ? "page" : undefined}>Other creators</Link>
         </nav>
-        {lens === "mine" ? <MyWinners board={personalWinners(db, reachDays)} /> : <Study format={formatIds.find(f=>f===params.format)} feedError={feed.error} examples={examples} today={today} view={view} sort={sort} due={personalWinners(db, reachDays).due} />}
+        {lens === "mine" ? <MyWinners board={personalWinners(db, reachDays, new Date(), params.q)} /> : <Study format={formatIds.find(f=>f===params.format)} feedError={feed.error} examples={examples} today={today} view={view} sort={sort} due={personalWinners(db, reachDays, new Date(), "", false).due} />}
       </> : null}
       {tab === "write" && params.scopeChanged==="1" && <p role="alert">The example revision or writing mode changed. Reopen the example from Study to generate. Your draft is available below.</p>}
       {tab === "write" ? <Write article={article} outlineId={Number(params.outline || 0)} conflict={params.conflict === "1"} examples={examples} draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} compass={compass} ideas={listIdeas(db)} journal={journal} /> : null}
@@ -546,6 +546,7 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
     </div>}
     {outlineId && !outline ? <p role="alert">This outline is unavailable. <Link href="/content?tab=history">Find a saved draft</Link>.</p> : outline ? <section key={outline.id} className="split study-write-split">
       <section className="card stack"><h2>{outline.example.pattern}</h2>
+        {settings?.winnerPostId ? <p><Link href="/content?tab=study&lens=mine&window=all">My winners</Link> · <a href={`https://x.com/VaibhavCreates/status/${settings.winnerPostId}`} target="_blank" rel="noopener noreferrer">Your original post</a> · The Study example supplies craft.</p> : null}
         <p>{outline.example.format} · {sourceLabel(outline)} · <a href={outline.example.link} target="_blank" rel="noopener noreferrer">@{outline.example.handle} on X</a></p>
         {(outline.revision || stored || job || history.length) ? <p className="hint">Existing draft #{outline.id}</p> : null}
         {process.env.STUDY_WRITE_LEARNING!=="1" && settings && editorialEnabled(process.env) && !settings.editorial && <p className="hint">This draft uses the earlier writing contract. Sync the existing Study feed and reopen the example to use editorial review.</p>}

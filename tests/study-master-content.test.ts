@@ -4,14 +4,14 @@ import { createHash } from "node:crypto";
 import { saveStudyDraft, STUDY_CREATORS } from "../lib/study";
 import { acceptStudyFeed } from "../lib/study-feed";
 import { saveAllowlist } from "../lib/knowledge";
-import { saveJournal } from "../lib/content";
+import { applyMyPosts, saveJournal } from "../lib/content";
 import { acceptWriteSample, ACC_WRITER_CONTRACT, cachedSample, pendingSample, saveSample } from "../lib/write-sample";
 import { writingLearning } from "../lib/writing-learning";
 import { recordWritingSave, reviewWriting } from "../lib/writing-events";
 import { parseWriteSample } from "../lib/feed-issues";
 import { WRITE_PARENT } from "../lib/notion-write";
 import { CONTENT_MAP_PAGE_ID, STRATEGY_PAGE_ID, VOICE_PAGE_ID, WRITING_PAGE_ID } from "../lib/seed";
-import { generateStudyDraft, selectStudyDraft, studyWriteNote } from "../lib/study-writer";
+import { generateStudyDraft, openWinnerVariation, selectStudyDraft, studyWriteNote } from "../lib/study-writer";
 import { normalizePreferences } from "../lib/write-controls";
 import { checkV3, contextFromBrief } from "../lib/study-v3-result";
 import { MASTER_STUDY_CONTRACT, masterStudyContract } from "../lib/study-master-contract";
@@ -147,6 +147,38 @@ function setup() {
   };
   return {db,send,capture};
 }
+test("a winner opens free and sends its complete original as evidence using the existing Master contract",async()=>{
+  const {db,send,capture}=setup();
+  const text="Working with short pauses changes how I notice mistakes.";
+  applyMyPosts(db,{posts:[{id:"19123",text,text_state:"full",created_at:"2026-12-01T00:00:00Z"},
+    {id:"19124",text,text_state:"unknown",created_at:"2026-12-01T00:00:00Z"}]});
+  assert.equal(openWinnerVariation(db,wireEnv,"19124").id,undefined);
+  const {id}=openWinnerVariation(db,wireEnv,"19123");
+  assert.ok(id);
+  assert.equal(openWinnerVariation(db,wireEnv,"19123").id,id);
+  assert.equal(capture.dispatch,0);
+  await generateStudyDraft(db,wireEnv,send,id);
+  assert.equal(capture.dispatch,1,studyWriteNote(db,id));
+  const brief=JSON.parse(capture.brief);
+  assert.equal(brief.writer_contract.id,MASTER_STUDY_CONTRACT);
+  assert.equal(brief.writer_contract.sha256,masterStudyContract().sha256);
+  assert.equal(brief.controls.subject.text,text);
+  assert.equal(brief.creator_link,link);
+  assert.deepEqual(brief.posts.find((post:{id:string})=>post.id==="post:19123"),{id:"post:19123",text});
+  assert.match(brief.instructions,/supplies craft only/u);
+  assert.ok(brief.guidance.founder_voice);
+  const duplicateBody=completed(brief,text+" Try it this week.");
+  Object.assign(duplicateBody.learning_review,{
+    argument_id:brief.writing_learning.arguments[0].id,new_perspective:"Try a short interruption at a fixed point.",draft_quote:text,
+  });
+  const duplicate=parseWriteSample(JSON.stringify(duplicateBody));
+  assert.ok(duplicate);
+  assert.equal(acceptWriteSample(db,duplicate,false,true).matched,false);
+  assert.match(studyWriteNote(db,id),/repeated your published post/u);
+  assert.equal(cachedSample(db,"study-outline:"+id),null);
+  db.close();
+});
+
 const formation=[
   ["short_post","One small change gives the reader room to think."],
   ["long_post","The simple change explained by this example gives the reader room to think. ".repeat(24).trim()],

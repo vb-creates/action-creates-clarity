@@ -1,7 +1,7 @@
 import React from "react";
 import { CopyButton } from "./copy-button";
 import { RewriteWatch } from "./rewrite-watch";
-import { holdCopy, ratioCopy, type WinnerCard, type WinnersBoard } from "@/lib/personal-posts";
+import { holdCopy, ratioCopy, REACH_WINDOWS, type WinnerCard, type WinnersBoard } from "@/lib/personal-posts";
 import {
   checkRewriteAction,
   developPostAction,
@@ -32,6 +32,7 @@ function Card({ card, board }: { card: WinnerCard; board: WinnersBoard }) {
         </div>
       </div>
       <p className="post-copy">{snippet(card.text)}</p>
+      {card.textState!=="full" && <p className="hint">Full text unverified</p>}
       <div className="study-foot">
         {card.reach == null ? null : <span>{count(card.reach)} reach</span>}
         {card.replies == null ? null : <span>{count(card.replies)} replies</span>}
@@ -48,6 +49,9 @@ function Card({ card, board }: { card: WinnerCard; board: WinnersBoard }) {
       {card.educationId ? <p className="hint">Educational project: {card.educationTitle}{card.educationAsset ? ` · future asset: ${card.educationAsset}` : ""}</p> : null}
       {card.note ? <p role="status">{card.note}</p> : null}
       {card.pending ? <p role="status">{card.pendingLabel} Nothing will be posted.</p> : null}
+      {card.variations.length>0 && <details><summary>Published variations ({card.variations.length})</summary>
+        <ul>{card.variations.map(variant=><li key={variant.postId}><a href={`https://x.com/VaibhavCreates/status/${variant.postId}`} target="_blank" rel="noopener noreferrer">X post</a> · <a href={`/content?tab=write&outline=${variant.draftId}#write-editor`}>Draft</a> · {variant.comparison}</li>)}</ul>
+      </details>}
       {card.rewrites[0] ? <div className="stack">
         <p className="kicker">Rewrite · {card.rewrites[0].angle}</p>
         <p className="post-copy">{card.rewrites[0].text}</p>
@@ -68,7 +72,7 @@ function Card({ card, board }: { card: WinnerCard; board: WinnersBoard }) {
         <form action={rewritePostAction}>
           <input type="hidden" name="postId" value={card.id} />
           <input type="hidden" name="window" value={board.window} />
-          <button className="btn" type="submit" disabled={card.pending || Boolean(board.pendingRequest)}>Rewrite from a different angle</button>
+          <button className="btn" type="submit" disabled={card.textState!=="full"}>Rewrite from a different angle</button>
         </form>
         <form action={markPostAction}>
           <input type="hidden" name="postId" value={card.id} />
@@ -123,8 +127,8 @@ export function MyWinners({ board }: { board: WinnersBoard }) {
       {board.pendingRequest ? <RewriteWatch requestId={board.pendingRequest.requestId} status={board.pendingRequest.status} /> : null}
       <div className="study-toolbar">
         <nav className="tab-row" aria-label="Reach window">
-          {[7, 14, 30].map((days) => (
-            <a key={days} className="tab-pill" href={`/content?tab=study&lens=mine&window=${days}`} aria-current={board.window === days ? "page" : undefined}>{days} days</a>
+          {REACH_WINDOWS.map((days) => (
+            <a key={days} className="tab-pill" href={`/content?tab=study&lens=mine&window=${days}${board.query ? `&q=${encodeURIComponent(board.query)}` : ""}`} aria-current={board.window === days ? "page" : undefined}>{days==="all" ? "All time" : `${days} days`}</a>
           ))}
         </nav>
         <form action={syncPostsAction}>
@@ -133,6 +137,13 @@ export function MyWinners({ board }: { board: WinnersBoard }) {
           <button className="btn" type="submit">Sync now</button>
         </form>
       </div>
+      <form action="/content" className="tool-row">
+        <input type="hidden" name="tab" value="study"/><input type="hidden" name="lens" value="mine"/>
+        <input type="hidden" name="window" value={board.window}/>
+        <label>Search published posts <input type="search" name="q" defaultValue={board.query} maxLength={160}/></label>
+        <button type="submit" className="btn">Search</button>
+      </form>
+      {board.measuredAt && <p className="hint">Last X metrics received · {board.measuredAt}</p>}
       <p>{board.baselineNote} A post measured before it was 24 hours old stays visible and is not ranked. A worthwhile mark is your choice and does not require an outlier.</p>
       {!board.education.length ? <p className="hint">No educational project yet. Create one from Journal, then associate an idea with it. The project’s asset is the future lead magnet, guide or course.</p> : null}
       {board.canRank && board.ranked.length > 0 && !above ? <p>None of the comparable posts in this window are above usual reach.</p> : null}
@@ -144,7 +155,17 @@ export function MyWinners({ board }: { board: WinnersBoard }) {
         </form>
       ) : null}
       <Group title="Due to revisit" cards={board.due} board={board} />
-      <Group title={`Best reach in the last ${board.window} days`} cards={board.ranked} board={board} empty={board.ranked.length || board.held.length ? "" : `No stored posts in the last ${board.window} days.`} />
+      <section className="card stack">
+        <h2>What has worked repeatedly</h2>
+        <p className="hint">Repeated phrases suggest ideas. Structure labels describe visible features. Comparisons use your own 48-hour or 7-day reach, with at least five posts for each baseline. Group results need at least three posts and two thirds above usual.</p>
+        {board.learning.ideas.length || board.learning.structures.length ? <>
+          {([['Idea candidates',board.learning.ideas],['Writing structures',board.learning.structures]] as const).map(([title,items])=>items.length>0 && <div key={title}>
+            <h3>{title}</h3><ul>{items.map(item=><li key={item.label}><strong>{item.label}</strong> · {item.above}/{item.count} above usual · {item.median.toFixed(1)}× median
+              {item.examples.map((id,i)=><a key={id} href={`#post-${id}`}> · Example {i+1}</a>)}</li>)}</ul>
+          </div>)}
+        </> : <p>More posts with comparable measurements are needed to identify recurring winners.</p>}
+      </section>
+      <Group title={board.window==="all" ? "Best reach in your saved history" : `Best reach in the last ${board.window} days`} cards={board.ranked} board={board} empty={board.ranked.length || board.held.length ? "" : "No stored posts match this view."} />
       <Group title="Not comparable yet" cards={board.held} board={board} />
       <Group title="Marked worthwhile" cards={board.marked} board={board} />
       {board.older.length ? (

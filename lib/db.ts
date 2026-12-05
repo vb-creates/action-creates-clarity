@@ -14,6 +14,7 @@ import {
 import { purgeVbSelf, resetPeopleV2 } from "./people-reset";
 import { ensureContent } from "./content";
 import { ensurePersonalPosts } from "./personal-posts";
+import { ensurePublishedPerformance } from "./published-performance";
 import { seedConnieTaste } from "./taste";
 import { ensureDiscovery } from "./discovery";
 import type { Conversation, Interaction, Person, PersonStatus, PostIdea, Profile, RankedPost } from "./types";
@@ -516,6 +517,7 @@ function ensurePeopleV2(db: DB): void {
   seedConnieTaste(db);
   ensureContent(db);
   ensurePersonalPosts(db);
+  ensurePublishedPerformance(db);
 }
 
 function ensureBrainTables(db: DB): void {

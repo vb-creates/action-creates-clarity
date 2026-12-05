@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { dispatchArticle, refreshArticleRequest } from "@/lib/article-jobs";
+import { refreshArticleRequest } from "@/lib/article-jobs";
 import { getDb } from "@/lib/db";
 import { shiftDay, istDate } from "@/lib/ist";
 import { developPost, linkPostEducation, reachWindow, setPostNote, setRevisit, setWorthwhile } from "@/lib/personal-posts";
+import { openWinnerVariation } from "@/lib/study-writer";
 
 function stay(form: FormData, windowValue = String(form.get("window") || "")): never {
   revalidatePath("/content");
@@ -40,8 +41,9 @@ export async function developPostAction(form: FormData) {
 export async function rewritePostAction(form: FormData) {
   const db = getDb();
   const postId = String(form.get("postId") || "");
-  const result = await dispatchArticle(db, process.env, fetch, { projectId: 0, purpose: "post_rewrite", postId });
-  if (!result.ok) setPostNote(db, postId, result.message);
+  const result = openWinnerVariation(db, process.env, postId);
+  if (result.id) redirect(`/content?tab=write&outline=${result.id}#write-editor`);
+  if (result.message) setPostNote(db, postId, result.message);
   stay(form);
 }
 

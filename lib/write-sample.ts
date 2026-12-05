@@ -16,6 +16,7 @@ import { articleRequestOpen } from "./article-store";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
 import { STUDY_PATTERN_CONTRACT, type KnowledgeSelection } from "./study-knowledge-selection";
 import { MASTER_STUDY_BRIEF_BYTES, masterStudyContract } from "./study-master-contract";
+import { rewriteRepeats } from "./personal-posts";
 import type { MasterStudyGuidance } from "./study-master-guidance";
 
 export { SAMPLE_NOT_READY, SAMPLE_POST_FAILED, SAMPLE_SETUP } from "./sample-clock";
@@ -74,6 +75,7 @@ export type SampleRequest = {
   editorialAllowed?: ReadonlySet<string>;
   knowledgeSelection?: KnowledgeSelection;
   replaceRequestId?: string;
+  winnerPostId?: string;
   v3?: V3Input;
   study?: {id: number; brief: {
     format: string; creator: string; structure: string; observations: string; example_evidence: string; missing_evidence: string;
@@ -489,8 +491,10 @@ export async function requestWriteSample(
     }
     const document={...baseDocument,...(learning ? {writing_learning:learning.brief} : {})};
     const contractIdentity=contract && {id:contract.id,sha256:contract.sha256};
+    const winnerOriginal=input.winnerPostId && input.privateContext.posts.find(post=>post.id==="post:"+input.winnerPostId)?.text;
     const identity={...(learning ? {learning:learning.receipt} : {}),transport:PRIVATE_WRITE,controls,draft_id:study.id,again,creator:v3.creator,post_id:v3.post_id,
       format:v3.format,labels,notion:notionForValidation(v3.notion,study.brief.notion_sources),founder:v3.founder.map(s=>s.id),mediaBasis:v3.mediaBasis,
+      ...(winnerOriginal ? {winnerOriginal}:{}),
       ...(input.knowledgeSelection ? {knowledge_selection:input.knowledgeSelection} : {}),
       ...(contractIdentity ? {writer_contract:contractIdentity}:{}),
       ...(recentSubjects ? {recent_subject_ids:recentSubjects.map(row=>row.id)}:{}),
@@ -700,6 +704,8 @@ export function acceptWriteSample(db: DB, issue: WriteSampleBody | null, reportM
           reason="The writer repeated the previous insight. Choose New sample to try another angle.";
         }
       }
+      if (!reason && typeof sent.winnerOriginal==="string" && rewriteRepeats(sent.winnerOriginal,evidenceText))
+        reason="The writer repeated your published post. Choose a different angle or use New sample.";
       if (v3 && issue.rawV3) run(db,"UPDATE study_write_v3 SET response=? WHERE request_id=?",[JSON.stringify(issue.rawV3),issue.request_id]);
       if (reason) {
         return reject(reason);

@@ -8,6 +8,7 @@ export const knowledgeSources = ["auto","all","idea","journal","notion","posts",
 export type KnowledgeSource = typeof knowledgeSources[number];
 export type WritePreferences = {
   editorial?:Editorial; ideaId:number; source:KnowledgeSource; journalId:number; notionId:string; instructions:string; format?:StudyFormat; subject?:string;
+  winnerPostId?:string;
 };
 export type WriterControls = {
   editorial?:Editorial; output?: "text_card"; version:1; source:KnowledgeSource; idea?:string; journal?:string; notion?:string;
@@ -26,6 +27,7 @@ export function normalizePreferences(input:Partial<WritePreferences> = {}):Write
   return {...(input.editorial ? {editorial:input.editorial}:{}),ideaId:source==="own" ? 0 : id(input.ideaId),source,journalId:source==="journal"?id(input.journalId):0,
     notionId:source==="notion"?(input.notionId || "").replace(/^notion:/,"").toLowerCase():"",
     instructions:input.instructions ?? "", ...(input.format ? {format:input.format}:{}),
+    ...(input.winnerPostId && /^\d+$/u.test(input.winnerPostId) ? {winnerPostId:input.winnerPostId}:{}),
     ...(source==="own" || source==="all" && input.subject?.trim() ? {subject:input.subject || ""}:{})};
 }
 export function preferenceKey(prefs:WritePreferences):string {

@@ -12,6 +12,7 @@ import { dayOffset, istDate, istStamp, shiftDay } from "./ist";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
 import { rememberEdit } from "./checkin";
 import { qualifyOutliers } from "../scripts/content/outliers.mjs";
+import { ensurePublishedPerformance, recordPublishedMetrics } from "./published-performance";
 
 export type ScoredPost = {
   id: string;
@@ -439,6 +440,7 @@ export function usualReach(db: DB): number | null {
 }
 
 export function applyMyPosts(db: DB, payload: { posts?: Array<Record<string, unknown>>; baseline?: number | null; baseline_n?: number | null; generated_at?: string }): { saved: number } {
+  ensurePublishedPerformance(db);
   let saved = 0;
   const usual = payload.baseline == null ? usualReach(db) : Number(payload.baseline);
   if (payload.baseline != null && Number.isFinite(Number(payload.baseline))) {
@@ -454,7 +456,7 @@ export function applyMyPosts(db: DB, payload: { posts?: Array<Record<string, unk
     let text = str(post.text);
     let state = post.text_state === "full" ? "full" : post.text_state === "excerpt" ? "excerpt" : "unknown";
     if (!/^\d+$/.test(id) || !text.trim()) continue;
-    const existing = get(db, "SELECT id,text,text_state FROM content_posts WHERE id = ?", [id]);
+    const existing = get(db, "SELECT id,text,text_state,measured_at FROM content_posts WHERE id = ?", [id]);
     const views = post.views == null ? null : Number(post.views);
     const replies = post.replies == null ? null : Number(post.replies);
     const reposts = post.reposts == null ? null : Number(post.reposts);
@@ -462,9 +464,16 @@ export function applyMyPosts(db: DB, payload: { posts?: Array<Record<string, unk
     const bookmarks = nullable(post.bookmarks);
     const images = JSON.stringify(mediaList(post.media || post.images));
     const avatar = str(post.avatar);
-    const measuredAt = str(post.measured_at) || fileMeasured;
+    const incomingTime = str(post.measured_at) || fileMeasured;
+    const measuredAt = Number.isFinite(Date.parse(incomingTime)) ? incomingTime : "";
+    recordPublishedMetrics(db, {id, createdAt:str(post.created_at), measuredAt, views, replies, reposts, likes, bookmarks});
     if (existing) {
       if (existing.text_state === "full" && state !== "full") { text = str(existing.text); state = "full"; }
+      const currentTime=Date.parse(str(existing.measured_at));
+      if (Number.isFinite(currentTime) && (!measuredAt || Date.parse(measuredAt)<currentTime)) {
+        if (existing.text_state!=="full" && state==="full") run(db,"UPDATE content_posts SET text_state=?,text=? WHERE id=?",[state,text,id]);
+        continue;
+      }
       run(db, "UPDATE content_posts SET text_state = ?, text = ?, created_at = ?, views = ?, replies = ?, reposts = ?, likes = ?, bookmarks = ?, images = ?, avatar_url = ?, usual = COALESCE(usual, ?), measured_at = CASE WHEN ? <> '' THEN ? ELSE measured_at END WHERE id = ?", [
         state, text, str(post.created_at), views, replies, reposts, likes, bookmarks, images, avatar, usual, measuredAt, measuredAt, id,
       ]);
@@ -527,20 +536,26 @@ export function listSends(db: DB) {
 
 export function matchSentPosts(db: DB): number {
   const waiting = db.prepare("SELECT * FROM content_sends WHERE status = 'waiting' ORDER BY sent_at, id").all();
-  const posts = all(db, "SELECT id, text, created_at FROM content_posts WHERE removed = 0");
+  const posts = all(db, "SELECT id, text, created_at, text_state, example FROM content_posts WHERE removed = 0");
+  const winnerSends = new Map(all(db, `SELECT send_id, json_extract(p.settings,'$.winnerPostId') AS original
+    FROM writing_events e JOIN study_write_preferences p ON e.scope='study-outline:'||p.draft_id
+    WHERE e.action='send_opened' AND json_type(p.settings,'$.winnerPostId')='text'`).map(row=>[Number(row.send_id), str(row.original)]));
   const used = new Set(all(db, "SELECT post_id FROM content_sends WHERE post_id != ''").map((row) => str(row.post_id)));
   let matched = 0;
   for (const send of waiting) {
     const sentMs = stampMs(str(send.sent_at));
     if (sentMs == null) continue;
+    const original = winnerSends.get(Number(send.id));
     const candidates = posts.filter((post) => {
       const id = str(post.id);
       if (!/^\d+$/.test(id) || used.has(id)) return false;
       const at = stampMs(str(post.created_at));
       if (at == null || at < sentMs - 5 * 60 * 1000) return false;
+      if (original) return id!==original && !post.example && at<=sentMs+7*86400000 && post.text_state==="full" &&
+        str(send.text).trim().replace(/\r\n/g,"\n")===str(post.text).trim().replace(/\r\n/g,"\n");
       return textSimilarity(str(send.text), str(post.text)) >= 0.72;
     });
-    if (!candidates.length) continue;
+    if (!candidates.length || original && candidates.length!==1) continue;
     candidates.sort((a, b) => textSimilarity(str(send.text), str(b.text)) - textSimilarity(str(send.text), str(a.text)) || (stampMs(str(a.created_at)) || 0) - (stampMs(str(b.created_at)) || 0));
     const id = str(candidates[0].id);
     run(db, "UPDATE content_sends SET status = 'confirmed', post_id = ?, url = ? WHERE id = ?", [

@@ -20,7 +20,7 @@ import { refreshNotionNotes } from "@/lib/knowledge";
 import { preserveConflictingOutline, saveStudyDraft } from "@/lib/study";
 import { approveEarlierStudyDraft, generateStudyDraft, selectStudyDraft, useStudyExample } from "@/lib/study-writer";
 import { editorialEnabled,readScope } from "@/lib/editorial-scope";
-import { normalizePreferences } from "@/lib/write-controls";
+import { loadPreferences, normalizePreferences } from "@/lib/write-controls";
 import { get, run } from "@/lib/sql";
 import { requestWriteSample, todayJournal, resendEditorial, retryStudyStatus, releaseWriteSlot, cachedSample } from "@/lib/write-sample";
 import { linkWritingSend, reviewWriting, writingTransaction } from "@/lib/writing-events";
@@ -67,7 +67,7 @@ export async function syncPostsAction(form: FormData) {
   revalidatePath("/content");
   const lens = String(form.get("lens") || "") === "mine" ? "&lens=mine" : "";
   const days = form.get("window");
-  const window = lens && (days === "14" || days === "30") ? `&window=${days}` : "";
+  const window = lens && typeof days==="string" && ["7","14","30","90","all"].includes(days) ? `&window=${days}` : "";
   redirect(`/content?tab=study${lens}${window}`);
 }
 
@@ -113,11 +113,13 @@ export async function configureStudyAction(form: FormData) {
   const original=Number(form.get("outline"));
   const draft=get(db,"SELECT link FROM study_drafts WHERE id=?",[original]);
   if (!draft || process.env.STUDY_WRITE_V !== "3") back("write");
+  const winnerPostId=loadPreferences(db,original).winnerPostId;
   const prefs=normalizePreferences({
+    ...(winnerPostId ? {winnerPostId} : {}),
     ...(form.has("scope") ? {editorial:{v:1 as const,scope:String(form.get("scope")) as import("@/lib/editorial-scope").Scope,evidence_rev:String(form.get("evidenceRevision")),
       ...(form.has("members") ? {members:String(form.get("members")).split(",")}:{})}}:{}),
     format:(String(form.get("format") || "") || undefined) as import("@/lib/study-formats").StudyFormat | undefined,
-    subject:String(form.get("subject") || "").replace(/\r\n/g,"\n"), ideaId:Number(form.get("ideaId")), source:String(form.get("source") || "auto") as import("@/lib/write-controls").WritePreferences["source"],
+    subject:String(form.get("subject") || "").replace(/\r\n/g,"\n"), ideaId:Number(form.get("ideaId")), source:winnerPostId ? "all" : String(form.get("source") || "auto") as import("@/lib/write-controls").WritePreferences["source"],
     journalId:Number(form.get("journalId")), notionId:String(form.get("notionId") || ""),instructions:String(form.get("instructions") || "").replace(/\r\n/g,"\n"),
   });
   if (prefs.editorial && (!editorialEnabled(process.env) || readScope(db,String(draft!.link))?.revision!==prefs.editorial.evidence_rev))

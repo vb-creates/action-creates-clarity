@@ -4,6 +4,8 @@ import { createArticleProject, listEducation, openArticleRequest, setArticleEduc
 import { articleStatusLabel } from "./article-status";
 import { istDate, istStamp, shiftDay } from "./ist";
 import { all, get, getSetting, str } from "./sql";
+import { ensurePublishedPerformance } from "./published-performance";
+import { winnerLearning } from "./winner-learning";
 
 // Age is capture time minus created_at. A post under this age when its reach
 // was measured has not finished collecting reach, so it is shown and not ranked.
@@ -11,7 +13,7 @@ import { all, get, getSetting, str } from "./sql";
 export const MIN_COMPARE_HOURS = 24;
 export const MIN_BASELINE_POSTS = 5;
 export const PARAPHRASE_OVERLAP = 0.72;
-export const REACH_WINDOWS = [7, 14, 30] as const;
+export const REACH_WINDOWS = [7, 14, 30, 90, "all"] as const;
 export type ReachWindow = (typeof REACH_WINDOWS)[number];
 
 export type HoldReason = "" | "young" | "unmeasured" | "undated" | "uncaptured" | "no_baseline" | "thin_baseline";
@@ -46,6 +48,8 @@ export type WinnerCard = {
   pendingLabel: string;
   note: string;
   rewrites: WinnerRewrite[];
+  textState: string;
+  variations: {postId:string;draftId:number;comparison:string}[];
 };
 
 export type WinnersBoard = {
@@ -63,6 +67,8 @@ export type WinnersBoard = {
   marked: WinnerCard[];
   older: WinnerCard[];
   education: { id: number; title: string; asset: string; active: boolean }[];
+  query: string;
+  learning: Pick<ReturnType<typeof winnerLearning>, "ideas"|"structures">;
 };
 
 type BaselineKind = "ok" | "no_baseline" | "thin_baseline";
@@ -85,7 +91,7 @@ function median(values: number[]): number | null {
 }
 
 export function reachWindow(value: string | undefined): ReachWindow {
-  return value === "14" || value === "30" ? Number(value) as ReachWindow : 7;
+  return REACH_WINDOWS.find(window=>String(window)===value) ?? 30;
 }
 
 export function ensurePersonalPosts(db: DB): void {
@@ -185,10 +191,11 @@ type PostRow = {
   bookmarks: number | null;
   signups: number | null;
   measuredAt: string;
+  textState: string;
 };
 
 function postsOf(db: DB): PostRow[] {
-  return all(db, `SELECT id, text, created_at, views, replies, reposts, likes, bookmarks, signups, measured_at
+  return all(db, `SELECT id, text, created_at, views, replies, reposts, likes, bookmarks, signups, measured_at, text_state
     FROM content_posts WHERE removed=0 AND example=0 AND trim(text)!=''`).map((row) => ({
     id: str(row.id),
     text: str(row.text),
@@ -200,6 +207,7 @@ function postsOf(db: DB): PostRow[] {
     bookmarks: num(row.bookmarks),
     signups: num(row.signups),
     measuredAt: str(row.measured_at),
+    textState: str(row.text_state),
   }));
 }
 
@@ -361,7 +369,7 @@ export type ResonantPost = SourcePostBrief & { marked: boolean; why: "above_usua
 
 export function resonantForBrief(db: DB, now = new Date()): ResonantPost[] {
   ensurePersonalPosts(db);
-  const board = personalWinners(db, 30, now);
+  const board = personalWinners(db, 30, now, "", false);
   const cards = [...board.due, ...board.ranked, ...board.held, ...board.marked, ...board.older];
   const picked = new Map<string, ResonantPost>();
   const add = (card: WinnerCard, why: ResonantPost["why"]) => {
@@ -377,11 +385,20 @@ export function resonantForBrief(db: DB, now = new Date()): ResonantPost[] {
   return [...picked.values()];
 }
 
-export function personalWinners(db: DB, window: ReachWindow, now = new Date()): WinnersBoard {
+export function personalWinners(db: DB, window: ReachWindow, now = new Date(), search="", includeLearning=true): WinnersBoard {
   ensurePersonalPosts(db);
   const today = istDate(now);
-  const start = shiftDay(today, 1 - window);
+  const start = window==="all" ? "" : shiftDay(today, 1 - window);
   const stored = postsOf(db);
+  const query=search.trim().slice(0,160);
+  const displayed=query ? stored.filter(post=>post.text.toLowerCase().includes(query.toLowerCase())) : stored;
+  const learning=includeLearning ? (()=>{
+    ensurePublishedPerformance(db);
+    return winnerLearning(db,stored,new Set(displayed.filter(post=>{
+      const day=postDay(post.createdAt);
+      return !!day && day>=start && day<=today;
+    }).map(post=>post.id)));
+  })() : undefined;
   const base = baselineOf(stored);
   const canRank = base.kind === "ok";
   const work = workMap(db);
@@ -390,7 +407,7 @@ export function personalWinners(db: DB, window: ReachWindow, now = new Date()): 
   const educationById = new Map(education.map((item) => [item.id, item]));
   const open = openArticleRequest(db);
   const rewriteOpen = open?.purpose === "post_rewrite" ? open : null;
-  const cards = stored.map((post) => {
+  const cards = displayed.map((post) => {
     const day = postDay(post.createdAt);
     const age = captureAgeHours(post.createdAt, post.measuredAt);
     const row = work.get(post.id);
@@ -431,7 +448,15 @@ export function personalWinners(db: DB, window: ReachWindow, now = new Date()): 
       pendingLabel: rewriteOpen?.postId === post.id ? articleStatusLabel(rewriteOpen.status, rewriteOpen.errorDetail) : "",
       note: row?.note || "",
       rewrites: rewrites.get(post.id) || [],
-      inWindow: Boolean(day) && day >= start && day <= today,
+      textState: post.textState,
+      variations: learning?.variations.filter(item=>item.original===post.id).map(item=>{
+        const original=learning.observations.get(post.id);
+        const matched=learning.observations.get(item.postId)?.filter(variant=>original?.some(source=>source.age===variant.age)).at(-1);
+        const change=original?.find(source=>source.age===matched?.age);
+        return {postId:item.postId,draftId:item.draftId,comparison:matched && change ?
+          `${matched.age} reach · ${change.ratio.toFixed(1)}× original → ${matched.ratio.toFixed(1)}× variation` : "Waiting for comparable reach"};
+      }) ?? [],
+      inWindow: window==="all" || Boolean(day) && day >= start && day <= today,
     };
   });
   const comparable = cards.filter((card) => card.inWindow && card.hold === "").sort((a, b) => (b.ratio || 0) - (a.ratio || 0) || (b.reach || 0) - (a.reach || 0) || a.id.localeCompare(b.id));
@@ -458,6 +483,8 @@ export function personalWinners(db: DB, window: ReachWindow, now = new Date()): 
     held,
     marked,
     older,
+    query,
+    learning:{ideas:learning?.ideas ?? [],structures:learning?.structures ?? []},
     education: education.map((item) => ({ id: item.id, title: item.title, asset: item.asset, active: item.active })),
   };
 }

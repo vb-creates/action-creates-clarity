@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { applyMyPosts, listSends, saveCompass } from "../lib/content";
+import { applyMyPosts, listSends, recordSent, saveCompass } from "../lib/content";
+import { confirmedWinnerVariations, winnerAngleHistory } from "../lib/winner-learning";
+import { linkWritingSend } from "../lib/writing-events";
+import { archivePosts, importArchivePosts } from "../scripts/content/import-x-archive.mjs";
 import { tempDb } from "./helpers";
 import { LARGE_BRIEF_BYTES } from "../lib/article-contract";
 import { buildArticleBrief, buildRewriteBrief, dispatchArticle, refreshArticleRequest } from "../lib/article-jobs";
@@ -320,4 +323,51 @@ test("my winners render the reach labels and the four actions", () => {
   assert.equal(html.includes("subscribers gained"), false);
   assert.match(html, /9002/);
   assert.match(html, /reach/);
+});
+
+test("recurring results use comparable captures and keep separate measures for new variations",()=>{
+  const db=tempDb();
+  const posted="2026-11-25T12:00:00.000Z";
+  const measured="2026-11-27T12:00:00.000Z";
+  const posts=Array.from({length:7},(_,i)=>({id:String(9900+i),text:i<3 ? `Why does deliberate practice help?\n\nA different observation ${i}.` : `Standalone example ${i}.`,
+    text_state:"full",created_at:posted,views:i<3 ? 400+i*10 : 100}));
+  applyMyPosts(db,{posts,generated_at:measured});
+  applyMyPosts(db,{posts:[{...posts[0],views:441}],generated_at:"2026-12-03T12:00:00.000Z"});
+  applyMyPosts(db,{posts:[posts[1]],generated_at:measured});
+  const board=personalWinners(db,"all",new Date("2026-12-06T09:00:00+05:30"));
+  assert.ok(board.learning.ideas.some(group=>group.label==="deliberate practice" && group.above===3));
+  assert.equal(board.learning.structures.find(group=>group.label==="Question opening")?.count,3);
+  assert.equal(db.prepare("SELECT count(*) n FROM published_post_metrics").get()?.n,8);
+  assert.equal(personalWinners(db,90,new Date("2026-12-06T09:00:00+05:30"),"deliberate").ranked.length,3);
+
+  db.prepare("INSERT INTO study_examples(link,fingerprint,example) VALUES('fixture','fixture','{}')").run();
+  db.prepare("INSERT INTO study_drafts(id,link,material_key,material,body) VALUES(98,'fixture','v3:fixture','','')").run();
+  db.prepare("INSERT INTO study_write_preferences(draft_id,settings) VALUES(98,?)").run(JSON.stringify({winnerPostId:"9900"}));
+  const sendId=recordSent(db,posts[1].text,new Date("2026-11-25T11:59:00Z"));
+  linkWritingSend(db,"study-outline:98",1,"",sendId);
+  applyMyPosts(db,{posts:[{...posts[1],text:`${posts[1].text}!`}],generated_at:measured});
+  assert.deepEqual(confirmedWinnerVariations(db),[]);
+  applyMyPosts(db,{posts:[posts[1]],generated_at:measured});
+  assert.deepEqual(confirmedWinnerVariations(db),[{postId:"9901",original:"9900",draftId:98}]);
+  assert.deepEqual(winnerAngleHistory(db,"9900").audience,[{post_id:"9901",age:"48h",reach_vs_usual:4.1}]);
+  db.close();
+});
+
+test("local archive dry-run and replay upgrade archival text without touching metrics or resurrecting removed posts",()=>{
+  const db=tempDb();
+  const posted="2026-11-24T08:00:00Z";
+  applyMyPosts(db,{posts:[{id:"801",text:"Preview",views:42,created_at:posted},{id:"802",text:"Removed",created_at:posted}],generated_at:"2026-11-26T08:00:00Z"});
+  db.prepare("UPDATE content_posts SET removed=1 WHERE id='802'").run();
+  const records=archivePosts("window.YTD.tweets.part0 = "+JSON.stringify(["800","801","802","803"].map(id=>({tweet:{id_str:id,created_at:posted,
+    full_text:"Full historical post "+id,...(id==="803" ? {in_reply_to_status_id_str:"12"}:{})}}))));
+  assert.equal(records.length,3);
+  const expected={newPosts:1,verifiedTextUpgrades:1,unchanged:1};
+  assert.deepEqual(importArchivePosts(db,records),expected);
+  assert.equal(db.prepare("SELECT 1 FROM content_posts WHERE id='800'").get(),undefined);
+  assert.deepEqual(importArchivePosts(db,records,true),expected);
+  assert.deepEqual(importArchivePosts(db,records,true),{newPosts:0,verifiedTextUpgrades:0,unchanged:3});
+  assert.equal(db.prepare("SELECT views FROM content_posts WHERE id='800'").get()?.views,null);
+  assert.equal(db.prepare("SELECT views FROM content_posts WHERE id='801'").get()?.views,42);
+  assert.equal(db.prepare("SELECT text FROM content_posts WHERE id='802'").get()?.text,"Removed");
+  db.close();
 });
