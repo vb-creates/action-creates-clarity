@@ -4,12 +4,33 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { buildComments, loadConfig, readBundle, run, scoreAuthors } from "../scripts/network5/build-feed.mjs";
-import { findMoreBatch, finishComment, maybeDailyWebhook, pickFive, refreshComments, todaysFive, type CommentItem } from "../lib/network5";
+import { findMoreBatch, finishComment, maybeDailyWebhook, pickFive, refreshComments, requestMyPosts, todaysFive, type CommentItem } from "../lib/network5";
+import { myPostSyncStatus } from "../lib/my-post-sync";
 import { setSetting } from "../lib/sql";
 import { tempDb } from "./helpers";
 
 const root = path.join("tests", "fixtures", "network5");
 const now = "2026-11-22T10:00:00+05:30";
+
+test("published-post sync works with discovery paused, reports rejection, and prevents a duplicate dispatch",async()=>{
+  const db=tempDb();
+  setSetting(db,"discovery_hold","1");
+  const env={ACC_ROUTINE_WEBHOOK_URL:"https://example.invalid/hook",ACC_ROUTINE_WEBHOOK_KEY:"fixture"};
+  const requests:unknown[]=[];
+  const send:typeof fetch=async(_url,init)=>{
+    requests.push(JSON.parse(String(init?.body)));
+    return new Response(null,{status:requests.length===1 ? 403 : 202});
+  };
+  assert.equal((await maybeDailyWebhook(db,env,send)).sent,false);
+  assert.equal((await requestMyPosts(db,env,send)).sent,false);
+  assert.equal(myPostSyncStatus(db).phase,"failed");
+  assert.equal((await requestMyPosts(db,env,send)).sent,true);
+  assert.equal(myPostSyncStatus(db).phase,"waiting");
+  assert.equal((await requestMyPosts(db,env,send)).sent,false);
+  assert.deepEqual(requests,[{kind:"my_posts"},{kind:"my_posts"}]);
+  assert.equal(myPostSyncStatus(db,new Date(Date.now()+6*60000)).phase,"slow");
+  db.close();
+});
 
 test("real search fixtures stay out of the pool, and an on-topic account in the band is scored from the numbers", () => {
   const config = loadConfig();

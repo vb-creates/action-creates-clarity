@@ -13,6 +13,7 @@ import { all, get, getSetting, run, setSetting, str } from "./sql";
 import { rememberEdit } from "./checkin";
 import { qualifyOutliers } from "../scripts/content/outliers.mjs";
 import { ensurePublishedPerformance, recordPublishedMetrics } from "./published-performance";
+import { createHash } from "node:crypto";
 
 export type ScoredPost = {
   id: string;
@@ -442,15 +443,17 @@ export function usualReach(db: DB): number | null {
 export function applyMyPosts(db: DB, payload: { posts?: Array<Record<string, unknown>>; baseline?: number | null; baseline_n?: number | null; generated_at?: string }): { saved: number } {
   ensurePublishedPerformance(db);
   let saved = 0;
+  const fileMeasured = str(payload.generated_at);
+  const lastMeasured = Date.parse(getSetting(db,"content_metrics_at"));
+  const incoming = Date.parse(fileMeasured);
+  const advances = Number.isFinite(incoming) && (!Number.isFinite(lastMeasured) || incoming>=lastMeasured);
   const usual = payload.baseline == null ? usualReach(db) : Number(payload.baseline);
-  if (payload.baseline != null && Number.isFinite(Number(payload.baseline))) {
+  if (advances && payload.baseline != null && Number.isFinite(Number(payload.baseline))) {
     setSetting(db, "content_usual_views", String(payload.baseline));
   }
-  if (payload.baseline_n != null && Number.isFinite(Number(payload.baseline_n)) && Number(payload.baseline_n) >= 0) {
+  if (advances && payload.baseline_n != null && Number.isFinite(Number(payload.baseline_n)) && Number(payload.baseline_n) >= 0) {
     setSetting(db, "content_usual_n", String(Math.trunc(Number(payload.baseline_n))));
   }
-  const fileMeasured = str(payload.generated_at);
-  if (fileMeasured) setSetting(db, "content_metrics_at", fileMeasured);
   for (const post of payload.posts || []) {
     const id = str(post.id);
     let text = str(post.text);
@@ -484,8 +487,30 @@ export function applyMyPosts(db: DB, payload: { posts?: Array<Record<string, unk
       saved += 1;
     }
   }
+  if (advances) {
+    setSetting(db,"content_metrics_at",fileMeasured);
+    if (incoming>=Date.parse(getSetting(db,"my_posts_requested_at"))) setSetting(db,"my_posts_request_note","");
+  }
   matchSentPosts(db);
   return { saved };
+}
+
+export function importMyPostsDelivery(db:DB, payload:Record<string,unknown>) {
+  if (typeof payload.generated_at!=="string" || !Number.isFinite(Date.parse(payload.generated_at)) || !Array.isArray(payload.posts)) return false;
+  const posts=payload.posts.filter(row=>row && typeof row==="object" && typeof row.id==="string" && /^\d+$/.test(row.id) &&
+    typeof row.text==="string" && row.text.trim() && Number.isFinite(Date.parse(str(row.created_at))));
+  if (posts.length!==payload.posts.length) return false;
+  const digest=createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+  db.exec("SAVEPOINT import_published_posts");
+  try {
+    const claimed=db.prepare("INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)").run("my_posts_delivery:"+digest,payload.generated_at);
+    if (claimed.changes) applyMyPosts(db,{...payload,posts});
+    db.exec("RELEASE import_published_posts");
+  } catch (error) {
+    db.exec("ROLLBACK TO import_published_posts; RELEASE import_published_posts");
+    throw error;
+  }
+  return true;
 }
 
 function plainPost(text: string): string {
@@ -662,7 +687,7 @@ export function readWeeklyTheme(root = process.cwd()): WeeklyTheme | null {
 export function ingestContentFeeds(db: DB, root = process.cwd()): void {
   const dir = path.join(root, "data", "import", "feed");
   const posts = readJson(path.join(dir, "my_posts.json"));
-  if (posts && Array.isArray(posts.posts)) applyMyPosts(db, posts as { posts: Array<Record<string, unknown>>; baseline?: number | null });
+  if (posts) importMyPostsDelivery(db,posts);
   const outliers = readJson(path.join(dir, "outliers.json"));
   if (outliers && typeof outliers === "object" && ("schema_version" in outliers || "request_id" in outliers || "creator_results" in outliers)) acceptStudyFeed(db,outliers);
   if (outliers && typeof outliers === "object" && !("schema_version" in outliers || "request_id" in outliers || "creator_results" in outliers || outliers.fixture) && Array.isArray(outliers.rows) && outliers.rows.every(r=>r && typeof r === "object" && !r.example)) applyOutliers(db, outliers.rows as Array<Record<string, unknown>>);

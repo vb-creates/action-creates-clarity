@@ -65,10 +65,9 @@ export async function findStudyAction() {
 export async function syncPostsAction(form: FormData) {
   await requestMyPosts(getDb(), process.env, fetch);
   revalidatePath("/content");
-  const lens = String(form.get("lens") || "") === "mine" ? "&lens=mine" : "";
   const days = form.get("window");
-  const window = lens && typeof days==="string" && ["7","14","30","90","all"].includes(days) ? `&window=${days}` : "";
-  redirect(`/content?tab=study${lens}${window}`);
+  const window = typeof days==="string" && ["7","14","30","90","all"].includes(days) ? `&window=${days}` : "";
+  redirect(`/content?tab=study&lens=mine${window}`);
 }
 
 export async function trendingAction() {

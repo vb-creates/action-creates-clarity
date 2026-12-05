@@ -6,6 +6,7 @@ import { istDate, istStamp, shiftDay } from "./ist";
 import { all, get, getSetting, str } from "./sql";
 import { ensurePublishedPerformance } from "./published-performance";
 import { winnerLearning } from "./winner-learning";
+import { myPostSyncStatus } from "./my-post-sync";
 
 // Age is capture time minus created_at. A post under this age when its reach
 // was measured has not finished collecting reach, so it is shown and not ranked.
@@ -69,6 +70,7 @@ export type WinnersBoard = {
   education: { id: number; title: string; asset: string; active: boolean }[];
   query: string;
   learning: Pick<ReturnType<typeof winnerLearning>, "ideas"|"structures">;
+  sync: ReturnType<typeof myPostSyncStatus>;
 };
 
 type BaselineKind = "ok" | "no_baseline" | "thin_baseline";
@@ -484,6 +486,7 @@ export function personalWinners(db: DB, window: ReachWindow, now = new Date(), s
     marked,
     older,
     query,
+    sync:myPostSyncStatus(db,now),
     learning:{ideas:learning?.ideas ?? [],structures:learning?.structures ?? []},
     education: education.map((item) => ({ id: item.id, title: item.title, asset: item.asset, active: item.active })),
   };

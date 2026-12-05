@@ -4,6 +4,36 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { applyFeedIssues, compactFeedBody, pullAccFeed } from "../lib/feed-issues";
+import { myPostSyncStatus } from "../lib/my-post-sync";
+import { getSetting, setSetting } from "../lib/sql";
+import { tempDb } from "./helpers";
+
+test("My winners merges distinct posts from every matching issue without rolling back newer metrics",async()=>{
+  const db=tempDb();
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"acc-my-post-issues-"));
+  setSetting(db,"my_posts_requested_at","2026-12-06T08:00:00Z");
+  const item=(id:string,views:number)=>({id,views,text:"Synthetic published post "+id,text_state:"full",created_at:"2026-12-05T00:00:00Z"});
+  const issue=(generated_at:string,posts:unknown[])=>({title:"acc-feed/my_posts.json",body:JSON.stringify({generated_at,posts})});
+  const latest=issue("2026-12-06T08:10:00Z",[item("451",200)]);
+  const older=issue("2026-12-06T07:10:00Z",[item("451",100),item("452",50)]);
+  const calls:string[]=[];
+  const fetchImpl:typeof fetch=async(url)=>{
+    calls.push(String(url));
+    return calls.length%2 ? Response.json([latest],{headers:{link:'<https://api.github.com/example?page=2>; rel="next"'}}) : Response.json([older]);
+  };
+  for(let i=0;i<2;i++) {
+    const result=await pullAccFeed({db,root,fetchImpl,credential:()=>"fixture",env:{},includeMyPostsPages:true});
+    assert.equal(result.error,"");
+  }
+  assert.match(calls[1],/&page=2$/);
+  assert.deepEqual(db.prepare("SELECT id,views FROM content_posts WHERE id IN ('451','452') ORDER BY id").all().map(row=>[row.id,row.views]),[["451",200],["452",50]]);
+  assert.equal(db.prepare("SELECT count(*) n FROM published_post_metrics").get()?.n,3);
+  assert.equal(getSetting(db,"content_metrics_at"),"2026-12-06T08:10:00Z");
+  assert.equal(myPostSyncStatus(db).phase,"imported");
+  assert.match(applyFeedIssues([issue("2026-12-06T08:20:00Z",[{...item("453",400),text:""}])],root,db).error,/invalid/u);
+  assert.equal(getSetting(db,"content_metrics_at"),"2026-12-06T08:10:00Z");
+  db.close();
+});
 
 test("issue bodies apply when newer, skip when stale, and a missing token fetches nothing", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "acc-feed-"));

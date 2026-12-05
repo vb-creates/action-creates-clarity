@@ -7,6 +7,7 @@ import { istDate, istStamp } from "./ist";
 import { isVbAccount } from "./text";
 import { discoveryHeld } from "./discovery";
 import { all, get, run, setSetting, str } from "./sql";
+import { beginMyPostSync, myPostSyncStatus } from "./my-post-sync";
 
 export type PoolPerson = {
   user_id: string;
@@ -212,18 +213,27 @@ async function postRoutine(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: t
   const header = env.ACC_ROUTINE_WEBHOOK_HEADER?.trim() || "Authorization";
   const body = replies ? { kind, replies: true, my_posts: true } : { kind };
   try {
+    if (kind === "my_posts" && !beginMyPostSync(db)) return {sent:false,note:"A published-post sync is already waiting for results."};
     const response = await fetchImpl(url, {
       method: "POST",
       headers: { "content-type": "application/json", [header]: `Bearer ${key}` },
       body: JSON.stringify(body),
-      ...(kind === "network_batch" ? { signal: AbortSignal.timeout(20000) } : {}),
+      ...(kind === "network_batch" || kind === "my_posts" ? { signal: AbortSignal.timeout(20000) } : {}),
     });
     if (kind === "network_batch" && !response.ok) {
       return { sent: false, note: "Discovery was rejected. Check the routine before requesting another batch." };
     }
+    if (kind === "my_posts" && !response.ok) {
+      setSetting(db,"my_posts_request_note","rejected");
+      return {sent:false,note:"The routine rejected the published-post sync."};
+    }
     setSetting(db, "feed_awaiting", "1");
     return { sent: true, note: "" };
   } catch {
+    if (kind === "my_posts") {
+      setSetting(db,"my_posts_request_note","uncertain");
+      return {sent:false,note:"Post sync could not be confirmed. Check GitHub before requesting another."};
+    }
     return { sent: false, note: kind === "network_batch" ? "Discovery could not be confirmed. Check the feed before requesting again." : "The batch request failed. Nothing was sent." };
   } finally {
     setSetting(db, "network_batch_inflight", "0");
@@ -256,7 +266,10 @@ export async function maybeDailyWebhook(db: DB, env: Partial<NodeJS.ProcessEnv>,
 }
 
 export async function requestMyPosts(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string }> {
-  return postRoutine(db, env, fetchImpl, "my_posts");
+  const result=await postRoutine(db, env, fetchImpl, "my_posts");
+  if (!result.sent && myPostSyncStatus(db).phase!=="waiting" &&
+      (result.note===SETUP_NOTE || result.note==="A batch is already running.")) setSetting(db,"my_posts_request_note","blocked");
+  return result;
 }
 
 export async function requestOutliers(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string }> {

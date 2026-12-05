@@ -3,6 +3,8 @@ import { spawnSync } from "node:child_process";
 import type { DB } from "./db";
 import { discoveryWindowKind, emptySkipCounts, freshDiscoveryBatch, generatedBeforeReset, noteResetSkips, peopleResetAt, tallyResetStamp, type ResetSkipCounts } from "./discovery";
 import { acceptStudyFeed } from "./study-feed";
+import { importMyPostsDelivery } from "./content";
+import { MY_POST_FEED } from "./my-post-sync";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -154,6 +156,10 @@ export function applyFeedIssues(issues: FeedIssue[], root: string, db?: DB): { a
       continue;
     }
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+    if (title===MY_POST_FEED && db && !importMyPostsDelivery(db,parsed)) {
+      error="Published-post delivery was invalid. Your existing posts were kept.";
+      continue;
+    }
     if (title === "acc-feed/outliers.json") {
       if ("schema_version" in parsed || "request_id" in parsed || "creator_results" in parsed || parsed.fixture) {
         if (db && acceptStudyFeed(db,parsed,String(issue.body).length)) applied.push(title);
@@ -238,6 +244,7 @@ export async function pullAccFeed(options: {
   db?: DB;
   onlyIssues?: readonly string[];
   onWriteDelivery?: (issue: WriteSampleBody) => void;
+  includeMyPostsPages?: boolean;
   env: Partial<NodeJS.ProcessEnv>;
   root?: string;
   fetchImpl?: typeof fetch;
@@ -247,6 +254,7 @@ export async function pullAccFeed(options: {
   if (!token) return { applied: [], error: "GitHub token is not set. Nothing was fetched." };
   try {
     const response = await (options.fetchImpl || fetch)(ISSUE_URL, {
+      cache:"no-store",
       headers: {
         Accept: "application/vnd.github+json",
         Authorization: `Bearer ${token}`,
@@ -292,28 +300,31 @@ export async function pullAccFeed(options: {
       if (body) options.onWriteDelivery(body);
     }
     reconcileWrite(rows);
-    // Follow subsequent pages only while an outstanding Study or Write delivery is missing.
+    // Both legacy and current personal-post issues can contain unique posts.
+    const scanMyPosts=Boolean(options.db && options.includeMyPostsPages);
     let needStudy=!!options.db && !rows.some(issue=>issue.title==="acc-feed/outliers.json") &&
       !!options.db.prepare("SELECT 1 FROM study_requests LIMIT 1").get();
     let needWrite=!!(options.db && options.onWriteDelivery && !rows.some(issue=>issue.title===WRITE_SAMPLE_ISSUE) &&
       options.db.prepare("SELECT 1 FROM content_sample_requests UNION ALL SELECT 1 FROM released_write_requests WHERE resolved=0 LIMIT 1").get());
-    if (needStudy || needWrite) {
+    if (needStudy || needWrite || scanMyPosts) {
       let page = 1;
       let more = response.headers.get("link")?.includes('rel="next"');
       while (more) {
         const next = await (options.fetchImpl || fetch)(ISSUE_URL + "&page=" + ++page, {
+          cache:"no-store",
           headers: {Accept:"application/vnd.github+json",Authorization:"Bearer "+token,"User-Agent":"acc"}
         });
         if (!next.ok) {
           const result = applyFeedIssues(rows.filter(issue=>issue.title!==WRITE_SAMPLE_ISSUE),options.root || process.cwd(),options.db);
-          return {...result,error:"Couldn't check the next GitHub page for Study results."};
+          return {...result,error:"Couldn't check every GitHub page for new results."};
         }
         const items: FeedIssue[] = await next.json();
         reconcileWrite(items);
         const study = items.find(issue=>issue.title==="acc-feed/outliers.json");
         if (study && needStudy) { rows.push(study); needStudy=false; }
+        if (scanMyPosts) rows.push(...items.filter(issue=>issue.title===MY_POST_FEED));
         if (items.some(i=>i.title===WRITE_SAMPLE_ISSUE)) needWrite=false;
-        if (!needWrite && !needStudy) break;
+        if (!needWrite && !needStudy && !scanMyPosts) break;
         more = next.headers.get("link")?.includes('rel="next"');
       }
     }

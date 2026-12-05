@@ -1,6 +1,7 @@
 import React from "react";
 import { CopyButton } from "./copy-button";
 import { RewriteWatch } from "./rewrite-watch";
+import { MyPostSyncWatch } from "./my-post-sync-watch";
 import { holdCopy, ratioCopy, REACH_WINDOWS, type WinnerCard, type WinnersBoard } from "@/lib/personal-posts";
 import {
   checkRewriteAction,
@@ -120,7 +121,7 @@ function Group({ title, cards, board, empty }: { title: string; cards: WinnerCar
   );
 }
 
-export function MyWinners({ board }: { board: WinnersBoard }) {
+export function MyWinners({ board, feedError="" }: { board: WinnersBoard; feedError?:string }) {
   const above = [...board.due, ...board.ranked].some((card) => card.ratio != null && card.ratio >= 1);
   return (
     <div className="stack">
@@ -134,9 +135,13 @@ export function MyWinners({ board }: { board: WinnersBoard }) {
         <form action={syncPostsAction}>
           <input type="hidden" name="lens" value="mine" />
           <input type="hidden" name="window" value={board.window} />
-          <button className="btn" type="submit">Sync now</button>
+          <button className="btn" type="submit" disabled={board.sync.phase==="waiting"}>Sync now</button>
         </form>
+        {board.sync.phase==="waiting" ? <MyPostSyncWatch waiting /> :
+          <a className="btn" href={`/content?tab=study&lens=mine&window=${board.window}${board.query ? `&q=${encodeURIComponent(board.query)}` : ""}`}>Check results</a>}
       </div>
+      <p role="status">{board.sync.message}</p>
+      {feedError && <p role="alert">{feedError}</p>}
       <form action="/content" className="tool-row">
         <input type="hidden" name="tab" value="study"/><input type="hidden" name="lens" value="mine"/>
         <input type="hidden" name="window" value={board.window}/>

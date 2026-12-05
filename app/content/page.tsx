@@ -124,6 +124,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
     if (local) acceptWriteSample(db,local);
   }
   const feed = await pullAccFeed({ db, env: process.env, fetchImpl: fetch,
+    includeMyPostsPages:tab==="study" && lens==="mine",
     onWriteDelivery: isWriting ? issue => { acceptWriteSample(db,issue); } : undefined,
   });
   const loadSample=tab === "write" && params.load === "1";
@@ -177,7 +178,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
           <Link className="tab-pill" href={`/content?tab=study&lens=mine&window=${reachDays}`} aria-current={lens === "mine" ? "page" : undefined}>My winners</Link>
           <Link className="tab-pill" href="/content?tab=study" aria-current={lens === "creators" ? "page" : undefined}>Other creators</Link>
         </nav>
-        {lens === "mine" ? <MyWinners board={personalWinners(db, reachDays, new Date(), params.q)} /> : <Study format={formatIds.find(f=>f===params.format)} feedError={feed.error} examples={examples} today={today} view={view} sort={sort} due={personalWinners(db, reachDays, new Date(), "", false).due} />}
+        {lens === "mine" ? <MyWinners board={personalWinners(db, reachDays, new Date(), params.q)} feedError={feed.error} /> : <Study format={formatIds.find(f=>f===params.format)} feedError={feed.error} examples={examples} today={today} view={view} sort={sort} due={personalWinners(db, reachDays, new Date(), "", false).due} />}
       </> : null}
       {tab === "write" && params.scopeChanged==="1" && <p role="alert">The example revision or writing mode changed. Reopen the example from Study to generate. Your draft is available below.</p>}
       {tab === "write" ? <Write article={article} outlineId={Number(params.outline || 0)} conflict={params.conflict === "1"} examples={examples} draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} compass={compass} ideas={listIdeas(db)} journal={journal} /> : null}
