@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { tempDb } from "./helpers";
-import { listKnowledge, saveAllowlist, syncAllowlist } from "../lib/knowledge";
+import { checkKnowledgeForTask, listKnowledge, refreshNotionNotes, retrieve, saveAllowlist, syncAllowlist } from "../lib/knowledge";
 import { knowledgeIndex, knowledgePageCount } from "../lib/notion-tree";
 import { getSetting } from "../lib/sql";
 import { CALENDAR_DATABASE_ID, VOICE_PAGE_ID } from "../lib/seed";
@@ -9,6 +9,74 @@ import { WRITE_PARENT } from "../lib/notion-write";
 import { applyOutliers, saveJournal } from "../lib/content";
 import { useStudyExample } from "../lib/study-writer";
 import { acceptWriteSample, cachedSample } from "../lib/write-sample";
+
+test("knowledge task waits for a shared refresh and the new workspace page is searchable without any writer call",async()=>{
+  const db=tempDb();
+  const root="70000000-1234-1234-1234-000000000001";
+  const discovered="70000000-1234-1234-1234-000000000002";
+  const env={ACC_NOTION_TOKEN:"fixture"};
+  let searches=0;
+  let resume:()=>void=()=>{};
+  const clock=new Date();
+  const stopped=new Promise<void>(resolve=>{resume=resolve;});
+  const page=(id:string,title:string)=>({id,object:"page",parent:{type:"workspace",workspace:true},last_edited_time:clock.toISOString(),title:[{plain_text:title}]});
+  saveAllowlist(db,root+"\n*");
+  const local:typeof fetch=async(input,init)=>{
+    const url=new URL(String(input));
+    assert.equal(url.origin,"https://api.notion.com");
+    if (url.pathname==="/v1/search") {
+      searches++;
+      await stopped;
+      return Response.json({results:[page(root,"Book notes"),page(discovered,"New arpeggio notebook")]});
+    }
+    assert.equal(init?.method,"GET");
+    assert.match(url.pathname,/\/blocks\/.+\/children$/);
+    return Response.json({results:[{type:"paragraph",paragraph:{rich_text:[{plain_text:url.pathname.includes(discovered) ? "Arpeggio practice improves rhythmic control." : "This page does not discuss that topic."}]}}]});
+  };
+  const background=refreshNotionNotes(db,env,local);
+  const task=checkKnowledgeForTask(db,env,local,5);
+  assert.match(await task,/updating.*Nothing was sent/);
+  assert.equal(searches,1);
+  resume();
+  assert.equal((await background).reason,"ok");
+  assert.equal(await checkKnowledgeForTask(db,env,local),"");
+  assert.equal(searches,1);
+  assert.equal(retrieve(db,"arpeggio")[0]?.notionId,discovered);
+  saveAllowlist(db,root);
+  assert.equal(retrieve(db,"arpeggio").some(hit=>hit.notionId===discovered),false);
+  db.close();
+});
+
+test("a rotating body check finds a nested edit with an unchanged page timestamp and skips an inaccessible root",async()=>{
+  const db=tempDb();
+  const root="71000000-1234-1234-1234-000000000001";
+  const leaf="71000000-1234-1234-1234-000000000002";
+  const gone="71000000-1234-1234-1234-000000000003";
+  const toggle="71000000-1234-1234-1234-000000000004";
+  saveAllowlist(db,root+"\n"+gone);
+  let body="Old observation", lost=false, leafReads=0;
+  const local:typeof fetch=async input=>{
+    const path=new URL(String(input)).pathname;
+    if (lost && path.endsWith("/"+gone)) return new Response(null,{status:404});
+    if (path.includes("/pages/")) return Response.json({id:path.split("/").at(-1),last_edited_time:"2026-01-01T00:00:00Z"});
+    if (path.includes(root)) return Response.json({results:[{id:leaf,type:"child_page"}]});
+    if (path.includes(leaf)) {leafReads++;return Response.json({results:[{id:toggle,type:"toggle",has_children:true}]});}
+    return Response.json({results:[{type:"paragraph",paragraph:{rich_text:[{plain_text:body}]}}]});
+  };
+  const sync=(iso:string)=>syncAllowlist(db,{ACC_NOTION_TOKEN:"fixture"},local,new Date(iso));
+  await sync("2026-12-01T00:00:00Z");
+  body="Updated arpeggio insight";
+  await sync("2026-12-01T00:15:00Z");
+  assert.equal(leafReads,1);
+  lost=true;
+  await sync("2026-12-02T01:00:00Z");
+  assert.equal(leafReads,2);
+  assert.equal(retrieve(db,"arpeggio")[0]?.notionId,leaf);
+  assert.equal(knowledgeIndex(db).eligible(gone),false);
+  assert.ok(db.prepare("SELECT 1 FROM knowledge_pages WHERE notion_id=?").get(gone));
+  assert.equal(getSetting(db,"notion_notes_status"),"partial");
+  db.close();
+});
 
 test("approved knowledge traversal paginates, rechecks children, and publishes only complete snapshots", async () => {
   const db = tempDb();

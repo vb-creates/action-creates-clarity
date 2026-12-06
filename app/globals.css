@@ -457,6 +457,8 @@ details[open] > .education-summary { margin-bottom: 12px; }
 .winner-card .field { margin: 0; }
 .study-card { position: relative; background: var(--white); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; cursor: pointer; }
 .study-card .card-open { position: absolute; inset: 0; z-index: 1; display: block; border-radius: inherit; }
+.study-card .card-open:focus-visible { outline: 2px solid var(--terra); outline-offset: 2px; }
+.study-card-expanded { cursor: auto; overflow-wrap: anywhere; }
 .study-card :is(button, form, details, summary, a.icon-btn, a.x-video, a.text-link, .tool-row) { position: relative; z-index: 2; }
 .study-card .avatar.lg { width: 36px; height: 36px; font-size: 16px; }
 .study-card .post-copy { font-size: 14px; margin: 0; }

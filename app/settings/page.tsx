@@ -66,7 +66,6 @@ export default async function SettingsPage({
           <span>Notion allowlist</span>
           <textarea name="allowlist" rows={6} defaultValue={allowlist(db)} />
           <small>Use one Notion page or database per line. Add * to include everything available to the integration. Private writing requests and the publishing calendar are excluded.</small>
-          <small>One page or database URL or id per line. The publishing calendar id is included. Add transcript pages here later.</small>
         </label>
         <label className="field">
           <span>Monthly X spend cap (USD)</span>
@@ -79,6 +78,8 @@ export default async function SettingsPage({
         <h2>Notion</h2>
         <p className="hint">{notionToken() ? "Token is set in the environment." : "No ACC_NOTION_TOKEN. Paste pages below."}</p>
         <p className="hint">Sync status: {knowledgeSyncStatus(db)} · Last successful sync: {getSetting(db,"notion_last_success") || "Not recorded"} · Knowledge pages: {knowledgePageCount(db)}</p>
+        {notionToken() && <p className="hint">ACC checks for changes automatically while the server is running.</p>}
+        {Number(getSetting(db,"notion_unavailable_roots"))>0 && <p role="status">{getSetting(db,"notion_unavailable_roots")} approved Notion roots are currently inaccessible. Other available sources are still updated.</p>}
         {notionToken() ? (
           <form action={syncNotionAction}>
             <button className="btn" type="submit">Sync allowlist</button>

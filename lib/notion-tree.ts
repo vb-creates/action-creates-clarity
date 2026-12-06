@@ -8,13 +8,15 @@ import { containsSecret, REDACTED_CREDENTIAL } from "./credential-screen";
 
 type Rich = { plain_text: string }[];
 type Ref = { id: string; database: boolean; container?: string };
-type Node = Ref & { role: string; root: string; parent: string; title: string; url: string; edited: string; children: Ref[]; voice_format?: 1 };
+type Node = Ref & { role: string; root: string; parent: string; title: string; url: string; edited: string; children: Ref[]; voice_format?: 1; checked?: string };
 type Graph = Record<string, Node>;
 type Property = { title?: Rich; rich_text?: Rich; select?: { name: string } };
 type Page = { object?: string; parent?: Record<string, string>; data_sources?: { id: string; name: string }[]; title?: Rich; properties?: Record<string, Property>; url?: string; last_edited_time?: string; archived?: boolean; in_trash?: boolean; id: string };
 type Block = { id: string; type: string; has_children?: boolean; archived?: boolean; in_trash?: boolean } & Record<string, unknown>;
 const graphKey = "notion_sync_graph_v1";
 const workspaceRootsKey = "notion_workspace_roots_v1";
+const BODY_RECHECK_MS=24*60*60_000;
+const BODY_RECHECK_COUNT=12;
 const rich = (value?: Rich) => (value || []).map(part => part.plain_text).join("");
 const configLines = (value:string) => value.split("\n").map(line=>line.trim()).filter(Boolean);
 const operational = (id:string,title="") => id===WRITE_PARENT || id===CALENDAR_DATABASE_ID ||
@@ -67,14 +69,25 @@ class NotionError extends Error {
   constructor(readonly status: number) { super("Notion returned HTTP " + status); }
 }
 
+function unavailable(error:unknown) {
+  return error instanceof NotionError && (error.status===403 || error.status===404);
+}
+
 export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, now: Date) {
+  const started=Date.now();
   const config = getSetting(db, "notion_allowlist");
   const previous = getSetting(db, graphKey);
+  const previousSync = getSetting(db,"notion_last_success");
   const workspace=configLines(config).includes("*");
   const old: Graph = JSON.parse(previous || "{}");
   const graph: Graph = {};
   const bodies = new Map<string, string>();
   const roots = new Set(explicitRoots(config));
+  const explicit=new Set(roots);
+  const bodyTimes=new Map(db.prepare("SELECT notion_id,synced_at FROM knowledge_pages WHERE synced_at IS NOT NULL").all().map(row=>[String(row.notion_id),String(row.synced_at)]));
+  const recheck=new Set(Object.values(old).filter(node=>!node.database && !node.children.length && !explicit.has(node.id))
+    .map(node=>({id:node.id,at:Date.parse(node.checked || bodyTimes.get(node.id) || "") || 0}))
+    .filter(node=>now.getTime()-node.at>=BODY_RECHECK_MS).sort((a,b)=>a.at-b.at).slice(0,BODY_RECHECK_COUNT).map(node=>node.id));
   async function request<T>(path: string, body?: object): Promise<T> {
     for (let attempt = 0;;attempt++) {
       const response = await fetchImpl("https://api.notion.com/v1" + path, {
@@ -82,7 +95,7 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
         headers: { Authorization: "Bearer " + token, "Notion-Version": "2025-09-03", "Content-Type": "application/json" },
         ...(body ? { body: JSON.stringify(body) } : {})
       });
-      if (response.status === 429 && attempt < 6) {
+      if ([429,529].includes(response.status) && attempt < 6) {
         const seconds = Number(response.headers.get("retry-after") || "1");
         if (Number.isFinite(seconds) && seconds >= 0 && seconds <= 60) {
           await pause(seconds * 1000);
@@ -111,7 +124,7 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
       known.set(id,page);
       return page;
     } catch(error) {
-      if (error instanceof NotionError && [403,404].includes(error.status)) {inaccessible.add(id);return;}
+      if (unavailable(error)) {inaccessible.add(id);return;}
       throw error;
     }
   }
@@ -162,6 +175,15 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
       if(!id || operational(id)) continue;
       if(await metadata(id,"database_id")) searchable.add(id);
     }
+    // The search index can temporarily omit a still-accessible shared root.
+    for (const id of JSON.parse(getSetting(db,workspaceRootsKey)||"[]") as string[]) {
+      if (searchable.has(id) || operational(id)) continue;
+      const database=Boolean(old[id]?.database);
+      if (await metadata(id,database ? "database_id" : "page_id")) {
+        searchable.add(id);
+        if (database) databaseIds.add(id);
+      }
+    }
     for(const id of searchable) {
       const page=known.get(id)!;
       const parents=await ancestry(page);
@@ -208,9 +230,12 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
     if (!page) {
       try { page = await request<Page>((database ? "/databases/" : "/pages/") + id); }
       catch (error) {
-        if (parent || database || !(error instanceof NotionError) || ![400, 404].includes(error.status)) throw error;
-        page = await request<Page>("/databases/" + id);
-        database = true;
+        if (!parent && !database && error instanceof NotionError && [400,404].includes(error.status)) {
+          database=true;
+          try {page=await request<Page>("/databases/"+id);}
+          catch (fallback) {if (!unavailable(fallback)) throw fallback;}
+        } else if (!unavailable(error)) throw error;
+        if (!page) {inaccessible.add(id);return;}
       }
     }
     const actualParent = parentId(page);
@@ -243,15 +268,23 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
     const voicePage = id===VOICE_PAGE_ID;
     const voiceNeedsStructure = voicePage && old[id]?.voice_format!==1;
     if (voicePage) node.voice_format=1;
-    if (node.edited && old[id]?.edited === node.edited && cached && !voiceNeedsStructure) {
-      // Adding a child page may leave the parent's last_edited_time unchanged.
-      // Recheck container links while reusing the cached body and leaf pages.
-      if (roots.has(id) || old[id].children.length) await readBlocks(id,node.children,undefined,new Set(),false);
+    const unchanged=node.edited && old[id]?.edited===node.edited && cached && !voiceNeedsStructure;
+    const knownContainer=roots.has(id) || Boolean(old[id]?.children.length);
+    if (unchanged && !knownContainer && !recheck.has(id)) {
+      node.checked=old[id].checked || bodyTimes.get(id);
     } else {
       const parts = props.map(p => rich(p.rich_text)).filter(Boolean);
-      await readBlocks(id, node.children, parts, new Set(), voicePage);
+      try { await readBlocks(id, node.children, parts, new Set(), voicePage); }
+      catch (error) {
+        if (!unavailable(error)) throw error;
+        inaccessible.add(id);
+        delete graph[id];
+        return;
+      }
       const body=parts.join("\n");
-      bodies.set(id, containsSecret(body) ? REDACTED_CREDENTIAL : body);
+      const safe=containsSecret(body) ? REDACTED_CREDENTIAL : body;
+      node.checked=now.toISOString();
+      if (!cached || cached.body!==safe || !unchanged) bodies.set(id,safe);
     }
     for (const child of node.children) await visit(child, root, id);
   }
@@ -264,7 +297,7 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
   }
   db.exec("BEGIN IMMEDIATE");
   try {
-    if (getSetting(db, "notion_allowlist") !== config || getSetting(db, graphKey) !== previous) throw new Error("Knowledge configuration or snapshot changed during sync");
+    if (getSetting(db, "notion_allowlist") !== config || getSetting(db, graphKey) !== previous || getSetting(db,"notion_last_success")!==previousSync) throw new Error("Knowledge configuration or snapshot changed during sync");
     for (const [id, body] of bodies) {
       const node = graph[id];
       const kind = SEED_PAGES.find(p => p.notionId === id)?.kind || "note";
@@ -272,10 +305,16 @@ export async function syncTree(db: DB, token: string, fetchImpl: typeof fetch, n
         ON CONFLICT(notion_id) DO UPDATE SET title=excluded.title,url=excluded.url,body=excluded.body,synced_at=excluded.synced_at`,
         [id, node.title, node.url, kind, body, now.toISOString()]);
     }
+    for (const node of Object.values(graph)) {
+      if (!node.database && !bodies.has(node.id)) run(db,"UPDATE knowledge_pages SET title=?,url=? WHERE notion_id=? AND (title<>? OR url<>?)",[node.title,node.url,node.id,node.title,node.url]);
+    }
     setSetting(db, graphKey, JSON.stringify(graph));
     setSetting(db, workspaceRootsKey, JSON.stringify(resolved));
-    setSetting(db, "notion_last_success", now.toISOString());
-    setSetting(db, "notion_notes_status", "ok");
+    setSetting(db, "notion_last_success", new Date(now.getTime()+Math.max(0,Date.now()-started)).toISOString());
+    setSetting(db, "notion_synced_scope", config);
+    const unavailableRoots=[...explicit].filter(id=>inaccessible.has(id)).length;
+    setSetting(db,"notion_unavailable_roots",String(unavailableRoots));
+    setSetting(db, "notion_notes_status", unavailableRoots ? "partial" : "ok");
     db.exec("COMMIT");
   } catch (error) { db.exec("ROLLBACK"); throw error; }
   return Object.values(graph).filter(n => !n.database).length;

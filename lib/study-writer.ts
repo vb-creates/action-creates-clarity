@@ -325,16 +325,18 @@ export function openWinnerVariation(db:DB, env:Partial<NodeJS.ProcessEnv>, postI
     editorial:{v:1,scope:chosen.choice.scope,evidence_rev:chosen.revision}}))};
 }
 
-export async function useStudyExample(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fetch, link:string, ideaId=0) {
+type StudyKnowledgeCheck=(id:number)=>Promise<void>;
+
+export async function useStudyExample(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fetch, link:string, ideaId=0, checkKnowledge?:StudyKnowledgeCheck) {
   const id=selectStudyDraft(db,env,link,normalizePreferences({ideaId}));
   const draft=studyDrafts(db).find(d=>d.id===id)!;
   if (!draft.revision && (!draft.body || draft.body === buildStudyOutline(draft.example,draft.material))) {
-    return (await generateStudyDraft(db,env,send,id)) ?? id;
+    return (await generateStudyDraft(db,env,send,id,false,"",checkKnowledge)) ?? id;
   }
   return id;
 }
 
-export async function approveEarlierStudyDraft(db:DB,env:Partial<NodeJS.ProcessEnv>,send:typeof fetch,id:number,previousRequest:string) {
+export async function approveEarlierStudyDraft(db:DB,env:Partial<NodeJS.ProcessEnv>,send:typeof fetch,id:number,previousRequest:string,checkKnowledge?:StudyKnowledgeCheck) {
   if (env.STUDY_WRITE_LEARNING!=="1" || studyWriteNote(db,id)!==MISSING_LEARNING_SCOPE || pendingSample(db)) return id;
   if ((cachedSample(db,"study-outline:"+id)?.requestId || "")!==previousRequest) return id;
   const draft=studyDrafts(db).find(d=>d.id===id);
@@ -344,15 +346,15 @@ export async function approveEarlierStudyDraft(db:DB,env:Partial<NodeJS.ProcessE
   // result belongs to a different outline if the original evidence is missing.
   const target=prefs.editorial && !readScope(db,draft.example.link)?.choices.length
     ? selectStudyDraft(db,env,draft.example.link,{...prefs,editorial:undefined}) : id;
-  const recovered=await generate(db,env,send,target,true,target===id ? previousRequest : "",true);
+  const recovered=await generate(db,env,send,target,true,target===id ? previousRequest : "",true,checkKnowledge);
   return recovered ?? target;
 }
 
-export function generateStudyDraft(db:DB, env:Partial<NodeJS.ProcessEnv>, send:typeof fetch, id:number, retry=false, replaceRequestId="") {
-  return generate(db,env,send,id,retry,replaceRequestId,false);
+export function generateStudyDraft(db:DB, env:Partial<NodeJS.ProcessEnv>, send:typeof fetch, id:number, retry=false, replaceRequestId="",checkKnowledge?:StudyKnowledgeCheck) {
+  return generate(db,env,send,id,retry,replaceRequestId,false,checkKnowledge);
 }
 
-async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fetch, id: number, retry: boolean, replaceRequestId: string, approveOlderOnce:boolean):Promise<number|void> {
+async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fetch, id: number, retry: boolean, replaceRequestId: string, approveOlderOnce:boolean,checkKnowledge?:StudyKnowledgeCheck):Promise<number|void> {
   const key = "study-outline:" + id;
   const cached = cachedSample(db,key);
   const regenerate = !!replaceRequestId && env.STUDY_WRITE_V === "3" && cached?.requestId === replaceRequestId &&
@@ -397,7 +399,7 @@ async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fe
   if (env.STUDY_WRITE_V==="3" && !draft.v3 && !approveOlderOnce) {
     const next=selectStudyDraft(db,env,example.link,{...prefs,ideaId:prefs.ideaId || ideaId});
     if (next!==id) {
-      await generateStudyDraft(db,env,send,next);
+      await generateStudyDraft(db,env,send,next,false,"",checkKnowledge);
       return next;
     }
   }
@@ -413,7 +415,7 @@ async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fe
     if (scope?.choices.length && !prefs.editorial) {
       const next=selectStudyDraft(db,env,example.link,{...prefs,ideaId:prefs.ideaId || ideaId});
       if (next!==id) {
-        await generateStudyDraft(db,env,send,next);
+        await generateStudyDraft(db,env,send,next,false,"",checkKnowledge);
         return next;
       }
     }
@@ -422,6 +424,10 @@ async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fe
       if (pendingSample(db)?.cacheKey===key) return;
       if (!approveOlderOnce || prefs.editorial) {stop(MISSING_LEARNING_SCOPE);return;}
     }
+  }
+  if (checkKnowledge) {
+    await checkKnowledge(id);
+    if (str(get(db,"SELECT request_id FROM study_writes WHERE draft_id=?",[id])?.request_id)!==str(previous?.request_id)) return;
   }
   if (draft.v3) {
     if (env.STUDY_WRITE_V !== "3") {

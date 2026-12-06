@@ -16,6 +16,8 @@ export function XStudyCard({
   measured,
   example = false,
   quoteHandle = "",
+  openInAcc,
+  expanded = false,
   children,
 }: {
   name: string;
@@ -31,12 +33,14 @@ export function XStudyCard({
   measured?: string;
   example?: boolean;
   quoteHandle?: string;
+  openInAcc?: {href:string;label:string};
+  expanded?: boolean;
   children?: ReactNode;
 }) {
   const shot = media[0];
   return (
-    <article className="study-card" data-person={handle}>
-      {href ? <a className="card-open" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Open @${handle} on X`} /> : null}
+    <article className={expanded ? "study-card study-card-expanded" : "study-card"} data-person={handle}>
+      {openInAcc ? <a className="card-open" href={openInAcc.href} aria-label={openInAcc.label} /> : !expanded && href ? <a className="card-open" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Open @${handle} on X`} /> : null}
       <div className="identity">
         <Face src={avatarUrl} name={name} />
         <div>
@@ -44,10 +48,10 @@ export function XStudyCard({
           <p className="hint">@{handle}{ago ? ` · ${ago}` : ""}</p>
         </div>
       </div>
-      <PostText text={text} />
+      {expanded || openInAcc ? <p className={expanded ? "post-copy" : "post-copy clamp"}>{text}</p> : <PostText text={text} />}
       {quoteHandle ? <p className="hint">Quotes a post by @{quoteHandle}</p> : null}
       {shot ? (
-        <div className="study-shot">
+        <div className={expanded ? undefined : "study-shot"}>
           {shot.type === "video" ? (
             <a className="x-video" href={href} target="_blank" rel="noopener noreferrer">
               <img src={shot.preview || shot.url} alt="" />

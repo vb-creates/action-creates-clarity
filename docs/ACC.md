@@ -601,3 +601,17 @@ One live personal-post-only run returned 16 complete posts with impressions, lik
 Business Buddy paginated the exact December 1–3 IST range and delivered 22 posts through the existing personal-post issue. ACC verified and imported all 22 with full text and all five public metrics. The per-day totals were five, seven and ten. One self-reply classified as a possible thread item may instead belong to a conversation. The December 4–6 records remained intact, for 84 total published posts.
 
 The regular ACC server now checks the existing published-post feed on startup and every ten minutes. It requests at most one automatic refresh per IST day while the server is running, even with discovery paused. The daily People batch and the standalone worker share the same reservation, and manual sync cannot send a duplicate while delivery is pending. The server imports late results during a subsequent check. Each refresh keeps ACC's dated performance snapshots. Restarting regular ACC verified the live worker's successful GitHub check while discovery stayed paused and the previous request timestamp was unchanged. All 359 tests and an isolated production build passed.
+
+### Dec 6 — Automatic Notion knowledge refresh
+
+The existing Notion integration now checks on startup, then reassesses freshness every two minutes. A background scan is due after eight minutes. New writing and planning tasks use a shared freshness check before building evidence and request a refresh if the current scope is older than ten minutes. The check can wait for the shared sync for up to twenty seconds. A timeout or unavailable snapshot holds the task without dispatching a writer request. Navigation and Journal autosave still use local SQLite. Notion updates enter the same local snapshot read by the existing relevance and attribution rules. Synced Notion references and attachments are not followed outside the approved hierarchy.
+
+The live workspace setting now includes `*` alongside the existing explicit entries. The read-only first scan found 301 eligible pages, 275 with content, up from 290 and 267. The private transport and publishing calendar stayed excluded. Child listings and database queries use pagination. Reused metadata avoids fetching unchanged pages unnecessarily, and rotating leaf checks catch nested edits without an updated page timestamp. A failed traversal keeps the previous snapshot. Notion search visibility may lag, and recently shared top-level pages can appear first on a later scan. An integrity-checked SQLite backup preceded the scope change.
+
+After restarting regular ACC, the startup worker completed a live workspace scan in approximately four minutes. Journal, drafts, writing requests, editorial events, article projects and published-post counts matched the backup. Verification passed 362 tests and the production build.
+
+### Dec 6 — My winners post browser
+
+My winners uses the same card component and responsive grid as creator Study posts. Selecting a card opens the saved text, media and metrics inside ACC, with a separate external X link. Revisit dates and project association are in the expanded view. It retains the time window and search when returning to the list. Posts whose full text is unverified keep that label.
+
+Verified the live card click, full-text view, metrics, secondary disclosure and return to the list in the browser.

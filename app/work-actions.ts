@@ -7,7 +7,7 @@ import { askBrain } from "@/lib/brain";
 import { saveCheckIn } from "@/lib/checkin";
 import { getDb } from "@/lib/db";
 import { addInboxItem, markInboxAnswered, markWarm, pullMentions } from "@/lib/inbox";
-import { importKnowledge, saveAllowlist, syncAllowlist } from "@/lib/knowledge";
+import { checkKnowledgeForTask, importKnowledge, saveAllowlist, syncAllowlist } from "@/lib/knowledge";
 import { createHandoff } from "@/lib/handoff";
 import { confirmPosted, dismissSlot, draftSlots, keepDraft, markSlotOpened, publishSlot, pullCalendar, saveSlotText, syncSlotsToNotion } from "@/lib/posts";
 import { errMsg } from "@/lib/text";
@@ -35,7 +35,10 @@ export async function checkInAction(formData: FormData) {
 
 export async function chatAction(formData: FormData) {
   try {
-    await askBrain(getDb(), aiFromEnv(), String(formData.get("question") || ""));
+    const db=getDb();
+    const notice=await checkKnowledgeForTask(db);
+    if (notice) throw Error(notice);
+    await askBrain(db, aiFromEnv(), String(formData.get("question") || ""));
   } catch (error) {
     bail("/", error);
   }
@@ -45,7 +48,10 @@ export async function chatAction(formData: FormData) {
 
 export async function draftSlotsAction() {
   try {
-    await draftSlots(getDb(), aiFromEnv(), new Date(), true);
+    const db=getDb();
+    const notice=await checkKnowledgeForTask(db);
+    if (notice) throw Error(notice);
+    await draftSlots(db, aiFromEnv(), new Date(), true);
     try {
       await syncSlotsToNotion(getDb());
     } catch {

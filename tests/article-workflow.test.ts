@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { openDatabase, type DB } from "../lib/db";
 import { applyTrending, listJournal, recordSent } from "../lib/content";
-import { retrieve, saveAllowlist } from "../lib/knowledge";
+import { checkKnowledgeForTask, retrieve, saveAllowlist } from "../lib/knowledge";
 import { VOICE_PAGE_ID, WRITING_PAGE_ID } from "../lib/seed";
 import { requestWriteSample } from "../lib/write-sample";
 import { PRIVATE_WRITE, WRITE_PARENT } from "../lib/notion-write";
@@ -42,6 +42,29 @@ const env = {
 const NOTION = "11111111-1111-4111-8111-111111111111";
 const ORIGIN = "https://example.com/weekly-review";
 const ANSWER = "I kept a three-line review for a fictional launch and stopped rewriting the plan.";
+
+test("article creation waits for a fresh workspace snapshot and uses its new relevant note",async()=>{
+  const {db}=database();
+  const project=createArticleProject(db);
+  const mock=writer({hold:true});
+  saveAllowlist(db,"*");
+  setArticleTopic(db,project,"Weekly review and the planning habit","");
+  const input={projectId:project,purpose:"interview_questions" as const,count:5};
+  const stale=await dispatchArticle(db,env,mock.send,input,new Date(),async()=>"Notion refresh failed. Nothing was sent.");
+  assert.equal(stale.ok,false);
+  assert.equal(mock.wires.length,0);
+  const notion:typeof fetch=async input=>{
+    const endpoint=new URL(String(input)).pathname;
+    if (endpoint==="/v1/search") return Response.json({results:[{id:NOTION,object:"page",parent:{type:"workspace",workspace:true},title:[{plain_text:"Fresh weekly review notes"}],last_edited_time:new Date().toISOString()}]});
+    assert.match(endpoint,/\/blocks\/.+\/children$/u);
+    return Response.json({results:[{type:"paragraph",paragraph:{rich_text:[{plain_text:"A weekly review can surface one planning habit worth changing."}]}}]});
+  };
+  const sent=await dispatchArticle(db,env,mock.send,input,new Date(),()=>checkKnowledgeForTask(db,env,notion));
+  assert.equal(sent.ok,true);
+  assert.equal(mock.wires.length,1);
+  assert.match(JSON.stringify(mock.briefs[0]),/weekly review can surface one planning habit/u);
+  db.close();
+});
 
 function database() {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "acc-article-")), "acc.sqlite");

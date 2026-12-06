@@ -10,7 +10,12 @@ import { openWinnerVariation } from "@/lib/study-writer";
 
 function stay(form: FormData, windowValue = String(form.get("window") || "")): never {
   revalidatePath("/content");
-  redirect(`/content?tab=study&lens=mine&window=${reachWindow(windowValue)}`);
+  const params=new URLSearchParams({tab:"study",lens:"mine",window:String(reachWindow(windowValue))});
+  const query=String(form.get("q") || "").trim().slice(0,160);
+  const post=String(form.get("postId") || "");
+  if (query) params.set("q",query);
+  if (/^\d+$/u.test(post)) params.set("post",post);
+  redirect("/content?"+params+(params.has("post") ? "#winner-post" : ""));
 }
 
 export async function markPostAction(form: FormData) {

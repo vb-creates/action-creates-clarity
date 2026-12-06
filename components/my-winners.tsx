@@ -2,6 +2,8 @@ import React from "react";
 import { CopyButton } from "./copy-button";
 import { RewriteWatch } from "./rewrite-watch";
 import { MyPostSyncWatch } from "./my-post-sync-watch";
+import { XStudyCard } from "./x-post-card";
+import { agoLabel } from "@/lib/content";
 import { holdCopy, ratioCopy, REACH_WINDOWS, type WinnerCard, type WinnersBoard } from "@/lib/personal-posts";
 import {
   checkRewriteAction,
@@ -17,23 +19,41 @@ function count(value: number | null): string {
   return value == null ? "" : value.toLocaleString("en-US");
 }
 
-function snippet(text: string): string {
-  const clean = text.replace(/\s+/g, " ").trim();
-  return clean.length > 180 ? `${clean.slice(0, 180)}…` : clean;
+function winnerHref(board:WinnersBoard,postId?:string) {
+  const query=new URLSearchParams({tab:"study",lens:"mine",window:String(board.window)});
+  if (board.query) query.set("q",board.query);
+  if (postId) query.set("post",postId);
+  return "/content?"+query+(postId ? "#winner-post" : "");
 }
 
 function Card({ card, board }: { card: WinnerCard; board: WinnersBoard }) {
+  const label=Array.from(card.text.replace(/\s+/gu," ").trim()).slice(0,65).join("");
+  return <XStudyCard name="Vaibhav" handle="VaibhavCreates" avatarUrl={card.avatar} text={card.text} media={card.media}
+    ago={agoLabel(card.createdAt,board.today)} likes={card.likes} reposts={card.reposts} href={card.url}
+    badge={card.ratio==null ? "" : `${card.ratio.toFixed(1)}× usual reach`}
+    openInAcc={{href:winnerHref(board,card.id),label:`Read your post in ACC: ${label}`}}>
+    {card.worthwhile || card.due || card.textState!=="full" ? <p className="hint">
+      {[card.worthwhile && "Marked worthwhile", card.due && "Due to revisit", card.textState!=="full" && "Full text unverified"].filter(Boolean).join(" · ")}
+    </p> : null}
+  </XStudyCard>;
+}
+
+function WinnerFields({card,board}:{card:WinnerCard;board:WinnersBoard}) {
+  return <>
+    <input type="hidden" name="postId" value={card.id}/>
+    <input type="hidden" name="window" value={board.window}/>
+    <input type="hidden" name="q" value={board.query}/>
+  </>;
+}
+
+function ExpandedPost({card,board}:{card:WinnerCard;board:WinnersBoard}) {
   return (
-    <article className="card stack winner-card" id={`post-${card.id}`} data-post={card.id} data-hold={card.hold} data-rank={card.rank ?? ""}>
-      <div className="identity">
-        <span className="avatar">V</span>
-        <div>
-          <strong>Vaibhav</strong>
-          <p className="hint">@VaibhavCreates{card.rank ? ` · #${card.rank} in this window` : ""}</p>
-        </div>
-      </div>
-      <p className="post-copy">{snippet(card.text)}</p>
+    <section className="stack winner-card" id="winner-post" aria-label="Your published post">
+      <p><a className="text-link" href={winnerHref(board)}>Back to My winners</a></p>
+      <XStudyCard expanded name="Vaibhav" handle="VaibhavCreates" avatarUrl={card.avatar} text={card.text} media={card.media}
+        ago={agoLabel(card.createdAt,board.today)} likes={null} reposts={null} badge="" href={card.url}>
       {card.textState!=="full" && <p className="hint">Full text unverified</p>}
+      {card.rank && <p className="hint">#{card.rank} in this window</p>}
       <div className="study-foot">
         {card.reach == null ? null : <span>{count(card.reach)} reach</span>}
         {card.replies == null ? null : <span>{count(card.replies)} replies</span>}
@@ -45,7 +65,6 @@ function Card({ card, board }: { card: WinnerCard; board: WinnersBoard }) {
         {card.signups != null ? <span>{count(card.signups)} recorded signups, not attributed to this reach</span> : null}
       </div>
       <p className="hint">{card.measuredAt ? `Reach measured ${card.measuredAt}.` : "Measurement time was not recorded."} {card.hold ? holdCopy(card.hold) : null}</p>
-      {card.url ? <p className="hint"><a href={card.url} target="_blank" rel="noopener noreferrer">Open the original on X</a></p> : null}
       {card.revisitOn ? <p className="hint">{card.due ? "Due to revisit" : "Revisit"} {card.revisitOn}. Nothing is generated or posted on that date.</p> : null}
       {card.educationId ? <p className="hint">Educational project: {card.educationTitle}{card.educationAsset ? ` · future asset: ${card.educationAsset}` : ""}</p> : null}
       {card.note ? <p role="status">{card.note}</p> : null}
@@ -65,40 +84,35 @@ function Card({ card, board }: { card: WinnerCard; board: WinnersBoard }) {
       <div className="winner-actions">
         {card.articleId ? <a className="btn" href={`/content?tab=journal&article=${card.articleId}`}>Open article preparation</a> : (
           <form action={developPostAction}>
-            <input type="hidden" name="postId" value={card.id} />
-            <input type="hidden" name="window" value={board.window} />
+            <WinnerFields card={card} board={board}/>
             <button className="btn primary" type="submit">Develop into an article</button>
           </form>
         )}
         <form action={rewritePostAction}>
-          <input type="hidden" name="postId" value={card.id} />
-          <input type="hidden" name="window" value={board.window} />
+          <WinnerFields card={card} board={board}/>
           <button className="btn" type="submit" disabled={card.textState!=="full"}>Rewrite from a different angle</button>
         </form>
         <form action={markPostAction}>
-          <input type="hidden" name="postId" value={card.id} />
-          <input type="hidden" name="window" value={board.window} />
+          <WinnerFields card={card} board={board}/>
           <input type="hidden" name="on" value={card.worthwhile ? "0" : "1"} />
           <button className="btn" type="submit">{card.worthwhile ? "Unmark" : "Mark worthwhile"}</button>
         </form>
       </div>
+      <details className="stack"><summary>Revisit and educational project</summary>
       <form action={revisitPostAction} className="winner-actions">
-        <input type="hidden" name="postId" value={card.id} />
-        <input type="hidden" name="window" value={board.window} />
+        <WinnerFields card={card} board={board}/>
         <button className="btn" type="submit" name="days" value="4">Revisit in 4 days</button>
         <button className="btn" type="submit" name="days" value="5">Revisit in 5 days</button>
         <button className="btn" type="submit" name="days" value="7">Revisit in 7 days</button>
       </form>
       <form action={revisitPostAction} className="winner-actions">
-        <input type="hidden" name="postId" value={card.id} />
-        <input type="hidden" name="window" value={board.window} />
+        <WinnerFields card={card} board={board}/>
         <label className="field">Custom date <input type="date" name="day" defaultValue={card.revisitOn} /></label>
         <button className="btn" type="submit">Save revisit date</button>
         {card.revisitOn ? <button className="btn" type="submit" name="clear" value="1">Clear revisit</button> : null}
       </form>
       <form action={linkPostProjectAction} className="winner-actions">
-        <input type="hidden" name="postId" value={card.id} />
-        <input type="hidden" name="window" value={board.window} />
+        <WinnerFields card={card} board={board}/>
         <label className="field">Educational project
           <select name="educationId" defaultValue={String(card.educationId)}>
             <option value="0">None</option>
@@ -107,7 +121,9 @@ function Card({ card, board }: { card: WinnerCard; board: WinnersBoard }) {
         </label>
         <button className="btn" type="submit">Associate with project</button>
       </form>
-    </article>
+      </details>
+      </XStudyCard>
+    </section>
   );
 }
 
@@ -116,12 +132,16 @@ function Group({ title, cards, board, empty }: { title: string; cards: WinnerCar
   return (
     <section className="stack">
       <h2>{title}</h2>
-      {cards.length ? cards.map((card) => <Card key={card.id} card={card} board={board} />) : <p>{empty}</p>}
+      {cards.length ? <div className="study-grid">{cards.map((card) => <Card key={card.id} card={card} board={board} />)}</div> : <p>{empty}</p>}
     </section>
   );
 }
 
-export function MyWinners({ board, feedError="" }: { board: WinnersBoard; feedError?:string }) {
+export function MyWinners({ board, feedError="", selected }: { board: WinnersBoard; feedError?:string; selected?:string }) {
+  if (selected) {
+    const card=[...board.due,...board.ranked,...board.held,...board.marked,...board.older].find(item=>item.id===selected);
+    return card ? <ExpandedPost card={card} board={board}/> : <p>The saved post is unavailable in this view. <a href={winnerHref(board)}>Back to My winners</a></p>;
+  }
   const above = [...board.due, ...board.ranked].some((card) => card.ratio != null && card.ratio >= 1);
   return (
     <div className="stack">
@@ -168,7 +188,7 @@ export function MyWinners({ board, feedError="" }: { board: WinnersBoard; feedEr
         {board.learning.ideas.length || board.learning.structures.length ? <>
           {([['Idea candidates',board.learning.ideas],['Writing structures',board.learning.structures]] as const).map(([title,items])=>items.length>0 && <div key={title}>
             <h3>{title}</h3><ul>{items.map(item=><li key={item.label}><strong>{item.label}</strong> · {item.above}/{item.count} above usual · {item.median.toFixed(1)}× median
-              {item.examples.map((id,i)=><a key={id} href={`#post-${id}`}> · Example {i+1}</a>)}</li>)}</ul>
+              {item.examples.map((id,i)=><a key={id} href={winnerHref(board,id)}> · Example {i+1}</a>)}</li>)}</ul>
           </div>)}
         </> : <p>More posts with comparable measurements are needed to identify recurring winners.</p>}
       </section>
@@ -178,7 +198,7 @@ export function MyWinners({ board, feedError="" }: { board: WinnersBoard; feedEr
       {board.older.length ? (
         <details>
           <summary>Older stored posts ({board.older.length})</summary>
-          <div className="stack">{board.older.map((card) => <Card key={card.id} card={card} board={board} />)}</div>
+          <div className="study-grid">{board.older.map((card) => <Card key={card.id} card={card} board={board} />)}</div>
         </details>
       ) : null}
     </div>

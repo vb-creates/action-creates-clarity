@@ -16,7 +16,7 @@ import {
   usePattern,
   removeSavedPost,
 } from "@/lib/content";
-import { refreshNotionNotes } from "@/lib/knowledge";
+import { checkKnowledgeForTask } from "@/lib/knowledge";
 import { preserveConflictingOutline, saveStudyDraft } from "@/lib/study";
 import { approveEarlierStudyDraft, generateStudyDraft, selectStudyDraft, useStudyExample } from "@/lib/study-writer";
 import { editorialEnabled,readScope } from "@/lib/editorial-scope";
@@ -31,6 +31,11 @@ import { requestOutliers, requestMyPosts, requestTrending } from "@/lib/network5
 function back(tab: string) {
   revalidatePath("/content");
   redirect(`/content?tab=${tab}`);
+}
+
+async function checkStudyKnowledge(id?:number) {
+  const reason=await checkKnowledgeForTask(getDb());
+  if (reason) back(`write${id ? `&outline=${id}` : ""}&knowledge=check#write-editor`);
 }
 
 export async function compassAction(form: FormData) {
@@ -79,6 +84,7 @@ async function fillSample(again = false): Promise<void> {
   const db = getDb();
   const draft = draftOf(db);
   if (!draft.pattern) return;
+  await checkStudyKnowledge();
   const journal = todayJournal(db);
   await requestWriteSample(db, process.env, fetch, {
     pattern: draft.pattern,
@@ -99,7 +105,7 @@ export async function patternAction(form: FormData) {
     const ideaId = Number(form.get("idea") || 0);
     const id = process.env.STUDY_WRITE_V === "3" || process.env.STUDY_WRITE_LEARNING==="1"
       ? selectStudyDraft(db,process.env,link,normalizePreferences({ideaId}))
-      : await useStudyExample(db,process.env,fetch,link,ideaId);
+      : await useStudyExample(db,process.env,fetch,link,ideaId,checkStudyKnowledge);
     back(`write&outline=${id}#write-editor`);
   }
   if (link) saveLibraryPattern(db, link);
@@ -127,7 +133,7 @@ export async function configureStudyAction(form: FormData) {
   const intent=form.get("intent");
   if (intent==="generate" || intent==="new") {
     const replace=id===original && intent==="new" ? String(form.get("previousRequest") || "") : "";
-    const recovered=await generateStudyDraft(db,process.env,fetch,id,Boolean(replace),replace);
+    const recovered=await generateStudyDraft(db,process.env,fetch,id,Boolean(replace),replace,checkStudyKnowledge);
     if (recovered) back(`write&outline=${recovered}#write-editor`);
   }
   back(`write&outline=${id}#write-editor`);
@@ -151,7 +157,7 @@ export async function retryStudyRequestAction(requestId:string, confirmResend=fa
   if(outcome==="uncertain" && await resendEditorial(db,process.env,fetch,requestId)) {revalidatePath("/content");return "requested";}
   if(outcome==="uncertain") releaseWriteSlot(db,requestId,"Previous request released after explicit resend confirmation.");
   const old=cachedSample(db,"study-outline:"+id);
-  const recovered=await generateStudyDraft(db,process.env,fetch,id,true,old?.requestId || "");
+  const recovered=await generateStudyDraft(db,process.env,fetch,id,true,old?.requestId || "",checkStudyKnowledge);
   if (recovered) back(`write&outline=${recovered}#write-editor`);
   revalidatePath("/content");
   return "requested";
@@ -164,11 +170,6 @@ export async function cancelWriteRequestAction(requestId:string) {
 
 export async function retrySampleAction() {
   await fillSample(true);
-  back("write");
-}
-
-export async function syncNotesAction() {
-  await refreshNotionNotes(getDb(), process.env, fetch, istDate(), true);
   back("write");
 }
 
@@ -252,18 +253,18 @@ export async function saveStudyAction(id: number, revision: number, form: FormDa
 }
 
 export async function newStudyInsightAction(id: number, previousRequest: string) {
-  const target=await generateStudyDraft(getDb(), process.env, fetch, id, true, previousRequest);
+  const target=await generateStudyDraft(getDb(), process.env, fetch, id, true, previousRequest,checkStudyKnowledge);
   back(`write&outline=${target ?? id}`);
 }
 
 export async function studySampleAction(id: number) {
-  const target=await generateStudyDraft(getDb(), process.env, fetch, id, true);
+  const target=await generateStudyDraft(getDb(), process.env, fetch, id, true,"",checkStudyKnowledge);
   back(`write&outline=${target ?? id}`);
 }
 
 export async function approveEarlierStudyAction(id:number,previousRequest:string) {
   const db=getDb();
-  const target=await approveEarlierStudyDraft(db,process.env,fetch,id,previousRequest);
+  const target=await approveEarlierStudyDraft(db,process.env,fetch,id,previousRequest,checkStudyKnowledge);
   back(`write&outline=${target ?? id}`);
 }
 

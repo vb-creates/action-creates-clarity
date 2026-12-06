@@ -1,5 +1,5 @@
 import type { DB } from "./db";
-import { textSimilarity } from "./content";
+import { mediaList, textSimilarity, type MediaItem } from "./content";
 import { createArticleProject, listEducation, openArticleRequest, setArticleEducation } from "./article-store";
 import { articleStatusLabel } from "./article-status";
 import { istDate, istStamp, shiftDay } from "./ist";
@@ -24,6 +24,8 @@ export type WinnerRewrite = { angle: string; text: string; createdAt: string };
 export type WinnerCard = {
   id: string;
   text: string;
+  avatar: string;
+  media: MediaItem[];
   url: string;
   createdAt: string;
   ageHours: number | null;
@@ -187,6 +189,8 @@ type Work = { worthwhile: boolean; revisitOn: string; articleId: number; educati
 type PostRow = {
   id: string;
   text: string;
+  avatar: string;
+  media: MediaItem[];
   createdAt: string;
   reach: number | null;
   replies: number | null;
@@ -199,10 +203,12 @@ type PostRow = {
 };
 
 function postsOf(db: DB): PostRow[] {
-  return all(db, `SELECT id, text, created_at, views, replies, reposts, likes, bookmarks, signups, measured_at, text_state
+  return all(db, `SELECT id, text, created_at, views, replies, reposts, likes, bookmarks, signups, measured_at, text_state, avatar_url, images
     FROM content_posts WHERE removed=0 AND example=0 AND trim(text)!=''`).map((row) => ({
     id: str(row.id),
     text: str(row.text),
+    avatar: str(row.avatar_url),
+    media: mediaList(row.images),
     createdAt: str(row.created_at),
     reach: num(row.views),
     replies: num(row.replies),
@@ -427,6 +433,8 @@ export function personalWinners(db: DB, window: ReachWindow, now = new Date(), s
     return {
       id: post.id,
       text: post.text,
+      avatar:post.avatar,
+      media:post.media,
       url: postUrl(post.id),
       createdAt: post.createdAt,
       ageHours: age,

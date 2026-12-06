@@ -670,7 +670,7 @@ test("a write sample names a missing webhook, a failed post, and a failed GitHub
   assert.equal(pendingSample(slowDb)?.requestId, "req-slow");
 });
 
-test("notion notes refresh once a day and do nothing without a token", async () => {
+test("Notion refresh reuses fresh knowledge and checks again during the same day", async () => {
   const db = tempDb();
   saveAllowlist(db, VOICE_PAGE_ID);
   let calls = 0;
@@ -682,20 +682,23 @@ test("notion notes refresh once a day and do nothing without a token", async () 
       results: [{ type: "paragraph", paragraph: { rich_text: [{ plain_text: "The evidence was a fixture line from Notion." }] } }],
     }));
   };
-  const missing = await refreshNotionNotes(db, {}, fetchImpl, "2026-11-22");
+  const now=new Date("2026-11-22T03:00:00Z");
+  const missing = await refreshNotionNotes(db, {}, fetchImpl, {now});
   assert.equal(missing.reason, "missing");
   assert.equal(calls, 0);
   const env = { ACC_NOTION_TOKEN: "fixture-token" };
-  const first = await refreshNotionNotes(db, env, fetchImpl, "2026-11-22");
+  const first = await refreshNotionNotes(db, env, fetchImpl, {now});
   assert.equal(first.reason, "ok");
   assert.equal(calls, 2);
   const page = listKnowledge(db).find((item) => item.notionId === VOICE_PAGE_ID);
   assert.equal(page?.title, "Fixture notes");
   assert.ok(page?.syncedAt);
   const after = calls;
-  const second = await refreshNotionNotes(db, env, fetchImpl, "2026-11-22");
+  const second = await refreshNotionNotes(db, env, fetchImpl, {now:new Date("2026-11-22T03:07:00Z")});
   assert.equal(second.reason, "cached");
   assert.equal(calls, after);
+  assert.equal((await refreshNotionNotes(db,env,fetchImpl,{now:new Date("2026-11-22T03:11:00Z")})).reason,"ok");
+  assert.equal(calls,after+2);
   const lines = noteLines(["I kept the evidence in the journal today."], listKnowledge(db).filter((item) => item.syncedAt).map((item) => ({ title: item.title, url: item.url, body: item.body })));
   assert.equal(lines.some((line) => line.source === "notion" && line.title === "Fixture notes"), true);
   assert.equal(lines.some((line) => line.source === "journal"), true);

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { recordSent } from "@/lib/content";
 import { getDb } from "@/lib/db";
 import { dispatchArticle, refreshArticleRequest } from "@/lib/article-jobs";
+import { checkKnowledgeForTask } from "@/lib/knowledge";
 import {
   addArticleVersion,
   approveArticle,
@@ -32,6 +33,10 @@ function stay(tab: string, id: number): never {
   redirect(`/content?tab=${tab}&article=${id}`);
 }
 
+function dispatchWithKnowledge(db:ReturnType<typeof getDb>, input:Parameters<typeof dispatchArticle>[3]) {
+  return dispatchArticle(db,process.env,fetch,input,new Date(),()=>checkKnowledgeForTask(db));
+}
+
 export async function startArticleAction() {
   const id = createArticleProject(getDb());
   stay("journal", id);
@@ -41,7 +46,7 @@ export async function suggestArticleTopicsAction(form: FormData) {
   const id = Number(form.get("projectId"));
   const mode = String(form.get("mode") || "new");
   const refine = mode === "refine" ? { title: String(form.get("title") || ""), note: String(form.get("note") || "") } : undefined;
-  await dispatchArticle(getDb(), process.env, fetch, {
+  await dispatchWithKnowledge(getDb(), {
     projectId: id, purpose: "topic_suggestions", refine, topicMode: mode === "project" ? "project" : "broad",
   });
   stay("journal", id);
@@ -55,7 +60,7 @@ export async function chooseArticleTopicAction(form: FormData) {
 export async function askArticleQuestionsAction(form: FormData) {
   const id = Number(form.get("projectId"));
   setArticleInstructions(getDb(), id, String(form.get("instruction") ?? ""));
-  await dispatchArticle(getDb(), process.env, fetch, { projectId: id, purpose: "interview_questions", count: 5 });
+  await dispatchWithKnowledge(getDb(), { projectId: id, purpose: "interview_questions", count: 5 });
   stay("journal", id);
 }
 
@@ -69,7 +74,7 @@ export async function finishArticlePrepAction(form: FormData) {
   const id = Number(form.get("projectId"));
   const db = getDb();
   setArticleInstructions(db, id, String(form.get("instruction") ?? ""));
-  if (markArticleReady(db, id)) await dispatchArticle(db, process.env, fetch, { projectId: id, purpose: "article_synthesis" });
+  if (markArticleReady(db, id)) await dispatchWithKnowledge(db, { projectId: id, purpose: "article_synthesis" });
   stay("journal", id);
 }
 
@@ -97,13 +102,13 @@ export async function decideArticlePieceAction(form: FormData) {
 
 export async function generateArticleDraftAction(form: FormData) {
   const id = Number(form.get("projectId"));
-  await dispatchArticle(getDb(), process.env, fetch, { projectId: id, purpose: "article_draft" });
+  await dispatchWithKnowledge(getDb(), { projectId: id, purpose: "article_draft" });
   stay("write", id);
 }
 
 export async function reviseArticleAction(form: FormData) {
   const id = Number(form.get("projectId"));
-  await dispatchArticle(getDb(), process.env, fetch, {
+  await dispatchWithKnowledge(getDb(), {
     projectId: id, purpose: "article_revision", section: String(form.get("section") || ""), revisionNote: String(form.get("note") || ""),
   });
   stay("write", id);
@@ -124,7 +129,7 @@ export async function approveArticleAction(form: FormData) {
 
 export async function requestSupportingAction(form: FormData) {
   const id = Number(form.get("projectId"));
-  await dispatchArticle(getDb(), process.env, fetch, { projectId: id, purpose: "supporting_content" });
+  await dispatchWithKnowledge(getDb(), { projectId: id, purpose: "supporting_content" });
   stay("write", id);
 }
 
@@ -168,7 +173,7 @@ export async function setArticleEducationAction(form: FormData) {
 
 export async function reviewEducationAction(form: FormData) {
   const id = Number(form.get("id"));
-  await dispatchArticle(getDb(), process.env, fetch, { projectId: 0, educationId: id, purpose: "project_synthesis" });
+  await dispatchWithKnowledge(getDb(), { projectId: 0, educationId: id, purpose: "project_synthesis" });
   revalidatePath("/content");
   redirect("/content?tab=journal");
 }

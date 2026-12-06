@@ -22,7 +22,6 @@ import {
   saveStudyAction, newStudyInsightAction, studySampleAction, sendStudyPost, approveEarlierStudyAction,
   patternAction,
   profileAction, cancelWriteRequestAction,
-  syncNotesAction,
   syncPostsAction, findStudyAction,
   weeklyAction,
 } from "@/app/content/actions";
@@ -64,7 +63,7 @@ import {
 import { getDb } from "@/lib/db";
 import { localWriteSample, pullAccFeed } from "@/lib/feed-issues";
 import { istDate } from "@/lib/ist";
-import { listKnowledge } from "@/lib/knowledge";
+import { knowledgeSyncStatus, listKnowledge } from "@/lib/knowledge";
 import { noteLines, patternSteps } from "@/lib/pattern-flow";
 import { acceptWriteSample, cachedSample, builtFrom, failSample, loadPrivateOutline, lookupWriteDelivery, privateDelivery, pendingSample, sampleForDraft, sampleNote } from "@/lib/write-sample";
 import { notionToken } from "@/lib/xguard";
@@ -109,7 +108,7 @@ const OUTLINE_LABELS: Record<string, string[]> = {
   video: ["open", "the story", "the line to say", "close"],
 };
 
-export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string; load?: string; outline?: string; conflict?: string; scopeChanged?:string; format?:string; q?:string; page?:string; article?: string; education?: string; lens?: string; window?: string }> }) {
+export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string; load?: string; outline?: string; conflict?: string; scopeChanged?:string; format?:string; q?:string; page?:string; article?: string; education?: string; lens?: string; window?: string; knowledge?: string; post?:string }> }) {
   const params = await searchParams;
   const requested = params.tab === "share" || params.tab === "measure" ? "history" : params.tab;
   const tab = requested && (TABS.some(([key]) => key === requested) || ["home", "weekly", "repurpose"].includes(requested)) ? requested : "journal";
@@ -163,6 +162,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
           <p className="lede">{lede(tab)}</p>
         </div>
       </header>
+      {params.knowledge==="check" && <p role="status">{knowledgeSyncStatus(db)==="Syncing" ? "ACC is updating your Notion knowledge. Try again shortly." : "Your draft request was held while ACC checked Notion. Try Generate again when ready."}</p>}
       <nav className="tab-row" aria-label="Content">
         {TABS.map(([key, label]) => {
           const href = articleId > 0 && (key === "journal" || key === "write") ? `/content?tab=${key}&article=${articleId}` : `/content?tab=${key}`;
@@ -178,7 +178,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
           <Link className="tab-pill" href={`/content?tab=study&lens=mine&window=${reachDays}`} aria-current={lens === "mine" ? "page" : undefined}>My winners</Link>
           <Link className="tab-pill" href="/content?tab=study" aria-current={lens === "creators" ? "page" : undefined}>Other creators</Link>
         </nav>
-        {lens === "mine" ? <MyWinners board={personalWinners(db, reachDays, new Date(), params.q)} feedError={feed.error} /> : <Study format={formatIds.find(f=>f===params.format)} feedError={feed.error} examples={examples} today={today} view={view} sort={sort} due={personalWinners(db, reachDays, new Date(), "", false).due} />}
+        {lens === "mine" ? <MyWinners board={personalWinners(db, reachDays, new Date(), params.q)} feedError={feed.error} selected={params.post} /> : <Study format={formatIds.find(f=>f===params.format)} feedError={feed.error} examples={examples} today={today} view={view} sort={sort} due={personalWinners(db, reachDays, new Date(), "", false).due} />}
       </> : null}
       {tab === "write" && params.scopeChanged==="1" && <p role="alert">The example revision or writing mode changed. Reopen the example from Study to generate. Your draft is available below.</p>}
       {tab === "write" ? <Write article={article} outlineId={Number(params.outline || 0)} conflict={params.conflict === "1"} examples={examples} draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} compass={compass} ideas={listIdeas(db)} journal={journal} /> : null}
@@ -506,8 +506,8 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
       <section className="pattern-picker" aria-label="Patterns">
         <h2>Pick a pattern</h2>
         <p className="hint">Tap a card to open its pattern in Write.</p>
-        {notionToken() ? <form action={syncNotesAction}><button className="btn" type="submit">Sync notes</button></form> : <p className="hint">Notion notes are not connected.</p>}
-        {getSetting(getDb(), "notion_notes_status") === "failed" ? <p className="hint">Notion notes were not read.</p> : null}
+        {notionToken() ? <p className="hint">Notion updates automatically. Last successful sync · {getSetting(db,"notion_last_success") || "Waiting for first sync"}</p> : <p className="hint">Notion notes are not connected.</p>}
+        {knowledgeSyncStatus(db)==="failed" ? <p role="status">Notion refresh failed. ACC kept the last complete snapshot and will retry automatically.</p> : null}
         <div className="pattern-grid">
           {choices.map((choice) => {
             const on = outline ? choice.link === outline.example.link : picked?.key === choice.key;

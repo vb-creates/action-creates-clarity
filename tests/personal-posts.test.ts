@@ -313,16 +313,24 @@ test("a rewrite is a clicked post_rewrite and a paraphrase is kept off the recor
   assert.equal(resonant.some((post) => post.id === "post:9002"), true);
 });
 
-test("my winners render the reach labels and the four actions", () => {
+test("My winners uses Study cards and opens full text and actions inside ACC", () => {
   const db = tempDb();
   seed(db);
-  const html = renderToStaticMarkup(React.createElement(MyWinners, { board: personalWinners(db, 7, now) }));
-  for (const label of ["7 days", "30 days", "Develop into an article", "Rewrite from a different angle", "Revisit in 4 days", "Mark worthwhile", "Associate with project", "Too new when reach was measured", "No capture time"]) {
-    assert.equal(html.includes(label), true, label);
-  }
-  assert.equal(html.includes("subscribers gained"), false);
-  assert.match(html, /9002/);
-  assert.match(html, /reach/);
+  const full="Quiet decisions become easier to revisit. ".repeat(20)+"This is the final sentence.";
+  db.prepare("UPDATE content_posts SET text=?,text_state='full' WHERE id='9002'").run(full);
+  const board=personalWinners(db,7,now);
+  const html=renderToStaticMarkup(React.createElement(MyWinners,{board}));
+  assert.match(html,/class="study-card"/u);
+  assert.match(html,/class="card-open" href="\/content\?tab=study&amp;lens=mine&amp;window=7&amp;post=9002#winner-post"/u);
+  assert.match(html,/class="post-copy clamp"/u);
+  assert.doesNotMatch(html,/Revisit in 4 days|Associate with project/u);
+  assert.match(html,/7 days/u);
+  assert.match(html,/30 days/u);
+  const expanded=renderToStaticMarkup(React.createElement(MyWinners,{board,selected:"9002"}));
+  for (const label of ["Back to My winners","This is the final sentence.","Develop into an article","Rewrite from a different angle","Revisit in 4 days","Mark worthwhile","Associate with project"]) assert.ok(expanded.includes(label),label);
+  assert.match(expanded,/class="post-copy"/u);
+  assert.match(expanded,/reach/u);
+  assert.doesNotMatch(expanded,/card-open|subscribers gained/u);
 });
 
 test("recurring results use comparable captures and keep separate measures for new variations",()=>{

@@ -650,7 +650,7 @@ export type DispatchResult = { ok: true; requestId: string; duplicate: boolean }
 
 export async function dispatchArticle(db: DB, env: Env, fetchImpl: typeof fetch, input: {
   projectId: number; educationId?: number; postId?: string; purpose: ArticlePurpose; count?: number; refine?: { title: string; note: string }; topicMode?: TopicMode; section?: string; revisionNote?: string;
-}, now = new Date()): Promise<DispatchResult> {
+}, now = new Date(), checkKnowledge?:()=>Promise<string>): Promise<DispatchResult> {
   const count = input.purpose === "topic_suggestions" ? (input.refine ? 1 : 3) : input.purpose === "interview_questions" ? input.count ?? 5 : input.purpose === "post_rewrite" ? 1 : 0;
   const educationId = input.educationId || 0;
   const postId = input.postId || "";
@@ -684,6 +684,11 @@ export async function dispatchArticle(db: DB, env: Env, fetchImpl: typeof fetch,
     const message = "A Study write is still open. Wait for it, or release it in Write, before sending an article request.";
     note(message);
     return { ok: false, message };
+  }
+  if (checkKnowledge) {
+    const freshness=await checkKnowledge();
+    const message=freshness || (pendingSample(db) ? "A Study write is still open. Wait for it before sending an article request." : "");
+    if (message) {note(message);return {ok:false,message};}
   }
   const requestId = randomUUID();
   let claimed: { request: StoredRequest; fresh: boolean };

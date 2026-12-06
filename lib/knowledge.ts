@@ -4,6 +4,7 @@ import { istDate } from "./ist";
 import { knowledgeIndex, syncTree } from "./notion-tree";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
 import { notionToken } from "./xguard";
+import { hasCredentialMaterial } from "./credential-screen";
 
 export type KnowledgePage = {
   id: number;
@@ -16,6 +17,13 @@ export type KnowledgePage = {
 };
 
 export type SourceHit = { title: string; notionId: string; excerpt: string; kind: string };
+type Env = {ACC_NOTION_TOKEN?: string} | NodeJS.ProcessEnv;
+const FRESH_MS = 8 * 60_000;
+const TASK_FRESH_MS = 10 * 60_000;
+const RETRY_MS = 2 * 60_000;
+const WAIT_MS = 20_000;
+const runtime = globalThis as typeof globalThis & { accKnowledgeSyncs?: WeakMap<DB,Promise<number>>; accKnowledgeTimer?: ReturnType<typeof setInterval> };
+const activeSyncs = runtime.accKnowledgeSyncs ??= new WeakMap();
 
 export function hasUnlabelledSpeakers(body: string) {
   return /speakers are not label(?:l)?ed\b/iu.test(body.slice(0,1_500));
@@ -57,25 +65,54 @@ export function saveAllowlist(db: DB, value: string): void {
 
 export async function refreshNotionNotes(
   db: DB,
-  env: { ACC_NOTION_TOKEN?: string } | NodeJS.ProcessEnv = process.env,
+  env: Env = process.env,
   fetchImpl: typeof fetch = fetch,
-  today = istDate(),
-  force = false,
+  options: {now?:Date;force?:boolean;maxAge?:number} = {},
 ): Promise<{ ran: boolean; reason: "missing" | "cached" | "ok" | "failed" }> {
-  if (!notionToken(env)) return { ran: false, reason: "missing" };
-  if (!force && getSetting(db, "notion_notes_day") === today) return { ran: false, reason: "cached" };
+  if (!notionToken(env) || !allowlist(db).trim()) return { ran: false, reason: "missing" };
+  const now=options.now ?? new Date();
+  if (!options.force && !activeSyncs.has(db)) {
+    if (knowledgeIsFresh(db,now,options.maxAge)) return {ran:false,reason:"cached"};
+    const lastAttempt=Date.parse(getSetting(db,"notion_last_attempt"));
+    if (getSetting(db,"notion_attempt_scope")===allowlist(db) && now.getTime()-lastAttempt<RETRY_MS)
+      return {ran:false,reason:"failed"};
+  }
   try {
-    await syncAllowlist(db, env, fetchImpl);
-    setSetting(db, "notion_notes_day", today);
-    setSetting(db, "notion_notes_status", "ok");
+    await syncAllowlist(db, env, fetchImpl,now);
     return { ran: true, reason: "ok" };
   } catch {
-    setSetting(db, "notion_notes_status", "failed");
     return { ran: false, reason: "failed" };
   }
 }
 
-const activeSyncs = new WeakMap<DB,Promise<number>>();
+function knowledgeIsFresh(db:DB,now:Date,maxAge=FRESH_MS) {
+  const age=now.getTime()-Date.parse(getSetting(db,"notion_last_success"));
+  return getSetting(db,"notion_synced_scope")===allowlist(db) && age>=0 && age<maxAge;
+}
+
+// Server actions use this before assembling evidence. Navigation and saving use the
+// last complete snapshot. No task silently spends a writer request on stale knowledge.
+export async function checkKnowledgeForTask(db:DB,env:Env=process.env,fetchImpl:typeof fetch=fetch,waitMs=WAIT_MS):Promise<string> {
+  if (!notionToken(env) || !allowlist(db).trim() || knowledgeIsFresh(db,new Date(),TASK_FRESH_MS)) return "";
+  let timer:ReturnType<typeof setTimeout> | undefined;
+  try {
+    const result=await Promise.race([
+      refreshNotionNotes(db,env,fetchImpl,{maxAge:TASK_FRESH_MS}),
+      new Promise<"waiting">(resolve=>{timer=setTimeout(()=>resolve("waiting"),waitMs);}),
+    ]);
+    if (result==="waiting") return "ACC is updating your Notion knowledge. Try again shortly. Nothing was sent.";
+    if ((result.reason==="ok" || result.reason==="cached") && knowledgeIsFresh(db,new Date(),TASK_FRESH_MS)) return "";
+    return "ACC could not confirm fresh Notion knowledge. It will try again automatically. Nothing was sent.";
+  } finally {clearTimeout(timer);}
+}
+
+export function startKnowledgeSyncWorker(db:DB,env:Env) {
+  if (runtime.accKnowledgeTimer || !notionToken(env)) return;
+  const tick=()=>{void refreshNotionNotes(db,env);};
+  runtime.accKnowledgeTimer=setInterval(tick,RETRY_MS);
+  runtime.accKnowledgeTimer.unref();
+  tick();
+}
 
 export function knowledgeSyncStatus(db: DB) {
   return activeSyncs.has(db) ? "Syncing" : getSetting(db,"notion_notes_status") || "No completed run";
@@ -83,7 +120,7 @@ export function knowledgeSyncStatus(db: DB) {
 
 export async function syncAllowlist(
   db: DB,
-  env: { ACC_NOTION_TOKEN?: string } | NodeJS.ProcessEnv = process.env,
+  env: Env = process.env,
   fetchImpl: typeof fetch = fetch,
   now = new Date(),
 ): Promise<number> {
@@ -91,6 +128,8 @@ export async function syncAllowlist(
   if (!token) throw new Error("Add ACC_NOTION_TOKEN to sync. You can still paste a page.");
   const active = activeSyncs.get(db);
   if (active) return active;
+  setSetting(db,"notion_last_attempt",now.toISOString());
+  setSetting(db,"notion_attempt_scope",allowlist(db));
   const pending = syncTree(db, token, fetchImpl, now);
   activeSyncs.set(db,pending);
   try {
@@ -107,7 +146,7 @@ export function retrieve(db: DB, question: string, limit = 4): SourceHit[] {
   const terms = question.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 3);
   const hits: SourceHit[] = [];
   for (const page of listKnowledge(db)) {
-    if (page.kind === "writing") continue;
+    if (page.kind === "writing" || !page.syncedAt || !page.body.trim() || hasCredentialMaterial(page)) continue;
     const hay = `${page.title}\n${page.body}`.toLowerCase();
     const score = terms.reduce((sum, term) => sum + (hay.includes(term) ? 1 : 0), 0);
     if (!terms.length || score > 0) {
