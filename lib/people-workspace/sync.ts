@@ -8,7 +8,7 @@ import { advanceWaiting } from "../people-flow";
 import { getSetting, setSetting } from "../sql";
 import { applyVbSync, readVbSync } from "../vb-sync";
 import { ingestChats, readChatFile } from "../x-chat";
-import { cachedDiscoveryPool } from "./store";
+import { cachedDiscoveryPool, discoverSnapshot, peopleSnapshot } from "./store";
 import { optionsFor, readSuggestions } from "../suggested-replies";
 
 const poolIssue = "acc-feed/network5_pool.json";
@@ -57,8 +57,8 @@ export async function refreshPeopleResults(db: DB, options: SyncOptions = {}) {
 
   const pool = cachedDiscoveryPool(root);
   const suggestions = readSuggestions(repoDir, root);
-  const posts = [...new Set((pool?.pool ?? []).map(row => row?.recent_post?.id).filter(Boolean))];
-  const missing = posts.filter(postId => !optionsFor(postId, suggestions).length).length;
+  const eligible = discoverSnapshot(db, pool, now, peopleSnapshot(db, now, { pool, sync: file }), suggestions);
+  const missing = eligible.filter(post => !optionsFor(post.tweetId, suggestions).length).length;
   const requestedAt = Date.parse(getSetting(db, "network_batch_at"));
   const poolAt = Date.parse(pool?.generated_at || "");
   const current = Number.isFinite(requestedAt) && poolAt >= requestedAt;

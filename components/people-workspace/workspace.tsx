@@ -6,7 +6,8 @@ import type { DB } from "@/lib/db";
 import { peopleSnapshot, queuedPeople, discoverSnapshot } from "@/lib/people-workspace/store";
 import { localDay } from "@/lib/people-workspace/dates";
 import { get, getSetting, str } from "@/lib/sql";
-import { flowRevision } from "@/lib/people-workspace/actions";
+import { flowRevision, replyRevision } from "@/lib/people-workspace/actions";
+import type { PersonView } from "@/lib/people-workspace/types";
 import { readSuggestions, optionsFor } from "@/lib/suggested-replies";
 import { PeopleActionForm } from "./action-form";
 import { PersonCard } from "./person-card";
@@ -24,7 +25,8 @@ export function Workspace({ db, query }: {
 }) {
     const section = sections.find(([s]) => s === query.section)?.[0] || "queue";
     const people = peopleSnapshot(db), queue = queuedPeople(people);
-    const candidates = section === "discover" ? discoverSnapshot(db) : [];
+    const suggestions = section === "discover" ? readSuggestions() : {};
+    const candidates = section === "discover" ? discoverSnapshot(db, undefined, new Date(), people, suggestions) : [];
     return <div className="page">
  <nav className="tabs" aria-label="People views">{sections.map(([s, label]) => <Link key={s} className="tab" href={"/people?section=" + s} aria-current={section === s ? "page" : undefined}>{label}{s === "queue" && <span className="count">{queue.length}</span>}</Link>)}</nav>
  {section === "relationships" ? <>{RelationshipViews({ db, query })}{UnmatchedConversations({db, people})}</> : section === "insights" ? Insights({ db }) : section === "discover" ? <>
@@ -33,35 +35,40 @@ export function Workspace({ db, query }: {
      <PeopleActionForm fields={{action: "request_discovery"}} label="Request today’s discovery" disabled={getSetting(db, "discovery_hold") === "1"} primary />
      <PeopleActionForm fields={{action: "check_results"}} label="Check for results" />
    </div>
+   <p className="hint">Look for a post that gives you a real question, insight, or difference of opinion to discuss.</p>
    <p className="hint">{getSetting(db, "discovery_hold") === "1" ? "Discovery is paused. " : ""}{candidates.length} eligible cached examples · 72-hour window · Up to 10 per pillar and 30 overall</p>
-   {candidates.length ? <Triage candidates={candidates} selectedId={Number(query.c)} now={new Date()} suggestions={readSuggestions()} paused={getSetting(db, "discovery_hold") === "1"}/> : <p className="empty">No eligible cached examples. Browsing this view starts no searches.</p>}
- </> : Queue({ db, query })}
+   {candidates.length ? <Triage candidates={candidates} selectedId={Number(query.c)} now={new Date()} suggestions={suggestions} paused={getSetting(db, "discovery_hold") === "1"}/> : <p className="empty">No eligible cached examples. Browsing this view starts no searches.</p>}
+ </> : Queue({ db, query, queued: queue })}
  </div>;
 }
-function Queue({ db, query }: {
+function Queue({ db, query, queued }: {
     db: DB;
     query: ViewQuery;
+    queued: PersonView[];
 }) {
-    const people = peopleSnapshot(db), queued = queuedPeople(people);
-    const items = flattenQueue({ day: localDay(), hot: [], replyItems: queued.filter(p => p.state.next === "reply"), dmItems: queued.filter(p => p.state.next !== "reply"), budget: { replies: 0, dms: 0, posts: 0 }, done: { replies: 0, dms: 0, posts: 0 }, postDraft: null, streak: 0, empty: !people.length });
+    const items = flattenQueue({ day: localDay(), hot: queued.filter(p => p.queueKind === "incoming"),
+        replyItems: queued.filter(p => p.queueKind === "staged" || p.queueKind === "fresh"),
+        dmItems: queued.filter(p => p.queueKind === "dm"), budget: { replies: 0, dms: 0, posts: 0 },
+        done: { replies: 0, dms: 0, posts: 0 }, postDraft: null, streak: 0, empty: !queued.length });
     const index = Number(query.i);
     const selected = pickSelected(items, Number(query.p) || null, Number.isSafeInteger(index) && index >= 0 ? index : null);
-    return <><header className="page-head"><div><h1 className="page-title">Daily Queue</h1><p className="page-sub">{items.length} people in the existing working queue</p></div><div className="row">
+    return <><header className="page-head"><div><h1 className="page-title">Daily Queue</h1><p className="page-sub">Fresh replies, posts and DMs worth following up</p></div><div className="row">
    <PeopleActionForm fields={{action: "check_results"}} label="Check for results" />
-   <PeopleActionForm fields={{action: "refresh_queue"}} label="Review follow-ups" />
    <Link className="btn" href="/people?section=relationships">All relationships</Link>
  </div></header>
  {selected ? <div className="split qu-split"><div className="qu-main"><QueueList items={items} selectedId={selected.person.id} today={localDay()}/></div><aside className="split-pane stack-sm" data-hotkey-scope="active"><nav className="row-between">
  {items[selected.index - 1] ? <Link className="btn btn-sm" href={"/people?section=queue&p=" + items[selected.index - 1].person.id} data-hotkey="k">Previous <span className="kbd">K</span></Link> : <span />}
  {items[selected.index + 1] ? <Link className="btn btn-sm" href={"/people?section=queue&p=" + items[selected.index + 1].person.id} data-hotkey="j">Next <span className="kbd">J</span></Link> : null}
- </nav><PersonCard person={selected.person} flow={actionsFor(db, selected.person.id)}/></aside></div> : <p className="empty">No people in the working queue. Historical contacts remain in Relationships.</p>}</>;
+ </nav><PersonCard person={selected.person} flow={actionsFor(db, selected.person)}/></aside></div> : <p className="empty">No fresh, unanswered conversations or posts in your synced data. Earlier exchanges are in Relationships.</p>}</>;
 }
-function actionsFor(db: DB, personId: number) {
-    const row = get(db, "SELECT * FROM people_flow WHERE person_id=?", [personId]);
-    if (!row) return undefined;
+function actionsFor(db: DB, person: PersonView) {
+    const row = get(db, "SELECT * FROM people_flow WHERE person_id=?", [person.id]);
+    const target = person.openTarget;
+    if (target) return { postId: target.tweetId, queue: str(row?.queue), revision: replyRevision(person, row),
+        suggestions: optionsFor(target.tweetId, readSuggestions(), []) };
+    if (!row || (row.queue !== "waiting" && row.queue !== "dm_review")) return undefined;
     const postId = str(row.post_id);
-    const file = readSuggestions();
-    return { postId, queue: str(row.queue), revision: flowRevision(row), suggestions: optionsFor(postId, file, []) };
+    return { postId, queue: str(row.queue), revision: flowRevision(row), suggestions: [] };
 }
 export function PersonDetails({ db, id }: {
     db: DB;
@@ -71,7 +78,7 @@ export function PersonDetails({ db, id }: {
     if (!person)
         notFound();
     return <div className="page"><Link href="/people?section=relationships">← Relationships</Link><h1 className="page-title">{person.name || "@" + person.handle}</h1><div className="pp-detail">
- <div className="stack"><PersonCard person={person} flow={actionsFor(db, person.id)}/><section className="card"><h2 className="card-title">Notes</h2><p className="pp-event-text">{person.note || "No notes recorded."}</p></section></div>
+ <div className="stack"><PersonCard person={person} flow={actionsFor(db, person)}/><section className="card"><h2 className="card-title">Notes</h2><p className="pp-event-text">{person.note || "No notes recorded."}</p></section></div>
  <section className="card"><h2 className="card-title">Interaction history</h2>
  <p className="hint">Explicit confirmations, imported exchanges and saved chat messages. Source labels are retained.</p>
  <ol className="pp-timeline">{person.events.map((e, i) => <li className="pp-event" key={i}><span className="pp-event-date">{e.at || "Date unknown"}</span><div className="grow"><strong className="small">{e.kind === "note" ? "Source record" : e.kind.replaceAll("_", " ")}</strong><p className="pp-event-text small">{e.text}</p>{safeSourceUrl(e.url) && <a href={e.url} target="_blank" rel="noreferrer">Original</a>}</div></li>)}</ol>

@@ -5,9 +5,11 @@ import { SYNC_REPO, appendOutbox, buildSyncEvent, type SyncAction } from "./acc-
 import type { DB } from "./db";
 import { istDate, istStamp } from "./ist";
 import { isVbAccount } from "./text";
-import { discoveryHeld } from "./discovery";
+import { acceptsDiscoveryDelivery, archivedDiscoveryPosts, discoveryHeld } from "./discovery";
 import { all, get, run, setSetting, str } from "./sql";
 import { beginMyPostSync, myPostsAttemptedToday, myPostSyncStatus } from "./my-post-sync";
+
+export type DiscoveryPost = { id: string; text: string; url: string; created_at: string; thread?: string };
 
 export type PoolPerson = {
   user_id: string;
@@ -22,13 +24,14 @@ export type PoolPerson = {
   why_match?: string;
   score: number;
   reasons: string[];
-  recent_post: { id: string; url: string; text: string; created_at: string; metrics?: Record<string, number> };
+  recent_post: DiscoveryPost & { metrics?: Record<string, number> };
+  author_examples?: DiscoveryPost[];
   matched_terms: string[];
   last_active: string;
   parts?: Record<string, number>;
 };
 
-export type PoolFile = { generated_at: string; date: string; pool: PoolPerson[] };
+export type PoolFile = { generated_at: string; date: string; pool: PoolPerson[]; discovery_mode?: "conversation-v1" };
 
 export type CommentItem = {
   id: string;
@@ -109,8 +112,10 @@ function blocked(username: string, history: History[], known: Set<string>, today
 export function todaysFive(db: DB, pool: PoolFile | null, today = istDate(), outbox?: string): { people: PoolPerson[]; waiting: boolean; date: string } {
   const saved = all(db, "SELECT payload FROM network_picks WHERE day = ? ORDER BY position", [today]).map((row) => JSON.parse(str(row.payload)) as PoolPerson);
   if (saved.length) return { people: saved, waiting: false, date: pool?.date || "" };
-  if (!pool || pool.date !== today || !pool.pool.length) return { people: [], waiting: true, date: pool?.date || "" };
-  const people = pickFive({ today, pool: pool.pool, known: knownHandles(db), history: actionHistory(db) });
+  if (!pool || pool.date !== today || !pool.pool.length || !acceptsDiscoveryDelivery(db, pool.generated_at, pool.discovery_mode))
+    return { people: [], waiting: true, date: pool?.date || "" };
+  const archived = archivedDiscoveryPosts(db);
+  const people = pickFive({ today, pool: pool.pool.filter(row => !archived.has(row.recent_post?.id)), known: knownHandles(db), history: actionHistory(db) });
   people.forEach((person, index) => {
     run(db, "INSERT INTO network_picks (day, position, user_id, username, payload) VALUES (?, ?, ?, ?, ?)", [today, index, person.user_id, person.username, JSON.stringify(person)]);
     logNetwork(db, { username: person.username, userId: person.user_id, action: "n5_shown", sourcePostId: person.recent_post?.id || "", day: today }, outbox);
@@ -220,7 +225,11 @@ async function postRoutine(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: t
       if (postsRequested) setSetting(db,"my_posts_attempt_day",day);
       else if (kind==="my_posts") return {sent:false,note:"A published-post sync is already waiting for results."};
     }
-    const body = replies ? { kind, replies: true, my_posts: postsRequested } : { kind };
+    const base = replies ? { kind, replies: true, my_posts: postsRequested } : { kind };
+    // Enable the additive field only once the existing receiver understands it.
+    // Send catalog IDs, never the words or records used to select those IDs.
+    const body = kind === "network_batch" && env.ACC_DISCOVERY_FOCUS_V1 === "1" ?
+      { ...base, discovery_focus: { version: 1, ids: (await import("./discovery-focus")).discoveryFocus(db, now).ids } } : base;
     const response = await fetchImpl(url, {
       method: "POST",
       headers: { "content-type": "application/json", [header]: `Bearer ${key}` },

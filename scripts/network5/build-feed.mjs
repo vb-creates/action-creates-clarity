@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { assessConversation, independentConversation } from "./discovery-focus.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -168,6 +169,9 @@ function withinFollowers(count, config) {
 }
 
 export function scoreAuthors(bundles, config, now) {
+  const conversation = config.discovery_mode === "conversation-v1";
+  const blockTerms = conversation ? config.block_terms.filter(term => !["course", "model of"].includes(term)) : config.block_terms;
+  const brandTerms = conversation ? config.brand_terms.map(term => term === "agency" ? "marketing agency" : term) : config.brand_terms;
   const byUser = new Map();
   for (const bundle of bundles) {
     for (const post of bundle.posts) {
@@ -186,10 +190,10 @@ export function scoreAuthors(bundles, config, now) {
     const name = row.user.username;
     const excluded = config.exclude_usernames.some((item) => item.toLowerCase() === name.toLowerCase()) || row.user.id === config.vb_user_id;
     if (excluded) continue;
-    if (hits(row.user.bio, config.brand_terms).length) continue;
-    if (blockedText(row.user.bio, config.block_terms)) continue;
+    if (hits(row.user.bio, brandTerms).length) continue;
+    if (blockedText(row.user.bio, blockTerms)) continue;
     const followers = row.user.followers;
-    if (!withinFollowers(followers, config)) continue;
+    if (!conversation && !withinFollowers(followers, config)) continue;
     const windowHours = Number(config.active_hours || 72);
     const taste = config.taste || null;
     const skippedPosts = new Set((taste?.skipped_post_ids || []).map((item) => String(item)));
@@ -197,17 +201,36 @@ export function scoreAuthors(bundles, config, now) {
       .map((post) => ({ post, hours: ageHours(post.createdAt, now) }))
       .filter((item) => item.hours >= 0 && item.hours <= windowHours && !skippedPosts.has(String(item.post.id)))
       .sort((a, b) => a.hours - b.hours || b.post.id.localeCompare(a.post.id));
-    if (recent.some((item) => blockedText(item.post.text, config.block_terms))) continue;
-    if (taste && droppedByTaste(taste, row.user, recent.map((item) => item.post.text).join("\n"))) continue;
-    recent = recent.filter((item) => chooseTopic(item.post.text, row.user.bio, item.post.sourcePillar || row.pillar, topics));
+    if (recent.some((item) => blockedText(item.post.text, blockTerms))) continue;
+    const safety = conversation && taste ? { ...taste,
+      blocked_phrases: (taste.blocked_phrases || []).filter(term => !["course", "model of"].includes(term)),
+    } : taste;
+    if (safety && droppedByTaste(safety, row.user, recent.map((item) => item.post.text).join("\n"))) continue;
+    const assess = (text, pillar) => conversation ? assessConversation(text) : chooseTopic(text, row.user.bio, pillar, topics);
+    recent = recent.map(item => ({ ...item, fit: assess(item.post.text, item.post.sourcePillar || row.pillar) }))
+      .filter(item => item.fit);
+    if (conversation) recent.sort((a, b) => b.fit.score - a.fit.score || a.hours - b.hours);
     if (!recent.length) continue;
     const best = recent[0];
-    const chosen = chooseTopic(best.post.text, row.user.bio, best.post.sourcePillar || row.pillar, topics);
+    const chosen = best.fit;
     if (!chosen || !/^\d+$/.test(best.post.id) || !best.post.text.trim()) continue;
+    const evidence = [];
+    if (conversation) {
+      const example = ({post}) => ({id:post.id, text:post.text.trim(), thread:post.conversationId});
+      for (const item of recent.slice(1)) {
+        const post = example(item);
+        if (!/^\d+$/u.test(post.id) || ![example(best), ...evidence].every(other => independentConversation(other, post))) continue;
+        evidence.push({ ...post, text: [...post.text].slice(0, 300).join("").trimEnd(),
+          created_at: item.post.createdAt, url: `https://x.com/${name}/status/${post.id}` });
+        if (evidence.length === 2) break;
+      }
+    }
     const journey = journeyCount(`${row.user.bio}\n${best.post.text}`);
     const engagement = engagementRate(row.posts, followers);
     const weights = config.weights || {};
-    const parts = {
+    const parts = conversation ? {
+      substance: chosen.score, breadth: evidence.length * 5, freshness: Math.round(3 * (1 - best.hours / windowHours)),
+    } : {
       active: weights.active || 0,
       topic_post: Math.min(weights.topic_post || 0, chosen.terms.length * 12),
       journey: Math.min(weights.journey || 0, journey * 8),
@@ -217,7 +240,8 @@ export function scoreAuthors(bundles, config, now) {
     };
     const score = Object.values(parts).reduce((sum, value) => sum + value, 0);
     const pillar = chosen.topic.pillar;
-    const why = `${PILLAR_LABEL[pillar] || pillar} · ${chosen.topic.id}. ${chosen.topic.label}. ${talkReason(best.post.text, row.user.bio)}`;
+    const why = conversation ? `${chosen.topic.label}. ${chosen.moves[0]}.` :
+      `${PILLAR_LABEL[pillar] || pillar} · ${chosen.topic.id}. ${chosen.topic.label}. ${talkReason(best.post.text, row.user.bio)}`;
     const metrics = best.post.metrics || {};
     pool.push({
       user_id: row.user.id,
@@ -238,6 +262,7 @@ export function scoreAuthors(bundles, config, now) {
         url: `https://x.com/${name}/status/${best.post.id}`,
         text: best.post.text,
         created_at: best.post.createdAt,
+        ...(conversation && best.post.conversationId ? { thread: best.post.conversationId } : {}),
         metrics: {
           likes: Number(metrics.like_count || 0),
           replies: Number(metrics.reply_count || 0),
@@ -246,11 +271,21 @@ export function scoreAuthors(bundles, config, now) {
           ...(typeof metrics.impression_count === "number" ? { views: metrics.impression_count } : {}),
         },
       },
-      matched_terms: [...new Set(chosen.terms)],
+      ...(evidence.length ? { author_examples: evidence } : {}),
+      matched_terms: [...new Set(conversation ? chosen.matched : chosen.terms)],
       last_active: best.post.createdAt,
     });
   }
-  return balancePool(pool, config);
+  const balanced = balancePool(pool, config);
+  // Keep the existing issue body bounded even when many authors have supporting examples.
+  const evidenceBudget = Math.max(0, Math.min(9_000, 58_000 - Buffer.byteLength(JSON.stringify(balanced.map(({author_examples, ...row}) => row)))));
+  let used = 0;
+  for (const row of balanced) {
+    if (!row.author_examples) continue;
+    used += Buffer.byteLength(JSON.stringify(row.author_examples)) + 24;
+    if (used > evidenceBudget) delete row.author_examples;
+  }
+  return balanced;
 }
 
 function balancePool(pool, config) {
@@ -498,8 +533,9 @@ export function run(options) {
     bundle.pillar = pillarFromName(file.name);
     return bundle;
   });
-  const pool = scoreAuthors(bundles, config, now);
-  const payload = { generated_at: stamp, date, pool };
+  const modern = searches.some(file => /^search-(?:yourself|audience|business)-conversation-/u.test(file.name));
+  const pool = scoreAuthors(bundles, modern ? { ...config, discovery_mode: "conversation-v1" } : config, now);
+  const payload = { generated_at: stamp, date, pool, ...(modern ? { discovery_mode: "conversation-v1" } : {}) };
   write(options.out, "network5_pool.json", payload);
   return payload;
 }

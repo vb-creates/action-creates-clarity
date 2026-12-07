@@ -1,7 +1,7 @@
 import { writerSample } from "./text-card";
 import { spawnSync } from "node:child_process";
 import type { DB } from "./db";
-import { discoveryWindowKind, emptySkipCounts, freshDiscoveryBatch, generatedBeforeReset, noteResetSkips, peopleResetAt, tallyResetStamp, type ResetSkipCounts } from "./discovery";
+import { acceptsDiscoveryDelivery, archivedDiscoveryPosts, discoveryRefreshAt, discoveryWindowKind, emptySkipCounts, freshDiscoveryBatch, generatedBeforeReset, noteResetSkips, peopleResetAt, tallyResetStamp, type ResetSkipCounts } from "./discovery";
 import { acceptStudyFeed } from "./study-feed";
 import { importMyPostsDelivery } from "./content";
 import { MY_POST_FEED } from "./my-post-sync";
@@ -169,6 +169,21 @@ export function applyFeedIssues(issues: FeedIssue[], root: string, db?: DB): { a
     }
     const stamp = String(parsed.generated_at || "");
     if (db && PEOPLE_FEED_ISSUES.has(title) && generatedBeforeReset(db, stamp)) continue;
+    const discoveryRefresh = db ? discoveryRefreshAt(db) : "";
+    if (db && discoveryRefresh) {
+      if (title === "acc-feed/network5_pool.json") {
+        if (!acceptsDiscoveryDelivery(db, stamp, String(parsed.discovery_mode || ""))) continue;
+        const archived = archivedDiscoveryPosts(db);
+        if (Array.isArray(parsed.pool)) parsed.pool = parsed.pool.filter(row => !archived.has(row?.recent_post?.id));
+      }
+      if (title === "acc-feed/suggested_replies.json") {
+        if (!(Date.parse(stamp) > Date.parse(discoveryRefresh))) continue;
+        const archived = archivedDiscoveryPosts(db);
+        if (parsed.by_post_id && typeof parsed.by_post_id === "object" && !Array.isArray(parsed.by_post_id)) {
+          parsed.by_post_id = Object.fromEntries(Object.entries(parsed.by_post_id).filter(([id]) => !archived.has(id)));
+        }
+      }
+    }
     const filtered = db && PEOPLE_FEED_ISSUES.has(title) ? filterPeoplePayload(db, title, parsed) : { body: parsed, counts: emptySkipCounts() };
     resetExcluded.before += filtered.counts.before;
     resetExcluded.missing += filtered.counts.missing;

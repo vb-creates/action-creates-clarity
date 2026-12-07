@@ -175,6 +175,7 @@ export interface PersonView extends Person {
     state: PersonState;
     /** The newest open target, or null. */
     openTarget: Target | null;
+    queueKind?: "incoming" | "fresh" | "staged" | "dm";
     /** Oldest first. */
     events: PersonEvent[];
 }
@@ -231,6 +232,7 @@ export interface Candidate {
     score: number;
     /** Short plain reasons behind the score, e.g. "Posted 2 hours ago". */
     reasons: string[];
+    examples?: { url: string; text: string }[];
     status: CandidateStatus;
     foundAt: string;
 }

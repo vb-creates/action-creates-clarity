@@ -116,6 +116,13 @@ function Detail({ candidate, previous, next, position, total, now, paused, sugge
 
         <AuthorStats candidate={candidate} now={now}/>
         {candidate.topic ? <p className="tiny muted">Found searching for {candidate.topic}.</p> : null}
+        {candidate.examples?.length ? <details>
+          <summary>Other recent posts from this person</summary>
+          {candidate.examples.map(example => <blockquote key={example.url}>
+            <p className="small">{example.text}</p>
+            <a href={example.url} target="_blank" rel="noreferrer">Read on X</a>
+          </blockquote>)}
+        </details> : <p className="tiny muted">One post available to assess this person.</p>}
 
         <section className="stack-sm" aria-label="Reply suggestions">
           <h2 className="card-title">Reply suggestions</h2>

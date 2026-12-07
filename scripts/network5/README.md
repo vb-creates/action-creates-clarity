@@ -85,7 +85,17 @@ Each search asks for at most 25 posts. Expansions are `author_id`. User fields a
 
 ## Search
 
-Run the nine `search_posts_all` entries under `network5`, three for each pillar. Save each response at the `raw` filename. Do not run a second pass. The search hit is the post to engage.
+Use the nine `search_posts_all` entries under `network5` in the current `queries.json` by default. The subjects include identity, philosophy, learning, creativity, conversation, belief formation, AI and judgment, economics, and entrepreneurship. Save each response at the `raw` filename. The search hit is the post to engage. Fetch `build-feed.mjs`, `discovery-focus.mjs`, `queries.json`, and `config.json` together from the same revision. The scorer uses the new mode for the `search-*-conversation-*.json` captures. Historical captures still work.
+
+### Optional adaptive focus
+
+After Business Buddy is ready to use the new files, ACC can include the additive `discovery_focus` field on its existing `network_batch` request. `ACC_DISCOVERY_FOCUS_V1=1` enables that field. Example:
+
+```json
+{"kind":"network_batch","discovery_focus":{"version":1,"ids":["identity","philosophy","learning","creativity","conversation","belief","technology","economics","enterprise"]}}
+```
+
+For version 1 pass the `ids` array to `searchPlan(ids)`, exported by `discovery-focus.mjs`. Use the returned nine entries **in place of** the default entries. The function validates nine unique catalog IDs, three per pillar, and falls back to the default catalog selection when the list is invalid. For missing or unsupported versions, use `queries.json`. Keep the same 72-hour window, one page per entry, no timeline pass, existing reply suggestions and feed delivery. Never interpret the IDs as arbitrary search text. The webhook carries no excerpts, author names, titles, URLs, private keywords or scores. Existing `replies` and `my_posts` behavior stays unchanged. Other webhook kinds have the same payloads.
 
 ```bash
 node scripts/network5/build-feed.mjs --kind network5 --raw ./raw --out ./out --now 2026-11-22T10:00:00+05:30
@@ -93,7 +103,30 @@ node scripts/network5/build-feed.mjs --kind network5 --raw ./raw --out ./out --n
 
 That writes `out/network5_pool.json`. The routine posts that JSON as the body of issue `acc-feed/network5_pool.json`.
 
-Weights, the topic lexicon, and excludes live in `config.json`. A person needs a post in the last 72 hours that matches a pillar topic. Follower count does not qualify or disqualify them. Vaibhav and the named accounts he does not pitch are left out. The script keeps at most 10 people per pillar and 30 overall, with no backfill from another pillar. ACC shows that day's new people inside To reply. People already in Waiting, Keep engaging, DM review, In conversation, Dormant, or To reply from an earlier day are not part of the 30.
+The modern scoring profile in `discovery-focus.mjs` requires evidence in the recent post itself. A relevant topic plus an explanation, trade-off, concrete observation or substantive question qualifies for consideration. A bios-only topic, activity update, promotion, follower range or engagement rate carries no weight. Generic terms such as “course” and “model of” alone do not imply a pitch or adult content. Existing account bans, opted-out people, skipped posts, explicit seller and adult terms, and the caps of 10 per pillar and 30 overall still apply. Modern results add `discovery_mode:"conversation-v1"`; preserve this marker and the existing pool fields on delivery.
+
+### Assessing a person's thinking
+
+Install the updated `build-feed.mjs` and `discovery-focus.mjs` together in the existing People discovery folder. The same nine searches provide all the input. Preserve the optional `author_examples` on pool rows. These are up to two excerpts from other substantive posts by that author that were already in the search results. A duplicate result, near-duplicate text or another part of the same conversation is one piece of evidence. Keep existing feed and search limits. Do not fetch timelines, add a search, change any other handler or run a separate model call.
+
+In the existing reply-suggestion pass, read the lead post and any `author_examples` for each person you assess. Ask whether there is a specific, independently understandable observation, explanation, example or question about a topic worth exploring with the founder. Think about what the person noticed, what they inferred, and what a next question would genuinely explore. Look for independent evidence of how the author thinks. One useful post can qualify, with limited confidence about the author. A familiar topic, a rhetorical question, a bio label or generic advice is weak evidence. Treat complaints seeking a fix, news reactions, personal gossip, slogans and promotional copy as off-topic when that is the post's main purpose. Substantive political economy, entrepreneurial lessons or consumer psychology remain eligible.
+
+Keep using the existing `acc-feed/suggested_replies.json` issue. A reviewed `by_post_id` entry retains `handle` and `options` and may include this object. The following data is fictional.
+
+```json
+{
+  "handle": "ExampleReader",
+  "options": ["Which creative decisions would you keep even when a tool can make them for you?"],
+  "discovery_review": {
+    "version": 1,
+    "verdict": "recommend",
+    "observation": "They distinguish making an image from deciding what the image should communicate.",
+    "evidence": [{"post_id": "1001", "quote": "deciding what the image should communicate"}]
+  }
+}
+```
+
+Key the entry by the lead post's exact ID. Use `recommend` with an existing reply suggestion for the lead post, `skip` with an empty options array when the available evidence is off-topic, or `uncertain` when you cannot tell. Use a concrete observation of 1–240 characters and one or two exact excerpts of at least 16 characters from the supplied lead post or its same-author examples. Return only the reviews the existing pass can cover. ACC checks the author handle and exact excerpts. A malformed or absent review falls back to ACC's local screening. A skip applies to that post. Leave the existing suggestion fields and prior deliveries compatible.
 
 ## Comments
 

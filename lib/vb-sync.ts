@@ -9,6 +9,7 @@ import { markReplied, theyReplied } from "./people-flow";
 import { emptySkipCounts, generatedBeforeReset, noteResetSkips, tallyResetStamp } from "./discovery";
 import { blockedAccounts, rememberVoiceExample } from "./taste";
 import { getSetting, get, run, setSetting, str } from "./sql";
+import { rememberPublicReplies } from "./people-workspace/queue";
 
 export type VbSyncFile = {
   note?: string;
@@ -30,6 +31,7 @@ export type VbSyncFile = {
     text?: string;
     created_at?: string;
     url?: string;
+    in_reply_to_post_id?: string;
     author?: { id?: string; username?: string; name?: string };
   }>;
   skipped?: Array<{ reply_id: string; reason: string }>;
@@ -66,6 +68,8 @@ export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waitin
     noteResetSkips(db, "vb_replies_sync", { before: (file.vb_replies || []).length + (file.replies_to_vb || []).length, missing: 0, window: 0 });
     return { ...result, excludedBeforeReset: (file.vb_replies || []).length + (file.replies_to_vb || []).length };
   }
+  const cutoff = getSetting(db, "people_reset_at");
+  rememberPublicReplies(db, file, at => !cutoff || Date.parse(at) > Date.parse(cutoff));
   for (const reply of file.vb_replies || []) {
     const rowKind = tallyResetStamp(db, reply.reply_created_at, skippedRows);
     if (!rowKind) {

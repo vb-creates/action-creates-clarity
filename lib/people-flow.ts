@@ -5,8 +5,8 @@ import { dayOffset, istDate, istStamp } from "./ist";
 import { isVbAccount } from "./text";
 import { logNetwork, type PoolPerson } from "./network5";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
-import { discoveryHeld, discoveryWindowKind, emptySkipCounts, freshDiscoveryBatch, generatedBeforeReset, noteResetSkips, peopleResetAt, tallyResetStamp } from "./discovery";
-import { blockedAccounts, excludedAccounts, recordFlowSignal, skippedPostIds } from "./taste";
+import { acceptsDiscoveryDelivery, archivedDiscoveryPosts, discoveryHeld, discoveryWindowKind, emptySkipCounts, freshDiscoveryBatch, generatedBeforeReset, noteResetSkips, peopleResetAt, tallyResetStamp } from "./discovery";
+import { blockedAccounts, captureSignal, excludedAccounts, recordFlowSignal, skippedPostIds } from "./taste";
 
 export type FlowQueue = "to_reply" | "waiting" | "keep" | "dm_review" | "in_conversation" | "dormant";
 
@@ -126,8 +126,8 @@ export function enqueueDiscoveryPick(db: DB, person: PoolPerson, today: string):
   return true;
 }
 
-export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestions: Record<string, string[]> = {}, poolStamp = ""): { qualified: number; note: string; excludedBeforeReset: number; excludedMissingTimestamp: number; excludedWindow: number } {
-  if (discoveryHeld(db)) return { qualified: 0, note: "", excludedBeforeReset: 0, excludedMissingTimestamp: 0, excludedWindow: 0 };
+export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestions: Record<string, string[]> = {}, poolStamp = "", mode?: string): { qualified: number; note: string; excludedBeforeReset: number; excludedMissingTimestamp: number; excludedWindow: number } {
+  if (discoveryHeld(db) || !acceptsDiscoveryDelivery(db, poolStamp, mode)) return { qualified: 0, note: "", excludedBeforeReset: 0, excludedMissingTimestamp: 0, excludedWindow: 0 };
   const resetAt = peopleResetAt(db);
   const pillarTagged = people.some((person) => String(person.pillar || "").trim());
   const fresh = freshDiscoveryBatch(db, poolStamp, pillarTagged);
@@ -141,6 +141,7 @@ export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestio
   const blocked = blockedAccounts(db);
   const excluded = excludedAccounts(db);
   const seenPosts = skippedPostIds(db);
+  const archived = archivedDiscoveryPosts(db);
   const previous = getSetting(db, "people_pool_stamp");
   const addOnTop = Boolean(poolStamp && previous && previous !== poolStamp && !(resetAt && poolStamp <= resetAt));
   const skipped = emptySkipCounts();
@@ -158,7 +159,7 @@ export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestio
     if (isVbAccount(handle, person.user_id)) continue;
     if (blocked.handles.has(handle.toLowerCase()) || blocked.ids.has(String(person.user_id || ""))) continue;
     if (excluded.handles.has(handle.toLowerCase()) || excluded.ids.has(String(person.user_id || ""))) continue;
-    if (seenPosts.has(post.id)) continue;
+    if (seenPosts.has(post.id) || archived.has(post.id)) continue;
     if (already.has(handle.toLowerCase())) continue;
     const room = addOnTop ? DAILY_CAP - added : DAILY_CAP - networkAddedToday(db, today);
     if (room <= 0) continue;
@@ -174,29 +175,38 @@ export function syncPicks(db: DB, people: PoolPerson[], today: string, suggestio
   return { qualified: shown, note, excludedBeforeReset: skipped.before, excludedMissingTimestamp: skipped.missing, excludedWindow: skipped.window };
 }
 
-export function markReplied(db: DB, personId: number, text: string, outbox?: string, now = new Date(), extra: { suggestion?: string } = {}): { ok: boolean; toast: string } {
+export function markReplied(db: DB, personId: number, text: string, outbox?: string, now = new Date(), extra: {
+  suggestion?: string; target?: { postId: string; postText: string };
+} = {}): { ok: boolean; toast: string } {
   const row = get(db, "SELECT queue, post_id FROM people_flow WHERE person_id = ?", [personId]);
   const queue = str(row?.queue);
-  if (!row || (queue !== "to_reply" && queue !== "keep")) return { ok: false, toast: "" };
-  recordFlowSignal(db, personId, "replied", { suggestion: extra.suggestion || "", finalText: text });
+  const person = get(db, "SELECT handle, x_user_id FROM people WHERE id = ?", [personId]);
+  if (!person || (!extra.target && queue !== "to_reply" && queue !== "keep")) return { ok: false, toast: "" };
+  const postId = extra.target?.postId || str(row?.post_id);
+  if (extra.target) {
+    captureSignal(db, { signal: "replied", handle: str(person.handle), authorId: str(person.x_user_id),
+      postId, postText: extra.target.postText, suggestion: extra.suggestion, finalText: text }, { now });
+  } else {
+    recordFlowSignal(db, personId, "replied", { suggestion: extra.suggestion || "", finalText: text });
+  }
   const at = istStamp(now);
   run(db, "INSERT INTO people_history (person_id, action, text, at) VALUES (?, 'i_replied', ?, ?)", [personId, text, at]);
-  if (queue === "to_reply") {
+  const moveToWaiting = !extra.target && queue === "to_reply";
+  if (moveToWaiting) {
     run(db, "UPDATE people_flow SET queue = 'waiting', last_reply_text = ?, last_reply_at = ?, entered_on = ? WHERE person_id = ?", [text, at, at.slice(0, 10), personId]);
-  } else {
+  } else if (!extra.target) {
     run(db, "UPDATE people_flow SET last_reply_text = ?, last_reply_at = ? WHERE person_id = ?", [text, at, personId]);
   }
-  const person = get(db, "SELECT handle, x_user_id FROM people WHERE id = ?", [personId]);
   const event = buildSyncEvent({
-    handle: str(person?.handle),
-    xUserId: str(person?.x_user_id),
+    handle: str(person.handle),
+    xUserId: str(person.x_user_id),
     action: "n5_engaged",
     stageBefore: queue,
-    stageAfter: queue === "to_reply" ? "waiting" : "keep",
-    draft: { text, replyToTweetId: str(row.post_id) },
+    stageAfter: moveToWaiting ? "waiting" : queue,
+    draft: { text, replyToTweetId: postId },
   });
-  appendOutbox({ ...event, playbook: "networking", source_post_id: str(row.post_id), date: istDate(now) }, outbox);
-  return { ok: true, toast: queue === "to_reply" ? "Moved to Waiting" : "" };
+  appendOutbox({ ...event, playbook: "networking", source_post_id: postId, date: istDate(now) }, outbox);
+  return { ok: true, toast: moveToWaiting ? "Moved to Waiting" : "" };
 }
 
 export function theyReplied(db: DB, personId: number, now = new Date(), outbox?: string, text = ""): void {

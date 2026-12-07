@@ -32,7 +32,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   for (const [id, row] of Object.entries(file.by_post_id || {})) map[id] = optionsFor(id, file, row.options || []);
   ingestMorningReplies(db, today, readVbSync());
   const pool = readPool();
-  const picked = syncPicks(db, pool?.date === today ? pool.pool : [], today, map, pool?.date === today ? pool.generated_at || "" : "");
+  const picked = syncPicks(db, pool?.date === today ? pool.pool : [], today, map, pool?.date === today ? pool.generated_at || "" : "", pool?.discovery_mode);
   ingestChats(db);
   const conversationChats = listChats(db, "in_conversation");
   const dormantChats = listChats(db, "dormant");

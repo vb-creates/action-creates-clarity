@@ -5,7 +5,10 @@ import { SYNC_REPO } from "./acc-sync";
 export type SuggestionFile = {
   generated_at?: string;
   date?: string;
-  by_post_id?: Record<string, { handle?: string; options?: string[] }>;
+  by_post_id?: Record<string, { handle?: string; options?: string[]; discovery_review?: {
+    version: 1; verdict: "recommend" | "skip" | "uncertain"; observation: string;
+    evidence: { post_id: string; quote: string }[];
+  } }>;
 };
 
 export function readSuggestions(repoDir = SYNC_REPO, root = process.cwd()): SuggestionFile {

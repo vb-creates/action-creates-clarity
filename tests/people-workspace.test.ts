@@ -5,7 +5,10 @@ import { getSetting } from "../lib/sql";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { applyPeopleCommand, flowRevision, requestPeopleDiscovery } from "../lib/people-workspace/actions";
+import { applyPeopleCommand, flowRevision, replyRevision, requestPeopleDiscovery } from "../lib/people-workspace/actions";
+import { rememberPublicReplies } from "../lib/people-workspace/queue";
+import type { VbSyncFile } from "../lib/vb-sync";
+import { ingestChats } from "../lib/x-chat";
 import { istDate } from "../lib/ist";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -22,6 +25,7 @@ function fixture(){
  const db=openDatabase(":memory:");
  for(let i=1;i<=6;i++)db.prepare("INSERT INTO people(id,name,handle,profile_url,created_at,updated_at) VALUES (?,?,?,?,?,?)").run(i,"Fixture "+i,"fixture"+i,"https://x.com/fixture"+i,"2026-11-20","2026-11-20");
  for(const [id,queue] of [[1,"to_reply"],[2,"dormant"],[3,"to_reply"],[4,"waiting"]] as const) db.prepare("INSERT INTO people_flow(person_id,queue,post_id,post_text,post_url,last_reply_at,post_created_at,entered_on) VALUES (?,?,?,?,?,?,?,?)").run(id,queue,String(100+id),"A saved post","https://x.com/fixture"+id+"/status/"+(100+id),"2026-11-25","2026-11-25","2026-11-25");
+ db.prepare("UPDATE people_flow SET post_created_at='2026-11-30T08:00:00Z' WHERE person_id=1").run();
  db.prepare("INSERT INTO taste_signals(signal,handle,reason,at,blocked) VALUES ('skip','fixture3','Never show this person','2026',1)").run();
  db.prepare("INSERT INTO content_journal(day,body,created_at,updated_at) VALUES ('2026-11-30','Knowledge fixture needle','2026','2026')").run();
  db.prepare("INSERT INTO people_history(person_id,action,text,at) VALUES (1,'i_replied','Exact saved reply','2026-11-30T10:00:00+05:30')").run();
@@ -34,7 +38,7 @@ test("read-only projection preserves IDs and excludes historical, dormant, block
  const db=fixture();
  const before=JSON.stringify(db.prepare("SELECT * FROM people_flow").all());
  db.exec("PRAGMA query_only=ON");
- const people=peopleSnapshot(db);
+ const people=peopleSnapshot(db,now);
  assert.deepEqual(queuedPeople(people).map(p=>p.id),[1]);
  assert.equal(people.find(p=>p.id===6)?.state.stage,"won");
  assert.equal(people.find(p=>p.id===5)?.state.stage,"historical");
@@ -57,6 +61,86 @@ test("Insights distinguishes explicit confirmations, imported history and provid
  assert.match(html,/Not recorded/);
  assert.equal(peopleSnapshot(db)[0].events.length,2);
  db.close();
+});
+
+test("the queue preserves a completed public exchange and selects the latest actionable reply by exact ID", () => {
+ const db = fixture();
+ const root = fs.mkdtempSync(path.join(os.tmpdir(), "acc-queue-test-"));
+ try {
+   db.prepare("UPDATE people_flow SET queue='keep', last_reply_at='2026-11-29T00:45:50Z', last_reply_text='Sent earlier' WHERE person_id=1").run();
+   const flow = () => db.prepare("SELECT * FROM people_flow WHERE person_id=1").get()!;
+   const saved = JSON.stringify(flow());
+   const feed: VbSyncFile = {
+     generated_at: "2026-12-07T06:00:00Z",
+     vb_replies: [{reply_id:"301", in_reply_to_post_id:"101", reply_text:"Sent earlier", reply_url:"https://x.com/VaibhavCreates/status/301",
+       reply_created_at:"2026-11-29T00:45:50Z", author:{username:"fixture1"}}],
+     replies_to_vb: [
+       {post_id:"401", in_reply_to_post_id:"301", text:"Earlier response", url:"https://x.com/fixture1/status/401", created_at:"2026-11-29T01:10:00Z", author:{username:"fixture1"}},
+     ],
+   };
+   const clock = new Date("2026-12-07T07:00:00Z");
+   rememberPublicReplies(db, feed);
+   rememberPublicReplies(db, feed);
+   const person = () => peopleSnapshot(db, clock, { sync: null, pool: null })[0];
+   assert.equal(person().state.stage, "talking");
+   assert.equal(person().openTarget, null);
+   assert.ok(person().events.some(event => event.url.endsWith("/401")));
+   assert.ok(person().events.some(event => event.url.endsWith("/301")));
+   assert.equal(db.prepare("SELECT count(*) n FROM people_public_replies").get()?.n, 2);
+   rememberPublicReplies(db, { generated_at: feed.generated_at, replies_to_vb: [
+     {post_id:"402", in_reply_to_post_id:"301", text:"A new unanswered reply", url:"https://x.com/fixture1/status/402", created_at:feed.generated_at, author:{username:"fixture1"}},
+     {post_id:"403", in_reply_to_post_id:"999", text:"An unrelated response", url:"https://x.com/fixture1/status/403", created_at:"2026-12-07T06:30:00Z", author:{username:"fixture1"}},
+   ]});
+   const current = person();
+   assert.equal(current.queueKind, "incoming");
+   assert.equal(current.openTarget?.tweetId, "402");
+   const reply = {action:"reply" as const, personId:1, postId:"402", revision:replyRevision(current, flow()), text:"My actual response"};
+   const options = {now:clock, outbox:path.join(root,"outbox.jsonl")};
+   assert.equal(applyPeopleCommand(db,{...reply, postId:"101"}, options).ok, false);
+   assert.equal(applyPeopleCommand(db,reply,options).ok,true);
+   assert.equal(applyPeopleCommand(db,reply,options).ok,false);
+   assert.equal(person().openTarget,null);
+   assert.equal(JSON.stringify(flow()), saved);
+   assert.match(fs.readFileSync(options.outbox, "utf8"), /"source_post_id":"402"/);
+ } finally { db.close(); }
+});
+
+test("a fresh discussion from a known person can replace an old task and only confirmed replies close it", () => {
+ const db = fixture();
+ try {
+   db.prepare("UPDATE people_flow SET queue='keep', last_reply_at='2026-11-25', last_reply_text='Old reply' WHERE person_id=1").run();
+   const pool: PoolFile = {date:"2026-11-30",generated_at:"2026-11-30T08:45:00Z",pool:[{
+     user_id:"77",username:"fixture1",name:"Fixture 1",followers:7,score:80,reasons:[],bio:"",matched_terms:[],last_active:"2026-11-30T08:40:00Z",
+     recent_post:{id:"500",url:"https://x.com/fixture1/status/500",text:"I changed my mind about deliberate practice because I noticed that easier tasks stopped helping me learn after a few weeks.",created_at:"2026-11-30T08:40:00Z"},
+   }]};
+   const person = () => peopleSnapshot(db, now, {pool})[0];
+   db.prepare("INSERT INTO reply_log(post_url,author_handle,post_text,reply_text,status,entry_date,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)")
+     .run(pool.pool[0].recent_post.url,"fixture1","Original","An unsent draft","drafted","2026-11-30",now.toISOString(),now.toISOString());
+   assert.equal(person().openTarget?.tweetId,"500");
+   assert.equal(person().queueKind,"fresh");
+   db.prepare("UPDATE reply_log SET status='posted'").run();
+   assert.equal(person().openTarget,null);
+   assert.equal(peopleSnapshot(db,new Date("2026-12-05T09:00:00Z"),{pool})[0].openTarget,null);
+ } finally { db.close(); }
+});
+
+test("the queue surfaces a fresh incoming DM and drops the action once my reply is synced", () => {
+ const db = fixture();
+ try {
+   const participant = { id:"55", username:"fixture5", name:"Fixture 5", avatar_url:"", followers_count:0 };
+   const incoming = { id:"d1", sender:"them" as const, text:"New conversation", created_at:"2026-11-30T07:00:00Z" };
+   const sent = { id:"d2", sender:"vb" as const, text:"My response", created_at:"2026-11-30T08:00:00Z" };
+   const chat = { conversation_id:"test-chat", participant, unread:false, exchange_count:1 };
+   const save = (last: typeof incoming | typeof sent, messages: (typeof incoming | typeof sent)[]) =>
+     ingestChats(db,{conversations:[{ ...chat, last_sender:last.sender, last_message_at:last.created_at, messages }]}, "2026-11-30");
+   const person = () => peopleSnapshot(db, now)[4];
+   save(incoming, [incoming]);
+   assert.equal(person().queueKind, "dm");
+   assert.equal(person().state.stage, "in_dms");
+   save(sent, [sent]);
+   assert.equal(person().queueKind, undefined);
+   assert.equal(person().events.length, 2);
+ } finally { db.close(); }
 });
 test("Discover is a read-only filtered projection of cached PR36 feeds",()=>{
  const db=fixture();setSetting(db,"people_reset_at","2026-11-29T00:00:00Z");
@@ -216,7 +300,7 @@ test("unified refresh joins split discovery deliveries and imports replies, DMs 
    assert.match(first.message, /suggestions are still missing/);
    assert.equal(getSetting(db, "feed_awaiting"), "1");
    assert.deepEqual(discoverSnapshot(db, cachedDiscoveryPool(root), now).map(row => row.tweetId), [postId]);
-   const records = () => peopleSnapshot(db);
+   const records = () => peopleSnapshot(db, now);
    assert.equal(records().find(row => row.id === 2)?.state.stage, "dormant");
    assert.equal(records().find(row => row.id === 4)?.state.stage, "talking");
    assert.ok(records().find(row => row.id === 4)?.events.some(event => event.text === "Incoming reply 7002"));

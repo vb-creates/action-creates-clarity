@@ -491,6 +491,16 @@ function ensurePeopleV2(db: DB): void {
     CREATE TABLE IF NOT EXISTS vb_sync_seen (
       post_id TEXT PRIMARY KEY
     );
+    CREATE TABLE IF NOT EXISTS people_public_replies (
+      post_id TEXT PRIMARY KEY,
+      parent_id TEXT NOT NULL,
+      handle TEXT NOT NULL,
+      author_id TEXT NOT NULL,
+      direction TEXT NOT NULL CHECK(direction IN ('sent','received')),
+      body TEXT NOT NULL,
+      url TEXT NOT NULL,
+      at TEXT NOT NULL
+    );
   `);
   ensureColumn(db, "people_flow", "followers", "INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "people_flow", "reply_url", "TEXT NOT NULL DEFAULT ''");

@@ -10,11 +10,12 @@ export interface QueueItem {
 }
 export const SECTION_TITLES: Record<QueueSection, string> = {
     hot: "Replied to you",
-    replies: "Replies",
-    dms: "DMs and asks",
+    replies: "Recent posts",
+    dms: "Incoming DMs",
 };
 const NEXT_LABELS: Partial<Record<NextKind, string>> = {
     reply: "Reply",
+    chat: "Open conversation",
     find_post: "Find a post",
     dm1: "Review DM",
     dm2: "Follow-up DM",
@@ -62,10 +63,9 @@ export function nextLabel(item: QueueItem): string {
 /** "due today", "2 d late", or for people who just replied, when they did. */
 export function timing(item: QueueItem, today: string): string {
     const { state } = item.person;
-    if (item.section === "hot") {
-        if (!state.lastActivityAt)
-            return "";
-        const ago = daysBetween(localDay(state.lastActivityAt), today);
+    const at = item.person.openTarget?.createdAt || state.lastActivityAt;
+    if (at) {
+        const ago = daysBetween(localDay(at), today);
         return ago <= 0 ? "today" : ago === 1 ? "yesterday" : `${ago} d ago`;
     }
     if (!state.due)

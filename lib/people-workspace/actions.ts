@@ -8,6 +8,7 @@ import { captureSignal } from "../taste";
 import { SKIP_REASONS } from "../taste-shared";
 import { all, get, getSetting, run, str } from "../sql";
 import { cachedDiscoveryPool, discoverSnapshot, peopleSnapshot } from "./store";
+import type { PersonView } from "./types";
 
 export type PeopleCommand =
   | { action: "accept" | "dismiss"; postId: string; batch: string; reason?: string }
@@ -21,6 +22,11 @@ type FlowState = { queue?: unknown; post_id?: unknown; last_reply_at?: unknown; 
 
 export function flowRevision(row: FlowState): string {
   return createHash("sha256").update(JSON.stringify([row.queue, row.last_reply_at, row.exchanges, row.dm_started_at, row.last_reply_text])).digest("hex");
+}
+
+export function replyRevision(person: PersonView, row: FlowState = {}): string {
+  if (person.queueKind === "staged") return flowRevision(row);
+  return createHash("sha256").update(JSON.stringify([person.openTarget?.tweetId, person.openTarget?.createdAt, flowRevision(row)])).digest("hex");
 }
 
 function correctReason(reason: unknown): reason is (typeof SKIP_REASONS)[number] {
@@ -82,17 +88,21 @@ function runCommand(db: DB, command: PeopleCommand, now: Date, options: { pool?:
   if ("batch" in command) return decideDiscovery(db, command, options.pool === undefined ? cachedDiscoveryPool() : options.pool, now, outbox);
 
   const row = get(db, "SELECT * FROM people_flow WHERE person_id=?", [command.personId]);
-  if (!row || row.post_id !== command.postId || flowRevision(row) !== command.revision) return stale();
-  const person = peopleSnapshot(db).find(item => item.id === command.personId);
-  if (!person || ["opted_out", "dormant", "won", "asked", "historical"].includes(person.state.stage)) return stale();
+  const person = peopleSnapshot(db, now, { pool: options.pool }).find(item => item.id === command.personId);
+  if (!person || ["opted_out", "dormant", "won", "asked"].includes(person.state.stage)) return stale();
 
-  if (command.action === "reply" && person.state.next === "reply") {
+  if (command.action === "reply") {
+    const target = person.openTarget;
+    if (person.state.next !== "reply" || target?.tweetId !== command.postId || replyRevision(person, row) !== command.revision) return stale();
     const text = command.text?.trim();
     if (!text || text.length > 10000) return fail("Enter the exact reply you sent.");
-    if (row.last_reply_text === text && row.last_reply_at && row.queue === "keep") return fail("This reply has already been logged.");
-    const result = markReplied(db, command.personId, text, outbox, now, { suggestion: command.suggestion });
+    const result = markReplied(db, command.personId, text, outbox, now, {
+      suggestion: command.suggestion,
+      target: person.queueKind === "staged" ? undefined : { postId: target.tweetId, postText: target.text },
+    });
     return result.ok ? { ok: true, message: result.toast || "Reply recorded." } : stale();
   }
+  if (!row || row.post_id !== command.postId || flowRevision(row) !== command.revision || person.state.stage === "historical") return stale();
   if (command.action === "skip" && row.queue === "to_reply") {
     if (!correctReason(command.reason)) return fail("Choose a skip reason.");
     return skipCard(db, command.personId, outbox, istDate(now), command.reason).ok
@@ -102,7 +112,7 @@ function runCommand(db: DB, command: PeopleCommand, now: Date, options: { pool?:
     theyReplied(db, command.personId, now, outbox);
     return { ok: true, message: "Their reply was recorded." };
   }
-  if (command.action === "dm_started" && person.state.next === "dm1") {
+  if (command.action === "dm_started" && row.queue === "dm_review") {
     return recordDmStarted(db, command.personId, outbox, now).ok
       ? { ok: true, message: "Moved to In conversation." } : stale();
   }

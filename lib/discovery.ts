@@ -35,6 +35,19 @@ export function peopleResetAt(db: DB): string {
   return getSetting(db, "people_reset_at");
 }
 
+export function discoveryRefreshAt(db: DB): string {
+  return getSetting(db, "people_discovery_refresh_at");
+}
+
+export function acceptsDiscoveryDelivery(db: DB, stamp: string, mode?: string): boolean {
+  const refresh = discoveryRefreshAt(db);
+  return !refresh || (mode === "conversation-v1" && Date.parse(stamp) > Date.parse(refresh));
+}
+
+export function archivedDiscoveryPosts(db: DB): Set<string> {
+  return new Set(getSetting(db, "people_discovery_archived_posts").split("\n").filter(id => /^\d+$/u.test(id)));
+}
+
 export function generatedBeforeReset(db: DB, stamp: string): boolean {
   const resetAt = peopleResetAt(db);
   if (!resetAt) return false;

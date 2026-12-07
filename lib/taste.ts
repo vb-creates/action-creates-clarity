@@ -5,6 +5,7 @@ import type { DB } from "./db";
 import { githubToken } from "./feed-issues";
 import { istStamp } from "./ist";
 import { skipScope } from "./taste-shared";
+import { archivedDiscoveryPosts } from "./discovery";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
 
 export const TASTE_ISSUE = "acc-feed/taste.json";
@@ -173,7 +174,7 @@ export function buildTaste(rows: StoredSignal[], now = new Date(), options: { we
 }
 
 function loadSignals(db: DB): StoredSignal[] {
-  return all(db, "SELECT signal, handle, author_id, post_id, post_text, followers, reason, suggestion, final_text, at, blocked, released FROM taste_signals ORDER BY id").map((row) => ({
+  return all(db, "SELECT signal, handle, author_id, post_id, post_text, followers, reason, suggestion, final_text, at, blocked, released FROM taste_signals WHERE signal IN ('replied','skip') ORDER BY id").map((row) => ({
     signal: str(row.signal) === "replied" ? "replied" : "skip",
     handle: str(row.handle),
     authorId: str(row.author_id),
@@ -190,16 +191,19 @@ function loadSignals(db: DB): StoredSignal[] {
 }
 
 export function rebuildTaste(db: DB, now = new Date()): TasteFile {
-  return buildTaste(loadSignals(db), now, tasteBuildOptions(db));
+  const taste = buildTaste(loadSignals(db), now, tasteBuildOptions(db));
+  const reviewed = all(db, "SELECT post_id FROM taste_signals WHERE signal='discovery_off_topic'").map(row => str(row.post_id));
+  taste.skipped_post_ids = [...new Set([...taste.skipped_post_ids, ...archivedDiscoveryPosts(db), ...reviewed.filter(Boolean)])].sort();
+  return taste;
 }
 
 export function excludedAccounts(db: DB): { handles: Set<string>; ids: Set<string> } {
-  const taste = buildTaste(loadSignals(db), new Date(), tasteBuildOptions(db));
+  const taste = rebuildTaste(db);
   return { handles: new Set(taste.excluded_handles), ids: new Set(taste.excluded_ids) };
 }
 
 export function skippedPostIds(db: DB): Set<string> {
-  const taste = buildTaste(loadSignals(db), new Date(), tasteBuildOptions(db));
+  const taste = rebuildTaste(db);
   return new Set(taste.skipped_post_ids);
 }
 
@@ -231,7 +235,7 @@ export function seedConnieTaste(db: DB, options: { root?: string; publish?: (tas
   run(db, `DELETE FROM people_flow WHERE queue = 'to_reply' AND person_id IN (
     SELECT id FROM people WHERE lower(handle) = ? OR x_user_id = ?
   )`, [CONNIE_SEED.handle, CONNIE_SEED.authorId]);
-  const taste = buildTaste(loadSignals(db), new Date(), tasteBuildOptions(db));
+  const taste = rebuildTaste(db);
   if (options.root || !syncTestMode()) writeTaste(taste, options.root || process.cwd());
   const resetAt = getSetting(db, "people_reset_at");
   if (!resetAt && !syncTestMode()) {
@@ -276,7 +280,7 @@ export function readTaste(root = process.cwd()): TasteFile | null {
 
 export function currentTaste(db: DB, root = process.cwd()): TasteFile {
   const saved = readTaste(root);
-  const taste = saved && Array.isArray(saved.excluded_handles) ? saved : buildTaste(loadSignals(db), new Date(), tasteBuildOptions(db));
+  const taste = saved && Array.isArray(saved.excluded_handles) ? saved : rebuildTaste(db);
   return {
     ...taste,
     excluded_ids: taste.excluded_ids || [],
@@ -309,7 +313,7 @@ export function captureSignal(db: DB, input: TasteSignal, options: { root?: stri
     input.finalText || "",
     at,
   ]);
-  const taste = buildTaste(loadSignals(db), options.now || new Date(), tasteBuildOptions(db));
+  const taste = rebuildTaste(db, options.now);
   if (options.root || !syncTestMode()) writeTaste(taste, options.root || process.cwd());
   if (options.publish) void options.publish(taste);
   else if (!syncTestMode()) void publishTasteIssue(taste);
@@ -320,7 +324,7 @@ export function unblockHandle(db: DB, handle: string, options: { root?: string }
   const key = handle.replace(/^@/, "").toLowerCase();
   run(db, "DELETE FROM taste_signals WHERE signal = 'skip' AND reason = 'Never show this person' AND lower(handle) = ?", [key]);
   run(db, "UPDATE taste_signals SET blocked = 0 WHERE lower(handle) = ?", [key]);
-  const taste = buildTaste(loadSignals(db), new Date(), tasteBuildOptions(db));
+  const taste = rebuildTaste(db);
   if (options.root || !syncTestMode()) writeTaste(taste, options.root || process.cwd());
   if (!syncTestMode() && !getSetting(db, "people_reset_at")) void publishTasteIssue(taste);
   return taste;
@@ -331,7 +335,7 @@ export function releasePerson(db: DB, handle: string, options: { root?: string }
   run(db, `UPDATE taste_signals SET released = 1
     WHERE signal = 'skip' AND lower(handle) = ? AND blocked = 0 AND reason != 'Never show this person'
     AND reason NOT IN ('Boring post', 'Off-topic', '')`, [key]);
-  const taste = buildTaste(loadSignals(db), new Date(), tasteBuildOptions(db));
+  const taste = rebuildTaste(db);
   if (options.root || !syncTestMode()) writeTaste(taste, options.root || process.cwd());
   if (!syncTestMode() && !getSetting(db, "people_reset_at")) void publishTasteIssue(taste);
   return taste;

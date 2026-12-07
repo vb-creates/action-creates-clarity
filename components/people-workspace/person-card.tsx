@@ -15,17 +15,19 @@ export function PersonCard({ person, flow }: {
     return <article className={person.state.stage === "talking" ? "card card-hot" : "card"}>
    <PersonHeader person={person} wonLabel="Marked subscribed"/>
    <p className="small muted">{person.state.reason}</p>
-   <h2 className="card-title">{nextLabel(person.state.next, GOALS.newsletter)}</h2>
+   <h2 className="card-title">{person.queueKind === "incoming" ? "Reply back" : nextLabel(person.state.next, GOALS.newsletter)}</h2>
    {person.openTarget && <><p className="quote small">{person.openTarget.text}</p>
    {safeSourceUrl(person.openTarget.url) && <a className="btn" href={person.openTarget.url} {...NEW_TAB} data-hotkey={canReply ? undefined : "o"}>Read original on X</a>}</>}
    {canReply && <ReplyActions key={fields.personId + ":" + fields.postId} fields={{ ...fields, action: "reply" }} suggestions={flow.suggestions} />}
-   {fields && person.state.stage === "new" && person.state.next === "reply" && <SkipChoices fields={{ ...fields, action: "skip" }} />}
-   {fields && person.state.stage === "engaging" && flow.queue === "waiting" &&
+   {fields && person.state.stage === "new" && person.queueKind === "staged" && <SkipChoices fields={{ ...fields, action: "skip" }} />}
+   {fields && person.state.next === "wait" && flow.queue === "waiting" &&
      <PeopleActionForm fields={{ ...fields, action: "they_replied" }} label="They replied" hotkey="r" />}
-   {fields && person.state.next === "dm1" &&
+   {fields && flow.queue === "dm_review" && person.state.stage === "dm_sent" && !person.queueKind &&
      <PeopleActionForm fields={{ ...fields, action: "dm_started" }} label="I started the DM conversation">
        <a className="btn" href={person.xUserId && /^\d+$/.test(person.xUserId) ? "https://x.com/messages/compose?recipient_id=" + person.xUserId : profileUrl(person.handle)} {...NEW_TAB}>Open on X</a>
      </PeopleActionForm>}
+   {person.queueKind === "dm" &&
+     <a className="btn" href={/^\d+$/.test(person.xUserId) ? "https://x.com/messages/compose?recipient_id=" + person.xUserId : profileUrl(person.handle)} {...NEW_TAB}>Open conversation on X</a>}
    <Link href={"/people/" + person.id}>View interaction history</Link>
  </article>;
 }
