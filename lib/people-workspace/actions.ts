@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { DB } from "../db";
 import { istDate } from "../ist";
 import { discoveryHeld } from "../discovery";
-import { advanceWaiting, enqueueDiscoveryPick, markReplied, recordDmStarted, skipCard, theyReplied } from "../people-flow";
+import { enqueueDiscoveryPick, markReplied, recordDmStarted, skipCard, theyReplied } from "../people-flow";
 import { logNetwork, openDailyBatch, type PoolFile } from "../network5";
 import { captureSignal } from "../taste";
 import { SKIP_REASONS } from "../taste-shared";
@@ -12,6 +12,7 @@ import type { PersonView } from "./types";
 
 export type PeopleCommand =
   | { action: "accept" | "dismiss"; postId: string; batch: string; reason?: string }
+  | { action: "discover_reply"; postId: string; batch: string; text: string; suggestion?: string }
   | { action: "reply" | "skip" | "they_replied" | "dm_started"; personId: number; postId: string; revision: string; text?: string; suggestion?: string; reason?: string }
   | { action: "refresh_queue" };
 
@@ -34,10 +35,21 @@ function correctReason(reason: unknown): reason is (typeof SKIP_REASONS)[number]
 }
 
 function decideDiscovery(db: DB, command: Extract<PeopleCommand, {batch: string}>, pool: PoolFile | null, now: Date, outbox?: string): Result {
+  if (command.action === "discover_reply" && get(db, "SELECT 1 FROM taste_signals WHERE signal='replied' AND post_id=?", [command.postId]))
+    return { ok: true, message: "This reply is already in your interaction history." };
   if (!pool || pool.generated_at !== command.batch) return stale();
   const candidate = discoverSnapshot(db, pool, now).find(row => row.tweetId === command.postId);
   if (!candidate) return stale();
   const today = istDate(now);
+  if (command.action === "discover_reply") {
+    const text = command.text.trim();
+    if (!text || text.length > 10000) return fail("Enter the exact reply you sent.");
+    const source = pool.pool[candidate.id - 1];
+    if (!source || !enqueueDiscoveryPick(db, source, today, "discover_reply")) return stale();
+    const person = get(db, "SELECT id FROM people WHERE lower(handle)=?", [candidate.handle.replace(/^@/, "").toLowerCase()]);
+    const result = markReplied(db, Number(person?.id), text, outbox, now, { suggestion: command.suggestion });
+    return result.ok ? { ok: true, message: "Reply recorded. ACC is tracking this conversation.", personId: Number(person?.id) } : stale();
+  }
   if (command.action === "dismiss") {
     if (!correctReason(command.reason)) return fail("Choose a skip reason.");
     captureSignal(db, { signal: "skip", handle: candidate.handle, authorId: candidate.xUserId, postId: candidate.tweetId,
@@ -82,8 +94,7 @@ export function applyPeopleCommand(db: DB, command: PeopleCommand, options: { po
 function runCommand(db: DB, command: PeopleCommand, now: Date, options: { pool?: PoolFile | null; outbox?: string }): Result {
   const { outbox } = options;
   if (command.action === "refresh_queue") {
-    advanceWaiting(db, istDate(now));
-    return { ok: true, message: "Follow-ups reviewed." };
+    return { ok: true, message: "The queue reflects your saved conversations." };
   }
   if ("batch" in command) return decideDiscovery(db, command, options.pool === undefined ? cachedDiscoveryPool() : options.pool, now, outbox);
 
@@ -112,7 +123,7 @@ function runCommand(db: DB, command: PeopleCommand, now: Date, options: { pool?:
     theyReplied(db, command.personId, now, outbox);
     return { ok: true, message: "Their reply was recorded." };
   }
-  if (command.action === "dm_started" && row.queue === "dm_review") {
+  if (command.action === "dm_started" && ["keep", "dm_review"].includes(str(row.queue))) {
     return recordDmStarted(db, command.personId, outbox, now).ok
       ? { ok: true, message: "Moved to In conversation." } : stale();
   }

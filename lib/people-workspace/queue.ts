@@ -9,6 +9,7 @@ import type { VbSyncFile } from "../vb-sync";
 type Post = { id: string; handle: string; userId: string; text: string; url: string; at: string };
 type Reply = Post & { parentId: string; direction: "sent" | "received" };
 export type QueuePost = Post & { kind: "incoming" | "fresh" | "staged" };
+export type ReplyContext = { id: string; url: string; text: string; speaker: "You" | "They" };
 export type QueueInputs = { sync?: VbSyncFile | null; comments?: ReturnType<typeof readComments>; pool?: PoolFile | null };
 const idPattern = /^\d+$/u;
 const normalized = (handle: string) => handle.replace(/^@+/u, "").toLowerCase();
@@ -105,6 +106,22 @@ export function recentQueueActivity(db: DB, now: Date, inputs: QueueInputs) {
   const available = (post: Post) => recent(post.at) && !answered.has(post.id) && !blockedPosts.has(post.id);
   return {
     recent,
+    context(postId: string, root?: Post): ReplyContext[] {
+      const chain: ReplyContext[] = [];
+      const seen = new Set([postId]);
+      let parent = records.get(postId)?.parentId;
+      while (parent && !seen.has(parent) && chain.length < 12) {
+        seen.add(parent);
+        const previous = records.get(parent);
+        if (!previous) {
+          if (root?.id === parent && valid(root)) chain.unshift({id:root.id,url:root.url,text:root.text,speaker:"They"});
+          break;
+        }
+        chain.unshift({id:previous.id,url:previous.url,text:previous.text,speaker:previous.direction === "sent" ? "You" : "They"});
+        parent = previous.parentId;
+      }
+      return chain;
+    },
     evidence: (handle: string, id: string) => [...records.values()].filter(row => matches(row, handle, id)),
     next(handle: string, id: string, staged: Post | undefined, lastSentAt: string, relationship: boolean): QueuePost | undefined {
       const sent = Date.parse(lastSentAt);

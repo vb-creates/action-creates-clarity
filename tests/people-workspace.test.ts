@@ -7,7 +7,9 @@ import os from "node:os";
 import path from "node:path";
 import { applyPeopleCommand, flowRevision, replyRevision, requestPeopleDiscovery } from "../lib/people-workspace/actions";
 import { rememberPublicReplies } from "../lib/people-workspace/queue";
-import type { VbSyncFile } from "../lib/vb-sync";
+import { applyVbSync, type VbSyncFile } from "../lib/vb-sync";
+import { readPeopleReplyResult, requestPeopleReply } from "../lib/people-workspace/reply-writer";
+import { WRITE_PARENT } from "../lib/notion-write";
 import { ingestChats } from "../lib/x-chat";
 import { istDate } from "../lib/ist";
 import test from "node:test";
@@ -222,6 +224,104 @@ test("cached discovery accepts once, respects pause and retains post skips and s
  }
 });
 
+test("I replied in Discover tracks the person once and verified reciprocation opens the exact public thread", () => {
+ const db = fixture();
+ const root = fs.mkdtempSync(path.join(os.tmpdir(), "acc-public-thread-"));
+ const outbox = path.join(root, "outbox.jsonl");
+ const rootPost = {id:"9001",url:"https://x.com/reader/status/9001",text:"A complete cached post about creative decisions.",created_at:"2026-11-30T07:00:00Z"};
+ const pool: PoolFile = {date:"2026-11-30", generated_at:"2026-11-30T08:00:00Z",pool:[{
+   user_id:"900", username:"reader", name:"Reader", followers:10, bio:"", pillar:"yourself", score:50,
+   reasons:[], matched_terms:[], last_active:rootPost.created_at, recent_post:rootPost,
+ }]};
+ try {
+   const command = {action:"discover_reply" as const,batch:pool.generated_at,postId:rootPost.id,text:"My published reply"};
+   const options = {pool,now,outbox};
+   assert.equal(applyPeopleCommand(db,{...command,batch:"stale"},options).ok,false);
+   const recorded = applyPeopleCommand(db,command,options);
+   assert.ok(recorded.ok && recorded.personId);
+   assert.equal(applyPeopleCommand(db,command,options).ok,true);
+   const author = {id:"900",username:"reader"};
+   const inbound = (post_id: string, created_at: string) => ({
+     post_id,created_at,author,in_reply_to_post_id:"9002",url:"https://x.com/reader/status/"+post_id,text:"A thoughtful reply "+post_id,
+   });
+   const file: VbSyncFile = {generated_at:"2026-11-30T09:12:00Z",vb_replies:[{
+     reply_id:"9002",reply_created_at:"2026-11-30T08:59:00Z",reply_text:command.text,reply_url:"https://x.com/VaibhavCreates/status/9002",
+     in_reply_to_post_id:rootPost.id,original_post:rootPost,author,
+   }],replies_to_vb:[inbound("9003","2026-11-30T09:05:00Z"),inbound("9004","2026-11-30T09:10:00Z")]};
+   assert.equal(applyVbSync(db,file,outbox).kept,2);
+   assert.equal(applyVbSync(db,file,outbox).kept,0);
+   const contact = peopleSnapshot(db,new Date("2026-11-30T09:20:00Z"),{pool:null,sync:null,comments:[]}).find(row=>row.id===recorded.personId);
+   assert.equal(contact?.state.stage,"talking");
+   assert.equal(contact?.openTarget?.tweetId,"9004");
+   assert.deepEqual(contact?.replyContext?.map(item=>item.id),["9001","9002"]);
+   assert.equal(db.prepare("SELECT count(*) n FROM people_history WHERE person_id=? AND action='i_replied'").get(recorded.personId)?.n,1);
+   assert.equal(db.prepare("SELECT queue FROM people_flow WHERE person_id=?").get(recorded.personId)?.queue,"keep");
+   assert.deepEqual(discoverSnapshot(db,pool,now),[]);
+ } finally { db.close(); }
+});
+
+test("the on-demand writer screens the knowledge brief, sends one private pointer, and recovers only the matching result", async () => {
+ const db=fixture();
+ const root="aaaa0000-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+ const privateSource="bbbb0000-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+ const briefPage="cccc0000-cccc-4ccc-8ccc-cccccccccccc";
+ const resultPage="dddd0000-dddd-4ddd-8ddd-dddddddddddd";
+ const notion="Creative decisions and curiosity stay visible when a test leaves room to compare two interpretations.";
+ db.prepare("INSERT INTO knowledge_pages(notion_id,title,body,synced_at) VALUES(?,?,?,?)").run(root,"Approved learning",notion,now.toISOString());
+ db.prepare("INSERT INTO knowledge_pages(notion_id,title,body,synced_at) VALUES(?,?,?,?)").run(privateSource,"Outside scope","Creative decisions and curiosity. Never send this page.",now.toISOString());
+ setSetting(db,"notion_allowlist",root);
+ setSetting(db,"notion_sync_graph_v1",JSON.stringify({[root]:{id:root,root,title:"Approved learning",role:"external knowledge",children:[],edited:now.toISOString()}}));
+ const post={tweetId:"981",handle:"reader",url:"https://x.com/reader/status/981",text:"What keeps creative decisions and curiosity visible?",context:[
+   {id:"971",speaker:"You" as const,url:"https://x.com/VaibhavCreates/status/971",text:"We could compare two interpretations."},
+ ]};
+ const env={ACC_PEOPLE_REPLY_V1:"1",ACC_NOTION_TOKEN:"fixture",ACC_ROUTINE_WEBHOOK_URL:"https://fixture.invalid/receiver",ACC_ROUTINE_WEBHOOK_KEY:"fixture"};
+ let writes=0, dispatch=0, request="", publishedPost="wrong", knowledge="";
+ const pages=[briefPage,resultPage];
+ const canned={public_url:null,archived:false,parent:{page_id:WRITE_PARENT}};
+ const send: typeof fetch=async (input,init)=>{
+   const url=new URL(String(input));
+   if(url.origin==="https://fixture.invalid"){
+     dispatch++;
+     const wire=JSON.parse(String(init?.body));
+     assert.equal(wire.purpose,"people_reply");
+     assert.equal(wire.post_id,undefined);
+     assert.equal(wire.result_page_id,resultPage);
+     assert.ok(String(init?.body).length<1000);
+     request=wire.request_id;
+     throw Error("Lost acknowledgement");
+   }
+   assert.equal(url.origin,"https://api.notion.com");
+   if(init?.method==="POST") return Response.json({...canned,id:pages.shift()});
+   if(init?.method==="PATCH"){
+     writes++;
+     knowledge+=JSON.parse(String(init.body)).children[0].code.rich_text.map((r:{text:{content:string}})=>r.text.content).join("");
+     return Response.json({});
+   }
+   if(url.pathname.startsWith("/v1/pages/"))return Response.json({...canned,id:url.pathname.split("/").at(-1)});
+   const finished={schema_version:1,contract:"acc.people.reply.v1",request_id:request,post_id:publishedPost,status:"completed",reply:"Which decisions did you feel mattered most?",source_ids:["notion:"+root]};
+   const block=(plain_text:string)=>({type:"paragraph",paragraph:{rich_text:[{plain_text}]}});
+   return Response.json({has_more:false,next_cursor:null,results:[block("```json\n"+JSON.stringify(finished)+"\n```\nACC COMPLETE "+request)]});
+ };
+ try {
+   assert.equal((await requestPeopleReply(db,{...env,ACC_PEOPLE_REPLY_V1:"0"},send,post)).phase,"blocked");
+   assert.equal((await requestPeopleReply(db,env,send,post,async()=>"Knowledge is still syncing.")).phase,"failed");
+   assert.equal(writes,0);
+   const results=await Promise.all([requestPeopleReply(db,env,send,post,async()=>""),requestPeopleReply(db,env,send,post,async()=>"")]);
+   assert.deepEqual(results.map(row=>row.phase).sort(),["preparing","waiting"]);
+   assert.equal(dispatch,1);
+   assert.equal(JSON.parse(knowledge).conversation[0].id,"971");
+   assert.ok(knowledge.includes(notion));
+   assert.ok(!knowledge.includes("Never send this page"));
+   assert.equal((await readPeopleReplyResult(db,env,send,post.tweetId)).phase,"delayed");
+   publishedPost=post.tweetId;
+   const ready=await readPeopleReplyResult(db,env,send,post.tweetId);
+   assert.equal(ready.phase,"ready");
+   assert.equal(ready.sources?.[0].id,"notion:"+root);
+   assert.equal((await requestPeopleReply(db,env,send,post)).reply,ready.reply);
+   assert.equal(dispatch,1);
+ } finally { db.close(); }
+});
+
 test("an explicit discovery request is held, deduplicated and reports HTTP failure without retrying", async () => {
  const db = fixture();
  const env = { ACC_ROUTINE_WEBHOOK_URL: "https://example.test/hook", ACC_ROUTINE_WEBHOOK_KEY: "fixture" };
@@ -301,7 +401,8 @@ test("unified refresh joins split discovery deliveries and imports replies, DMs 
    assert.equal(getSetting(db, "feed_awaiting"), "1");
    assert.deepEqual(discoverSnapshot(db, cachedDiscoveryPool(root), now).map(row => row.tweetId), [postId]);
    const records = () => peopleSnapshot(db, now);
-   assert.equal(records().find(row => row.id === 2)?.state.stage, "dormant");
+   assert.equal(records().find(row => row.id === 2)?.state.stage, "engaging");
+   assert.equal(records().find(row => row.id === 2)?.openTarget, null);
    assert.equal(records().find(row => row.id === 4)?.state.stage, "talking");
    assert.ok(records().find(row => row.id === 4)?.events.some(event => event.text === "Incoming reply 7002"));
    assert.ok(records().find(row => row.id === 5)?.events.some(event => event.text.includes("Incoming DM")));
@@ -319,7 +420,7 @@ test("unified refresh joins split discovery deliveries and imports replies, DMs 
    replyStamp = "2026-11-30T08:40:00Z";
    replyId = "7003";
    await refreshPeopleResults(db, options);
-   assert.equal(records().find(row => row.id === 4)?.state.stage, "dm_sent");
+   assert.equal(records().find(row => row.id === 4)?.state.stage, "talking");
    assert.equal(db.prepare("SELECT count(*) n FROM people_history WHERE person_id=4").get()?.n, 2);
    assert.equal(db.prepare("SELECT count(*) n FROM x_chats").get()?.n, 1);
    const history = records().find(row => row.id === 5)?.events;

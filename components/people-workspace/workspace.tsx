@@ -16,6 +16,7 @@ import { flattenQueue, pickSelected } from "./queue-items";
 import { RelationshipViews } from "./relationships";
 import { Insights } from "./insights";
 import { Triage } from "./triage";
+import { PeopleResultRefresh } from "./result-refresh";
 import { safeSourceUrl } from "@/lib/people-workspace/view";
 export type ViewQuery = Record<string, string | string[] | undefined>;
 const sections = [["queue", "Daily Queue"], ["discover", "Discover"], ["relationships", "Relationships"], ["insights", "Insights"]] as const;
@@ -28,6 +29,7 @@ export function Workspace({ db, query }: {
     const suggestions = section === "discover" ? readSuggestions() : {};
     const candidates = section === "discover" ? discoverSnapshot(db, undefined, new Date(), people, suggestions) : [];
     return <div className="page">
+ <PeopleResultRefresh />
  <nav className="tabs" aria-label="People views">{sections.map(([s, label]) => <Link key={s} className="tab" href={"/people?section=" + s} aria-current={section === s ? "page" : undefined}>{label}{s === "queue" && <span className="count">{queue.length}</span>}</Link>)}</nav>
  {section === "relationships" ? <>{RelationshipViews({ db, query })}{UnmatchedConversations({db, people})}</> : section === "insights" ? Insights({ db }) : section === "discover" ? <>
    <header className="page-head"><div><h1 className="page-title">Discover</h1><p className="page-sub">Cached examples across Build Yourself, Build Your Audience and Build Your Business</p></div></header>

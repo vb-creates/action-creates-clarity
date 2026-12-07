@@ -58,7 +58,7 @@ test("picks need a full post in 24 hours inside 5K to 50K, and suggestions fill 
   assert.equal(typeof readSuggestions("/tmp/missing-suggestions"), "object");
 });
 
-test("I replied moves to Waiting with a toast, two replies reach DM review, and three quiet tries go dormant", () => {
+test("I replied moves to Waiting and public reciprocation stays public", () => {
   const db = tempDb();
   setSetting(db, "discovery_hold", "0");
   const outbox = path.join(os.tmpdir(), `acc-v2-${Date.now()}.jsonl`);
@@ -84,7 +84,8 @@ test("I replied moves to Waiting with a toast, two replies reach DM review, and 
   theyReplied(db, card.id, new Date("2026-11-24T12:00:00+05:30"), outbox);
   const lines = fs.readFileSync(outbox, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { action: string; playbook?: string; draft_used: { text?: string } | null });
   assert.equal(lines.filter((item) => item.action === "they_replied" && item.playbook === "networking").length, 2);
-  assert.equal(listFlow(db, "dm_review")[0].handle, "ada");
+  assert.equal(listFlow(db, "keep")[0].exchanges, 2);
+  assert.equal(listFlow(db, "dm_review").length, 0);
   db.exec("UPDATE people_flow SET queue = 'waiting', exchanges = 0, tries = 0, last_reply_at = '2026-11-22T10:00:00+05:30', try_marked_on = '', post_created_at = '2026-11-22T09:00:00+05:30'");
   advanceWaiting(db, "2026-11-26");
   advanceWaiting(db, "2026-11-30");

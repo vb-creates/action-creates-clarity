@@ -107,11 +107,13 @@ function networkAddedToday(db: DB, today: string): number {
 }
 
 /** Persist one accepted item using the same record shape as the classic importer. */
-export function enqueueDiscoveryPick(db: DB, person: PoolPerson, today: string): boolean {
+export function enqueueDiscoveryPick(db: DB, person: PoolPerson, today: string, source: "network" | "discover_reply" = "network"): boolean {
   const post = person.recent_post;
-  if (discoveryHeld(db) || !person.pillar || !post || !FULL(post.id, post.text || "")) return false;
+  if ((source === "network" && discoveryHeld(db)) || !person.pillar || !post || !FULL(post.id, post.text || "")) return false;
   const handle = person.username.replace(/^@/, "");
   const record = getPersonByHandle(db, handle) || createPerson(db, { handle, name: person.name || handle });
+  const storedId = str(get(db, "SELECT x_user_id FROM people WHERE id=?", [record.id])?.x_user_id);
+  if (storedId && person.user_id && storedId !== person.user_id) return false;
   if (get(db, "SELECT person_id FROM people_flow WHERE person_id = ?", [record.id])) return false;
   const metrics = { ...(post.metrics || {}) };
   if (metrics.views == null) delete metrics.views;
@@ -119,8 +121,8 @@ export function enqueueDiscoveryPick(db: DB, person: PoolPerson, today: string):
   const profile = person.profile_url || "https://x.com/" + handle;
   run(db, "UPDATE people SET profile_url = ? WHERE id = ? AND profile_url = ''", [profile, record.id]);
   run(db, `INSERT INTO people_flow (person_id, queue, post_id, post_text, post_url, post_created_at, metrics_json, avatar_url, tries, exchanges, entered_on, source, followers, pillar, topic_id, why_match, bio)
-    VALUES (?, 'to_reply', ?, ?, ?, ?, ?, ?, 0, 0, ?, 'network', ?, ?, ?, ?, ?)`, [
-    record.id, post.id, post.text, post.url, post.created_at, JSON.stringify(metrics), person.avatar_url || "", today, person.followers || 0,
+    VALUES (?, 'to_reply', ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?)`, [
+    record.id, post.id, post.text, post.url, post.created_at, JSON.stringify(metrics), person.avatar_url || "", today, source, person.followers || 0,
     person.pillar, person.topic_id || "", person.why_match || "", person.bio || "",
   ]);
   return true;
@@ -214,7 +216,7 @@ export function theyReplied(db: DB, personId: number, now = new Date(), outbox?:
   if (!row) return;
   const before = str(row.queue);
   const next = Number(row.exchanges || 0) + 1;
-  const queue = before === "in_conversation" || before === "dm_review" ? before : next >= 2 ? "dm_review" : "keep";
+  const queue = before === "in_conversation" ? before : "keep";
   run(db, "UPDATE people_flow SET queue = ?, exchanges = ?, entered_on = ? WHERE person_id = ?", [queue, next, istDate(now), personId]);
   run(db, "INSERT INTO people_history (person_id, action, text, at) VALUES (?, 'they_replied', ?, ?)", [personId, text, istStamp(now)]);
   const person = get(db, "SELECT handle, x_user_id FROM people WHERE id = ?", [personId]);
@@ -241,7 +243,7 @@ export function skipCard(db: DB, personId: number, outbox?: string, today = istD
 
 export function recordDmStarted(db: DB, personId: number, outbox?: string, now = new Date()): { ok: boolean } {
   const row = get(db, "SELECT queue, post_id FROM people_flow WHERE person_id = ?", [personId]);
-  if (!row || str(row.queue) !== "dm_review") return { ok: false };
+  if (!row || !["keep", "dm_review"].includes(str(row.queue))) return { ok: false };
   const at = istStamp(now);
   run(db, "UPDATE people_flow SET queue = 'in_conversation', dm_started_at = ? WHERE person_id = ?", [at, personId]);
   run(db, "INSERT INTO people_history (person_id, action, text, at) VALUES (?, 'vb_dm', '', ?)", [personId, at]);
@@ -250,7 +252,7 @@ export function recordDmStarted(db: DB, personId: number, outbox?: string, now =
     handle: str(person?.handle),
     xUserId: str(person?.x_user_id),
     action: "vb_dm",
-    stageBefore: "dm_review",
+    stageBefore: str(row.queue),
     stageAfter: "in_conversation",
     draft: null,
   });

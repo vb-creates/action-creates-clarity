@@ -1,4 +1,4 @@
-import { PeopleActionForm, SkipChoices } from "./action-form";
+import { PeopleActionForm, ReplyActions, SkipChoices } from "./action-form";
 import { optionsFor, type SuggestionFile } from "@/lib/suggested-replies";
 import Link from "next/link";
 import { ageLabel, compactNumber } from "@/lib/people-workspace/view";
@@ -6,6 +6,7 @@ import { profileUrl } from "@/lib/people-workspace/view";
 import type { Candidate } from "@/lib/people-workspace/types";
 import { CandidateAvatar, Score } from "./candidate-bits";
 import { ScrollToCurrent } from "./scroll-to-current";
+import { peopleReplyEnabled } from "@/lib/people-workspace/reply-writer";
 const LIST_ID = "dc-found";
 function hrefFor(candidate: Candidate): string {
     return `/people?section=discover&c=${candidate.id}`;
@@ -124,11 +125,7 @@ function Detail({ candidate, previous, next, position, total, now, paused, sugge
           </blockquote>)}
         </details> : <p className="tiny muted">One post available to assess this person.</p>}
 
-        <section className="stack-sm" aria-label="Reply suggestions">
-          <h2 className="card-title">Reply suggestions</h2>
-          {options.length > 0 ? <ol>{options.map(option => <li key={option}>{option}</li>)}</ol>
-            : <p className="hint">No suggestion delivered for this post yet.</p>}
-        </section>
+        <ReplyActions fields={{action:"discover_reply",postId:candidate.tweetId,batch:candidate.foundAt}} suggestions={options} writerEnabled={peopleReplyEnabled()} />
         <div className="row dc-actions">
           <a className="btn" href={candidate.url} target="_blank" rel="noreferrer" data-hotkey="o">
             Open on X <span className="kbd">O</span>

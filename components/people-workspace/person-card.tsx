@@ -5,6 +5,7 @@ import { daysAgo, nextLabel } from "./format";
 import { localDay } from "@/lib/people-workspace/dates";
 import { profileUrl, safeSourceUrl } from "@/lib/people-workspace/view";
 import { GOALS, type PersonView } from "@/lib/people-workspace/types";
+import { peopleReplyEnabled } from "@/lib/people-workspace/reply-writer";
 const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" } as const;
 export function PersonCard({ person, flow }: {
     person: PersonView;
@@ -16,16 +17,20 @@ export function PersonCard({ person, flow }: {
    <PersonHeader person={person} wonLabel="Marked subscribed"/>
    <p className="small muted">{person.state.reason}</p>
    <h2 className="card-title">{person.queueKind === "incoming" ? "Reply back" : nextLabel(person.state.next, GOALS.newsletter)}</h2>
+   {person.replyContext?.length ? <details open>
+     <summary>Conversation context</summary>
+     {person.replyContext.map(item => <blockquote key={item.id}>
+       <a href={item.url} {...NEW_TAB}>{item.speaker === "You" ? "Your earlier reply" : "Earlier post from @" + person.handle}</a>
+       <p className="pp-event-text small">{item.text}</p>
+     </blockquote>)}
+   </details> : null}
    {person.openTarget && <><p className="quote small">{person.openTarget.text}</p>
    {safeSourceUrl(person.openTarget.url) && <a className="btn" href={person.openTarget.url} {...NEW_TAB} data-hotkey={canReply ? undefined : "o"}>Read original on X</a>}</>}
-   {canReply && <ReplyActions key={fields.personId + ":" + fields.postId} fields={{ ...fields, action: "reply" }} suggestions={flow.suggestions} />}
+   {canReply && <ReplyActions key={fields.personId + ":" + fields.postId} fields={{ ...fields, action: "reply" }}
+     suggestions={flow.suggestions} writerEnabled={peopleReplyEnabled()} />}
    {fields && person.state.stage === "new" && person.queueKind === "staged" && <SkipChoices fields={{ ...fields, action: "skip" }} />}
    {fields && person.state.next === "wait" && flow.queue === "waiting" &&
      <PeopleActionForm fields={{ ...fields, action: "they_replied" }} label="They replied" hotkey="r" />}
-   {fields && flow.queue === "dm_review" && person.state.stage === "dm_sent" && !person.queueKind &&
-     <PeopleActionForm fields={{ ...fields, action: "dm_started" }} label="I started the DM conversation">
-       <a className="btn" href={person.xUserId && /^\d+$/.test(person.xUserId) ? "https://x.com/messages/compose?recipient_id=" + person.xUserId : profileUrl(person.handle)} {...NEW_TAB}>Open on X</a>
-     </PeopleActionForm>}
    {person.queueKind === "dm" &&
      <a className="btn" href={/^\d+$/.test(person.xUserId) ? "https://x.com/messages/compose?recipient_id=" + person.xUserId : profileUrl(person.handle)} {...NEW_TAB}>Open conversation on X</a>}
    <Link href={"/people/" + person.id}>View interaction history</Link>

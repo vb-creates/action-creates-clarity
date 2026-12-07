@@ -24,7 +24,7 @@ export type VbSyncFile = {
     in_reply_to_post_id: string;
     in_reply_to_user_id?: string;
     author?: { id?: string; username?: string; name?: string };
-    original_post?: { id?: string; text?: string; url?: string } | null;
+    original_post?: { id?: string; text?: string; url?: string; created_at?: string } | null;
   }>;
   replies_to_vb?: Array<{
     post_id: string;
@@ -60,7 +60,7 @@ function markSeen(db: DB, id: string): void {
   run(db, "INSERT INTO vb_sync_seen (post_id) VALUES (?) ON CONFLICT(post_id) DO NOTHING", [id]);
 }
 
-export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waiting: number; marked: number; kept: number; skipped: number; excludedBeforeReset: number; excludedMissingTimestamp: number } {
+export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string, options: { updateCursor?: boolean } = {}): { waiting: number; marked: number; kept: number; skipped: number; excludedBeforeReset: number; excludedMissingTimestamp: number } {
   const result = { waiting: 0, marked: 0, kept: 0, skipped: file.skipped?.length || 0, excludedBeforeReset: 0, excludedMissingTimestamp: 0 };
   const skippedRows = emptySkipCounts();
   if (generatedBeforeReset(db, file.generated_at || "")) {
@@ -95,7 +95,13 @@ export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waitin
       continue;
     }
     const flow = get(db, "SELECT person_id, queue FROM people_flow WHERE post_id = ?", [postId]);
-    if (flow && (str(flow.queue) === "to_reply" || str(flow.queue) === "keep")) {
+    const recorded = get(db, "SELECT 1 FROM taste_signals WHERE signal='replied' AND post_id=?", [postId]);
+    if (flow && recorded) {
+      if (Number.isFinite(Date.parse(reply.reply_created_at))) {
+        run(db, "UPDATE people_flow SET reply_url=?, last_reply_at=? WHERE person_id=? AND reply_url=''",
+          [reply.reply_url, reply.reply_created_at, Number(flow.person_id)]);
+      }
+    } else if (flow && (str(flow.queue) === "to_reply" || str(flow.queue) === "keep")) {
       markReplied(db, Number(flow.person_id), reply.reply_text, outbox, new Date(reply.reply_created_at));
       run(db, "UPDATE people_flow SET last_reply_at = ?, reply_url = ? WHERE person_id = ?", [reply.reply_created_at, reply.reply_url, Number(flow.person_id)]);
       result.marked += 1;
@@ -106,10 +112,14 @@ export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waitin
         continue;
       }
       const person = getPersonByHandle(db, handle) || createPerson(db, { handle, name: reply.author?.name || handle });
+      if (/^\d+$/u.test(reply.author?.id || "")) {
+        run(db, "UPDATE people SET x_user_id=? WHERE id=? AND COALESCE(x_user_id,'')=''", [reply.author!.id!, person.id]);
+      }
       if (!get(db, "SELECT person_id FROM people_flow WHERE person_id = ?", [person.id])) {
         run(db, `INSERT INTO people_flow (person_id, queue, post_id, post_text, post_url, post_created_at, metrics_json, avatar_url, tries, exchanges, entered_on, last_reply_text, last_reply_at, reply_url, source)
           VALUES (?, 'waiting', ?, ?, ?, ?, '{}', '', 0, 0, ?, ?, ?, ?, 'x_sync')`, [
-          person.id, postId, original, reply.original_post?.url || `https://x.com/${handle}/status/${postId}`, reply.reply_created_at,
+          person.id, postId, original, reply.original_post?.url || `https://x.com/${handle}/status/${postId}`,
+          reply.original_post?.created_at || reply.reply_created_at,
           reply.reply_created_at.slice(0, 10), reply.reply_text, reply.reply_created_at, reply.reply_url,
         ]);
         result.waiting += 1;
@@ -143,8 +153,10 @@ export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string): { waitin
     }
     markSeen(db, reply.post_id);
   }
-  if (file.generated_at) setSetting(db, "vb_sync_at", file.generated_at);
-  if (file.cursor?.since_id) setSetting(db, "vb_sync_since_id", file.cursor.since_id);
+  if (options.updateCursor !== false) {
+    if (file.generated_at) setSetting(db, "vb_sync_at", file.generated_at);
+    if (file.cursor?.since_id) setSetting(db, "vb_sync_since_id", file.cursor.since_id);
+  }
   noteResetSkips(db, "vb_replies_sync", skippedRows);
   return { ...result, excludedBeforeReset: skippedRows.before, excludedMissingTimestamp: skippedRows.missing };
 }

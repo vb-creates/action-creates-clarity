@@ -66,10 +66,11 @@ export function peopleSnapshot(db: DB, now = new Date(), inputs: QueueInputs = {
         const chat = matchingChats.sort((a, b) => str(b.payload.last_message_at).localeCompare(str(a.payload.last_message_at)))[0];
         const blockedPerson = blocked.handles.has(handle.toLowerCase()) || blocked.ids.has(str(row.x_user_id)) ||
             stopHandles.has(handle.toLowerCase()) || stopIds.has(str(row.x_user_id)) || c?.status === "opt_out" || object(c?.feed_dm).do_not_engage === true || row.status === "opt_out";
-        const stageByQueue: Record<string, Stage> = { to_reply: "new", waiting: "engaging", keep: "talking", dm_review: "dm_sent", in_conversation: "in_dms", dormant: "dormant" };
+        const stageByQueue: Record<string, Stage> = { to_reply: "new", waiting: "engaging", keep: "talking", dm_review: "talking", in_conversation: "in_dms", dormant: "dormant" };
         let stage: Stage = f ? stageByQueue[str(f.queue)] || "historical" : "historical";
         if (!f && chat)
             stage = chat.queue === "in_conversation" ? "in_dms" : "dormant";
+        if (chat?.queue === "in_conversation") stage = "in_dms";
         if (!f && !chat && c)
             stage = c.status === "subscribed" ? "won" : c.status === "invited" ? "asked" : c.status === "dormant" ? "dormant" : "historical";
         if (c?.status === "dormant" && !f)
@@ -94,17 +95,25 @@ export function peopleSnapshot(db: DB, now = new Date(), inputs: QueueInputs = {
             ...history.filter(event => event.kind === "i_replied").map(event => event.at),
             ...evidence.filter(reply => reply.direction === "sent").map(reply => reply.at),
         ].filter(at => Number.isFinite(Date.parse(at))).sort((a, b) => Date.parse(b) - Date.parse(a))[0] || "";
-        const staged = f?.queue === "to_reply" && !f.last_reply_text && !f.reply_url
-            ? { id: str(f.post_id), handle, userId: str(row.x_user_id), url: str(f.post_url), text: str(f.post_text), at: str(f.post_created_at) }
-            : undefined;
-        const eligible = !["won", "asked", "dormant", "opted_out"].includes(stage);
+        const root = f ? { id: str(f.post_id), handle, userId: str(row.x_user_id), url: str(f.post_url), text: str(f.post_text), at: str(f.post_created_at) } : undefined;
+        const staged = f?.queue === "to_reply" && !f.last_reply_text && !f.reply_url ? root : undefined;
+        const eligible = !["won", "asked", "opted_out"].includes(stage);
         const relationship = Boolean(history.length || evidence.length || exchange.some(e => Number(e.person_id) === id) || chat);
-        const target = eligible ? activity.next(handle, str(row.x_user_id), staged, latestSent, relationship) : undefined;
+        const target = eligible ? activity.next(handle, str(row.x_user_id), stage === "dormant" ? undefined : staged, latestSent, relationship && stage !== "dormant") : undefined;
+        if (["dormant", "engaging"].includes(stage) && target?.kind === "incoming") stage = "talking";
         const activeDm = eligible && chat?.queue === "in_conversation" && chat.payload.last_sender === "them"
             && activity.recent(str(chat.payload.last_message_at));
         const next: NextKind = target ? "reply" : activeDm || stage === "in_dms" ? "chat" : stage === "engaging" ? "wait" : "none";
         const queueKind = target?.kind ?? (activeDm ? "dm" : undefined);
-        const publicReplies: PersonEvent[] = evidence.filter(reply => !exchanges.some(event => event.url === reply.url))
+        const publicReplies: PersonEvent[] = evidence.filter(reply => {
+            if (exchanges.some(event => event.url === reply.url)) return false;
+            const kind = reply.direction === "sent" ? "i_replied" : "they_replied";
+            const saved = history.find(event => event.kind === kind && event.text === reply.text
+                && Math.abs(Date.parse(event.at) - Date.parse(reply.at)) < 1000);
+            if (!saved) return true;
+            saved.url = reply.url;
+            return false;
+        })
             .map((reply, index) => ({ id: -3000000 - index, personId: id, kind: "note",
                 text: `Synced public reply · ${reply.direction === "sent" ? "You" : "They"}: ${reply.text}`,
                 draftText: "", url: reply.url, at: reply.at }));
@@ -120,6 +129,7 @@ export function peopleSnapshot(db: DB, now = new Date(), inputs: QueueInputs = {
                     : queueKind === "dm" ? "They sent the latest DM in this recent conversation."
                     : archived && !f && !chat ? "Historical cadence is archived." : "No fresh action. Earlier exchanges are in the history." },
             queueKind,
+            replyContext: target?.kind === "incoming" ? activity.context(target.id, root) : undefined,
             openTarget: target ? { id, personId: id, url: target.url, tweetId: target.id, text: target.text, status: "open" as const, draft: "", aiDrafts: [], createdAt: target.at } : null,
             events: timeline,
         };

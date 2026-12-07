@@ -176,6 +176,7 @@ export interface PersonView extends Person {
     /** The newest open target, or null. */
     openTarget: Target | null;
     queueKind?: "incoming" | "fresh" | "staged" | "dm";
+    replyContext?: import("./queue").ReplyContext[];
     /** Oldest first. */
     events: PersonEvent[];
 }

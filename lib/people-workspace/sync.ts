@@ -4,7 +4,6 @@ import { pullFeed, realRunner, type GitRunner } from "../acc-sync";
 import { pullAccFeed } from "../feed-issues";
 import { generatedBeforeReset } from "../discovery";
 import { istDate } from "../ist";
-import { advanceWaiting } from "../people-flow";
 import { getSetting, setSetting } from "../sql";
 import { applyVbSync, readVbSync } from "../vb-sync";
 import { ingestChats, readChatFile } from "../x-chat";
@@ -14,6 +13,7 @@ import { optionsFor, readSuggestions } from "../suggested-replies";
 const poolIssue = "acc-feed/network5_pool.json";
 const suggestionsIssue = "acc-feed/suggested_replies.json";
 const incomingIssue = "acc-feed/vb_replies_sync.json";
+export const PEOPLE_RESULT_ISSUES = [poolIssue, suggestionsIssue, incomingIssue] as const;
 
 type SyncOptions = {
   env?: NodeJS.ProcessEnv;
@@ -24,14 +24,31 @@ type SyncOptions = {
   outbox?: string;
 };
 
+export function ingestPeopleConversations(db: DB, options: Pick<SyncOptions, "root" | "now" | "outbox"> = {}) {
+  const now = options.now ?? new Date();
+  const root = options.root ?? process.cwd();
+  const repo = path.join(root, "data", "sync-repo");
+  const today = istDate(now);
+  const file = readVbSync(repo, root);
+  const generatedAt = Date.parse(file?.generated_at || "");
+  const lastImported = Date.parse(getSetting(db, "vb_sync_at")) || 0;
+  let replies = 0;
+  if (file && generatedAt > lastImported && generatedAt <= now.getTime() && !generatedBeforeReset(db, file.generated_at)) {
+    const imported = applyVbSync(db, file, options.outbox);
+    replies = imported.waiting + imported.marked + imported.kept;
+    setSetting(db, "vb_sync_day", istDate(new Date(generatedAt)));
+  }
+  const chats = ingestChats(db, readChatFile(repo, root), today);
+  return { file, replies, chats };
+}
+
 export async function refreshPeopleResults(db: DB, options: SyncOptions = {}) {
   const env = options.env ?? process.env;
   const now = options.now ?? new Date();
   const root = options.root ?? process.cwd();
   const repoDir = path.join(root, "data", "sync-repo");
-  const today = istDate(now);
   const pulled = await pullAccFeed({
-    db, env, root, fetchImpl: options.fetchImpl, onlyIssues: [poolIssue, suggestionsIssue, incomingIssue],
+    db, env, root, fetchImpl: options.fetchImpl, onlyIssues: PEOPLE_RESULT_ISSUES,
   });
   // Conversations arrive through the existing acc-sync checkout. Pull only;
   // refreshing results never invokes the Business Buddy webhook.
@@ -42,18 +59,7 @@ export async function refreshPeopleResults(db: DB, options: SyncOptions = {}) {
     });
   }
 
-  let replies = 0;
-  const file = readVbSync(repoDir, root);
-  const generatedAt = Date.parse(file?.generated_at || "");
-  const lastImported = Date.parse(getSetting(db, "vb_sync_at")) || 0;
-  if (file && generatedAt > lastImported && generatedAt <= now.getTime() && !generatedBeforeReset(db, file.generated_at)) {
-    const imported = applyVbSync(db, file, options.outbox);
-    replies = imported.waiting + imported.marked + imported.kept;
-    setSetting(db, "vb_sync_day", istDate(new Date(generatedAt)));
-  }
-  const chats = ingestChats(db, readChatFile(repoDir, root), today);
-  // Incoming replies take precedence over advancing an unanswered follow-up.
-  advanceWaiting(db, today);
+  const { file, replies, chats } = ingestPeopleConversations(db, { ...options, now, root });
 
   const pool = cachedDiscoveryPool(root);
   const suggestions = readSuggestions(repoDir, root);
@@ -79,6 +85,6 @@ export async function refreshPeopleResults(db: DB, options: SyncOptions = {}) {
   return {
     ok: !errors.some(Boolean),
     message: [discovery, replies ? "Imported " + replies + " reply updates." : "",
-      chats.length ? "Checked " + chats.length + " DM conversations." : "", "Follow-ups reviewed.", ...errors].filter(Boolean).join(" "),
+      chats.length ? "Checked " + chats.length + " DM conversations." : "", ...errors].filter(Boolean).join(" "),
   };
 }
