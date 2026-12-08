@@ -1,18 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { saveAllowlist } from "../lib/knowledge";
 import { acceptStudyFeed } from "../lib/study-feed";
 import { STUDY_CREATORS } from "../lib/study";
 import { applyMyPosts } from "../lib/content";
 import { CONTENT_MAP_PAGE_ID, STRATEGY_PAGE_ID, VOICE_PAGE_ID, WRITING_PAGE_ID } from "../lib/seed";
 import { WRITE_PARENT } from "../lib/notion-write";
-import { generateStudyDraft, openWinnerVariation, studyWriteNote } from "../lib/study-writer";
+import { generateStudyDraft, openWinnerVariation, studyWriteNote, v42SourceTreatment } from "../lib/study-writer";
+import { acceptWriteSample } from "../lib/write-sample";
+import { parseWriteSample } from "../lib/feed-issues";
+import { get, str } from "../lib/sql";
+import { FOUNDER_EXPERIENCE_ROLE } from "../lib/founder-experience";
 import { loadMasterStudyGuidance } from "../lib/study-master-guidance";
 import { MASTER_STUDY_BRIEF_BYTES, masterContractId, masterFormatShape, masterStudyContract, PATTERN_FIRST_STUDY_CONTRACT, PATTERN_FIT_STUDY_CONTRACT, V42_STUDY_EVIDENCE_BYTES } from "../lib/study-master-contract";
 import { tempDb } from "./helpers";
+import { openDatabase } from "../lib/db";
+import { ensureStudy } from "../lib/study";
 
-const V42_SHA = "a314673618798f3bd28662daf96e81aea17a18c29ae0aae205c8d06f17726d70";
+const V42_SHA = "d7ed060259f8bea6213100cf505da14a034de5a7065e9e0d3a321b32f070f04c";
 const reflective = "I've been thinking about what it means to keep showing up for the work.";
 const question = "What if the first line asked a smaller question?\n\nWhat would the reader need before they trusted the next sentence?";
 const list = "16 books to reread when a draft goes quiet";
@@ -58,8 +68,9 @@ test("a reflective winner brief is founder-first and skips the product listicle"
   const {db, send, capture} = wire();
   applyMyPosts(db, {generated_at: "2026-12-08T01:00:00.000Z", baseline: 100, baseline_n: 6, posts: [
     {id: "4242", text: reflective, text_state: "full", created_at: "2026-12-01T00:00:00Z", views: 100},
-    {id: "3001", text: question, text_state: "full", created_at: "2026-12-02T00:00:00Z", views: 300},
-    {id: "6100", text: list, text_state: "full", created_at: "2026-12-03T00:00:00Z", views: 6100},
+    {id: "1101", text: question, text_state: "full", created_at: "2026-12-02T00:00:00Z", views: 110},
+    {id: "3001", text: question, text_state: "full", created_at: "2026-12-03T00:00:00Z", views: 300},
+    {id: "6100", text: list, text_state: "full", created_at: "2026-12-04T00:00:00Z", views: 6100},
   ]});
   const opened = openWinnerVariation(db, env, "4242");
   assert.ok(opened.id, opened.message);
@@ -68,17 +79,18 @@ test("a reflective winner brief is founder-first and skips the product listicle"
   const brief = JSON.parse(capture.brief);
   assert.equal(brief.writer_contract.id, "acc.study.writer.v4.2");
   assert.equal(brief.writer_contract.sha256, V42_SHA);
-  assert.equal(Buffer.byteLength(brief.writer_contract.instructions), 15552);
+  assert.equal(Buffer.byteLength(brief.writer_contract.instructions), 16064);
   assert.equal(brief.idea_type, "reflective");
   assert.equal(brief.anchor_post, "post:4242");
   assert.equal(brief.creator_link, link);
-  assert.equal(brief.pattern_candidates[0].id, "post:3001");
+  assert.equal(brief.pattern_candidates[0].id, "post:6100");
   assert.equal(brief.pattern_candidates[0].origin, "founder_winner");
-  assert.equal(brief.pattern_candidates[0].structure_type, "question_series");
-  assert.equal(brief.pattern_candidates[0].reach_vs_usual, 3);
-  assert.equal(brief.pattern_candidates[1].id, "post:6100");
-  assert.equal(brief.pattern_candidates[1].structure_type, "observation_list");
-  assert.equal(brief.pattern_candidates[1].reach_vs_usual, 61);
+  assert.equal(brief.pattern_candidates[0].structure_type, "observation_list");
+  assert.equal(brief.pattern_candidates[0].reach_vs_usual, 61);
+  assert.equal(brief.pattern_candidates[1].id, "post:3001");
+  assert.equal(brief.pattern_candidates[1].structure_type, "question_series");
+  assert.equal(brief.pattern_candidates[1].reach_vs_usual, 3);
+  assert.ok(brief.pattern_candidates.findIndex((row: {id: string}) => row.id === "post:1101") > 1);
   assert.equal(brief.pattern_candidates.some((row: {structure_type: string}) => row.structure_type === "product_listicle"), false);
   assert.equal(brief.pattern_candidates.some((row: {id: string}) => row.id === "x:9990001"), false);
   assert.ok(brief.pattern_candidates.findIndex((row: {origin: string}) => row.origin === "creator") > 1);
@@ -104,24 +116,110 @@ test("a maximal v4.2 brief of evidence, candidates, guidance and instructions st
   assert.equal(contract.sha256, V42_SHA);
   const evidence = "k".repeat(16_000);
   const candidates = Array.from({length: 8}, (_, index) => ({
-    id: "post:" + (index + 1), origin: "founder_post", structure_type: "perspective_shift",
-    text: "p".repeat(700), reach_vs_usual: 1.5, rank: index + 1,
+    id: "post:" + (index + 1), structure_type: "perspective_shift", text: "p".repeat(700),
   }));
-  const text = (name: string) => ({id: "notion:" + name, text: "g".repeat(3_000)});
+  const slot = (name: string) => ({text: "g".repeat(3_000)});
   const brief = {
     writer_contract: {id: contract.id, sha256: contract.sha256, instructions: contract.instructions},
-    idea_type: "reflective", anchor_post: "post:1", pattern_candidates: candidates,
-    founder_sources: [{id: "journal:1", text: evidence}],
-    guidance: {brand_strategy: text("brand"), content_strategy: text("content"), founder_voice: text("voice"), writing_system: text("writing")},
-    knowledge_selection: {retrieval: {queries: 5, threshold: 0.52, top_scores: [0.9, 0.8, 0.7, 0.6, 0.5]}},
+    pattern_candidates: candidates,
+    founder_sources: [{text: evidence}],
+    guidance: {brand_strategy: slot("brand"), content_strategy: slot("content"), founder_voice: slot("voice"), writing_system: slot("writing")},
   };
   assert.equal(Buffer.byteLength(evidence), 16_000);
   assert.equal(candidates.length, 8);
   assert.ok(candidates.every(row => row.text.length === 700));
   for (const slot of Object.values(brief.guidance)) assert.equal(Buffer.byteLength(slot.text), 3_000);
-  assert.equal(Buffer.byteLength(contract.instructions), 15_552);
+  assert.equal(Buffer.byteLength(contract.instructions), 16_064);
   const bytes = Buffer.byteLength(JSON.stringify(brief));
   assert.ok(bytes <= MASTER_STUDY_BRIEF_BYTES, String(bytes));
+});
+
+test("saved creator pages and unlabelled transcripts are not founder knowledge under V4.2", () => {
+  const saved = v42SourceTreatment(["RESOURCES", "Threads", "A clipped thread"], FOUNDER_EXPERIENCE_ROLE, "A creator's thread about attention.", true);
+  assert.equal(saved.role, "external knowledge");
+  assert.equal(saved.allowFounderExcerpt, false);
+  const transcript = "Speakers are not labelled.\n\nI kept the workshop for six weeks.";
+  const unlabelled = v42SourceTreatment(["Notes"], FOUNDER_EXPERIENCE_ROLE, transcript, true);
+  assert.equal(unlabelled.role, "external knowledge");
+  assert.equal(unlabelled.allowFounderExcerpt, false);
+  const own = v42SourceTreatment(["Journal"], FOUNDER_EXPERIENCE_ROLE, "I kept the workshop for six weeks.", true);
+  assert.equal(own.role, FOUNDER_EXPERIENCE_ROLE);
+  assert.equal(v42SourceTreatment(["Notes"], FOUNDER_EXPERIENCE_ROLE, transcript, false).allowFounderExcerpt, true);
+});
+
+test("pickup reads v42Brief from the stored request and accepts a delivered V4.2 result", async () => {
+  const {db, send} = wire();
+  applyMyPosts(db, {generated_at: "2026-12-08T01:00:00.000Z", baseline: 100, baseline_n: 6, posts: [
+    {id: "4242", text: reflective, text_state: "full", created_at: "2026-12-01T00:00:00Z", views: 100},
+    {id: "3001", text: question, text_state: "full", created_at: "2026-12-02T00:00:00Z", views: 300},
+  ]});
+  const opened = openWinnerVariation(db, env, "4242");
+  assert.ok(opened.id);
+  await generateStudyDraft(db, env, send, opened.id);
+  const stored = get(db, "SELECT request_id, sent FROM study_write_v3 ORDER BY rowid DESC LIMIT 1");
+  const sent = JSON.parse(str(stored?.sent));
+  assert.equal(sent.v42Brief.idea_type, "reflective");
+  assert.ok(Array.isArray(sent.v42Brief.pattern_candidates) && sent.v42Brief.pattern_candidates.length > 0);
+  const pattern = sent.v42Brief.pattern_candidates[0];
+  const subjectId = sent.controls.subject.id;
+  const sample = "A quiet practice can matter before a crowd learns its name. Ask what the quiet ones would need before the next piece goes out.";
+  const line = String(pattern.text).split("\n").find((row: string) => row.trim()) || String(pattern.text);
+  const creatorLine = Array.from(line).slice(0, 80).join("");
+  const decision = {outcome: "pass", reason: "The argument uses the founder seed and the reasoning closes together."};
+  const review = Object.fromEntries(["intent", "pattern", "intellectual_value", "synthesis", "originality", "voice", "evidence", "presentation", "instructions", "stopped", "responds"].map(key => [key, key === "responds" ? {outcome: "pass", reason: "The draft answers the subject with the founder's own practice."} : decision]));
+  const moves = [{n: 1, job: "Open from the proven move", device: "Pattern opening", creator_line: creatorLine, draft_line: "A quiet practice can matter before a crowd learns its name."}];
+  const delivery = {
+    v: 3, status: "ok", controls_version: 1, request_id: str(stored?.request_id), generated_at: "2026-12-08T02:00:00.000Z",
+    draft_format: sent.format, pattern: "Question", sample, sources: [subjectId],
+    refs: [{id: "x:" + sent.post_id, label: "Creator example", url: "https://x.com/" + sent.creator + "/status/" + sent.post_id, use: "structure"}],
+    claims: [], moves, dropped: [],
+    context: {theme: "", topic: sent.knowledge_selection.topic, theme_source: sent.knowledge_selection.theme_source, notion_failed: []},
+    insight: {insight: "One finding.", why_it_matters: "It changes the next step.", different: "It advances the idea.", by: [subjectId], steps: ["Explain the practice."], payoff: "A next step."},
+    creator_idea: {idea: "A practice can matter before it is counted.", why_it_works: "It turns attention back to the work.", technique: "A question then a distinction.", own_angle: "The quiet reader is still part of the practice."},
+    source_fit: [{id: subjectId, why: "The chosen subject addresses the practice."}],
+    learning_review: {
+      v: 1,
+      editorial_id: sent.learning?.editorial?.[0] || null,
+      argument_id: sent.learning?.arguments?.[0] || null,
+      application: "Apply the saved correction in this draft.",
+      new_perspective: "The quiet practice is the point of the piece.",
+      draft_quote: "A quiet practice can matter before a crowd learns its name.",
+    },
+    pattern_ref: {id: pattern.id, origin: pattern.origin, structure_type: pattern.structure_type, idea_type: sent.v42Brief.idea_type, why: "This winner pattern fits the reflective idea because its opening move can be rewritten for the subject."},
+    editorial: {...sent.controls.editorial, pattern: {opening: "A statement", sentence_form: "Direct", sequence: ["Explain"], essential: ["Clarity"], flexible: [], closing: "Implication", applications: [{n: 1, reason: "The opening move focuses the reader on the practice."}]}, review},
+  };
+  const parsed = parseWriteSample(JSON.stringify(delivery));
+  assert.ok(parsed);
+  const accepted = acceptWriteSample(db, parsed, false, true);
+  assert.equal(accepted.matched, true, studyWriteNote(db, opened.id!));
+  db.close();
+});
+
+test("the back-fill script stays dry-run until --apply", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "acc-v42-"));
+  const file = path.join(dir, "acc.sqlite");
+  const setup = openDatabase(file);
+  ensureStudy(setup);
+  const id = "8981f205-1111-4111-8111-111111111111";
+  const sent = {writer_contract: {id: "acc.study.writer.v4.2"}, idea_type: "reflective",
+    pattern_candidates: [{id: "post:3001", origin: "founder_winner", structure_type: "question_series", text: "Keep this move.", rank: 1}]};
+  setup.prepare("INSERT INTO study_write_v3(request_id, sent) VALUES(?,?)").run(id, JSON.stringify(sent));
+  setup.close();
+  const run = (extra: string[]) => spawnSync(process.execPath, ["scripts/run.js", "tsx", "scripts/backfill-v42-brief.ts", "--db", file, ...extra], {encoding: "utf8"});
+  const dry = run([]);
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.match(dry.stdout, /8981f205/);
+  assert.match(dry.stdout, /dry-run 1/);
+  const unchanged = openDatabase(file);
+  assert.equal(JSON.parse(String(unchanged.prepare("SELECT sent FROM study_write_v3 WHERE request_id=?").get(id)?.sent)).v42Brief, undefined);
+  unchanged.close();
+  const applied = run(["--apply"]);
+  assert.equal(applied.status, 0, applied.stderr);
+  const updated = openDatabase(file);
+  const stored = JSON.parse(String(updated.prepare("SELECT sent FROM study_write_v3 WHERE request_id=?").get(id)?.sent));
+  updated.close();
+  assert.equal(stored.v42Brief.idea_type, "reflective");
+  assert.equal(stored.pattern_candidates[0].id, "post:3001");
 });
 
 test("v4.2 guidance excerpts stay within 3000 bytes", () => {

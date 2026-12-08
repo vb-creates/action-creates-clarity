@@ -16,6 +16,16 @@ test("a how-to subject is practical and a priced you-get subject is product", ()
   assert.equal(classifyIdeaType("The $99 field guide. You get: templates and office hours."), "product");
 });
 
+test("a day split into creative and managerial batches is practical, not a story", () => {
+  // Shape of post 2129521480731902178. "When I" used to force story ahead of the system.
+  assert.equal(classifyIdeaType("When I split the day into a creative batch and a managerial batch, the unfinished work stops competing with itself."), "practical");
+});
+
+test("willingness to change your mind is observational, not reflective", () => {
+  // Shape of post 2129986797019209953. A question about people is still an observation.
+  assert.equal(classifyIdeaType("Willingness to change your mind is rarer than a strong opinion. What does it mean when a public view can still be revised?"), "observational");
+});
+
 test("story, contrarian and observational cues stay distinct from the reflective default", () => {
   assert.equal(classifyIdeaType("When I started years ago I kept a paper list."), "story");
   assert.equal(classifyIdeaType("Most people stop before the useful distinction."), "contrarian");

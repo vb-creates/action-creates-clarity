@@ -215,7 +215,17 @@ function notionPassages(db: DB, topic: string, pinned = "", complete = false, co
   return rows.map(({id,label,url,text,role}) => ({id,label,url,text,role}));
 }
 
-export function combinedCandidates(db: DB, prefs:WritePreferences, master = false): KnowledgeCandidate[] {
+const SAVED_CREATOR = /^(?:resources|threads|clips?|saved creators?)$/iu;
+
+export function v42SourceTreatment(titles: string[], storedRole: string, body: string, patternFit: boolean) {
+  const saved = titles.some(part => SAVED_CREATOR.test(part.trim()));
+  const unlabelled = hasUnlabelledSpeakers(body);
+  if (patternFit && (saved || unlabelled)) return {role: "external knowledge", allowFounderExcerpt: false};
+  if (unlabelled && storedRole === FOUNDER_EXPERIENCE_ROLE) return {role: "external knowledge", allowFounderExcerpt: true};
+  return {role: storedRole, allowFounderExcerpt: true};
+}
+
+export function combinedCandidates(db: DB, prefs:WritePreferences, master = false, patternFit = false): KnowledgeCandidate[] {
   const index=knowledgeIndex(db);
   const notion=listKnowledge(db).flatMap(page=>{
     const id=page.notionId.toLowerCase();
@@ -231,10 +241,11 @@ export function combinedCandidates(db: DB, prefs:WritePreferences, master = fals
     }
     if (hasCredentialMaterial([titles,page.body,page.url])) return [];
     const storedRole=index.graph[id]?.role || sourceRole(id);
-    const unlabelled=master && hasUnlabelledSpeakers(page.body);
-    const role=unlabelled && storedRole===FOUNDER_EXPERIENCE_ROLE ? "external knowledge" : storedRole;
-    const founderExcerpt=master && role==="external knowledge" ? confirmedFounderExcerpt(db,id,page.body) : undefined;
-    return [{id:"notion:"+id,label:"Notion · "+titles.join(" / ")+(unlabelled ? " (unverified transcript, speaker labels unavailable)" : ""),url:page.url || "https://www.notion.so/"+id,role,body:page.body,
+    const unlabelled=hasUnlabelledSpeakers(page.body);
+    const treatment=v42SourceTreatment(titles, storedRole, page.body, patternFit);
+    const role=treatment.role;
+    const founderExcerpt=master && treatment.allowFounderExcerpt && role==="external knowledge" ? confirmedFounderExcerpt(db,id,page.body) : undefined;
+    return [{id:"notion:"+id,label:"Notion · "+titles.join(" / ")+(master && unlabelled ? " (unverified transcript, speaker labels unavailable)" : ""),url:page.url || "https://www.notion.so/"+id,role,body:page.body,
       ...(founderExcerpt ? { founderExcerpt } : {}),
       pinned:id===prefs.notionId.toLowerCase(),craft:excludedFromKnowledge(page,role) ||
         (master && MASTER_GUIDANCE_IDS.has(id)),area:"notion:"+(index.graph[id]?.root || id)}];
@@ -327,8 +338,13 @@ function patternCandidatesFor(db: DB, ideaType: IdeaType, anchorId: string, pref
       const reach = baseline && baseline > 0 && Number.isFinite(post.views) ? post.views / baseline : 0;
       return {id: "post:" + post.id, text: post.text, reach, structure: structureType(post.text)};
     });
-  const fitting = founders.filter(post => compatible(ideaType, post.structure))
-    .sort((a, b) => COMPATIBLE[ideaType].indexOf(a.structure) - COMPATIBLE[ideaType].indexOf(b.structure) || b.reach - a.reach || a.id.localeCompare(b.id));
+  const fit = (structure: StructureType) => {
+    const index = COMPATIBLE[ideaType].indexOf(structure);
+    return index < 0 ? COMPATIBLE[ideaType].length : index;
+  };
+  const byReach = (a: {reach: number; structure: StructureType; id: string}, b: {reach: number; structure: StructureType; id: string}) =>
+    Number(b.reach >= 1.5) - Number(a.reach >= 1.5) || b.reach - a.reach || fit(a.structure) - fit(b.structure) || a.id.localeCompare(b.id);
+  const fitting = founders.filter(post => compatible(ideaType, post.structure)).sort(byReach);
   const rows: PatternCandidate[] = fitting.slice(0, 3).map(post => ({
     id: post.id, origin: post.reach >= 1.5 ? "founder_winner" : "founder_post", structure_type: post.structure,
     text: clipChars(post.text, 700), reach_vs_usual: Number(post.reach.toFixed(2)), rank: 0,
@@ -588,7 +604,8 @@ async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fe
     let masterRelevant: Exclude<Awaited<ReturnType<typeof selectMasterStudyKnowledge>>, {tooLarge:true}|null> | undefined;
     if (master && prefs.source!=="own") {
       const prefix={idea:"idea:",journal:"journal:",notion:"notion:",posts:"post:",auto:"",all:""}[prefs.source];
-      const permitted=combinedCandidates(db,prefs,true).filter(row=>row.id.startsWith(prefix));
+      const patternFit=masterContractId(env)===PATTERN_FIT_STUDY_CONTRACT;
+      const permitted=combinedCandidates(db,prefs,true,patternFit).filter(row=>row.id.startsWith(prefix));
       const pins=[prefs.ideaId ? "idea:"+prefs.ideaId : "",prefs.journalId ? "journal:"+prefs.journalId : "",
         prefs.notionId ? "notion:"+prefs.notionId : "", prefs.winnerPostId ? "post:"+prefs.winnerPostId : ""].filter(Boolean);
       if (pins.some(pin=>!permitted.some(row=>row.id===pin && row.body.trim() && !row.craft))) {

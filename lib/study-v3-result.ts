@@ -134,6 +134,29 @@ export function contextFromBrief(brief:Record<string,unknown>):SentV3 {
     founder:founders.map(item=>String(item.id)),
     notion:pages.map(item=>({id:String(item.id),r:roleLetter(item.role??item.r),...(typeof item.text==="string"&&item.text?{text:item.text}:{})}))};
 }
+
+// Older V4.2 receipts stored idea_type and pattern_candidates but not v42Brief.
+// Rebuild the brief shape from those stored fields so pickup can check a delivery again.
+export function v42BriefFromStored(sent: Record<string, unknown>) {
+  const contract = obj(sent.writer_contract) && typeof sent.writer_contract.id === "string" ? sent.writer_contract : undefined;
+  if (contract?.id !== PATTERN_FIT_STUDY_CONTRACT) return undefined;
+  const already = sent.founder_sources || sent.notion_sources || typeof sent.creator_text === "string";
+  const notion = Array.isArray(sent.notion) ? sent.notion.filter(obj) : [];
+  const knowledge = obj(sent.knowledge_selection) ? sent.knowledge_selection : {};
+  const document = already ? sent : {
+    ...sent,
+    creator_text: Array.isArray(sent.creatorEvidence) ? sent.creatorEvidence.map(item => String(item)).join("\n\n") : "",
+    topic: typeof knowledge.topic === "string" ? knowledge.topic : "",
+    posts: typeof sent.winnerOriginal === "string" ? [{id: "post:stored", text: sent.winnerOriginal}] : [],
+    notion_sources: notion.map(page => ({
+      id: String(page.id || ""),
+      text: typeof page.text === "string" ? page.text : "",
+      role: page.r === "f" ? "documented founder experience" : page.r === "g" ? "writing guidance" : "external knowledge",
+    })),
+    founder_sources: Array.isArray(sent.founder) ? sent.founder.filter((id): id is string => typeof id === "string").map(id => ({id, text: ""})) : [],
+  };
+  return contextFromBrief(document).v42Brief;
+}
 function refReason(r:Obj,sent:SentV3):string {
   const id=text(r.id)?r.id:"?";
   if(sent.recent_subject_ids?.includes(id))return `ref ${id}: recent subjects are history only and cannot be cited`;

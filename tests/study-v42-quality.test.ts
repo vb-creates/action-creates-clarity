@@ -12,7 +12,7 @@ import { qualityIssues } from "../lib/study-v42-quality";
 import { StudyWriteDetails } from "../components/study-write-details";
 
 const V41_SHA = "10ff5f258fe0d71452b18821758afcb036d6a462356e399fc6ece858915e3e07";
-const V42_SHA = "a314673618798f3bd28662daf96e81aea17a18c29ae0aae205c8d06f17726d70";
+const V42_SHA = "d7ed060259f8bea6213100cf505da14a034de5a7065e9e0d3a321b32f070f04c";
 const subject = "I've been thinking about what it means to keep a practice when nobody is counting.";
 const failing = "one of the strangest feelings is watching your follower count climb and not knowing if a single person in it wants to hear more from you";
 const good = `What would change if applause arrived before anyone asked to stay?
@@ -81,7 +81,7 @@ function judge(sample: string, idea: string, structure: string, sampleSubject = 
 
 test("v42 manifest matches instruction bytes", () => {
   const text = readFileSync("docs/study-master-content-contract-v4.2.md", "utf8");
-  assert.equal(Buffer.byteLength(text), 15552);
+  assert.equal(Buffer.byteLength(text), 16064);
   assert.equal(createHash("sha256").update(text).digest("hex"), V42_SHA);
   assert.equal(text.endsWith("\n"), true);
   assert.equal(text.includes("\r"), false);
@@ -126,7 +126,10 @@ test("B5 the receiver verifies the v4.2 contract hash", () => {
   const contract = masterStudyContract(PATTERN_FIT_STUDY_CONTRACT);
   assert.equal(contract.id, PATTERN_FIT_STUDY_CONTRACT);
   assert.equal(contract.sha256, V42_SHA);
-  assert.equal(Buffer.byteLength(contract.instructions), 15552);
+  assert.equal(Buffer.byteLength(contract.instructions), 16064);
+  assert.match(contract.instructions, /stack three or four sharp, concrete questions/u);
+  assert.match(contract.instructions, /plain words instead of stiff phrasing/u);
+  assert.match(contract.instructions, /does not introduce a second idea/u);
 });
 
 test("B6 parseBrief accepts a v4.2 result", () => {

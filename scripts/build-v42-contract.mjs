@@ -21,6 +21,10 @@ const edits = [
    "A short post makes one point concisely, and two or three connected sources may develop that one point; never drop a connected source only to keep the post narrow;"],
   ["- Review the draft in the same generation.",
    "- Return `pattern_ref:{id,origin,structure_type,idea_type,why,override_reason?}` naming the chosen `pattern_candidates` entry and echoing `idea_type`.\n- Review the draft in the same generation."],
+  ["12. The closing line moves the thought forward. It does not repeat the opening or the subject.\n",
+   "12. The closing line moves the one point forward. It does not repeat the opening or the subject, and it does not introduce a second idea.\n"],
+  ["A short post makes one point concisely, and two or three connected sources may develop that one point; never drop a connected source only to keep the post narrow; a long post develops its reasoning or implications.",
+   "A short post makes one point concisely, and two or three connected sources may develop that one point; never drop a connected source only to keep the post narrow; a long post develops its reasoning or implications. For a short post or a long post, use plain words instead of stiff phrasing. When the chosen pattern is a question series, stack three or four sharp, concrete questions rather than one abstract question. A benchmark shape is: how many people would notice if you stopped publishing for a month? how many would actively seek out your work? how many would recommend your work to a friend? The closing line moves that one point forward and does not introduce a second idea."],
 ];
 let out = src;
 for (const [from, to] of edits) {

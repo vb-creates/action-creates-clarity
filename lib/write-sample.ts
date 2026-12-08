@@ -3,7 +3,7 @@ import { prepareNotionWrite, PRIVATE_WRITE, readNotionWrite } from "./notion-wri
 import { LEARNING_BRIEF_BYTES, recentWritingSubjects, V3_LEARNING_BRIEF_BYTES, writingLearning } from "./writing-learning";
 import { containsSecret, CREDENTIAL_BRIEF_BLOCKED, hasCredentialMaterial } from "./credential-screen";
 import type { MethodReference } from "./article-reading";
-import { dropSupplementary, checkV3 } from "./study-v3-result";
+import { dropSupplementary, checkV3, contextFromBrief } from "./study-v3-result";
 import { packV3, type V3Input } from "./study-v3";
 import { packStudyWrite } from "./study-write-transport";
 import { createHash, randomUUID } from "node:crypto";
@@ -15,7 +15,7 @@ import { elapsedSeconds, SAMPLE_NOT_READY, SAMPLE_POST_FAILED, SAMPLE_SETUP, SAM
 import { articleRequestOpen } from "./article-store";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
 import { STUDY_PATTERN_CONTRACT, type KnowledgeSelection } from "./study-knowledge-selection";
-import { MASTER_STUDY_BRIEF_BYTES, masterContractId, masterStudyContract } from "./study-master-contract";
+import { MASTER_STUDY_BRIEF_BYTES, PATTERN_FIT_STUDY_CONTRACT, masterContractId, masterStudyContract } from "./study-master-contract";
 import type { IdeaType, StructureType } from "./study-v42-quality";
 import { rewriteRepeats } from "./personal-posts";
 import type { MasterStudyGuidance } from "./study-master-guidance";
@@ -498,6 +498,7 @@ export async function requestWriteSample(
       }
     }
     const document={...baseDocument,...(learning ? {writing_learning:learning.brief} : {})};
+    const v42Brief=contract?.id===PATTERN_FIT_STUDY_CONTRACT ? contextFromBrief(document).v42Brief : undefined;
     const contractIdentity=contract && {id:contract.id,sha256:contract.sha256};
     const winnerOriginal=input.winnerPostId && input.privateContext.posts.find(post=>post.id==="post:"+input.winnerPostId)?.text;
     const identity={...(learning ? {learning:learning.receipt} : {}),transport:PRIVATE_WRITE,controls,draft_id:study.id,again,creator:v3.creator,post_id:v3.post_id,
@@ -505,6 +506,7 @@ export async function requestWriteSample(
       ...(winnerOriginal ? {winnerOriginal}:{}),
       ...(study.brief.idea_type ? {idea_type:study.brief.idea_type} : {}),
       ...(study.brief.pattern_candidates?.length ? {pattern_candidates:study.brief.pattern_candidates} : {}),
+      ...(v42Brief ? {v42Brief} : {}),
       ...(input.knowledgeSelection ? {knowledge_selection:input.knowledgeSelection} : {}),
       ...(contractIdentity ? {writer_contract:contractIdentity}:{}),
       ...(recentSubjects ? {recent_subject_ids:recentSubjects.map(row=>row.id)}:{}),
