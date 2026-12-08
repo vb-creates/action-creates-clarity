@@ -2,8 +2,12 @@ import type { DB } from "./db";
 import { all, str } from "./sql";
 import { hasCredentialMaterial } from "./credential-screen";
 import { studyTerms } from "./study-outline";
+import { COMPATIBLE, compatible, type StructureType } from "./study-v42-quality";
 import { winnerPresentation, winnerVisualReview } from "./winner-visual";
 import type { MediaItem } from "./content";
+
+export { COMPATIBLE, compatible };
+export type { IdeaType, StructureType } from "./study-v42-quality";
 
 type Post = {id:string;text:string;createdAt:string;measuredAt:string;reach:number|null;textState:string;media?: MediaItem[]};
 type Observation = {postId:string;ratio:number;age:string};
@@ -63,6 +67,36 @@ export function observedStructure(body:string) {
   if (/\b(?:not because|rather than|instead of|the difference between)\b/iu.test(body)) return "Contrast or reframing";
   if (/\b(?:i|my)\b/iu.test(body) && /\b(?:when i|years? ago|i used to|the first time|months? ago)\b/iu.test(body)) return "First-person story";
   return "";
+}
+
+const BULLET_LINE = /^\s*(?:[-•*–—▪◦])\s+\S/u;
+const NUMBERED_LINE = /^\s*\d{1,2}[.)]\s+\S/u;
+const PRICE = /(?:[$€£₹]\s*\d|\b\d+(?:\.\d{2})?\s*(?:usd|dollars?)\b)/iu;
+const PITCH_LEAD = /\b(?:you get|what you get|includes?)\s*:\s*$/iu;
+
+// Three or more questions, on their own lines, in one sentence, or as parallel leads.
+export function questionStack(text: string) {
+  const rows = text.split(/\n/u).map(line => line.trim()).filter(Boolean);
+  if (rows.filter(line => line.endsWith("?")).length >= 2) return true;
+  if ((text.match(/\?/gu) || []).length >= 3) return true;
+  const leads = text.match(/(?:^|\n|(?<=[.!?])\s+)(?:how many|how would|what if|what would|why do|why would|who would)\b/giu) || [];
+  return leads.length >= 3;
+}
+
+export function structureType(text: string): StructureType {
+  const body = text.trim();
+  const rows = body.split(/\n/u).map(line => line.trim()).filter(Boolean);
+  const first = rows[0] || "";
+  if (/\boffer stack\b/iu.test(body)) return "offer_stack";
+  if (PRICE.test(body) || rows.some(line => PITCH_LEAD.test(line)) || rows.some(line => BULLET_LINE.test(line))) return "product_listicle";
+  if (questionStack(body)) return "question_series";
+  if (/^\s*(?:the\s+)?verdicts?\b/iu.test(first)) return "verdict_list";
+  if (rows.filter(line => NUMBERED_LINE.test(line)).length >= 2) return "how_to_steps";
+  if (/^\d+\s+\p{L}/u.test(first) && /\b(?:books?|models?|lessons?|ideas?|ways|things|rules|principles|habits|questions|posts|threads)\b/iu.test(first)) return "observation_list";
+  if (/\b(?:not because|rather than|instead of|the difference between|whereas|unlike)\b/iu.test(body)) return "contrast_reframe";
+  if (/\b(?:i|my)\b/iu.test(body) && /\b(?:when i|years? ago|i used to|the first time|months? ago|weeks? ago)\b/iu.test(body)) return "first_person_story";
+  if (rows.length === 1 && first.length <= 80 && !first.endsWith("?")) return "one_liner";
+  return "perspective_shift";
 }
 
 function phrases(text:string) {

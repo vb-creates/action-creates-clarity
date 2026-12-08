@@ -15,7 +15,7 @@ export type MasterStudyGuidance = {
   brand_strategy:Slot|null;content_strategy:Slot|null;founder_voice:Slot|null;writing_system:Slot|null;unavailable:string[];
 };
 
-export function loadMasterStudyGuidance(db:DB, format:string, query=""):MasterStudyGuidance {
+export function loadMasterStudyGuidance(db:DB, format:string, query="", excerptBytes?:number):MasterStudyGuidance {
   const index=knowledgeIndex(db);
   const pages=listKnowledge(db);
   const formatTerms=studyTerms(format.replaceAll("_"," "));
@@ -32,20 +32,25 @@ export function loadMasterStudyGuidance(db:DB, format:string, query=""):MasterSt
     return {id:"notion:"+id,title:page.title,url:page.url || "https://www.notion.so/"+id,text,excerpt:text!==page.body.trim()};
   }
   const matchFormat=(body:string, limit:number)=>{
+    const wanted=new Set([...formatTerms,...(excerptBytes ? studyTerms(query) : [])]);
     const rows=studyPassages({id:"guidance",body}).map(row=>{
       const text=[row.section,row.text].filter(Boolean).join("\n");
       const words=studyTerms(text);
-      return {text,score:[...formatTerms].filter(word=>words.has(word)).length};
+      return {text,score:[...wanted].filter(word=>words.has(word)).length};
     });
     const first=rows[0];
     const rest=rows.slice(1).sort((a,b)=>b.score-a.score);
     return packPriority([first?.text || "",...rest.map(row=>row.text)],limit).text;
   };
+  function fit(text:string, body:string) {
+    if (!excerptBytes || Buffer.byteLength(text)<=excerptBytes) return text;
+    return matchFormat(body, excerptBytes);
+  }
   return {
-    brand_strategy:read(STRATEGY_PAGE_ID,"brand strategy",body=>packMasterStrategy(body).text),
-    content_strategy:read(CONTENT_MAP_PAGE_ID,"content strategy",body=>matchFormat(body,4_000)),
-    founder_voice:read(VOICE_PAGE_ID,"founder voice",body=>founderVoiceComparison(body,format,query) || matchFormat(body,3_000)),
-    writing_system:read(WRITING_PAGE_ID,"writing system",body=>writingMethodsText(body).text || matchFormat(body,3_000)),
+    brand_strategy:read(STRATEGY_PAGE_ID,"brand strategy",body=>fit(packMasterStrategy(body).text, body)),
+    content_strategy:read(CONTENT_MAP_PAGE_ID,"content strategy",body=>fit(matchFormat(body,4_000), body)),
+    founder_voice:read(VOICE_PAGE_ID,"founder voice",body=>fit(founderVoiceComparison(body,format,query) || matchFormat(body,3_000), body)),
+    writing_system:read(WRITING_PAGE_ID,"writing system",body=>fit(writingMethodsText(body).text || matchFormat(body,3_000), body)),
     unavailable
   };
 }
