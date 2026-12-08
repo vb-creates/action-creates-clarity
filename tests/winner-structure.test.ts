@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rankFounderPatterns } from "../lib/study-writer";
+import { REACH_ORDER_CAP, rankFounderPatterns } from "../lib/study-writer";
 import { COMPATIBLE, compatible, structureType } from "../lib/winner-learning";
 import { IDEA_TYPES, STRUCTURE_TYPES } from "../lib/study-v42-quality";
 
@@ -33,6 +33,30 @@ test("an emotional idea and a practical idea do not share the same top pattern",
   assert.notEqual(emotional[0].id, practical[0].id);
   assert.ok(emotional.some(post => post.structure === "perspective_shift"));
   assert.equal(practical.some(post => post.structure === "perspective_shift"), false);
+});
+
+test("a 79.4× observation list does not take second place for both idea types", () => {
+  const posts = [
+    {id: "post:list", text: "16 books to reread when a draft goes quiet", reach: 79.4, structure: "observation_list" as const},
+    {id: "post:q", text: "What if the first line asked less?\n\nWhat would they need next?", reach: 2.1, structure: "question_series" as const},
+    {id: "post:shift", text: "The work changes when the reader is specific and the promise is concrete enough to use tomorrow morning.", reach: 1.8, structure: "perspective_shift" as const},
+    {id: "post:how", text: "1. Write the hook before the draft.\n2. Cut the sentence that repeats it.", reach: 2, structure: "how_to_steps" as const},
+    {id: "post:contrast", text: "It works not because it is loud, rather than because it is long.", reach: 1.7, structure: "contrast_reframe" as const},
+  ];
+  const reflective = rankFounderPatterns(posts, "reflective");
+  const practical = rankFounderPatterns(posts, "practical");
+  assert.equal(reflective[0].id, "post:q");
+  assert.equal(practical[0].id, "post:how");
+  assert.notEqual(reflective[1].id, "post:list");
+  assert.notEqual(practical[1].id, "post:list");
+  assert.equal(reflective[1].structure, "perspective_shift");
+  assert.ok(practical[1].reach <= REACH_ORDER_CAP);
+  const closest = rankFounderPatterns([
+    {id: "post:list", text: "16 books to reread when a draft goes quiet", reach: 79.4, structure: "observation_list"},
+    {id: "post:contrast", text: "It works not because it is loud, rather than because it is long.", reach: 1.6, structure: "contrast_reframe"},
+  ], "practical");
+  assert.equal(closest[0].id, "post:list");
+  assert.equal(closest[0].reach, 79.4);
 });
 
 test("compatible follows the idea-to-structure matrix", () => {

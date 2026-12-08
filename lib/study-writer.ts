@@ -330,6 +330,14 @@ type PatternCandidate = {
 
 export type RankedPatternPost = {id: string; text: string; reach: number; structure: StructureType};
 
+// Reach above this multiple is an outlier. Ordering uses log1p of the capped multiple
+// so one 79× post cannot outrank a closer structure for every idea type.
+export const REACH_ORDER_CAP = 8;
+
+function orderedReach(reach: number) {
+  return Math.log1p(Math.min(Math.max(reach, 0), REACH_ORDER_CAP));
+}
+
 export function rankFounderPatterns(posts: RankedPatternPost[], ideaType: IdeaType): RankedPatternPost[] {
   const fit = (structure: StructureType) => {
     const index = COMPATIBLE[ideaType].indexOf(structure);
@@ -338,7 +346,7 @@ export function rankFounderPatterns(posts: RankedPatternPost[], ideaType: IdeaTy
   const fitting = posts.filter(post => compatible(ideaType, post.structure));
   const winners = fitting.filter(post => post.reach >= 1.5);
   if (!winners.length) {
-    return fitting.slice().sort((a, b) => b.reach - a.reach || a.id.localeCompare(b.id)).slice(0, 1);
+    return fitting.slice().sort((a, b) => orderedReach(b.reach) - orderedReach(a.reach) || a.id.localeCompare(b.id)).slice(0, 1);
   }
   const groups = new Map<StructureType, RankedPatternPost[]>();
   for (const post of winners) {
@@ -347,16 +355,21 @@ export function rankFounderPatterns(posts: RankedPatternPost[], ideaType: IdeaTy
     groups.set(post.structure, list);
   }
   for (const list of groups.values()) list.sort((a, b) => b.reach - a.reach || a.id.localeCompare(b.id));
-  const structures = [...groups.keys()].sort((a, b) => fit(a) - fit(b) || groups.get(b)![0].reach - groups.get(a)![0].reach);
+  const byFit = (a: StructureType, b: StructureType) => fit(a) - fit(b) || orderedReach(groups.get(b)![0].reach) - orderedReach(groups.get(a)![0].reach) || a.localeCompare(b);
+  const structures = [...groups.keys()].sort(byFit);
+  const first = structures[0];
+  const outlier = (structure: StructureType) => groups.get(structure)![0].reach > REACH_ORDER_CAP;
+  const restStructures = structures.slice(1).sort((a, b) => Number(outlier(a)) - Number(outlier(b)) || byFit(a, b));
   const picked: RankedPatternPost[] = [];
   const seen = new Set<string>();
-  for (const structure of structures) {
+  for (const structure of [first, ...restStructures]) {
     const best = groups.get(structure)![0];
     picked.push(best);
     seen.add(best.id);
     if (picked.length >= 3) return picked;
   }
-  const rest = winners.filter(post => !seen.has(post.id)).sort((a, b) => fit(a.structure) - fit(b.structure) || b.reach - a.reach || a.id.localeCompare(b.id));
+  const band = (post: RankedPatternPost) => post.reach > REACH_ORDER_CAP ? 1 : 0;
+  const rest = winners.filter(post => !seen.has(post.id)).sort((a, b) => band(a) - band(b) || fit(a.structure) - fit(b.structure) || orderedReach(b.reach) - orderedReach(a.reach) || a.id.localeCompare(b.id));
   for (const post of rest) {
     picked.push(post);
     if (picked.length >= 3) break;

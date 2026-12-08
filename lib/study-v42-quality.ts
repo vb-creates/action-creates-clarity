@@ -53,7 +53,11 @@ export function sentences(text: string) {
 }
 function opener(text: string) { return sentences(text)[0] || ""; }
 function closer(text: string) { const s = sentences(text); return s.length > 1 ? s[s.length - 1] : ""; }
-function enumerated(text: string) { return lines(text).filter(line => BULLET.test(line)).map(line => line.replace(BULLET, "").trim()).filter(Boolean); }
+export function enumerated(text: string) { return lines(text).filter(line => BULLET.test(line)).map(line => line.replace(BULLET, "").trim()).filter(Boolean); }
+export function anchorListItems(text: string) {
+  const listed = enumerated(text);
+  return listed.length >= 2 ? listed : lines(text);
+}
 function tokens(text: string) { return text.toLowerCase().match(/[\p{L}\p{N}'’]+/gu) || []; }
 function sharesRun(sentence: string, passage: string, size = 8) {
   const left = tokens(sentence), right = tokens(passage);
@@ -81,35 +85,128 @@ function mapsSource(sentence: Set<string>, passages: {text: string}[]) {
     return sentence.size >= 3 && hit >= 3 && hit / sentence.size >= 0.5;
   });
 }
-// Consecutive draft sentences that follow the anchor's items in order, with no sentence left over as a new perspective.
-function proseRelist(sample: string, anchor: string, passages: {text: string}[]) {
-  const items = enumerated(anchor);
-  if (items.length < 4) return;
-  const marks = itemMarks(items);
-  const draft = sentences(sample);
-  if (draft.length < 4) return;
-  const hits = draft.map(sentence => {
-    const words = contentWords(sentence);
-    const matched: number[] = [];
-    marks.forEach((mark, index) => { if (mapsItem(words, mark)) matched.push(index); });
-    return {words, matched, sourced: mapsSource(words, passages)};
+function bestItem(words: Set<string>, marks: Set<string>[]) {
+  let best = -1;
+  let bestScore = 0;
+  let matches = 0;
+  marks.forEach((mark, index) => {
+    if (!mapsItem(words, mark)) return;
+    matches++;
+    const score = shared(words, mark) / mark.size;
+    if (score > bestScore || (score === bestScore && index < best)) {
+      bestScore = score;
+      best = index;
+    }
   });
-  let best = 0;
+  if (best < 0) return;
+  return {index: best, ambiguous: matches >= 3};
+}
+function lisLength(values: number[]) {
+  const tails: number[] = [];
+  for (const value of values) {
+    let lo = 0;
+    let hi = tails.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (tails[mid] <= value) lo = mid + 1;
+      else hi = mid;
+    }
+    tails[lo] = value;
+  }
+  return tails.length;
+}
+
+// Fire from the anchor's skeleton and paraphrase density. Coverage is reported and not used.
+export const RELIST = {
+  minAnchorItems: 4,
+  minSkeletonTopics: 4,
+  paraphraseContained: 0.65,
+  extendNewWords: 3,
+  paraphraseDensity: 0.6,
+  skeletonOrderShare: 0.75,
+} as const;
+
+export type RelistScore = {
+  sentences: number;
+  anchorMapped: number;
+  fresh: number;
+  longestRun: number;
+  orderedMapped: number;
+  paraphraseShare: number;
+  extendedShare: number;
+  skeletonMirrors: boolean;
+};
+
+export function scoreProseRelist(draft: string, anchorItems: string[], sources: {text: string}[] = []): RelistScore {
+  const marks = itemMarks(anchorItems);
+  const wholes = anchorItems.map(item => contentWords(item));
+  const draftSentences = sentences(draft);
+  const hits = draftSentences.map(sentence => {
+    const words = contentWords(sentence);
+    const item = bestItem(words, marks);
+    const sourced = mapsSource(words, sources);
+    let kind: "paraphrase" | "extension" | "other" = "other";
+    if (item) {
+      const extra = [...words].filter(word => !wholes[item.index].has(word)).length;
+      const contained = containment(words, wholes[item.index]);
+      if (contained >= RELIST.paraphraseContained && extra < RELIST.extendNewWords) kind = "paraphrase";
+      else if (extra >= RELIST.extendNewWords) kind = "extension";
+    }
+    return {item, sourced, kind};
+  });
+  const mapped = hits.filter(hit => hit.item);
+  let longestRun = 0;
   for (let start = 0; start < hits.length; start++) {
-    const opening = hits[start].matched[0];
+    const opening = hits[start].item?.index;
     if (opening === undefined) continue;
     let previous = opening;
     let run = 1;
     for (let at = start + 1; at < hits.length; at++) {
-      const next = hits[at].matched.find(index => index > previous && index <= previous + 2);
-      if (next === undefined) break;
+      const next = hits[at].item?.index;
+      if (next === undefined || next <= previous || next > previous + 2) break;
       previous = next;
       run++;
     }
-    if (run > best) best = run;
+    if (run > longestRun) longestRun = run;
   }
-  const fresh = hits.filter(sentence => !sentence.matched.length && !sentence.sourced).length;
-  if (best >= 4 && fresh === 0) return {run: best, items: items.length, sentences: draft.length, fresh};
+  const order = mapped.map(hit => hit.item!.index);
+  const beats: number[] = [];
+  const blocks = draft.split(/\n\s*\n/u).map(block => block.trim()).filter(Boolean);
+  if (blocks.length >= 2) {
+    for (const block of blocks) {
+      const counts = new Map<number, number>();
+      for (const sentence of sentences(block)) {
+        const item = bestItem(contentWords(sentence), marks);
+        if (!item || item.ambiguous) continue;
+        counts.set(item.index, (counts.get(item.index) || 0) + 1);
+      }
+      let topic = -1;
+      let count = 0;
+      for (const [index, seen] of counts) if (seen > count) { topic = index; count = seen; }
+      if (topic >= 0 && beats[beats.length - 1] !== topic) beats.push(topic);
+    }
+  } else {
+    for (const hit of hits) {
+      if (!hit.item || hit.item.ambiguous) continue;
+      if (beats[beats.length - 1] !== hit.item.index) beats.push(hit.item.index);
+    }
+  }
+  const paraphrases = mapped.filter(hit => hit.kind === "paraphrase").length;
+  const extensions = mapped.filter(hit => hit.kind === "extension").length;
+  const fresh = hits.filter(hit => !hit.item && !hit.sourced).length;
+  return {
+    sentences: draftSentences.length,
+    anchorMapped: mapped.length,
+    fresh,
+    longestRun,
+    orderedMapped: lisLength(order),
+    paraphraseShare: mapped.length ? paraphrases / mapped.length : 0,
+    extendedShare: mapped.length ? extensions / mapped.length : 0,
+    skeletonMirrors: beats.length >= RELIST.minSkeletonTopics && lisLength(beats) / beats.length >= RELIST.skeletonOrderShare,
+  };
+}
+export function proseRelistFires(score: RelistScore, anchorItems: number) {
+  return anchorItems >= RELIST.minAnchorItems && score.skeletonMirrors && score.paraphraseShare >= RELIST.paraphraseDensity;
 }
 function verbatimSources(sample: string, passages: {id: string; text: string}[]) {
   const found: string[] = [];
@@ -183,8 +280,8 @@ export function qualityIssues(q: QualityInput): QualityIssue[] {
   const copied = verbatimSources(sample, q.sourcePassages || []);
   if (copied.length) out.push({ code: "near_verbatim_source", detail: copied.join(", ") });
   if (!out.some(issue => issue.code === "relists_anchor_items")) {
-    const prose = proseRelist(sample, q.anchor || "", q.sourcePassages || []);
-    if (prose) out.push({ code: "relists_anchor_items", detail: `${prose.run} successive sentences follow anchor items in order, across ${prose.sentences} sentences and ${prose.items} anchor items, and ${prose.fresh} sentences add a perspective beyond the anchor and cited sources.` });
+    const prose = scoreProseRelist(sample, anchorItems, q.sourcePassages || []);
+    if (proseRelistFires(prose, anchorItems.length)) out.push({ code: "relists_anchor_items", detail: `${prose.longestRun} successive sentences, ${prose.orderedMapped} mapped in anchor order, ${prose.anchorMapped} anchor-mapped, ${prose.fresh} fresh, ${prose.sentences} sentences, paraphrase ${Math.round(prose.paraphraseShare * 100)}%, extended ${Math.round(prose.extendedShare * 100)}%, skeleton ${prose.skeletonMirrors ? 1 : 0}.` });
   }
   // 3. Bullets: product-pitch lead-ins, bullets on non-list ideas, and generic bullets.
   const bullets = ls.filter(l => BULLET.test(l));

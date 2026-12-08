@@ -1,14 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import fixtures from "./fixtures/study-v4-parity.json";
 import { parseWriteSample } from "../lib/feed-issues";
 import { checkV3, contextFromBrief, v42BriefIssue, type V42Brief } from "../lib/study-v3-result";
 import { isMasterStudyContract, masterStudyContract, PATTERN_FIRST_STUDY_CONTRACT, PATTERN_FIT_STUDY_CONTRACT } from "../lib/study-master-contract";
-import { qualityIssues, type QualityInput } from "../lib/study-v42-quality";
+import { anchorListItems, proseRelistFires, qualityIssues, RELIST, scoreProseRelist, type QualityInput } from "../lib/study-v42-quality";
 import { StudyWriteDetails } from "../components/study-write-details";
 
 const V41_SHA = "10ff5f258fe0d71452b18821758afcb036d6a462356e399fc6ece858915e3e07";
@@ -404,16 +407,15 @@ test("relists_anchor_items flags prose that walks the anchor in order and adds n
     "Creative batch, managerial batch, inbox, meetings, the hard problem, admin, and the phone.",
   ].join(" ");
   const round1 = [
-    "The creative batch comes before noon.",
-    "The managerial batch starts after lunch.",
-    "The inbox is opened only once.",
-    "No meetings sit in the morning.",
-    "One hard problem comes first.",
-    "Admin stays in a single block.",
-    "The phone stays in the other room.",
-    "Writing happens before messages.",
-    "The list is reviewed at four.",
-    "The batches are a decision made in advance, so the afternoon is not renegotiated.",
+    "The creative batch before noon is a decision made in advance, so the afternoon is not renegotiated.",
+    "The managerial batch after lunch holds only because the priority was chosen before the day started.",
+    "The inbox only once matters when the reply can wait until the argument is already written.",
+    "No meetings in the morning leaves the hard thinking where a calendar used to sit.",
+    "One hard problem first is the commitment the list itself never explains.",
+    "Admin in a single block works once the boundary is a promise rather than a leftover.",
+    "The phone in the other room is a refusal to renegotiate the morning with every ping.",
+    "Writing before messages keeps the draft ahead of other people's urgency.",
+    "Review the list at four asks whether the decision still holds, not whether the items repeat.",
   ].join(" ");
   const earlier = [
     "The creative batch comes before noon.",
@@ -441,6 +443,48 @@ test("relists_anchor_items flags prose that walks the anchor in order and adds n
   const detail = fail.find(issue => issue.code === "relists_anchor_items")!.detail;
   assert.match(detail, /\d+ successive sentences/);
   assert.equal(/creative batch|decision made/i.test(detail), false);
+});
+
+test("a scattered paraphrase walk fires and an extended walk does not", () => {
+  const names = anchorListItems(anchorList);
+  const scattered = [0, 3, 6, 9].map(index => `A separate note sits here.\n${names[index]}.`).join("\n\n");
+  const extended = names.slice(0, 9).map(name => `${name} is a decision made in advance, so the afternoon is not renegotiated.`).join("\n\n");
+  const shortAnchor = names.slice(0, 3).map((name, index) => `${index + 1}. ${name}`).join("\n");
+  const shortDraft = names.slice(0, 3).map(name => `${name}.`).join("\n\n");
+  const scatteredScore = scoreProseRelist(scattered, names, []);
+  const extendedScore = scoreProseRelist(extended, names, []);
+  const shortScore = scoreProseRelist(shortDraft, anchorListItems(shortAnchor), []);
+  assert.ok(scatteredScore.longestRun < 4);
+  assert.ok(scatteredScore.anchorMapped >= 4);
+  assert.ok(scatteredScore.orderedMapped >= 4);
+  assert.ok(scatteredScore.paraphraseShare >= RELIST.paraphraseDensity);
+  assert.equal(scatteredScore.skeletonMirrors, true);
+  assert.equal(proseRelistFires(scatteredScore, names.length), true);
+  assert.ok(qualityIssues(baseQuality(scattered, anchorList)).some(issue => issue.code === "relists_anchor_items"));
+  assert.ok(extendedScore.anchorMapped >= 9);
+  assert.ok(extendedScore.extendedShare > extendedScore.paraphraseShare);
+  assert.equal(proseRelistFires(extendedScore, names.length), false);
+  assert.equal(qualityIssues(baseQuality(extended, anchorList)).some(issue => issue.code === "relists_anchor_items"), false);
+  assert.equal(proseRelistFires(shortScore, 3), false);
+  assert.equal(qualityIssues(baseQuality(shortDraft, shortAnchor)).some(issue => issue.code === "relists_anchor_items"), false);
+  const detail = qualityIssues(baseQuality(scattered, anchorList)).find(issue => issue.code === "relists_anchor_items")!.detail;
+  assert.equal(/creative|decision made/i.test(detail), false);
+});
+
+test("score-v42-relist prints counts only", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "relist-"));
+  const draft = path.join(dir, "draft.txt");
+  const anchor = path.join(dir, "anchor.txt");
+  const names = anchorListItems(anchorList);
+  writeFileSync(anchor, anchorList);
+  writeFileSync(draft, [0, 3, 6, 9].map(index => `A separate note sits here.\n${names[index]}.`).join("\n\n"));
+  const run = spawnSync(process.execPath, ["scripts/run.js", "tsx", "scripts/score-v42-relist.ts", "--draft", draft, "--anchor", anchor], {encoding: "utf8"});
+  assert.equal(run.status, 0, run.stderr);
+  for (const key of ["sentences", "anchorMapped", "fresh", "longestRun", "orderedMapped"]) assert.match(run.stdout, new RegExp("^" + key + " \\d+$", "m"));
+  assert.match(run.stdout, /^paraphraseShare \d+\.\d{2}$/m);
+  assert.match(run.stdout, /^extendedShare \d+\.\d{2}$/m);
+  assert.match(run.stdout, /^skeletonMirrors [01]$/m);
+  assert.equal(/creative|noon|batch/i.test(run.stdout), false);
 });
 
 test("relists_anchor_items flags a draft that repeats the anchor list", () => {
