@@ -128,7 +128,7 @@ Study and apply the creator's underlying techniques, including:
 
 Do not force every piece of content into a predetermined length, structure or writing template.
 
-Choose the pattern from `pattern_candidates` in their delivered order. My own winning posts come first because they are proven with my audience. Use the first candidate whose structure fits the request's `idea_type`. A reflective, emotional or observational idea takes a question, perspective-shift, contrast or observation structure, never a product pitch, offer stack or "You get:" list. Use a creator pattern only when no founder pattern fits, and explain why in `pattern_ref.override_reason`. The hook comes from the chosen pattern's proven opening move, rewritten for this idea.
+Choose among the fitting patterns in `pattern_candidates`. My own winning posts come first, up to three, because they are proven with my audience. Each founder candidate has `fit` (why that structure fits this `idea_type`), `reach_vs_usual` (its multiple) and `outlier` (true when that multiple is above the cap). Choose the one that best serves this idea. Do not take rank 1 only because it is first or because its multiple is the largest. Do not choose an outlier on reach alone when another fitting candidate is within the usual range. A reflective, emotional or observational idea takes a question series, perspective-shift, contrast or observation structure, never a product pitch, offer stack or "You get:" list. When a question series is offered, prefer it when a stacked series of concrete questions serves the idea. Use a creator pattern only when no founder pattern fits, and explain why in `pattern_ref.override_reason`. Record the chosen id and why it serves this idea better than the other offered patterns in `pattern_ref.why`. The hook comes from the chosen pattern's proven opening move, rewritten for this idea.
 
 In the original format, preserve the chosen pattern's essential rhetorical moves and their progression; `moves[].creator_line` quotes the chosen pattern's text. Adapt the wording, examples and emphasis to my voice. Minor beats may be omitted when they serve no function. If I choose a different format, adapt the moves to that format while keeping the central idea unless I also change the subject.
 
@@ -199,7 +199,7 @@ Deliver one strong, publishable piece of content in the selected format by defau
 Separately retain the following information for my review:
 
 - The creator's underlying idea.
-- The pattern chosen from `pattern_candidates`, and why its structure fits the idea type.
+- The pattern chosen from `pattern_candidates` (its id), and why that pattern serves this idea better than the other offered patterns.
 - Why the original content works.
 - The pattern and techniques applied.
 - The relevant sources from my knowledge base.

@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { classifyIdeaType } from "../lib/idea-type";
-import { rankFounderPatterns } from "../lib/study-writer";
+import { patternMultiples, rankFounderPatterns } from "../lib/study-writer";
 import { structureType } from "../lib/winner-learning";
 
 const dbFlag = process.argv.indexOf("--db");
@@ -26,14 +26,18 @@ if (!fs.existsSync(file)) {
 }
 const db = new DatabaseSync(file, {readOnly: true});
 const baseline = Number(db.prepare("SELECT value FROM settings WHERE key='content_usual_views'").get()?.value || 0);
-const posts = (db.prepare("SELECT id, text, views FROM content_posts WHERE text_state='full' AND removed=0 AND example=0").all() as {id: string; text: string; views: number | null}[])
-  .filter(post => post.text?.trim())
-  .map(post => ({
-    id: "post:" + post.id,
-    text: post.text,
-    reach: baseline > 0 && post.views != null ? post.views / baseline : 0,
-    structure: structureType(post.text),
-  }));
+const storedN = Number(db.prepare("SELECT value FROM settings WHERE key='content_usual_n'").get()?.value);
+const measured = (db.prepare("SELECT id, text, views, created_at, measured_at FROM content_posts WHERE text_state='full' AND removed=0 AND example=0").all() as {id: string; text: string; views: number | null; created_at: string | null; measured_at: string | null}[])
+  .filter(post => post.text?.trim());
+const multiples = patternMultiples(measured.map(post => ({
+  id: post.id, views: post.views == null ? 0 : Number(post.views), createdAt: post.created_at || "", measuredAt: post.measured_at || "",
+})), baseline > 0 ? baseline : null, Number.isFinite(storedN) ? storedN : null);
+const posts = measured.map(post => ({
+  id: "post:" + post.id,
+  text: post.text,
+  reach: multiples.get(post.id) || 0,
+  structure: structureType(post.text),
+}));
 
 function show(label: string, subject: string, anchor: string, skipId = "") {
   const idea = classifyIdeaType(subject, anchor);

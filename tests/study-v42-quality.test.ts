@@ -15,7 +15,7 @@ import { anchorListItems, proseRelistFires, qualityIssues, RELIST, scoreProseRel
 import { StudyWriteDetails } from "../components/study-write-details";
 
 const V41_SHA = "10ff5f258fe0d71452b18821758afcb036d6a462356e399fc6ece858915e3e07";
-const V42_SHA = "b9e7683056aa98a63a4843af870c59b4ed765747fd39ac89b29e72067f200b31";
+const V42_SHA = "376c7e7751e585b1cc1cd1250b694b4912330c62db8d8a6b5529fb09b3de5d19";
 const subject = "I've been thinking about what it means to keep a practice when nobody is counting.";
 const failing = "one of the strangest feelings is watching your follower count climb and not knowing if a single person in it wants to hear more from you";
 const good = `What would change if applause arrived before anyone asked to stay?
@@ -88,7 +88,7 @@ function judge(sample: string, idea: string, structure: string, sampleSubject = 
 
 test("v42 manifest matches instruction bytes", () => {
   const text = readFileSync("docs/study-master-content-contract-v4.2.md", "utf8");
-  assert.equal(Buffer.byteLength(text), 16642);
+  assert.equal(Buffer.byteLength(text), 17232);
   assert.equal(createHash("sha256").update(text).digest("hex"), V42_SHA);
   assert.equal(text.endsWith("\n"), true);
   assert.equal(text.includes("\r"), false);
@@ -133,7 +133,7 @@ test("B5 the receiver verifies the v4.2 contract hash", () => {
   const contract = masterStudyContract(PATTERN_FIT_STUDY_CONTRACT);
   assert.equal(contract.id, PATTERN_FIT_STUDY_CONTRACT);
   assert.equal(contract.sha256, V42_SHA);
-  assert.equal(Buffer.byteLength(contract.instructions), 16642);
+  assert.equal(Buffer.byteLength(contract.instructions), 17232);
   assert.match(contract.instructions, /stack three or four sharp, concrete questions/u);
   assert.match(contract.instructions, /plain words instead of stiff phrasing/u);
   assert.match(contract.instructions, /does not introduce a second idea/u);
@@ -148,7 +148,9 @@ test("B6 parseBrief accepts a v4.2 result", () => {
 
 test("B7 the v4.2 instructions embed the pattern rules and not the v4.1 creator lock", () => {
   const instructions = masterStudyContract(PATTERN_FIT_STUDY_CONTRACT).instructions;
-  assert.match(instructions, /Choose the pattern from `pattern_candidates`/u);
+  assert.match(instructions, /Choose among the fitting patterns in `pattern_candidates`/u);
+  assert.match(instructions, /Do not choose an outlier on reach alone/u);
+  assert.match(instructions, /why that pattern serves this idea better than the other offered patterns/u);
   assert.match(instructions, /Return `pattern_ref:/u);
   assert.match(instructions, /two or three connected sources may develop that one point/u);
   assert.doesNotMatch(instructions, /preserve the creator's essential rhetorical moves/u);

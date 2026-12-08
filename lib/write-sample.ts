@@ -83,7 +83,7 @@ export type SampleRequest = {
     founder_sources: {id: string; label: string; text: string; cut?:true}[]; notion_sources: {id: string; label: string; text: string; url: string; role: string; cut?:true}[];
     instructions: string;
     idea_type?: IdeaType; anchor_post?: string;
-    pattern_candidates?: {id:string;origin:string;structure_type:StructureType;text:string;rank:number;reach_vs_usual?:number}[];
+    pattern_candidates?: {id:string;origin:string;structure_type:StructureType;text:string;rank:number;reach_vs_usual?:number;fit?:string;outlier?:boolean}[];
   }};
 };
 

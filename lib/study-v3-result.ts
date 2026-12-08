@@ -12,7 +12,7 @@ const obj=(v:unknown):v is Obj=>!!v && typeof v==="object" && !Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==="string" && !!v.trim();
 const strings=(v:unknown):v is string[]=>Array.isArray(v) && v.every(text);
 const rows=(v:unknown):v is Obj[]=>Array.isArray(v) && v.every(obj);
-export type V42Candidate={id:string;origin:string;structure_type:string;text:string;compatible?:boolean;reach_vs_usual?:number;rank?:number};
+export type V42Candidate={id:string;origin:string;structure_type:string;text:string;compatible?:boolean;reach_vs_usual?:number;fit?:string;outlier?:boolean;rank?:number};
 export type V42Brief={
   writer_contract?:{id?:string};idea_type?:unknown;anchor_post?:unknown;pattern_candidates?:unknown;controls?:WriterControls;
   posts?:{id?:string;text?:string}[];founder_sources?:{id?:string;text?:string;role?:string}[];notion_sources?:{id?:string;text?:string;role?:string}[];

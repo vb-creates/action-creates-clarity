@@ -1,8 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { REACH_ORDER_CAP, rankFounderPatterns } from "../lib/study-writer";
-import { COMPATIBLE, compatible, structureType } from "../lib/winner-learning";
+import { REACH_ORDER_CAP, patternMultiples, rankFounderPatterns } from "../lib/study-writer";
+import { COMPATIBLE, compatible, questionStack, structureType } from "../lib/winner-learning";
 import { IDEA_TYPES, STRUCTURE_TYPES } from "../lib/study-v42-quality";
+
+const benchmark = "how many people would notice if you stopped publishing for a month? how many would actively seek out your work? how many would recommend your work to a friend?";
+
+test("a stacked question, including the benchmark shape, is a question series", () => {
+  assert.equal(questionStack(benchmark), true);
+  assert.equal(structureType(benchmark), "question_series");
+  assert.equal(structureType("How many people would notice\nHow many would seek out the work\nHow many would recommend it to a friend"), "question_series");
+  assert.equal(structureType("What if the first line asked less?\n\nWhat would they need next?"), "question_series");
+});
 
 test("structureType reads the synthetic cues", () => {
   assert.equal(structureType("What if the first line asked less?\n\nWhat would they need next?"), "question_series");
@@ -55,8 +64,41 @@ test("a 79.4× observation list does not take second place for both idea types",
     {id: "post:list", text: "16 books to reread when a draft goes quiet", reach: 79.4, structure: "observation_list"},
     {id: "post:contrast", text: "It works not because it is loud, rather than because it is long.", reach: 1.6, structure: "contrast_reframe"},
   ], "practical");
-  assert.equal(closest[0].id, "post:list");
-  assert.equal(closest[0].reach, 79.4);
+  assert.equal(closest[0].id, "post:contrast");
+  assert.equal(closest[1].id, "post:list");
+  assert.equal(closest[1].reach, 79.4);
+  const only = rankFounderPatterns([
+    {id: "post:list", text: "16 books to reread when a draft goes quiet", reach: 79.4, structure: "observation_list"},
+  ], "practical");
+  assert.equal(only[0].id, "post:list");
+});
+
+test("a question stack at 1.5× is offered for reflective, emotional and observational ideas", () => {
+  const posts = [
+    {id: "post:list", text: "16 books to reread when a draft goes quiet", reach: 211.76, structure: "observation_list" as const},
+    {id: "post:q", text: benchmark, reach: 2.2, structure: "question_series" as const},
+    {id: "post:shift", text: "The work changes when the reader is specific and the promise is concrete enough to use tomorrow morning.", reach: 3, structure: "perspective_shift" as const},
+    {id: "post:contrast", text: "It works not because it is loud, rather than because it is long.", reach: 1.8, structure: "contrast_reframe" as const},
+  ];
+  for (const idea of ["reflective", "emotional", "observational"] as const) {
+    const ranked = rankFounderPatterns(posts, idea);
+    assert.ok(ranked.some(post => post.id === "post:q"), idea);
+    assert.notEqual(ranked[0].id, "post:list", idea);
+    assert.ok(ranked[0].reach <= REACH_ORDER_CAP, idea);
+  }
+});
+
+test("pattern multiples use an aged rate, and a thin or tiny baseline yields none", () => {
+  const day = 36e5 * 48;
+  const measured = "2026-12-08T00:00:00.000Z";
+  const posts = [1, 2, 3, 4, 5].map(index => ({
+    id: String(index), views: index === 5 ? 200 : 100, createdAt: new Date(Date.parse(measured) - day).toISOString(), measuredAt: measured,
+  }));
+  const multiples = patternMultiples(posts, 1, 1);
+  assert.ok(Math.abs((multiples.get("5") || 0) - 2) < 0.01);
+  assert.equal(patternMultiples([{id: "1", views: 21176, createdAt: "", measuredAt: ""}], 4, 2).size, 0);
+  assert.equal(patternMultiples([{id: "1", views: 21176, createdAt: "", measuredAt: ""}], 0, 6).size, 0);
+  assert.equal(patternMultiples([{id: "1", views: 300, createdAt: "", measuredAt: ""}], 100, 6).get("1"), 3);
 });
 
 test("compatible follows the idea-to-structure matrix", () => {
