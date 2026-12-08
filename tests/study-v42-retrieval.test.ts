@@ -37,3 +37,14 @@ test("multi-query recall adds a trust passage the single-query path excluded", a
   assert.ok(multi.selection.excluded.not_relevant?.includes("notion:noise"));
   assert.equal(JSON.stringify(multi.selection.retrieval).includes("credibility"), false);
 });
+
+test("practical ideas receive no external source and emotional ideas receive at most one that develops the point", async () => {
+  const practical = await selectMasterStudyKnowledge(candidates, subject, "", undefined, async (texts, queries) => embed(texts, queries), 12_000, "hybrid", {revision: "v4.2", ideaType: "practical"});
+  assert.ok(practical && !("tooLarge" in practical));
+  assert.equal(practical.selection.sent.filter(id => id.startsWith("notion:")).length, 0);
+  assert.equal(practical.selection.sent.includes("journal:4"), true);
+  const emotional = await selectMasterStudyKnowledge(candidates, subject, "", undefined, async (texts, queries) => embed(texts, queries), 12_000, "hybrid", {revision: "v4.2", ideaType: "emotional"});
+  assert.ok(emotional && !("tooLarge" in emotional));
+  assert.ok(emotional.selection.sent.filter(id => id.startsWith("notion:")).length <= 1);
+  assert.equal(emotional.selection.sent.includes("journal:4"), true);
+});

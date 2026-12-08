@@ -300,9 +300,14 @@ export function v42QualityIssue(raw:Obj, brief:V42Brief, chosen?:V42Candidate):s
   const delivered=[...(Array.isArray(brief.founder_sources) ? brief.founder_sources : []),...(Array.isArray(brief.notion_sources) ? brief.notion_sources : [])]
     .filter(obj).map(row=>String(row.id || "")).filter(id=>/^(?:journal|idea|notion):/u.test(id));
   const used=(Array.isArray(raw.sources) ? raw.sources : []).filter((id):id is string=>typeof id==="string" && delivered.includes(id));
+  const passages=[
+    ...(Array.isArray(brief.founder_sources) ? brief.founder_sources : []),
+    ...(Array.isArray(brief.notion_sources) ? brief.notion_sources : []),
+    ...(Array.isArray(brief.posts) ? brief.posts : []),
+  ].filter(obj).map(row=>({id:String(row.id || ""), text:String(row.text || "")})).filter(row=>row.id && row.text && row.id!==anchorId && /^(?:journal|notion|post):/u.test(row.id));
   const issues=qualityIssues({
     sample,idea_type:String(brief.idea_type || ""),structure_type:chosen?.structure_type,subject,anchor,
-    sourceTexts:v42SourceTexts(brief),storySupported,
+    sourceTexts:v42SourceTexts(brief),sourcePassages:passages,storySupported,
     dropped:(Array.isArray(raw.dropped) ? raw.dropped : []).map(String),deliveredKnowledge:delivered,usedKnowledge:used,
     usedOwnPosts:(Array.isArray(raw.sources) ? raw.sources : []).filter(id=>typeof id==="string" && id.startsWith("post:") && id!==anchorId).length,
   });

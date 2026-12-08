@@ -16,6 +16,13 @@ test("a how-to subject is practical and a priced you-get subject is product", ()
   assert.equal(classifyIdeaType("The $99 field guide. You get: templates and office hours."), "product");
 });
 
+test("divided my day into 3 (4 hour) batches stays practical even when the anchor says when I", () => {
+  const subject = "divided my day into 3 (4 hour) batches";
+  const anchor = "When I divided the day into creative work and managerial work, the afternoon disappeared.";
+  assert.equal(classifyIdeaType(subject), "practical");
+  assert.equal(classifyIdeaType(subject, anchor), "practical");
+});
+
 test("a day split into creative and managerial batches is practical, not a story", () => {
   // Shape of post 2129521480731902178. "When I" used to force story ahead of the system.
   assert.equal(classifyIdeaType("When I split the day into a creative batch and a managerial batch, the unfinished work stops competing with itself."), "practical");

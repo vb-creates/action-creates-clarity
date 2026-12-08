@@ -139,7 +139,7 @@ function selectionBody(row:StudyPassage) {
   return row.section ? row.section+"\n"+row.text : row.text;
 }
 
-export type V42RetrievalOptions = {revision?: "v4.2"; anchorText?: string; anchorId?: string; env?: Partial<NodeJS.ProcessEnv>};
+export type V42RetrievalOptions = {revision?: "v4.2"; anchorText?: string; anchorId?: string; ideaType?: string; env?: Partial<NodeJS.ProcessEnv>};
 
 export async function selectMasterStudyKnowledge(
   candidates: KnowledgeCandidate[], subject:string, creator:string, idea: {id:string;text:string}|undefined,
@@ -341,6 +341,7 @@ async function selectV42Knowledge(
     const hits:Hit[]=[];
     rows.forEach((row,index)=>{
       if (tierOf(row.source)!==tier || row.source.id===options.anchorId) return;
+      if (tier===3 && !developsPoint(row)) return;
       const score=perQuery[queryIndex]?.[index] ?? -1;
       const matched=[...terms].filter(term=>passageTerms[index].has(term));
       const direct=[...(row.text.match(identifier) || []),row.source.id].some(word=>exact.has(word));
@@ -370,10 +371,19 @@ async function selectV42Knowledge(
       if (!progressed) break;
     }
   }
+  const externalCap = options.ideaType === "practical" || options.ideaType === "story" ? 0
+    : options.ideaType === "reflective" || options.ideaType === "emotional" || options.ideaType === "observational" || options.ideaType === "contrarian" ? 1
+    : undefined;
+  const subjectWords = new Set((subject.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []));
+  function developsPoint(row: StudyPassage) {
+    if (externalCap === undefined) return true;
+    const words = (row.text + " " + row.section).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [];
+    return words.filter(word => subjectWords.has(word)).length >= 2;
+  }
   if (queries.length) {
     packTier(1);
     packTier(2,3);
-    packTier(3);
+    if (externalCap !== 0) packTier(3, externalCap);
   }
   const included=[...selected.values()];
   if (!included.length) return null;

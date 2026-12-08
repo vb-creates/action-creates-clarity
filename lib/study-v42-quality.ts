@@ -53,10 +53,33 @@ export function sentences(text: string) {
 }
 function opener(text: string) { return sentences(text)[0] || ""; }
 function closer(text: string) { const s = sentences(text); return s.length > 1 ? s[s.length - 1] : ""; }
+function enumerated(text: string) { return lines(text).filter(line => BULLET.test(line)).map(line => line.replace(BULLET, "").trim()).filter(Boolean); }
+function tokens(text: string) { return text.toLowerCase().match(/[\p{L}\p{N}'’]+/gu) || []; }
+function sharesRun(sentence: string, passage: string, size = 8) {
+  const left = tokens(sentence), right = tokens(passage);
+  const grams = new Set<string>();
+  for (let i = 0; i + size <= right.length; i++) grams.add(right.slice(i, i + size).join(" "));
+  for (let i = 0; i + size <= left.length; i++) if (grams.has(left.slice(i, i + size).join(" "))) return true;
+  return false;
+}
+function verbatimSources(sample: string, passages: {id: string; text: string}[]) {
+  const found: string[] = [];
+  for (const source of passages) {
+    if (!source.id || found.includes(source.id) || !/^(?:journal|notion|post):/u.test(source.id)) continue;
+    const chunks = sentences(source.text);
+    const parts = chunks.length ? chunks : [source.text];
+    const hit = sentences(sample).some(sentence => parts.some(part => {
+      const words = contentWords(sentence);
+      return sharesRun(sentence, part) || (words.size >= 4 && jaccard(words, contentWords(part)) >= 0.8);
+    }));
+    if (hit) found.push(source.id);
+  }
+  return found;
+}
 
 export type QualityInput = {
   sample: string; idea_type?: string; structure_type?: string; subject?: string; anchor?: string;
-  sourceTexts: string[]; storySupported: boolean;
+  sourceTexts: string[]; sourcePassages?: {id: string; text: string}[]; storySupported: boolean;
   dropped: string[]; deliveredKnowledge: string[]; usedKnowledge: string[];
   usedOwnPosts?: number; // founder's own published posts used as evidence, excluding the anchor post
 };
@@ -76,6 +99,7 @@ export const LIMITS = {
 export function qualityIssues(q: QualityInput): QualityIssue[] {
   const out: QualityIssue[] = [];
   const sample = q.sample || "";
+  const ls = lines(sample);
   const body = contentWords(sample);
   const subject = contentWords([q.subject, q.anchor].filter(Boolean).join(" "));
   // 1. Paraphrase of the subject or the anchor post.
@@ -92,8 +116,24 @@ export function qualityIssues(q: QualityInput): QualityIssue[] {
     if (c >= LIMITS.closer_opener_contained && s >= LIMITS.closer_opener_shared) out.push({ code: "closer_restates_opener", detail: `the closing sentence reuses ${s} of its ${last.size} content words from the opening. End where the thought lands, not where it started.` });
     if (subject.size >= 4 && jaccard(last, subject) >= LIMITS.closer_subject_jaccard) out.push({ code: "closer_restates_subject", detail: `the closing sentence restates the subject (overlap ${jaccard(last, subject).toFixed(2)}).` });
   }
+  const itemLines = ls.filter(l => BULLET.test(l));
+  const itemWords = contentWords(itemLines.map(l => l.replace(BULLET, "")).join(" "));
+  if (last.size && itemLines.length >= 2 && itemWords.size) {
+    const listed = containment(last, itemWords), listedShared = shared(last, itemWords);
+    if (listed >= LIMITS.closer_opener_contained && listedShared >= LIMITS.closer_opener_shared && !out.some(issue => issue.code === "closer_restates_opener"))
+      out.push({ code: "closer_restates_opener", detail: `the closing sentence reuses ${listedShared} of its ${last.size} content words from the draft's list items. End on the new point, not a recap of the items.` });
+  }
+  const anchorItems = enumerated(q.anchor || "");
+  const draftItems = enumerated(sample);
+  if (anchorItems.length >= 2 && draftItems.length >= 2) {
+    const ordered = draftItems.filter((item, index) => anchorItems[index] && jaccard(contentWords(item), contentWords(anchorItems[index])) >= 0.5).length;
+    const overlap = containment(contentWords(draftItems.join(" ")), contentWords(anchorItems.join(" ")));
+    if ((ordered >= 2 && ordered / draftItems.length >= 0.6) || (contentWords(draftItems.join(" ")).size >= 4 && overlap >= 0.7))
+      out.push({ code: "relists_anchor_items", detail: `${draftItems.length} draft list items overlap the anchor's ${anchorItems.length} items. Add a new perspective instead of repeating the list.` });
+  }
+  const copied = verbatimSources(sample, q.sourcePassages || []);
+  if (copied.length) out.push({ code: "near_verbatim_source", detail: copied.join(", ") });
   // 3. Bullets: product-pitch lead-ins, bullets on non-list ideas, and generic bullets.
-  const ls = lines(sample);
   const bullets = ls.filter(l => BULLET.test(l));
   const leadIn = ls.some(l => /\b(?:you get|here'?s what you get|what you get|you'll get|includes?|inside you'll find|bonus(?:es)?)\s*:\s*$/iu.test(l));
   if (leadIn) out.push({ code: "product_pitch_leadin", detail: "a product-pitch lead-in (\"You get:\" style) introduces a list. Use the founder's pattern for this idea type." });

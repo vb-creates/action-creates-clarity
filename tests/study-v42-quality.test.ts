@@ -8,11 +8,11 @@ import fixtures from "./fixtures/study-v4-parity.json";
 import { parseWriteSample } from "../lib/feed-issues";
 import { checkV3, contextFromBrief, v42BriefIssue, type V42Brief } from "../lib/study-v3-result";
 import { isMasterStudyContract, masterStudyContract, PATTERN_FIRST_STUDY_CONTRACT, PATTERN_FIT_STUDY_CONTRACT } from "../lib/study-master-contract";
-import { qualityIssues } from "../lib/study-v42-quality";
+import { qualityIssues, type QualityInput } from "../lib/study-v42-quality";
 import { StudyWriteDetails } from "../components/study-write-details";
 
 const V41_SHA = "10ff5f258fe0d71452b18821758afcb036d6a462356e399fc6ece858915e3e07";
-const V42_SHA = "d7ed060259f8bea6213100cf505da14a034de5a7065e9e0d3a321b32f070f04c";
+const V42_SHA = "b9e7683056aa98a63a4843af870c59b4ed765747fd39ac89b29e72067f200b31";
 const subject = "I've been thinking about what it means to keep a practice when nobody is counting.";
 const failing = "one of the strangest feelings is watching your follower count climb and not knowing if a single person in it wants to hear more from you";
 const good = `What would change if applause arrived before anyone asked to stay?
@@ -34,6 +34,10 @@ const observed = `The habit is visible before the point is.
 - A short note can carry the one distinction.
 
 Notice which line would still make sense alone.`;
+
+function baseQuality(sample: string, anchor: string): QualityInput {
+  return {sample, idea_type: "practical", structure_type: "how_to_steps", subject: "A different subject about the work.", anchor, sourceTexts: [anchor], storySupported: false, dropped: [], deliveredKnowledge: [], usedKnowledge: [], usedOwnPosts: 1};
+}
 
 function candidate(structure: string, id = "post:3001", origin = "founder_winner") {
   return {id, origin, structure_type: structure, text: "Keep this move. It shows the turn the draft should borrow.", rank: 1, reach_vs_usual: 3};
@@ -81,7 +85,7 @@ function judge(sample: string, idea: string, structure: string, sampleSubject = 
 
 test("v42 manifest matches instruction bytes", () => {
   const text = readFileSync("docs/study-master-content-contract-v4.2.md", "utf8");
-  assert.equal(Buffer.byteLength(text), 16064);
+  assert.equal(Buffer.byteLength(text), 16642);
   assert.equal(createHash("sha256").update(text).digest("hex"), V42_SHA);
   assert.equal(text.endsWith("\n"), true);
   assert.equal(text.includes("\r"), false);
@@ -126,7 +130,7 @@ test("B5 the receiver verifies the v4.2 contract hash", () => {
   const contract = masterStudyContract(PATTERN_FIT_STUDY_CONTRACT);
   assert.equal(contract.id, PATTERN_FIT_STUDY_CONTRACT);
   assert.equal(contract.sha256, V42_SHA);
-  assert.equal(Buffer.byteLength(contract.instructions), 16064);
+  assert.equal(Buffer.byteLength(contract.instructions), 16642);
   assert.match(contract.instructions, /stack three or four sharp, concrete questions/u);
   assert.match(contract.instructions, /plain words instead of stiff phrasing/u);
   assert.match(contract.instructions, /does not introduce a second idea/u);
@@ -371,6 +375,30 @@ test("G2 a v4.1 good result is unchanged", () => {
   delete withMoves.editorial.pattern.override;
   assert.equal(checkV3(withMoves, sent), "");
   assert.equal(checkV3(result, contextFromBrief(fixtures.brief)), "");
+});
+
+test("relists_anchor_items flags a draft that repeats the anchor list", () => {
+  const anchor = "1. Creative batch\n2. Managerial batch\n3. Admin batch";
+  const sample = `The list was decided earlier.\n\n1. Creative batch\n2. Managerial batch\n3. Admin batch\n\nThat order is the whole post.`;
+  const issues = qualityIssues(baseQuality(sample, anchor));
+  assert.ok(issues.some(issue => issue.code === "relists_anchor_items"));
+  assert.equal(issues.some(issue => /Creative batch/.test(issue.detail)), false);
+});
+
+test("near_verbatim_source reports the source id and not the copied words", () => {
+  const copied = "The shutdown routine starts when the last tab is closed and the notebook is shut.";
+  const sample = `A different opening asks what the boundary is for.\n\n${copied}\n\nThe point is the decision, not the checklist.`;
+  const issues = qualityIssues({...baseQuality(sample, ""), sourcePassages: [{id: "journal:9", text: copied}]});
+  const hit = issues.find(issue => issue.code === "near_verbatim_source");
+  assert.ok(hit);
+  assert.equal(hit.detail, "journal:9");
+  assert.equal(/shutdown routine/.test(hit.detail), false);
+});
+
+test("a closer that only re-lists the body items fails", () => {
+  const sample = `What would change if the work had a boundary?\n\n- creative batch\n- managerial batch\n\ncreative batch and managerial batch.`;
+  const issues = qualityIssues(baseQuality(sample, ""));
+  assert.ok(issues.some(issue => issue.code === "closer_restates_opener"));
 });
 
 test("the pattern section shows the winner, idea type, retrieval and a passing quality check", () => {

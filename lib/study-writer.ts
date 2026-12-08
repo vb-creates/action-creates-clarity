@@ -328,6 +328,42 @@ type PatternCandidate = {
   text: string; rank: number; reach_vs_usual?: number;
 };
 
+export type RankedPatternPost = {id: string; text: string; reach: number; structure: StructureType};
+
+export function rankFounderPatterns(posts: RankedPatternPost[], ideaType: IdeaType): RankedPatternPost[] {
+  const fit = (structure: StructureType) => {
+    const index = COMPATIBLE[ideaType].indexOf(structure);
+    return index < 0 ? 99 : index;
+  };
+  const fitting = posts.filter(post => compatible(ideaType, post.structure));
+  const winners = fitting.filter(post => post.reach >= 1.5);
+  if (!winners.length) {
+    return fitting.slice().sort((a, b) => b.reach - a.reach || a.id.localeCompare(b.id)).slice(0, 1);
+  }
+  const groups = new Map<StructureType, RankedPatternPost[]>();
+  for (const post of winners) {
+    const list = groups.get(post.structure) || [];
+    list.push(post);
+    groups.set(post.structure, list);
+  }
+  for (const list of groups.values()) list.sort((a, b) => b.reach - a.reach || a.id.localeCompare(b.id));
+  const structures = [...groups.keys()].sort((a, b) => fit(a) - fit(b) || groups.get(b)![0].reach - groups.get(a)![0].reach);
+  const picked: RankedPatternPost[] = [];
+  const seen = new Set<string>();
+  for (const structure of structures) {
+    const best = groups.get(structure)![0];
+    picked.push(best);
+    seen.add(best.id);
+    if (picked.length >= 3) return picked;
+  }
+  const rest = winners.filter(post => !seen.has(post.id)).sort((a, b) => fit(a.structure) - fit(b.structure) || b.reach - a.reach || a.id.localeCompare(b.id));
+  for (const post of rest) {
+    picked.push(post);
+    if (picked.length >= 3) break;
+  }
+  return picked;
+}
+
 function patternCandidatesFor(db: DB, ideaType: IdeaType, anchorId: string, preferredCreatorLink = ""): PatternCandidate[] {
   const baseline = usualReach(db);
   const founders = all(db, `SELECT id, text, views FROM content_posts
@@ -338,15 +374,10 @@ function patternCandidatesFor(db: DB, ideaType: IdeaType, anchorId: string, pref
       const reach = baseline && baseline > 0 && Number.isFinite(post.views) ? post.views / baseline : 0;
       return {id: "post:" + post.id, text: post.text, reach, structure: structureType(post.text)};
     });
-  const fit = (structure: StructureType) => {
-    const index = COMPATIBLE[ideaType].indexOf(structure);
-    return index < 0 ? COMPATIBLE[ideaType].length : index;
-  };
-  const byReach = (a: {reach: number; structure: StructureType; id: string}, b: {reach: number; structure: StructureType; id: string}) =>
-    Number(b.reach >= 1.5) - Number(a.reach >= 1.5) || b.reach - a.reach || fit(a.structure) - fit(b.structure) || a.id.localeCompare(b.id);
-  const fitting = founders.filter(post => compatible(ideaType, post.structure)).sort(byReach);
-  const rows: PatternCandidate[] = fitting.slice(0, 3).map(post => ({
-    id: post.id, origin: post.reach >= 1.5 ? "founder_winner" : "founder_post", structure_type: post.structure,
+  const ranked = rankFounderPatterns(founders, ideaType);
+  const chosen = ranked.length ? ranked : founders.slice().sort((a, b) => b.reach - a.reach || a.id.localeCompare(b.id)).slice(0, 1);
+  const rows: PatternCandidate[] = chosen.filter(post => post).map(post => ({
+    id: post.id, origin: post.reach >= 1.5 ? "founder_winner" as const : "founder_post" as const, structure_type: ranked.length ? post.structure : "perspective_shift",
     text: clipChars(post.text, 700), reach_vs_usual: Number(post.reach.toFixed(2)), rank: 0,
   }));
   if (!rows.length && founders.length) {
@@ -363,7 +394,9 @@ function patternCandidatesFor(db: DB, ideaType: IdeaType, anchorId: string, pref
     if (!compatible(ideaType, structure) || (REFLECTIVE_LIKE.has(ideaType) && BANNED_CREATOR_STRUCTURE.has(structure))) return [];
     return [{id: "x:" + postId, link, structure, text: sample}];
   }).sort((a, b) => Number(b.link === preferredCreatorLink) - Number(a.link === preferredCreatorLink) || a.id.localeCompare(b.id));
-  if (creators[0]) rows.push({id: creators[0].id, origin: "creator", structure_type: creators[0].structure, text: clipChars(creators[0].text, 700), rank: 0});
+  const usedStructures = new Set(rows.map(row => row.structure_type));
+  const creator = creators.find(row => !usedStructures.has(row.structure)) || creators[0];
+  if (creator) rows.push({id: creator.id, origin: "creator", structure_type: creator.structure, text: clipChars(creator.text, 700), rank: 0});
   let list = rows.slice(0, 8);
   while (list.length && Buffer.byteLength(JSON.stringify(list)) > 3_000) {
     const longest = list.reduce((best, row) => row.text.length > best.text.length ? row : best);
@@ -622,7 +655,7 @@ async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fe
           ideaAnchor,masterStudyScores(env,combined),
           patternFit ? V42_STUDY_EVIDENCE_BYTES : patternFirst ? PATTERN_FIRST_STUDY_EVIDENCE_BYTES : undefined,
           patternFit ? "hybrid" : "semantic",
-          patternFit ? {revision:"v4.2",anchorText:ownPost ? str(ownPost.text) : "",anchorId:prefs.winnerPostId ? "post:"+prefs.winnerPostId : "",env} : undefined);
+          patternFit ? {revision:"v4.2",anchorText:ownPost ? str(ownPost.text) : "",anchorId:prefs.winnerPostId ? "post:"+prefs.winnerPostId : "",ideaType:prefs.ideaType || classifyIdeaType(prefs.subject || "", ownPost ? str(ownPost.text) : text),env} : undefined);
       } catch {
         stop("Local knowledge search is unavailable. Check the BGE-small setup before generating. Nothing was sent.");
         return;

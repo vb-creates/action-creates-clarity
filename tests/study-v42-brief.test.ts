@@ -22,7 +22,7 @@ import { tempDb } from "./helpers";
 import { openDatabase } from "../lib/db";
 import { ensureStudy } from "../lib/study";
 
-const V42_SHA = "d7ed060259f8bea6213100cf505da14a034de5a7065e9e0d3a321b32f070f04c";
+const V42_SHA = "b9e7683056aa98a63a4843af870c59b4ed765747fd39ac89b29e72067f200b31";
 const reflective = "I've been thinking about what it means to keep showing up for the work.";
 const question = "What if the first line asked a smaller question?\n\nWhat would the reader need before they trusted the next sentence?";
 const list = "16 books to reread when a draft goes quiet";
@@ -79,18 +79,18 @@ test("a reflective winner brief is founder-first and skips the product listicle"
   const brief = JSON.parse(capture.brief);
   assert.equal(brief.writer_contract.id, "acc.study.writer.v4.2");
   assert.equal(brief.writer_contract.sha256, V42_SHA);
-  assert.equal(Buffer.byteLength(brief.writer_contract.instructions), 16064);
+  assert.equal(Buffer.byteLength(brief.writer_contract.instructions), 16642);
   assert.equal(brief.idea_type, "reflective");
   assert.equal(brief.anchor_post, "post:4242");
   assert.equal(brief.creator_link, link);
-  assert.equal(brief.pattern_candidates[0].id, "post:6100");
+  assert.equal(brief.pattern_candidates[0].id, "post:3001");
   assert.equal(brief.pattern_candidates[0].origin, "founder_winner");
-  assert.equal(brief.pattern_candidates[0].structure_type, "observation_list");
-  assert.equal(brief.pattern_candidates[0].reach_vs_usual, 61);
-  assert.equal(brief.pattern_candidates[1].id, "post:3001");
-  assert.equal(brief.pattern_candidates[1].structure_type, "question_series");
-  assert.equal(brief.pattern_candidates[1].reach_vs_usual, 3);
-  assert.ok(brief.pattern_candidates.findIndex((row: {id: string}) => row.id === "post:1101") > 1);
+  assert.equal(brief.pattern_candidates[0].structure_type, "question_series");
+  assert.equal(brief.pattern_candidates[0].reach_vs_usual, 3);
+  assert.equal(brief.pattern_candidates[1].id, "post:6100");
+  assert.equal(brief.pattern_candidates[1].structure_type, "observation_list");
+  assert.equal(brief.pattern_candidates[1].reach_vs_usual, 61);
+  assert.equal(brief.pattern_candidates.some((row: {id: string}) => row.id === "post:1101"), false);
   assert.equal(brief.pattern_candidates.some((row: {structure_type: string}) => row.structure_type === "product_listicle"), false);
   assert.equal(brief.pattern_candidates.some((row: {id: string}) => row.id === "x:9990001"), false);
   assert.ok(brief.pattern_candidates.findIndex((row: {origin: string}) => row.origin === "creator") > 1);
@@ -114,7 +114,7 @@ test("the v4.2 flag is the rollback to today's v4.1 short post", () => {
 test("a maximal v4.2 brief of evidence, candidates, guidance and instructions stays within 51000 bytes", () => {
   const contract = masterStudyContract(PATTERN_FIT_STUDY_CONTRACT);
   assert.equal(contract.sha256, V42_SHA);
-  const evidence = "k".repeat(16_000);
+  const evidence = "k".repeat(15_600);
   const candidates = Array.from({length: 8}, (_, index) => ({
     id: "post:" + (index + 1), structure_type: "perspective_shift", text: "p".repeat(700),
   }));
@@ -125,11 +125,11 @@ test("a maximal v4.2 brief of evidence, candidates, guidance and instructions st
     founder_sources: [{text: evidence}],
     guidance: {brand_strategy: slot("brand"), content_strategy: slot("content"), founder_voice: slot("voice"), writing_system: slot("writing")},
   };
-  assert.equal(Buffer.byteLength(evidence), 16_000);
+  assert.equal(Buffer.byteLength(evidence), 15_600);
   assert.equal(candidates.length, 8);
   assert.ok(candidates.every(row => row.text.length === 700));
   for (const slot of Object.values(brief.guidance)) assert.equal(Buffer.byteLength(slot.text), 3_000);
-  assert.equal(Buffer.byteLength(contract.instructions), 16_064);
+  assert.equal(Buffer.byteLength(contract.instructions), 16_642);
   const bytes = Buffer.byteLength(JSON.stringify(brief));
   assert.ok(bytes <= MASTER_STUDY_BRIEF_BYTES, String(bytes));
 });
