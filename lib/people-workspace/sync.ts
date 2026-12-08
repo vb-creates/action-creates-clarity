@@ -1,19 +1,16 @@
 import path from "node:path";
 import type { DB } from "../db";
 import { pullFeed, realRunner, type GitRunner } from "../acc-sync";
-import { pullAccFeed } from "../feed-issues";
-import { generatedBeforeReset } from "../discovery";
+import { pullAccFeed, REPLY_SYNC_ISSUE } from "../feed-issues";
+import { acceptsDiscoveryDelivery, generatedBeforeReset } from "../discovery";
 import { istDate } from "../ist";
 import { getSetting, setSetting } from "../sql";
 import { applyVbSync, readVbSync } from "../vb-sync";
 import { ingestChats, readChatFile } from "../x-chat";
-import { cachedDiscoveryPool, discoverSnapshot, peopleSnapshot } from "./store";
-import { optionsFor, readSuggestions } from "../suggested-replies";
+import { cachedDiscoveryPool } from "./store";
 
 const poolIssue = "acc-feed/network5_pool.json";
-const suggestionsIssue = "acc-feed/suggested_replies.json";
-const incomingIssue = "acc-feed/vb_replies_sync.json";
-export const PEOPLE_RESULT_ISSUES = [poolIssue, suggestionsIssue, incomingIssue] as const;
+export const PEOPLE_RESULT_ISSUES = [poolIssue, REPLY_SYNC_ISSUE] as const;
 
 type SyncOptions = {
   env?: NodeJS.ProcessEnv;
@@ -23,6 +20,22 @@ type SyncOptions = {
   runner?: GitRunner;
   outbox?: string;
 };
+
+export function settleDiscoveryDelivery(db: DB, applied: readonly string[], { now = new Date(), root = process.cwd() }: Pick<SyncOptions, "now" | "root"> = {}) {
+  const noResults = "No newer discovery results yet.";
+  const pool = cachedDiscoveryPool(root);
+  if (!pool) return noResults;
+  const stamp = pool.generated_at;
+  const poolAt = Date.parse(stamp);
+  if (!Number.isFinite(poolAt) || poolAt > now.getTime() || generatedBeforeReset(db, stamp) ||
+    !acceptsDiscoveryDelivery(db, stamp, pool.discovery_mode)) return noResults;
+  const requestedAt = Date.parse(getSetting(db, "network_batch_at"));
+  if (poolAt < requestedAt) return noResults;
+  const current = Number.isFinite(requestedAt);
+  if (current && getSetting(db, "feed_awaiting") === "1") setSetting(db, "feed_awaiting", "0");
+  if (!current && !applied.includes(poolIssue)) return noResults;
+  return pool.pool.length ? "Discovery results are available." : "Discovery completed. No recommendations were delivered in this batch.";
+}
 
 export function ingestPeopleConversations(db: DB, options: Pick<SyncOptions, "root" | "now" | "outbox"> = {}) {
   const now = options.now ?? new Date();
@@ -59,24 +72,9 @@ export async function refreshPeopleResults(db: DB, options: SyncOptions = {}) {
     });
   }
 
-  const { file, replies, chats } = ingestPeopleConversations(db, { ...options, now, root });
-
-  const pool = cachedDiscoveryPool(root);
-  const suggestions = readSuggestions(repoDir, root);
-  const eligible = discoverSnapshot(db, pool, now, peopleSnapshot(db, now, { pool, sync: file }), suggestions);
-  const missing = eligible.filter(post => !optionsFor(post.tweetId, suggestions).length).length;
-  const requestedAt = Date.parse(getSetting(db, "network_batch_at"));
-  const poolAt = Date.parse(pool?.generated_at || "");
-  const current = Number.isFinite(requestedAt) && poolAt >= requestedAt;
-  if (current && missing === 0 && getSetting(db, "feed_awaiting") === "1") setSetting(db, "feed_awaiting", "0");
-  let discovery = "No newer discovery results yet.";
-  if (current || pulled.applied.includes(poolIssue)) {
-    discovery = missing
-      ? "Discovery results available. Reply suggestions are still missing for " + missing + " posts."
-      : "Discovery results and reply suggestions are ready.";
-  } else if (pulled.applied.includes(suggestionsIssue)) {
-    discovery = "Reply suggestions updated. Waiting for the new discovery list.";
-  }
+  const checkedAt = options.now ?? new Date();
+  const { replies, chats } = ingestPeopleConversations(db, { ...options, now: checkedAt, root });
+  const discovery = settleDiscoveryDelivery(db, pulled.applied, { now: checkedAt, root });
   const errors = [pulled.error];
   if (env.ACC_SYNC !== "off") {
     const branchError = getSetting(db, "sync_pull_error");

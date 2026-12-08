@@ -105,6 +105,7 @@ export function peopleSnapshot(db: DB, now = new Date(), inputs: QueueInputs = {
             && activity.recent(str(chat.payload.last_message_at));
         const next: NextKind = target ? "reply" : activeDm || stage === "in_dms" ? "chat" : stage === "engaging" ? "wait" : "none";
         const queueKind = target?.kind ?? (activeDm ? "dm" : undefined);
+        const recentThread = !target && !blockedPerson ? activity.recentThread(evidence, root) : undefined;
         const publicReplies: PersonEvent[] = evidence.filter(reply => {
             if (exchanges.some(event => event.url === reply.url)) return false;
             const kind = reply.direction === "sent" ? "i_replied" : "they_replied";
@@ -130,6 +131,7 @@ export function peopleSnapshot(db: DB, now = new Date(), inputs: QueueInputs = {
                     : archived && !f && !chat ? "Historical cadence is archived." : "No fresh action. Earlier exchanges are in the history." },
             queueKind,
             replyContext: target?.kind === "incoming" ? activity.context(target.id, root) : undefined,
+            recentThread,
             openTarget: target ? { id, personId: id, url: target.url, tweetId: target.id, text: target.text, status: "open" as const, draft: "", aiDrafts: [], createdAt: target.at } : null,
             events: timeline,
         };

@@ -12,7 +12,8 @@ import { parseWriteSample } from "../lib/feed-issues";
 import { WRITE_PARENT } from "../lib/notion-write";
 import { CONTENT_MAP_PAGE_ID, STRATEGY_PAGE_ID, VOICE_PAGE_ID, WRITING_PAGE_ID } from "../lib/seed";
 import { generateStudyDraft, openWinnerVariation, selectStudyDraft, studyWriteNote } from "../lib/study-writer";
-import { normalizePreferences } from "../lib/write-controls";
+import { saveWinnerVisualReview } from "../lib/winner-visual";
+import { loadPreferences, normalizePreferences } from "../lib/write-controls";
 import { checkV3, contextFromBrief } from "../lib/study-v3-result";
 import { MASTER_STUDY_CONTRACT, masterStudyContract } from "../lib/study-master-contract";
 import { selectMasterStudyKnowledge, studyPassages } from "../lib/study-master-retrieval";
@@ -20,6 +21,9 @@ import { tempDb } from "./helpers";
 import { founderVoiceComparison } from "../lib/founder-voice";
 import { buildMethodReference, VOICE_REFERENCE_BYTES } from "../lib/article-reading";
 import { loadMasterStudyGuidance } from "../lib/study-master-guidance";
+import { confirmedFounderExcerpt, FOUNDER_EXPERIENCE_SETTING } from "../lib/founder-experience";
+import { articlePassages } from "../lib/article-jobs";
+import { setSetting } from "../lib/sql";
 
 const voiceCase = (date: string, format: string, name: string) => [
   `## ${date} — ${name}`, `Format: ${format}`, "### ACC sample (not published)", "```", `Original ${name}.`, "```",
@@ -111,6 +115,39 @@ test("timestamped conversations retain nearby turns and send one continuous wind
   assert.equal(packed.included[0].role,"external knowledge");
 });
 
+test("search covers distinct relevant sources before expanding and verifies founder evidence by excerpt",async()=>{
+  const id="84444444-abcd-abcd-abcd-000000000001";
+  const section="I kept polishing the workshop handout for six weeks. Then I taught one group and saw which example readers needed.";
+  const surrounding="Unconfirmed detail about the workshop handout and which example readers needed.";
+  const body=section+"\n\n"+surrounding;
+  const db=tempDb();
+  saveAllowlist(db,id);
+  db.prepare("INSERT INTO knowledge_pages(notion_id,title,kind,body,synced_at) VALUES(?,?,'note',?,'2026-01-01')").run(id,"Workshop notes",body);
+  const approval={offset:0,length:section.length,sha256:createHash("sha256").update(section).digest("hex")};
+  setSetting(db,FOUNDER_EXPERIENCE_SETTING,JSON.stringify({[id]:approval}));
+  const founderExcerpt=confirmedFounderExcerpt(db,id,body);
+  assert.equal(founderExcerpt,section);
+  assert.equal(confirmedFounderExcerpt(db,id,body.replace("six weeks","two days")),undefined);
+  const note={id:"notion:"+id,body,role:"external knowledge",founderExcerpt};
+  const research={id:"notion:research",body:["Classroom preparation can help students. ".repeat(10),"The same literature praises rehearsal. ".repeat(11)].join("\n\n")};
+  const neutral={id:"notion:irrelevant",body:"Telescope repair and the history of lenses."};
+  const query="Planning can feel productive when it replaces the first chance to learn from the people you expect to help.";
+  const result=await selectMasterStudyKnowledge([research,note,neutral],"","Trap label:\n\n"+query,undefined,async(texts,queries)=>{
+    assert.deepEqual(queries,[query]);
+    return texts.map(text=>text===section ? 0.76 : text.includes("Unconfirmed") ? 0.75 : text.includes("Telescope") ? 0.4 : 0.8);
+  },720);
+  assert.ok(result && !("tooLarge" in result));
+  assert.equal(result.selection.topic,"Trap label:");
+  const selected=result.included.find(entry=>entry.id===note.id);
+  assert.equal(selected?.role,"documented founder experience");
+  assert.equal(selected?.text,section);
+  assert.ok(!result.selection.sent.includes(neutral.id));
+  const article=articlePassages(db,0,"workshop handout readers",5,1800);
+  assert.equal(article.find(entry=>entry.id===note.id)?.text,section);
+  assert.equal(article.find(entry=>entry.id===note.id)?.role,"documented founder experience");
+  db.close();
+});
+
 const rev="00419828-8eed-485b-b576-8a1fd8d1e012";
 const link="https://x.com/thedankoe/status/7654321";
 const wireEnv={STUDY_WRITE_V:"3",STUDY_WRITE_CONTROLS:"1",STUDY_WRITE_EDITORIAL:"1",STUDY_WRITE_NOTION:"1",
@@ -179,6 +216,23 @@ test("a winner opens free and sends its complete original as evidence using the 
   db.close();
 });
 
+test("visual winner opportunities open separate image drafts without generating or replacing an edited variation",()=>{
+  const {db,capture}=setup();
+  applyMyPosts(db,{posts:[{id:"19125",text:"A fictional illustrated guide.",text_state:"full",created_at:"2026-12-01T00:00:00Z",
+    images:["https://pbs.twimg.com/media/VisualFixture"]}]});
+  saveWinnerVisualReview(db,"19125","Illustrated skill guide","A simple drawing illustrates each practice.");
+  const first=openWinnerVariation(db,wireEnv,"19125","yourself").id!;
+  const second=openWinnerVariation(db,wireEnv,"19125","business").id!;
+  assert.ok(first && second && first!==second);
+  assert.equal(loadPreferences(db,first).format,"image_post");
+  assert.equal(loadPreferences(db,second).winnerPostId,"19125");
+  db.prepare("UPDATE study_drafts SET body=? WHERE id=?").run("Original saved edit.",first);
+  assert.equal(openWinnerVariation(db,wireEnv,"19125","yourself").id,first);
+  assert.equal(db.prepare("SELECT body FROM study_drafts WHERE id=?").get(first)?.body,"Original saved edit.");
+  assert.equal(capture.dispatch,0);
+  db.close();
+});
+
 const formation=[
   ["short_post","One small change gives the reader room to think."],
   ["long_post","The simple change explained by this example gives the reader room to think. ".repeat(24).trim()],
@@ -191,17 +245,20 @@ const decision=(reason="The argument uses the founder seed and the reasoning clo
 const review=Object.fromEntries(["intent","pattern","intellectual_value","synthesis","originality","voice","evidence","presentation","instructions","stopped","responds"].map(key=>[key,decision()]));
 function completed(brief:ReturnType<typeof JSON.parse>,sample:string) {
   const id=brief.controls.subject.id;
+  const sameFormat=!brief.controls.source_format || brief.controls.source_format===brief.format;
+  const moves=sameFormat ? [{n:1,job:"Focus the reader’s attention",device:"Direct opener",creator_line:"Why does the reader leave?",draft_line:sample.split(".")[0]+"."}] : [];
   return {
     v:3,status:"ok",controls_version:1,request_id:brief.request_id,generated_at:"2026-12-01T00:00:00.000Z",
     draft_format:brief.format,output_format:brief.format,pattern:"Guide",sample:brief.format==="image_post" ? undefined : sample,sources:[id],
-    refs:[{id:"x:7654321",label:"Creator example",url:link,use:"structure"}],claims:[],moves:[],dropped:[],
+    refs:[{id:"x:7654321",label:"Creator example",url:link,use:"structure"}],claims:[],moves,dropped:[],
     context:{theme:"",topic:brief.topic,theme_source:brief.theme_source,notion_failed:[]},
     insight:{insight:"One finding.",why_it_matters:"It changes the next step.",different:"It advances the idea.",by:[id],steps:["Explain."],payoff:"A next step."},
     creator_idea:{idea:"Reader attention.",why_it_works:"It starts with curiosity.",technique:"A short opening question.",own_angle:"A distinct friction point."},
     source_fit:[{id,why:"The chosen idea addresses a friction point."}],
     learning_review:{v:1,editorial_id:null,argument_id:null},
     editorial:{...brief.controls.editorial,pattern:{opening:"A statement",sentence_form:"Direct",sequence:["Explain"],essential:["Clarity"],
-      flexible:[],closing:"Implication",applications:[],override:"Plain writing suits the chosen idea."},review},
+      flexible:[],closing:"Implication",applications:moves.map(({n})=>({n,reason:"The direct opener focuses the reader on the main point."})),
+      ...(!sameFormat ? {override:"This output needs a different structure from the source short post."} : {})},review},
     ...(brief.format==="image_post" ? {image_kind:"text_card",caption:"A test caption.",card_headline:"The key idea",card_body:"A clear visual explanation."}:{})
   };
 }
@@ -235,7 +292,7 @@ for (const [format,sample] of formation) {
       const result=completed(brief,sample);
       const singlePoint="The notes you write after a meeting should help someone make the next decision. Record the trade-off you chose and the evidence that made it worth choosing. A list of everything said in the room takes longer to read and leaves a new reader guessing which facts mattered when the decision was made.";
       assert.ok(singlePoint.length>280);
-      assert.equal(checkV3({...result,sample:singlePoint},sent),"");
+      assert.equal(checkV3(completed(brief,singlePoint),sent),"");
       assert.match(brief.instructions,/concise standalone post with one main point/u);
       assert.match(checkV3({...result,learning_review:undefined},sent),/matching writing-learning review/u);
       assert.match(checkV3({...result,claims:[{type:"fact",text:"A fact",by:["x:7654321"]}]},sent),/craft references/u);

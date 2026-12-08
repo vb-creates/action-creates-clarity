@@ -35,6 +35,26 @@ test("My winners merges distinct posts from every matching issue without rolling
   db.close();
 });
 
+test("reply sync skips the same-title legacy issue and follows pagination to issue 24", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "acc-reply-issues-"));
+  const title = "acc-feed/vb_replies_sync.json";
+  const legacy = { number:7, title, body:JSON.stringify({generated_at:"2026-12-08T09:10:00Z",vb_replies:[{reply_id:"701"}]}) };
+  const current = { number:24, title, body:JSON.stringify({generated_at:"2026-12-08T09:05:00Z",vb_replies:[{reply_id:"2401"}]}) };
+  const cache = path.join(root,"data","import","feed","vb_replies_sync.json");
+  const calls:string[] = [];
+  const fetchImpl:typeof fetch = async input => {
+    calls.push(String(input));
+    return calls.length === 1 ? Response.json([legacy],{headers:{link:'<https://api.github.com/example?page=2>; rel="next"'}}) : Response.json([current]);
+  };
+  const result = await pullAccFeed({root,fetchImpl,env:{},credential:()=>"fixture",onlyIssues:[title]});
+  assert.deepEqual(result.applied,[title]);
+  assert.equal(calls.length,2);
+  assert.match(calls[1],/&page=2$/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(cache,"utf8")),JSON.parse(current.body));
+  assert.deepEqual(applyFeedIssues([legacy],root).applied,[]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(cache,"utf8")),JSON.parse(current.body));
+});
+
 test("issue bodies apply when newer, skip when stale, and a missing token fetches nothing", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "acc-feed-"));
   const suggestions = path.join(root, "data", "suggested_replies.json");

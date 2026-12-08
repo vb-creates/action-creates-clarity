@@ -616,6 +616,20 @@
 .people-workspace .pp-event { display: flex; gap: 10px; }
 .people-workspace .pp-event-date { flex: none; width: 48px; padding-top: 1px; font-size: 12px; color: var(--muted); }
 .people-workspace .pp-event-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
+.people-workspace .pp-x-thread { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.people-workspace .pp-x-post {
+  display: grid; gap: 5px; min-width: 0; padding: 9px 12px;
+  color: var(--ink); background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: var(--radius); text-decoration: none;
+}
+.people-workspace .pp-x-post:hover, .people-workspace .pp-x-post:focus-visible {
+  border-color: var(--accent); color: var(--ink); text-decoration: none;
+}
+.people-workspace .pp-x-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: .8rem; }
+.people-workspace .pp-x-meta > :last-child { flex: none; }
+.people-workspace .pp-x-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.people-workspace .pp-x-post-preview { padding: 4px 7px; font-size: .84rem; }
+.people-workspace .dc-row-body > .dc-row-head { display: flex; align-items: center; }
 
 /* Queue (home). Desktop: list and extras on the left, the selected person on the right.
    Phones: list, then the person, then the extras. */

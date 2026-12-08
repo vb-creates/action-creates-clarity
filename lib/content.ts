@@ -459,13 +459,14 @@ export function applyMyPosts(db: DB, payload: { posts?: Array<Record<string, unk
     let text = str(post.text);
     let state = post.text_state === "full" ? "full" : post.text_state === "excerpt" ? "excerpt" : "unknown";
     if (!/^\d+$/.test(id) || !text.trim()) continue;
-    const existing = get(db, "SELECT id,text,text_state,measured_at FROM content_posts WHERE id = ?", [id]);
+    const existing = get(db, "SELECT id,text,text_state,measured_at,images FROM content_posts WHERE id = ?", [id]);
     const views = post.views == null ? null : Number(post.views);
     const replies = post.replies == null ? null : Number(post.replies);
     const reposts = post.reposts == null ? null : Number(post.reposts);
     const likes = post.likes == null ? null : Number(post.likes);
     const bookmarks = nullable(post.bookmarks);
-    const images = JSON.stringify(mediaList(post.media || post.images));
+    const media = mediaList(post.media || post.images);
+    const images = JSON.stringify(media.length ? media : mediaList(existing?.images));
     const avatar = str(post.avatar);
     const incomingTime = str(post.measured_at) || fileMeasured;
     const measuredAt = Number.isFinite(Date.parse(incomingTime)) ? incomingTime : "";

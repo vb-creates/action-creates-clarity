@@ -5,7 +5,7 @@ import { finishedCard } from "./text-card";
 import { completeOutput } from "./study-formats";
 import type { WriterControls } from "./write-controls";
 import { STUDY_PATTERN_CONTRACT, STUDY_WRITER_V31, STUDY_WRITER_V32, type KnowledgeSelection } from "./study-knowledge-selection";
-import { MASTER_STUDY_CONTRACT } from "./study-master-contract";
+import { isMasterStudyContract, PATTERN_FIRST_STUDY_CONTRACT } from "./study-master-contract";
 type Obj = Record<string,unknown>;
 const obj=(v:unknown):v is Obj=>!!v && typeof v==="object" && !Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==="string" && !!v.trim();
@@ -37,7 +37,7 @@ const messages:Record<string,string>={
 const REF_USES=["structure","voice","claim","background","context","insight"];
 const NOTION_HOSTS=["www.notion.so","notion.so","app.notion.com","www.notion.com","notion.com"];
 const TOKEN_EDGE=/[\s<>"'()[\]{},;!?]/;
-const ideaContract=(id?:string)=>id===STUDY_PATTERN_CONTRACT || id===MASTER_STUDY_CONTRACT;
+const ideaContract=(id?:string)=>id===STUDY_PATTERN_CONTRACT || isMasterStudyContract(id);
 const stopContract=(id?:string)=>id===STUDY_WRITER_V32 || ideaContract(id);
 const patternContract=(id?:string)=>id===STUDY_WRITER_V31 || stopContract(id);
 const supportsWriterV3=(id?:string)=>id==="acc.study.writer.v3" || patternContract(id);
@@ -106,7 +106,7 @@ export function contextFromBrief(brief:Record<string,unknown>):SentV3 {
   const contract=obj(brief.writer_contract) && text(brief.writer_contract.id) ? {id:brief.writer_contract.id} : undefined;
   const knowledge=brief.knowledge_selection as SentV3["knowledge_selection"];
   const recentSubjectIds=Array.isArray(brief.recent_subjects) ? brief.recent_subjects.filter(obj).map(item=>item.id).filter(text) : [];
-  const creatorEvidence=(contract?.id===MASTER_STUDY_CONTRACT || typeof brief.founder_voice==="string") &&
+  const creatorEvidence=(isMasterStudyContract(contract?.id) || typeof brief.founder_voice==="string") &&
     controls?.editorial?.scope!=="inspected_media" &&
     typeof brief.creator_text==="string" ? (Array.isArray(brief.sequence) ?
       brief.sequence.filter(obj).map(post=>String(post.text||"")) : [brief.creator_text]) : undefined;
@@ -193,7 +193,7 @@ export function dropSupplementary(raw:unknown,sent:SentV3):string[] {
     removed.pattern=e.pattern ?? null; delete e.pattern;
     notes.push("Pattern analysis omitted: it was missing, empty, or malformed.");
   }
-  if(sent.writer_contract?.id!==MASTER_STUDY_CONTRACT && raw.learning_review!==undefined && learningReviewIssue(raw,sent.learning)) {
+  if(!isMasterStudyContract(sent.writer_contract?.id) && raw.learning_review!==undefined && learningReviewIssue(raw,sent.learning)) {
     removed.learning_review=raw.learning_review; delete raw.learning_review;
     notes.push("Writing-learning review omitted: it did not match this draft's learning evidence.");
   }
@@ -211,7 +211,7 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   const bad="incompatible writer response";
   const strict=patternContract(sent.writer_contract?.id);
   const stop=stopContract(sent.writer_contract?.id);
-  const master=sent.writer_contract?.id===MASTER_STUDY_CONTRACT;
+  const master=isMasterStudyContract(sent.writer_contract?.id);
   const ideaCheck=ideaContract(sent.writer_contract?.id);
   if(!obj(raw)||raw.v!==3||!text(raw.generated_at)||!Number.isFinite(Date.parse(raw.generated_at)))return bad;
   if (master && raw.status==="rejected" && (!obj(raw.error) ||
@@ -279,6 +279,12 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   if (strict && sent.controls?.editorial) {
     const pattern=(raw.editorial as {pattern:PatternAnalysis}).pattern;
     const apps=pattern.applications!;
+    const originalFormat=sent.controls.source_format;
+    const formatChanged=text(originalFormat) && originalFormat!==sent.format;
+    if (sent.writer_contract?.id===PATTERN_FIRST_STUDY_CONTRACT && !formatChanged) {
+      if (!raw.moves.length) return "moves must identify the selected creator’s defining pattern in the draft. The output format was kept.";
+      if (pattern.override!==undefined) return "editorial.pattern.override requires a different output format selected by the founder.";
+    }
     const moveIds=new Set(raw.moves.map(m=>m.n));
     if (moveIds.size!==raw.moves.length) return "moves[].n must be unique.";
     if (apps.length!==moveIds.size || new Set(apps.map(item=>item.n)).size!==apps.length || apps.some(item=>!moveIds.has(item.n)))

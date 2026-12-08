@@ -17,7 +17,7 @@ import { RelationshipViews } from "./relationships";
 import { Insights } from "./insights";
 import { Triage } from "./triage";
 import { PeopleResultRefresh } from "./result-refresh";
-import { safeSourceUrl } from "@/lib/people-workspace/view";
+import { XPost } from "./x-post";
 export type ViewQuery = Record<string, string | string[] | undefined>;
 const sections = [["queue", "Daily Queue"], ["discover", "Discover"], ["relationships", "Relationships"], ["insights", "Insights"]] as const;
 export function Workspace({ db, query }: {
@@ -83,7 +83,12 @@ export function PersonDetails({ db, id }: {
  <div className="stack"><PersonCard person={person} flow={actionsFor(db, person)}/><section className="card"><h2 className="card-title">Notes</h2><p className="pp-event-text">{person.note || "No notes recorded."}</p></section></div>
  <section className="card"><h2 className="card-title">Interaction history</h2>
  <p className="hint">Explicit confirmations, imported exchanges and saved chat messages. Source labels are retained.</p>
- <ol className="pp-timeline">{person.events.map((e, i) => <li className="pp-event" key={i}><span className="pp-event-date">{e.at || "Date unknown"}</span><div className="grow"><strong className="small">{e.kind === "note" ? "Source record" : e.kind.replaceAll("_", " ")}</strong><p className="pp-event-text small">{e.text}</p>{safeSourceUrl(e.url) && <a href={e.url} target="_blank" rel="noreferrer">Original</a>}</div></li>)}</ol>
+ <ol className="pp-timeline">{person.events.map((event, i) => <li className="pp-event" key={i}>
+   {!event.url && <span className="pp-event-date">{event.at || "Date unknown"}</span>}
+   <div className="grow"><strong className="small">{event.kind === "note" ? "Source record" : event.kind.replaceAll("_", " ")}</strong>
+     {event.url ? <XPost url={event.url} text={event.text} at={event.at} /> : <p className="pp-event-text small">{event.text}</p>}
+   </div>
+ </li>)}</ol>
  {!person.events.length && <p className="muted">No interactions recorded.</p>}</section></div></div>;
 }
 function UnmatchedConversations({db, people}: {db: DB; people: ReturnType<typeof peopleSnapshot>}) {
@@ -107,6 +112,6 @@ export function ReadOnlyReplyLog({ db }: {
     const logs = listReplyLogs(db);
     return <div className="page"><Link href="/people">← People</Link><h1 className="page-title">Saved reply log</h1>
  {logs.map(log => <section className="card" key={log.id}><h2 className="card-title">@{log.authorHandle} · {log.status}</h2>
- <p className="quote">{log.postText}</p><p className="pp-event-text">{log.replyText}</p>
+ <XPost url={log.postUrl} text={log.postText} /><p className="pp-event-text">{log.replyText}</p>
  <p className="hint">{log.entryDate} · Follow-up {log.followUpDate || "not recorded"}</p></section>)}</div>;
 }

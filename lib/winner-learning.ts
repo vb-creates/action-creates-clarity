@@ -2,8 +2,10 @@ import type { DB } from "./db";
 import { all, str } from "./sql";
 import { hasCredentialMaterial } from "./credential-screen";
 import { studyTerms } from "./study-outline";
+import { winnerPresentation, winnerVisualReview } from "./winner-visual";
+import type { MediaItem } from "./content";
 
-type Post = {id:string;text:string;createdAt:string;measuredAt:string;reach:number|null;textState:string};
+type Post = {id:string;text:string;createdAt:string;measuredAt:string;reach:number|null;textState:string;media?: MediaItem[]};
 type Observation = {postId:string;ratio:number;age:string};
 type Group = {label:string;count:number;above:number;median:number;examples:string[]};
 
@@ -80,6 +82,12 @@ export function winnerLearning(db:DB, posts:Post[], visible:ReadonlySet<string>)
   for (const post of posts) {
     if (post.textState!=="full" || !visible.has(post.id) || !observations.has(post.id) || hasCredentialMaterial(post.text)) continue;
     add(structureGroups,observedStructure(post.text),post.id);
+    if (post.media?.length) {
+      const presentation = winnerPresentation(post.media);
+      const review = presentation.photos ? winnerVisualReview(db,post.id,post.media) : undefined;
+      add(structureGroups,presentation.label,post.id);
+      if (review?.current) add(structureGroups,review.format,post.id);
+    }
     for (const phrase of phrases(post.text)) add(ideaGroups,phrase,post.id);
   }
   const byId=new Map(posts.map(post=>[post.id,post]));

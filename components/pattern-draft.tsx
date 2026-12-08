@@ -40,6 +40,8 @@ export function PatternDraft({
   requestId,
   loadHref,
   sample = "",
+  previousSampleLabel = "",
+  finalRejection = false,
   sources = "",
   example = false,
   pendingSample = false,
@@ -66,6 +68,8 @@ export function PatternDraft({
   loadHref?: string;
   requestId?: string;
   sample?: string;
+  previousSampleLabel?: string;
+  finalRejection?: boolean;
   sources?: string;
   example?: boolean;
   pendingSample?: boolean;
@@ -108,6 +112,7 @@ export function PatternDraft({
   const same = postText.trim() === sentText.trim() && sentText.trim() !== "";
   const justSent = sentNow !== "" && postText.trim() === sentNow;
   const showingSample = Boolean(liveSample.trim()) && shown.trim() === liveSample.trim();
+  const priorSample = liveId === sampleId ? previousSampleLabel : "";
 
   function setPart(index: number, value: string) {
     const next = parts.slice();
@@ -143,13 +148,13 @@ export function PatternDraft({
           <p className="hint">@VaibhavCreates</p>
         </div>
       </div>
-      {showingSample ? <p className="tag">Sample, edit before posting</p> : null}
+      {showingSample ? <p className="tag">{priorSample || "Sample, edit before posting"}</p> : null}
       {example && showingSample ? <p className="tag">Example data</p> : null}
       {card ? <TextCardEditor card={card} captionRef={editorRef} edit={next=>edit(JSON.stringify(next))}/> : <textarea ref={editorRef} id="write-editor" name="draft" aria-label="My draft in my words" rows={8} value={shown} onChange={(event) => { setBase(null); setParts(steps.map(() => "")); edit(event.target.value); }} />}
       {showingSample && liveSources ? <p className="hint">{liveSources}</p> : null}
       {recovery && <details><summary>Recover earlier unsaved text</summary><p className="post-copy">{displayCopy(recovery)}</p></details>}
       {warning ? <p role="alert">{warning}</p> : null}
-      {liveSample ? <details open={!showingSample}><summary>Review sample</summary><p className="post-copy">{displayCopy(liveSample)}</p>
+      {liveSample ? <details open={!showingSample}><summary>{priorSample || "Review sample"}</summary><p className="post-copy">{displayCopy(liveSample)}</p>
         <p className="hint">{liveSources}</p>
         {liveId && !example && <div className="tool-row">
           <button type="button" className="btn" aria-pressed={review==="approved"} disabled={pending} onClick={()=>decide("approved")}>Approve</button>
@@ -166,7 +171,7 @@ export function PatternDraft({
         <button type="button" className="btn" onClick={() => { updateBuffer(liveSample,liveId); setBase(null); setParts(steps.map(() => "")); }}>Replace editor text</button>
         {!card && <button type="button" className="btn" onClick={() => { updateBuffer(joinSteps([shown, liveSample]),shown && origin!==liveId ? "" : liveId); setBase(null); setParts(steps.map(() => "")); }}>Append sample to draft</button>}
       </details> : null}
-      <SampleLive loadHref={loadHref} key={requestId || startedAt} retry={newInsight || generate} requestId={requestId} pending={pendingSample} startedAt={startedAt} note={note} onReady={(next, from) => { setLiveSample(next); setLiveSources(from); setLiveId(requestId || ""); setReview(""); setReason(""); setPreferred(""); setGeneral(defaultGeneralFeedback); }} />
+      <SampleLive loadHref={loadHref} key={requestId || startedAt} retry={newInsight || generate} requestId={requestId} pending={pendingSample} startedAt={startedAt} note={note} finalRejection={finalRejection} onReady={(next, from) => { setLiveSample(next); setLiveSources(from); setLiveId(requestId || ""); setReview(""); setReason(""); setPreferred(""); setGeneral(defaultGeneralFeedback); }} />
       {!managedGeneration && newInsight && !pendingSample && <button className="btn" type="button" disabled={pending} onClick={() => start(newInsight)}>New sample</button>}
       <p className="hint compose-count">{postText.length} characters · no quota</p>
       <button className="btn primary" type="button" onClick={post} disabled={!postText.trim() || pending}>Post on X</button>

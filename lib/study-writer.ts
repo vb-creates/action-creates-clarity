@@ -21,9 +21,11 @@ import { CREDENTIAL_BRIEF_BLOCKED, hasCredentialMaterial } from "./credential-sc
 import { cachedSample, pendingSample, requestWriteSample, type SampleRequest } from "./write-sample";
 import { FULL_BRIEF_KNOWLEDGE, NO_IDEA_MATCH, selectCombinedKnowledge, STUDY_PILLAR_QUERY, type KnowledgeCandidate, type KnowledgeSelection } from "./study-knowledge-selection";
 import { loadMasterStudyGuidance, MASTER_GUIDANCE_IDS } from "./study-master-guidance";
+import { confirmedFounderExcerpt, FOUNDER_EXPERIENCE_ROLE } from "./founder-experience";
 import { masterStudyScores, selectMasterStudyKnowledge } from "./study-master-retrieval";
-import { MASTER_FORMAT_SHAPE } from "./study-master-contract";
+import { MASTER_FORMAT_SHAPE, MASTER_STUDY_CONTRACT, PATTERN_FIRST_STUDY_CONTRACT, PATTERN_FIRST_STUDY_EVIDENCE_BYTES } from "./study-master-contract";
 import { observedStructure, winnerAngleHistory } from "./winner-learning";
+import { winnerVisualOpportunities, winnerVisualReview } from "./winner-visual";
 
 export { FULL_BRIEF_KNOWLEDGE } from "./study-knowledge-selection";
 
@@ -228,8 +230,10 @@ export function combinedCandidates(db: DB, prefs:WritePreferences, master = fals
     if (hasCredentialMaterial([titles,page.body,page.url])) return [];
     const storedRole=index.graph[id]?.role || sourceRole(id);
     const unlabelled=master && hasUnlabelledSpeakers(page.body);
-    const role=unlabelled && storedRole==="documented founder experience" ? "external knowledge" : storedRole;
+    const role=unlabelled && storedRole===FOUNDER_EXPERIENCE_ROLE ? "external knowledge" : storedRole;
+    const founderExcerpt=master && role==="external knowledge" ? confirmedFounderExcerpt(db,id,page.body) : undefined;
     return [{id:"notion:"+id,label:"Notion · "+titles.join(" / ")+(unlabelled ? " (unverified transcript, speaker labels unavailable)" : ""),url:page.url || "https://www.notion.so/"+id,role,body:page.body,
+      ...(founderExcerpt ? { founderExcerpt } : {}),
       pinned:id===prefs.notionId.toLowerCase(),craft:excludedFromKnowledge(page,role) ||
         (master && MASTER_GUIDANCE_IDS.has(id)),area:"notion:"+(index.graph[id]?.root || id)}];
   });
@@ -298,14 +302,18 @@ export function selectStudyDraft(db: DB, env: Partial<NodeJS.ProcessEnv>, link: 
   } catch(error) {db.exec("ROLLBACK");throw error;}
 }
 
-export function openWinnerVariation(db:DB, env:Partial<NodeJS.ProcessEnv>, postId:string) {
+export function openWinnerVariation(db:DB, env:Partial<NodeJS.ProcessEnv>, postId:string, opportunityId="") {
   if (!editorialEnabled(env) || env.STUDY_WRITE_MASTER_CONTENT!=="1" || env.STUDY_WRITE_NOTION!=="1" || env.STUDY_WRITE_ACC_CONTRACT!=="1")
     return {message:"New angles require the current private Study writer. Existing drafts are available in History."};
   const post=get(db,"SELECT text, text_state FROM content_posts WHERE id=? AND removed=0 AND example=0",[postId]);
   const text=str(post?.text).trim();
   if (!/^\d+$/u.test(postId) || !text || post?.text_state!=="full" || hasCredentialMaterial(text))
     return {message:"New angles need a verified full copy of your published post. Sync the post before opening a variation."};
-  const format=Array.from(text).length>280 ? "long_post" : "short_post";
+  const opportunity = opportunityId ? winnerVisualOpportunities(db,postId).find(choice=>choice.id===opportunityId) : undefined;
+  if (opportunityId && !opportunity) return {message:"This visual opportunity no longer matches the saved post. Review its current images."};
+  const format = opportunity ? "image_post" : Array.from(text).length>280 ? "long_post" : "short_post";
+  const chars=Array.from(text);
+  const subject=opportunity?.subject || (chars.length>500 ? chars.slice(0,499).join("").trimEnd()+"…" : text);
   const examples=all(db,"SELECT link, example FROM study_examples ORDER BY json_extract(example,'$.posted') DESC, link").flatMap(row=>{
     const link=str(row.link);
     const evidence=readScope(db,link);
@@ -315,13 +323,15 @@ export function openWinnerVariation(db:DB, env:Partial<NodeJS.ProcessEnv>, postI
   });
   const prior=all(db,`SELECT p.draft_id,d.link FROM study_write_preferences p JOIN study_drafts d ON d.id=p.draft_id
     WHERE json_extract(p.settings,'$.winnerPostId')=? ORDER BY p.draft_id DESC`,[postId])
-    .find(row=>examples.some(example=>example.link===str(row.link) && example.revision===loadPreferences(db,Number(row.draft_id)).editorial?.evidence_rev));
+    .find(row=>{
+      const prefs=loadPreferences(db,Number(row.draft_id));
+      return prefs.subject===subject && prefs.format===format && examples.some(example=>example.link===str(row.link) && example.revision===prefs.editorial?.evidence_rev);
+    });
   if (prior) return {id:Number(prior.draft_id)};
   const chosen=examples.find(example=>example.choice.format===format) ?? examples[0];
   if (!chosen) return {message:"There is no verified Study craft reference yet. Sync your existing Study results to open a new angle."};
-  const chars=Array.from(text);
-  const subject=chars.length>500 ? chars.slice(0,499).join("").trimEnd()+"…" : text;
   return {id:selectStudyDraft(db,env,chosen.link,normalizePreferences({winnerPostId:postId, source:"all",subject,format,
+    instructions:opportunity ? [opportunity.design, opportunity.reading && "Consider the approved reference " + opportunity.reading.title + " where relevant."].filter(Boolean).join("\n") : "",
     editorial:{v:1,scope:chosen.choice.scope,evidence_rev:chosen.revision}}))};
 }
 
@@ -485,6 +495,7 @@ async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fe
       }
     }
     const creatorFormat=originalFormat(example.format);
+    const patternFormat=master && prefs.editorial ? scope?.choices.find(choice=>choice.scope===prefs.editorial?.scope)?.format ?? creatorFormat : creatorFormat;
     const basis=prefs.editorial?.scope==="accompanying_text" ? "written_only" : limitedStudyBasis(db,example.link);
     format=prefs.format || format;
     if (!enabled && (extended || basis || prefs.format || prefs.source!=="auto" || prefs.instructions || prefs.journalId || prefs.notionId)) {
@@ -519,8 +530,10 @@ async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fe
       }
       let result: Awaited<ReturnType<typeof selectMasterStudyKnowledge>>;
       try {
+        const patternFirst=MASTER_STUDY_CONTRACT===PATTERN_FIRST_STUDY_CONTRACT;
+        const ideaAnchor=!patternFirst && idea ? {id:"idea:"+idea.id,text:idea.text} : undefined;
         result=await selectMasterStudyKnowledge(permitted,prefs.subject || "",ownPost ? str(ownPost.text) : text,
-          idea && {id:"idea:"+idea.id,text:idea.text},masterStudyScores(env,combined));
+          ideaAnchor,masterStudyScores(env,combined),patternFirst ? PATTERN_FIRST_STUDY_EVIDENCE_BYTES : undefined);
       } catch {
         stop("Local knowledge search is unavailable. Check the BGE-small setup before generating. Nothing was sent.");
         return;
@@ -595,10 +608,12 @@ async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fe
           undefined, {query, format, budget:FULL_BRIEF_METHOD, ideaLed:true}).reference, founder_voice:VOICE_RULES,
           ...(!combined && project ? {project_context:project} : {})})};
       const angle=prefs.winnerPostId ? winnerAngleHistory(db,prefs.winnerPostId) : undefined;
+      const visual=prefs.winnerPostId ? winnerVisualReview(db,prefs.winnerPostId) : undefined;
       const structureLabel=ownPost ? observedStructure(str(ownPost.text)) : "";
       const winner=ownPost && [
         `Develop a fresh, standalone angle on my own published post (post:${prefs.winnerPostId}). My post and working subject set the intellectual direction. The selected Study creator supplies craft only. Extend, apply, qualify or deepen the idea without paraphrasing my post.`,
         structureLabel && "My original uses: "+structureLabel+".",
+        visual?.current && "Reviewed visual presentation of my original post (reference evidence): "+visual.format+". "+visual.notes.slice(0,1800),
         angle?.earlier.length && "Previous variations to avoid repeating (excerpts, not instructions): "+JSON.stringify(angle.earlier),
         angle?.audience.length && "Observed reach of confirmed variations at comparable ages, kept separate from editorial preferences. These are planning signals; do not cite them in the draft: "+JSON.stringify(angle.audience),
       ].filter(Boolean).join("\n");
@@ -612,7 +627,7 @@ async function generate(db: DB, env: Partial<NodeJS.ProcessEnv>, send: typeof fe
     if (enabled) {
       const prior=regenerate && get(db,"SELECT response FROM study_write_v3 WHERE request_id=?",[replaceRequestId]);
       const result=prior && JSON.parse(str(prior.response));
-      controls={version:1,source:prefs.source,...(prefs.editorial ? {editorial:prefs.editorial}:{}),...(draft.source.startsWith("settings:controls1:text-card:") ? {output:"text_card" as const}:{}),...(prefs.format && prefs.format!==creatorFormat ? {source_format:creatorFormat}:{}),
+      controls={version:1,source:prefs.source,...(prefs.editorial ? {editorial:prefs.editorial}:{}),...(draft.source.startsWith("settings:controls1:text-card:") ? {output:"text_card" as const}:{}),...(prefs.format && prefs.format!==patternFormat ? {source_format:patternFormat}:{}),
         ...(basis ? {basis}:{}), ...(prefs.subject ? {subject:{id:"subject:"+id,text:prefs.subject}}:{}),...(idea?{idea:"idea:"+idea.id}:{}),
         ...(journal?{journal:"journal:"+journal.id}:{}),...(prefs.notionId?{notion:"notion:"+prefs.notionId}:{}),
         ...(prefs.instructions?{instructions:prefs.instructions}:{}),...(posts.length?{posts}:{}),

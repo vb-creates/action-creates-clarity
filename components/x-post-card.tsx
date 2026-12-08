@@ -3,6 +3,7 @@ import type { MediaItem } from "@/lib/content";
 import { Face, PostText } from "@/components/post-text";
 
 export function XStudyCard({
+  id,
   name,
   handle,
   avatarUrl,
@@ -20,6 +21,7 @@ export function XStudyCard({
   expanded = false,
   children,
 }: {
+  id?: string;
   name: string;
   handle: string;
   avatarUrl?: string;
@@ -39,7 +41,7 @@ export function XStudyCard({
 }) {
   const shot = media[0];
   return (
-    <article className={expanded ? "study-card study-card-expanded" : "study-card"} data-person={handle}>
+    <article id={id} className={expanded ? "study-card study-card-expanded" : "study-card"} data-person={handle}>
       {openInAcc ? <a className="card-open" href={openInAcc.href} aria-label={openInAcc.label} /> : !expanded && href ? <a className="card-open" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Open @${handle} on X`} /> : null}
       <div className="identity">
         <Face src={avatarUrl} name={name} />

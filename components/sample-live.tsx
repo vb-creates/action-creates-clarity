@@ -12,12 +12,14 @@ export function SampleLive({
   onReady,
   requestId,
   retry,
+  finalRejection = false,
   loadHref = "?tab=write&load=1",
 }: {
   pending: boolean;
   startedAt: string;
   note: string;
   requestId?: string;
+  finalRejection?: boolean;
   loadHref?: string;
   retry?: () => Promise<void>;
   onReady?: (sample: string, sources: string) => void;
@@ -115,13 +117,13 @@ export function SampleLive({
       <p className="hint" aria-live="polite">{recovered ? "Existing result recovered" : line}</p>
       {checkingNote && <p className="hint">{checkingNote}</p>}
       {slow && !checkingNote && <p className="hint">ACC is still checking for this draft.</p>}
-      {statusNote || (study && slow) ? <button className="btn" type="button" onClick={() => start(() => recover())} disabled={busy}>Retry</button> : null}
+      {!finalRejection && (statusNote || (study && slow)) ? <button className="btn" type="button" onClick={() => start(() => recover())} disabled={busy}>Retry</button> : null}
       {resendWarning && <><p className="hint" role="alert">The previous request may still finish. Resending can incur another generation charge.</p>
         <button type="button" className="btn" disabled={busy} onClick={()=>start(()=>recover(true))}>Resend and allow another charge</button></>}
       {stillPending && !failure && !ready && requestId && <button type="button" className="btn" disabled={busy} onClick={()=>start(async()=>{
         await cancelWriteRequestAction(requestId); setStillPending(false); router.refresh();
       })}>Release pending request</button>}
-      {(stillPending || requestId && statusNote) && !ready ? <a className="text-link" href={loadHref}>Load sample</a> : null}
+      {!finalRejection && (stillPending || requestId && statusNote) && !ready ? <a className="text-link" href={loadHref}>Load sample</a> : null}
     </div>
   );
 }

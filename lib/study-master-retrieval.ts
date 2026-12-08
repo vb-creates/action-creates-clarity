@@ -1,11 +1,12 @@
 import { spawn } from "node:child_process";
 import { join, resolve } from "node:path";
 import { hasCredentialMaterial } from "./credential-screen";
+import { FOUNDER_EXPERIENCE_ROLE } from "./founder-experience";
 import { MASTER_STUDY_EVIDENCE_BYTES } from "./study-master-contract";
 import { studyTerms } from "./study-outline";
 import type { KnowledgeCandidate, KnowledgeSelection } from "./study-knowledge-selection";
 
-export type StudyPassage = {source: KnowledgeCandidate; text: string; section: string; index: number; timed?: true};
+export type StudyPassage = {source: KnowledgeCandidate; text: string; section: string; index: number; founder?: true; timed?: true};
 type Choice = {id:string;label?:string;url?:string;role?:string;text:string;cut?:true};
 type Scores = (passages: string[], queries: string[]) => Promise<number[]>;
 const bytes = (value:string) => Buffer.byteLength(value);
@@ -13,7 +14,6 @@ const SOURCE_CONTEXT_BYTES = 2_600;
 const heading = /^\s{0,3}#{1,6}\s+(.+)/u;
 const archive = /\b(?:archive|archived|historical|deprecated|superseded)\b/iu;
 const identifier = /\b(?:[A-Z][A-Z0-9]{1,16}-\d+|(?:notion|journal|idea|post):[a-f\d-]+)\b/gu;
-
 const timestamp = /^\[(\d{2,3}):(\d{2}):(\d{2})\]\s+\S/u;
 
 function transcriptWindows(source:KnowledgeCandidate, lines:string[]):StudyPassage[] {
@@ -59,7 +59,10 @@ function pieces(block:string) {
 export function studyPassages(source: KnowledgeCandidate): StudyPassage[] {
   const lines=source.body.split(/\r?\n/u);
   const timed=transcriptWindows(source,lines);
-  if (timed.length) return timed;
+  if(timed.length){
+    if(source.founderExcerpt) timed.push({source,text:source.founderExcerpt,section:"",index:timed.length,founder:true});
+    return timed;
+  }
   const rows:StudyPassage[]=[];
   let section="";
   let current="";
@@ -81,6 +84,7 @@ export function studyPassages(source: KnowledgeCandidate): StudyPassage[] {
   }
   flush();
   if (!rows.length && section) rows.push({source,text:source.body.trim(),section:"",index:0});
+  if (source.founderExcerpt) rows.push({source,text:source.founderExcerpt,section:"",index:rows.length,founder:true});
   return rows;
 }
 
@@ -88,10 +92,16 @@ function anchors(subject:string, creator:string, idea?:{id:string;text:string}) 
   const selected=subject.trim() || idea?.text.trim();
   const text=selected || creator.trim();
   const paragraphs=text.split(/\n\s*\n/u).filter(part=>part.trim());
+  // A short label can be the visible topic without being a useful standalone
+  // search query. Let the text that explains it drive retrieval.
+  const first=paragraphs[0]?.trim() || "";
+  const skipLabel=!selected && paragraphs.length>1 && /^[^\n]{1,100}:$/u.test(first) &&
+    paragraphs.slice(1).join(" ").trim().split(/\s+/u).length>=12;
+  const substantive=skipLabel ? paragraphs.slice(1) : paragraphs;
   // Spread limited encoding work across long selections. This is a search
   // anchor, not a claim that an embedding has analysed the creator's idea.
-  const chosen=paragraphs.length<=6 ? paragraphs : Array.from({length:6},(_,i)=>paragraphs[Math.round(i*(paragraphs.length-1)/5)]);
-  return {topic:selected || chosen[0]?.split(/\r?\n/u)[0]?.trim().slice(0,300) || "", queries:chosen.filter(Boolean),
+  const chosen=substantive.length<=6 ? substantive : Array.from({length:6},(_,i)=>substantive[Math.round(i*(substantive.length-1)/5)]);
+  return {topic:selected || first.split(/\r?\n/u)[0].slice(0,300) || "", queries:chosen.filter(Boolean),
     theme:subject.trim() ? "founder_subject" as const : idea ? "selected_idea" as const : "creator_idea" as const};
 }
 
@@ -114,7 +124,13 @@ export function rankStudyPassages(rows:StudyPassage[], queries:string[], scores:
   const fusion=(row:typeof candidates[number])=>
     (semanticRank.has(row.index) ? 2/(10+semanticRank.get(row.index)!) : 0)+
     (keywordRank.has(row.index) && method==="hybrid" ? 1/(10+keywordRank.get(row.index)!) : 0);
-  return candidates.filter(row=>row.direct||fusion(row)>0)
+  // Preserve ordinary relevance and abstention. Prefer an owner-confirmed
+  // excerpt over its surrounding page when their relevance is comparable.
+  const founderScores=new Map(candidates.flatMap(hit=>hit.row.founder && fusion(hit)>0 ? [[hit.row.source.id,hit.semantic] as const] : []));
+  return candidates.filter(hit=>{
+    const founder=founderScores.get(hit.row.source.id);
+    return (hit.direct || fusion(hit)>0) && (hit.row.founder || hit.direct || founder===undefined || hit.semantic>founder+0.02);
+  })
     .sort((a,b)=>Number(b.direct)-Number(a.direct)||fusion(b)-fusion(a)||b.semantic-a.semantic||a.index-b.index);
 }
 
@@ -151,11 +167,12 @@ export async function selectMasterStudyKnowledge(
   const selected=new Map<string,Choice>();
   const spans=new Map<string,StudyPassage[]>();
   const index=new Map(eligible.map(row=>[row.id,row]));
-  const format=(row:KnowledgeCandidate,text:string):Choice=>({id:row.id,label:row.label,url:row.url,role:row.role,text,...(text!==row.body.trim()?{cut:true}:{})});
+  const format=(row:KnowledgeCandidate,text:string,founder=false):Choice=>({id:row.id,label:row.label,url:row.url,
+    role:founder ? FOUNDER_EXPERIENCE_ROLE : row.role,text,...(text!==row.body.trim()?{cut:true}:{})});
   const exceeded=new Set<string>();
-  function offer(row:Choice) {
+  function offer(row:Choice, ceiling=budget) {
     const planned=[...selected.values()].filter(value=>value.id!==row.id).concat(row);
-    if (bytes(JSON.stringify(planned))>budget) { exceeded.add(row.id); return false; }
+    if (bytes(JSON.stringify(planned))>ceiling) { exceeded.add(row.id); return false; }
     selected.set(row.id,row);
     return true;
   }
@@ -166,15 +183,18 @@ export async function selectMasterStudyKnowledge(
   const copied=new Set<string>();
   const duplicates=new Set<string>();
   const fits=new Set(ranked.map(row=>row.row.source.id));
-  for (const hit of ranked) {
+  function include(hit:typeof ranked[number], addContext:boolean, ceiling=budget) {
     const {row}=hit;
     const source=row.source;
     const previous=spans.get(source.id) || [];
-    if ((row.timed && previous.length) || previous.some(part=>part.index===row.index)) continue;
+    if (previous.length && Boolean(previous[0].founder)!==Boolean(row.founder)) return;
+    if (previous.length && row.timed) return;
+    const included=previous.some(part=>part.index===row.index);
+    if (included && !addContext) return;
     const normalized=row.text.replace(/\s+/gu," ").trim().toLowerCase();
-    if (copied.has(normalized)) { duplicates.add(source.id);continue; }
+    if (!included && copied.has(normalized)) { duplicates.add(source.id);return; }
     const adjacent=bySource.get(source.id)?.[row.index+1];
-    const expansion=!row.timed && adjacent && !adjacent.timed && adjacent.section===row.section &&
+    const expansion=addContext && !row.founder && !row.timed && adjacent && !adjacent.founder && adjacent.section===row.section && !previous.some(part=>part.index===adjacent.index) &&
       bytes(adjacent.text)+bytes(row.text)<=SOURCE_CONTEXT_BYTES ? [adjacent] : [];
     function withSpans(parts:StudyPassage[]) {
       const next=[...new Map([...previous,...parts].map(part=>[part.index,part])).values()].sort((a,b)=>a.index-b.index);
@@ -184,15 +204,27 @@ export async function selectMasterStudyKnowledge(
         text+=prior ? (prior.index+1===part.index ? "\n" : "\n\n[Separate excerpt]\n\n") : "";
         text+=prior?.index+1===part.index && prior.section===part.section ? part.text : selectionBody(part);
       }
-      if (bytes(text)>SOURCE_CONTEXT_BYTES || !offer(format(source,text))) return false;
+      if ((!row.founder && bytes(text)>SOURCE_CONTEXT_BYTES) || !offer(format(source,text,Boolean(row.founder)),ceiling)) return false;
       spans.set(source.id,next);
       return true;
     }
-    if (expansion.length ? !withSpans([row,...expansion]) && !withSpans([row]) : !withSpans([row])) continue;
+    const expanded=expansion.length>0 && withSpans([row,...expansion]);
+    if (!expanded && (included || !withSpans([row]))) return;
     copied.add(normalized);
     selection.reasons![source.id] ||= {via:hit.direct ? "exact" : hit.semantic>=0.60 ?
       (hit.matched.length>=2 && method==="hybrid" ? "hybrid" : "semantic") : "keyword",matched_terms:hit.matched.slice(0,8)};
   }
+  // Cover several relevant sources before one document can consume the budget
+  // with repeated hits. Leave the remainder for context and strong follow-ups.
+  const primaryBudget=Math.floor(budget*0.7);
+  const visited=new Set(selected.keys());
+  for (const hit of ranked) {
+    const id=hit.row.source.id;
+    if (visited.has(id)) continue;
+    visited.add(id);
+    include(hit,false,primaryBudget);
+  }
+  for (const hit of ranked) include(hit,true);
   const included=[...selected.values()];
   if (!included.length) return null;
   for (const source of index.values()) {

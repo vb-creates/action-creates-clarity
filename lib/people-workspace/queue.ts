@@ -9,7 +9,7 @@ import type { VbSyncFile } from "../vb-sync";
 type Post = { id: string; handle: string; userId: string; text: string; url: string; at: string };
 type Reply = Post & { parentId: string; direction: "sent" | "received" };
 export type QueuePost = Post & { kind: "incoming" | "fresh" | "staged" };
-export type ReplyContext = { id: string; url: string; text: string; speaker: "You" | "They" };
+export type ReplyContext = { id: string; url: string; text: string; speaker: "You" | "They"; at?: string };
 export type QueueInputs = { sync?: VbSyncFile | null; comments?: ReturnType<typeof readComments>; pool?: PoolFile | null };
 const idPattern = /^\d+$/u;
 const normalized = (handle: string) => handle.replace(/^@+/u, "").toLowerCase();
@@ -71,6 +71,17 @@ export function recentQueueActivity(db: DB, now: Date, inputs: QueueInputs) {
   const feed = inputs.sync;
   if (feed) for (const row of replyEvidence(feed)) if (!records.has(row.id)) records.set(row.id, row);
   const ownerPosts = new Set(all(db, "SELECT id FROM content_posts WHERE example=0 AND removed=0").map(row => str(row.id)));
+  const originalPosts = new Map<string, ReplyContext>();
+  for (const reply of feed?.vb_replies || []) {
+    const original = reply.original_post;
+    if (!original?.text || !original.url || original.id !== reply.in_reply_to_post_id) continue;
+    try {
+      const post = parseXPostUrl(original.url);
+      if (post.statusId === original.id) originalPosts.set(original.id, {
+        id: original.id, url: post.url, text: original.text, speaker: isVbAccount(post.handle) ? "You" : "They", at: original.created_at,
+      });
+    } catch { /* An unverified link is not conversation context. */ }
+  }
   const answered = new Set(all(db, "SELECT post_id FROM taste_signals WHERE signal='replied'").map(row => str(row.post_id)));
   for (const row of all(db, "SELECT post_url FROM reply_log WHERE status IN ('posted','they_replied')")) {
     try { answered.add(parseXPostUrl(str(row.post_url)).statusId); } catch { /* No verifiable target. */ }
@@ -104,20 +115,26 @@ export function recentQueueActivity(db: DB, now: Date, inputs: QueueInputs) {
   const matches = (post: Post, handle: string, id: string) => post.userId && id ? post.userId === id : post.handle === normalized(handle);
   const newest = (a: Post, b: Post) => Date.parse(b.at) - Date.parse(a.at);
   const available = (post: Post) => recent(post.at) && !answered.has(post.id) && !blockedPosts.has(post.id);
-  return {
+  const activities = {
     recent,
     context(postId: string, root?: Post): ReplyContext[] {
       const chain: ReplyContext[] = [];
       const seen = new Set([postId]);
       let parent = records.get(postId)?.parentId;
-      while (parent && !seen.has(parent) && chain.length < 12) {
+      while (parent && !seen.has(parent)) {
         seen.add(parent);
         const previous = records.get(parent);
         if (!previous) {
-          if (root?.id === parent && valid(root)) chain.unshift({id:root.id,url:root.url,text:root.text,speaker:"They"});
+          const original = originalPosts.get(parent);
+          if (root?.id === parent && valid(root)) chain.unshift({id:root.id,url:root.url,text:root.text,speaker:"They",at:root.at});
+          else if (original) chain.unshift(original);
+          else if (ownerPosts.has(parent)) {
+            const saved = get(db,"SELECT text,created_at FROM content_posts WHERE id=?",[parent]);
+            if (saved && str(saved.text).trim()) chain.unshift({id:parent,url:"https://x.com/i/status/"+parent,text:str(saved.text),speaker:"You",at:str(saved.created_at)});
+          }
           break;
         }
-        chain.unshift({id:previous.id,url:previous.url,text:previous.text,speaker:previous.direction === "sent" ? "You" : "They"});
+        chain.unshift({id:previous.id,url:previous.url,text:previous.text,speaker:previous.direction === "sent" ? "You" : "They",at:previous.at});
         parent = previous.parentId;
       }
       return chain;
@@ -132,6 +149,20 @@ export function recentQueueActivity(db: DB, now: Date, inputs: QueueInputs) {
       if (staged && valid(staged) && available(staged) && afterLast(staged)) return { ...staged, kind: "staged" };
       const current = relationship && fresh.filter(post => matches(post, handle, id) && available(post) && afterLast(post)).sort(newest)[0];
       return current ? { ...current, kind: "fresh" } : undefined;
+    },
+  };
+  return {
+    ...activities,
+    recentThread(evidence: Reply[], root?: Post): ReplyContext[] | undefined {
+      const replies = [...evidence].sort(newest);
+      let fallback: ReplyContext[] | undefined;
+      for (const reply of replies) {
+        const context = activities.context(reply.id, root);
+        const last: ReplyContext = { id:reply.id, url:reply.url, text:reply.text, at:reply.at, speaker:reply.direction === "sent" ? "You" : "They" };
+        if (context.length) return [...context, last];
+        fallback ??= [last];
+      }
+      return fallback;
     },
   };
 }

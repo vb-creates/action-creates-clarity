@@ -261,18 +261,20 @@ export async function openDailyBatch(db: DB, env: Partial<NodeJS.ProcessEnv>, fe
   if (str(get(db, "SELECT value FROM settings WHERE key = 'network_batch_day'")?.value) === today) {
     return { sent: false, note: "", at: lastBatchClock(db) };
   }
-  const result = await postRoutine(db, env, fetchImpl, "network_batch", true, false, new Date(), today);
+  const now = new Date();
+  const result = await postRoutine(db, env, fetchImpl, "network_batch", true, false, now, today);
   if (!result.sent) return { ...result, at: lastBatchClock(db) };
-  const at = istStamp();
+  const at = istStamp(now);
   setSetting(db, "network_batch_at", at);
   setSetting(db, "network_batch_day", today);
   return { sent: true, note: "", at: clock(at) };
 }
 
 export async function findMoreBatch(db: DB, env: Partial<NodeJS.ProcessEnv>, fetchImpl: typeof fetch): Promise<{ sent: boolean; note: string; at: string }> {
-  const result = await postRoutine(db, env, fetchImpl, "network_batch");
+  const now = new Date();
+  const result = await postRoutine(db, env, fetchImpl, "network_batch", false, false, now);
   if (!result.sent) return { ...result, at: lastBatchClock(db) };
-  const at = istStamp();
+  const at = istStamp(now);
   setSetting(db, "network_batch_at", at);
   return { sent: true, note: "", at: clock(at) };
 }

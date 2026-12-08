@@ -7,6 +7,7 @@ import { all, get, getSetting, str } from "./sql";
 import { ensurePublishedPerformance } from "./published-performance";
 import { winnerLearning } from "./winner-learning";
 import { myPostSyncStatus } from "./my-post-sync";
+import { winnerNewsletterEvidence, winnerPresentation } from "./winner-visual";
 
 // Age is capture time minus created_at. A post under this age when its reach
 // was measured has not finished collecting reach, so it is shown and not ranked.
@@ -26,6 +27,7 @@ export type WinnerCard = {
   text: string;
   avatar: string;
   media: MediaItem[];
+  presentation: ReturnType<typeof winnerPresentation>;
   url: string;
   createdAt: string;
   ageHours: number | null;
@@ -52,7 +54,8 @@ export type WinnerCard = {
   note: string;
   rewrites: WinnerRewrite[];
   textState: string;
-  variations: {postId:string;draftId:number;comparison:string}[];
+  variations: {postId:string;draftId:number;comparison:string;presentation:string;newsletter:ReturnType<typeof winnerNewsletterEvidence>;
+    reach:number|null;bookmarks:number|null;reposts:number|null; measuredAt:string}[];
 };
 
 export type WinnersBoard = {
@@ -400,6 +403,7 @@ export function personalWinners(db: DB, window: ReachWindow, now = new Date(), s
   const today = istDate(now);
   const start = window==="all" ? "" : shiftDay(today, 1 - window);
   const stored = postsOf(db);
+  const published = new Map(stored.map(post => [post.id,post]));
   const query=search.trim().slice(0,160);
   const displayed=query ? stored.filter(post=>post.text.toLowerCase().includes(query.toLowerCase())) : stored;
   const learning=includeLearning ? (()=>{
@@ -435,6 +439,7 @@ export function personalWinners(db: DB, window: ReachWindow, now = new Date(), s
       text: post.text,
       avatar:post.avatar,
       media:post.media,
+      presentation:winnerPresentation(post.media),
       url: postUrl(post.id),
       createdAt: post.createdAt,
       ageHours: age,
@@ -465,7 +470,12 @@ export function personalWinners(db: DB, window: ReachWindow, now = new Date(), s
         const original=learning.observations.get(post.id);
         const matched=learning.observations.get(item.postId)?.filter(variant=>original?.some(source=>source.age===variant.age)).at(-1);
         const change=original?.find(source=>source.age===matched?.age);
-        return {postId:item.postId,draftId:item.draftId,comparison:matched && change ?
+        const record=published.get(item.postId);
+        return {postId:item.postId,draftId:item.draftId,
+          presentation:winnerPresentation(record?.media || []).label,
+          reach:record?.reach ?? null, bookmarks:record?.bookmarks ?? null, reposts:record?.reposts ?? null, measuredAt:record?.measuredAt ?? "",
+          newsletter:winnerNewsletterEvidence(db,item.draftId),
+          comparison:matched && change ?
           `${matched.age} reach · ${change.ratio.toFixed(1)}× original → ${matched.ratio.toFixed(1)}× variation` : "Waiting for comparable reach"};
       }) ?? [],
       inWindow: window==="all" || Boolean(day) && day >= start && day <= today,

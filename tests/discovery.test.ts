@@ -169,7 +169,7 @@ test("the reset archives, hides cadence, and every old import stays out", async 
   fs.rmSync(path.join(feed, "network5_pool.json"));
   const applied = applyFeedIssues([
     { title: "acc-feed/network5_pool.json", body: JSON.stringify({ generated_at: "2026-11-22T08:00:00+05:30", date: "2026-11-22", pool: [person("9", "cy", "1", "old pool")] }) },
-    { title: "acc-feed/vb_replies_sync.json", body: JSON.stringify({ generated_at: "2026-11-22T08:00:00+05:30", vb_replies: [{ reply_id: "1", reply_text: "old", reply_created_at: "2026-11-22T08:00:00+05:30", reply_url: "https://x.com/i/status/1", in_reply_to_post_id: "2", author: { username: "cy", name: "Cy" }, original_post: { id: "2", text: "A real post.", url: "https://x.com/cy/status/2" } }] }) },
+    { number: 24, title: "acc-feed/vb_replies_sync.json", body: JSON.stringify({ generated_at: "2026-11-22T08:00:00+05:30", vb_replies: [{ reply_id: "1", reply_text: "old", reply_created_at: "2026-11-22T08:00:00+05:30", reply_url: "https://x.com/i/status/1", in_reply_to_post_id: "2", author: { username: "cy", name: "Cy" }, original_post: { id: "2", text: "A real post.", url: "https://x.com/cy/status/2" } }] }) },
     { title: "acc-feed/suggested_replies.json", body: JSON.stringify({ generated_at: "2026-11-22T08:00:00+05:30", date: "2026-11-22", by_post_id: { "1": { options: ["old"] } } }) },
     { title: "acc-feed/my_posts.json", body: JSON.stringify({ generated_at: "2026-11-22T08:00:00+05:30", posts: [] }) },
   ], root, db);

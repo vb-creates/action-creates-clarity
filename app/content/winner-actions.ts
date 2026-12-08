@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db";
 import { shiftDay, istDate } from "@/lib/ist";
 import { developPost, linkPostEducation, reachWindow, setPostNote, setRevisit, setWorthwhile } from "@/lib/personal-posts";
 import { openWinnerVariation } from "@/lib/study-writer";
+import { saveWinnerVisualReview } from "@/lib/winner-visual";
 
 function stay(form: FormData, windowValue = String(form.get("window") || "")): never {
   revalidatePath("/content");
@@ -46,9 +47,20 @@ export async function developPostAction(form: FormData) {
 export async function rewritePostAction(form: FormData) {
   const db = getDb();
   const postId = String(form.get("postId") || "");
-  const result = openWinnerVariation(db, process.env, postId);
+  const result = openWinnerVariation(db, process.env, postId, String(form.get("opportunity") || ""));
   if (result.id) redirect(`/content?tab=write&outline=${result.id}#write-editor`);
   if (result.message) setPostNote(db, postId, result.message);
+  stay(form);
+}
+
+export async function saveWinnerVisualAction(form: FormData) {
+  const db = getDb(), postId = String(form.get("postId") || "");
+  try {
+    saveWinnerVisualReview(db, postId, String(form.get("format") || ""), String(form.get("notes") || ""));
+    setPostNote(db, postId, "Visual observations saved.");
+  } catch (error) {
+    if (/^\d+$/u.test(postId)) setPostNote(db, postId, error instanceof Error ? error.message : "Could not save visual observations.");
+  }
   stay(form);
 }
 

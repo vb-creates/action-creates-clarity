@@ -2,11 +2,11 @@ import { PeopleActionForm, ReplyActions, SkipChoices } from "./action-form";
 import { optionsFor, type SuggestionFile } from "@/lib/suggested-replies";
 import Link from "next/link";
 import { ageLabel, compactNumber } from "@/lib/people-workspace/view";
-import { profileUrl } from "@/lib/people-workspace/view";
 import type { Candidate } from "@/lib/people-workspace/types";
 import { CandidateAvatar, Score } from "./candidate-bits";
 import { ScrollToCurrent } from "./scroll-to-current";
 import { peopleReplyEnabled } from "@/lib/people-workspace/reply-writer";
+import { XPost } from "./x-post";
 const LIST_ID = "dc-found";
 function hrefFor(candidate: Candidate): string {
     return `/people?section=discover&c=${candidate.id}`;
@@ -15,20 +15,20 @@ function CandidateRow({ candidate, selected }: {
     candidate: Candidate;
     selected: boolean;
 }) {
-    return (<Link href={hrefFor(candidate)} scroll={false} className="list-item" aria-current={selected ? "true" : undefined}>
+    return (<div className="list-item" aria-current={selected ? "true" : undefined}>
       <CandidateAvatar candidate={candidate} size="sm"/>
       <div className="grow stack-sm dc-row-body">
         <div className="row-between dc-row-head">
-          <span className="truncate grow">
+          <Link href={hrefFor(candidate)} scroll={false} className="truncate grow" title="Select this person in Discover">
             <span className="strong">{candidate.name || candidate.handle}</span>{" "}
             <span className="person-handle">@{candidate.handle}</span>
-          </span>
+          </Link>
           <Score value={candidate.score}/>
         </div>
-        <p className="clamp-2 small">{candidate.text}</p>
+        <XPost id={candidate.tweetId} url={candidate.url} text={candidate.text} compact />
         {candidate.reasons.length > 0 ? <p className="tiny muted truncate">{candidate.reasons.join(" · ")}</p> : null}
       </div>
-    </Link>);
+    </div>);
 }
 function Stat({ label, value }: {
     label: string;
@@ -100,14 +100,11 @@ function Detail({ candidate, previous, next, position, total, now, paused, sugge
           <CandidateAvatar candidate={candidate} size="lg"/>
           <div className="grow">
             <p className="person-name">{candidate.name || candidate.handle}</p>
-            <a className="person-handle" href={profileUrl(candidate.handle)} target="_blank" rel="noreferrer">
-              @{candidate.handle}
-            </a>
           </div>
           <Score value={candidate.score}/>
         </div>
 
-        <p className="quote">{candidate.text}</p>
+        <XPost id={candidate.tweetId} url={candidate.url} text={candidate.text} at={candidate.postedAt} hotkey="o" />
 
         {candidate.reasons.length > 0 ? (<div className="row">
             {candidate.reasons.map((reason) => (<span key={reason} className="pill">
@@ -119,18 +116,12 @@ function Detail({ candidate, previous, next, position, total, now, paused, sugge
         {candidate.topic ? <p className="tiny muted">Found searching for {candidate.topic}.</p> : null}
         {candidate.examples?.length ? <details>
           <summary>Other recent posts from this person</summary>
-          {candidate.examples.map(example => <blockquote key={example.url}>
-            <p className="small">{example.text}</p>
-            <a href={example.url} target="_blank" rel="noreferrer">Read on X</a>
-          </blockquote>)}
+          <ul className="pp-x-thread">{candidate.examples.map(example => <li key={example.id}>
+            <XPost id={example.id} url={example.url} text={example.text} at={example.created_at} />
+          </li>)}</ul>
         </details> : <p className="tiny muted">One post available to assess this person.</p>}
 
         <ReplyActions fields={{action:"discover_reply",postId:candidate.tweetId,batch:candidate.foundAt}} suggestions={options} writerEnabled={peopleReplyEnabled()} />
-        <div className="row dc-actions">
-          <a className="btn" href={candidate.url} target="_blank" rel="noreferrer" data-hotkey="o">
-            Open on X <span className="kbd">O</span>
-          </a>
-        </div>
         <div className="row">
           <PeopleActionForm fields={{ action: "accept", postId: candidate.tweetId, batch: candidate.foundAt }}
             label="Add to Daily Queue" primary hotkey="a" disabled={paused} />

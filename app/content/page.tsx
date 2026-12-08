@@ -31,6 +31,8 @@ import { PatternDraft, UsePatternButton } from "@/components/pattern-draft";
 import { SampleLive } from "@/components/sample-live";
 import { WeekChoices } from "@/components/week-choices";
 import { JournalPad } from "@/components/journal-pad";
+import { DailyDirection } from "@/components/daily-direction";
+import { dailyDirections, rememberDirections } from "@/lib/daily-direction";
 import { ArticlePrep } from "@/components/article-prep";
 import { EducationPanel } from "@/components/education-panel";
 import { ArticleWrite } from "@/components/article-write";
@@ -68,10 +70,13 @@ import { noteLines, patternSteps } from "@/lib/pattern-flow";
 import { acceptWriteSample, cachedSample, builtFrom, failSample, loadPrivateOutline, lookupWriteDelivery, privateDelivery, pendingSample, sampleForDraft, sampleNote } from "@/lib/write-sample";
 import { notionToken } from "@/lib/xguard";
 import { MyWinners } from "@/components/my-winners";
+import { CopyButton } from "@/components/copy-button";
+import { winnerNewsletterLink } from "@/lib/winner-visual";
 import { personalWinners, reachWindow } from "@/lib/personal-posts";
 import { studyExamples, studyDrafts, type StudyExample } from "@/lib/study";
 import { MISSING_LEARNING_SCOPE, studyWriteNote } from "@/lib/study-writer";
 import { buildStudyOutline } from "@/lib/study-outline";
+import { MASTER_STUDY_CONTRACT } from "@/lib/study-master-contract";
 
 export const metadata = { title: "Content" };
 export const dynamic = "force-dynamic";
@@ -108,7 +113,7 @@ const OUTLINE_LABELS: Record<string, string[]> = {
   video: ["open", "the story", "the line to say", "close"],
 };
 
-export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string; load?: string; outline?: string; conflict?: string; scopeChanged?:string; format?:string; q?:string; page?:string; article?: string; education?: string; lens?: string; window?: string; knowledge?: string; post?:string }> }) {
+export default async function ContentPage({ searchParams }: { searchParams: Promise<{ tab?: string; entry?: string; view?: string; sort?: string; load?: string; outline?: string; conflict?: string; scopeChanged?:string; format?:string; q?:string; page?:string; article?: string; education?: string; lens?: string; window?: string; batch?: string; knowledge?: string; post?:string; direction?:string }> }) {
   const params = await searchParams;
   const requested = params.tab === "share" || params.tab === "measure" ? "history" : params.tab;
   const tab = requested && (TABS.some(([key]) => key === requested) || ["home", "weekly", "repurpose"].includes(requested)) ? requested : "journal";
@@ -172,13 +177,13 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       {(tab === "home" || tab === "journal" || tab === "write") &&
         <EducationPanel editing={Number(params.education) || 0} fresh={params.education === "new"} />}
       {tab === "home" ? <Home posts={posts} draft={draft} compass={compass} journalCount={journal.length} ideas={listIdeas(db).length} sends={listSends(db)} checks={profileChecks(db)} /> : null}
-      {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} article={article} today={today} /> : null}
+      {tab === "journal" ? <Journal entry={entry} past={journal} ideas={listIdeas(db)} article={article} today={today} direction={params.direction} /> : null}
       {tab === "study" ? <>
         <nav className="tab-row" aria-label="Study source">
           <Link className="tab-pill" href={`/content?tab=study&lens=mine&window=${reachDays}`} aria-current={lens === "mine" ? "page" : undefined}>My winners</Link>
           <Link className="tab-pill" href="/content?tab=study" aria-current={lens === "creators" ? "page" : undefined}>Other creators</Link>
         </nav>
-        {lens === "mine" ? <MyWinners board={personalWinners(db, reachDays, new Date(), params.q)} feedError={feed.error} selected={params.post} /> : <Study format={formatIds.find(f=>f===params.format)} feedError={feed.error} examples={examples} today={today} view={view} sort={sort} due={personalWinners(db, reachDays, new Date(), "", false).due} />}
+        {lens === "mine" ? <MyWinners board={personalWinners(db, reachDays, new Date(), params.q)} feedError={feed.error} selected={params.post} /> : <Study latestOnly={params.batch === "latest"} format={formatIds.find(f=>f===params.format)} feedError={feed.error} examples={examples} today={today} view={view} sort={sort} due={personalWinners(db, reachDays, new Date(), "", false).due} />}
       </> : null}
       {tab === "write" && params.scopeChanged==="1" && <p role="alert">The example revision or writing mode changed. Reopen the example from Study to generate. Your draft is available below.</p>}
       {tab === "write" ? <Write article={article} outlineId={Number(params.outline || 0)} conflict={params.conflict === "1"} examples={examples} draft={draft} choices={patternChoices(db)} avatar={posts.find((post) => post.avatar.startsWith("https://"))?.avatar || ""} sends={listSends(db)} compass={compass} ideas={listIdeas(db)} journal={journal} /> : null}
@@ -278,10 +283,13 @@ function Home({ posts, draft, compass, journalCount, ideas, sends, checks }: { p
   );
 }
 
-function Journal({ entry, past, ideas, article, today }: { entry?: ReturnType<typeof listJournal>[number]; past: ReturnType<typeof listJournal>; ideas: ReturnType<typeof listIdeas>; article: ReturnType<typeof articleView>; today: string }) {
+function Journal({ entry, past, ideas, article, today, direction }: { entry?: ReturnType<typeof listJournal>[number]; past: ReturnType<typeof listJournal>; ideas: ReturnType<typeof listIdeas>; article: ReturnType<typeof articleView>; today: string; direction?: string }) {
   const db = getDb();
   const morning = morningArticle(db, today);
   const developing = openArticles(db).filter((item) => item.status === "developing");
+  const directions = entry || article ? [] : dailyDirections(db);
+  const selectedDirection = directions.find(item => item.id === direction);
+  if (directions.length) rememberDirections(db, today, directions);
   return (
     <div className="stack">
       {morning && <section className="card stack">
@@ -293,13 +301,17 @@ function Journal({ entry, past, ideas, article, today }: { entry?: ReturnType<ty
           <button className="btn primary" type="submit">Continue writing</button>
         </form>
       </section>}
+      {!entry && !article && <DailyDirection items={directions} selected={direction} />}
       {developing.map((item) => <p key={item.id} className="hint">Still writing · {item.topic || "Untitled"} · <a href={`/content?tab=write&article=${item.id}`}>Continue writing</a></p>)}
       <ArticlePrep view={article} resumes={openArticles(db).filter((item) => item.status === "preparing")} education={listEducation(db).map((item) => ({ id: item.id, title: item.title }))} />
       <div className="split">
+      <div id="journal-editor" className="stack">
+      {selectedDirection && <p className="hint">{selectedDirection.subject} <a href="#daily-direction">See question and sources</a></p>}
       <JournalPad past={past} requestedId={entry?.id} ideaForm={<form action={ideaAction} className="tool-row">
         <input name="text" aria-label="Add an idea yourself" placeholder="Add an idea yourself" />
         <button className="btn" type="submit">Add · you</button>
       </form>} />
+      </div>
       <section className="card wide">
         <h2>Idea Bank</h2>
         <p className="hint">Filled from your journal · you finish each row. Tags are from journal or you.</p>
@@ -307,7 +319,7 @@ function Journal({ entry, past, ideas, article, today }: { entry?: ReturnType<ty
           <thead><tr><th>Idea</th><th>Source</th><th>Reader problem</th><th>What I know</th><th>Pattern</th><th>Next</th></tr></thead>
           <tbody>
             {ideas.map((idea) => (
-              <tr key={idea.id}>
+              <tr key={idea.id} id={`idea-${idea.id}`}>
                 <td>{idea.text} <span className="tag">{idea.source === "journal" ? "from journal" : "you"}</span></td>
                 <td>{idea.sourceNote || "you"}</td>
                 <td>{idea.readerProblem || "not filled yet"}</td>
@@ -350,12 +362,19 @@ type StudyCard = {
   kept: boolean;
 };
 
-function Study({ format, feedError, examples, today, view, sort, due }: { format?:StudyFormat; feedError: string; examples: StudyExample[]; today: string; view: string; sort: string; due: { id: string; text: string; revisitOn: string }[] }) {
-  const request = get(getDb(),"SELECT id,state,note FROM study_requests ORDER BY rowid DESC LIMIT 1");
+function Study({ format, feedError, examples, today, view, sort, due, latestOnly }: { format?:StudyFormat; feedError: string; examples: StudyExample[]; today: string; view: string; sort: string; due: { id: string; text: string; revisitOn: string }[]; latestOnly: boolean }) {
+  const db = getDb();
+  const request = get(db,"SELECT state,note FROM study_requests ORDER BY rowid DESC LIMIT 1");
+  const latest = get(db,`SELECT r.stamp FROM study_requests r
+    WHERE r.state IN ('imported','partial') AND r.stamp<>''
+      AND EXISTS (SELECT 1 FROM study_sources s WHERE s.stamp=r.stamp)
+    ORDER BY r.stamp DESC LIMIT 1`);
+  const latestIds = new Set(latest ? all(db,"SELECT id FROM study_sources WHERE stamp=?",[String(latest.stamp)]).map(row=>String(row.id)) : []);
+  if (latestOnly) examples=examples.filter(row=>latestIds.has(row.link.split("/").at(-1) || ""));
   if (format) examples=examples.filter(e=>originalFormat(e.format)===format);
   const topics = [...new Set(examples.map(row => row.topic).filter(Boolean))];
   const orderedExamples = [...examples].sort((a, b) => {
-    if (sort === "recent") return b.day.localeCompare(a.day);
+    if (sort === "recent") return (Date.parse(b.posted) || 0) - (Date.parse(a.posted) || 0);
     if (sort === "liked") return (b.likes ?? -1) - (a.likes ?? -1);
     if (sort === "breakouts") return (b.ratio ?? -1) - (a.ratio ?? -1);
     const usefulness = (row: StudyExample) => Number(!row.limitation) + Number(Boolean(row.observation));
@@ -373,7 +392,8 @@ function Study({ format, feedError, examples, today, view, sort, due }: { format
     const key = card.handle.toLowerCase();
     creators.set(key, [...(creators.get(key) || []), card]);
   }
-  const query = (nextView: string, nextSort = sort) => `/content?tab=study&view=${nextView}&sort=${nextSort}${format ? "&format="+format : ""}`;
+  const query = (nextView: string, nextSort = sort) => `/content?tab=study&view=${nextView}&sort=${nextSort}${latestOnly ? "&batch=latest" : ""}${format ? "&format="+format : ""}`;
+  const latestHref = "/content?tab=study&view=posts&sort=recent&batch=latest";
   return (
     <div>
       {due.length > 0 ? <p className="hint">Due to revisit: {due.map((item) => item.text.replace(/\s+/g, " ").trim().slice(0, 80)).join(" · ")}. <Link href="/content?tab=study&lens=mine">Open My winners</Link>. Nothing is generated or posted.</p> : null}
@@ -388,11 +408,12 @@ function Study({ format, feedError, examples, today, view, sort, due }: { format
             <>
               <form action={syncPostsAction}><button className="btn" type="submit">Sync now</button></form>
               <form action={findStudyAction}><button className="btn" type="submit">Find outlier posts</button></form>
-              <span className="hint">{request ? `Study: ${request.state}. ${request.note}` : "Study search runs only on request."} {feedError} <a href={query(view)}>Check results</a></span>
+              <span className="hint">{request ? `Study: ${request.state}. ${request.note}` : "Study search runs only on request."} {feedError} {request?.state === "requested" || feedError ? <a href={query(view)}>Check results</a> : null} {!latestOnly && latestIds.size > 0 && <Link href={latestHref}>View latest Study results ({latestIds.size})</Link>}</span>
             </>
           ) : null}
           <form method="get" action="/content">
             <input type="hidden" name="tab" value="study"/><input type="hidden" name="view" value={view}/><input type="hidden" name="sort" value={sort}/>
+            {latestOnly && <input type="hidden" name="batch" value="latest"/>}
             <label>Study format <select name="format" defaultValue={format || ""}><option value="">All formats</option>
               {formatIds.map(f=><option key={f} value={f}>{studyFormats[f].label}</option>)}
             </select></label> <button className="btn">Filter</button>
@@ -404,6 +425,7 @@ function Study({ format, feedError, examples, today, view, sort, due }: { format
           <Link className="text-link" href={query(view, "liked")} aria-current={sort === "liked" ? "page" : undefined}>Most liked</Link>
         </div>
       </div>
+      {latestOnly && <p className="hint">Latest Study results · {ordered.length} shown · <Link href="/content?tab=study">All Study posts</Link></p>}
       {!ordered.length && <p>No verified examples from these creators have arrived yet.</p>}
       {view === "topics" && !topics.length && <p>No topics in the stored creator examples.</p>}
       {view === "topics" && topics.map(topic => <section key={topic}><h2 className="study-person">{topic}</h2>
@@ -422,6 +444,7 @@ function Study({ format, feedError, examples, today, view, sort, due }: { format
 function GridCard({ card }: { card: StudyCard }) {
   return (
     <XStudyCard
+      id={`creator-post-${card.link.split("/").at(-1)}`}
       name={card.name}
       handle={card.handle}
       avatarUrl={card.avatar}
@@ -470,14 +493,22 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
   const exampleHref = picked?.link || (picked?.postId ? `https://x.com/VaibhavCreates/status/${picked.postId}` : "");
   const textCard=outline?.source.startsWith("settings:controls1:text-card:") ?? false;
   const stored = outline ? cachedSample(db, `study-outline:${outline.id}`) : sampleForDraft(db);
-  const explanation=stored?.requestId && get(db,"SELECT response,json_extract(sent,'$.labels') AS sources,json_extract(sent,'$.knowledge_selection') AS selection FROM study_write_v3 WHERE request_id=?",[stored.requestId]);
+  const explanation=stored?.requestId && get(db,"SELECT response,json_extract(sent,'$.labels') AS sources,json_extract(sent,'$.knowledge_selection') AS selection,json_extract(sent,'$.writer_contract.id') AS contract FROM study_write_v3 WHERE request_id=?",[stored.requestId]);
   const response = explanation ? JSON.parse(String(explanation.response)) : null;
   const details = textCard && response ? cardReport(response) : response;
   const pending = pendingSample(db);
   const waitingSample = pending && (outline ? pending.cacheKey === `study-outline:${outline.id}` : pending.cacheKey.startsWith(draft.pattern + "\n" + draft.source + "\n")) ? pending : null;
   const controls = Boolean(outline?.v3 && process.env.STUDY_WRITE_V==="3");
   const settings = controls && outline ? loadPreferences(db,outline.id) : undefined;
-  const job = outline && get(db,"SELECT request_id,note FROM study_writes WHERE draft_id=?",[outline.id]);
+  const job = outline && get(db,`SELECT w.request_id,w.note,json_extract(v.response,'$.status') AS status,
+    json_extract(v.response,'$.error.code') AS error_code FROM study_writes w
+    LEFT JOIN study_write_v3 v ON v.request_id=w.request_id WHERE w.draft_id=?`,[outline.id]);
+  const invalidRequest=job && job.status==="rejected" && job.error_code==="invalid_request";
+  const storedContract=str(explanation && explanation.contract);
+  const storedVersion=/^acc\.study\.writer\.(v\d+(?:\.\d+)*)$/.exec(storedContract)?.[1]?.toUpperCase();
+  const previousSample=Boolean(outline && stored?.requestId && (job?.request_id && job.request_id!==stored.requestId ||
+    process.env.STUDY_WRITE_MASTER_CONTENT==="1" && storedContract!==MASTER_STUDY_CONTRACT));
+  const previousSampleLabel=previousSample ? `Previous sample${storedVersion ? " · "+storedVersion : ""}` : "";
   const currentSelection=job && job.request_id!==stored?.requestId
     ? get(db,"SELECT json_extract(sent,'$.knowledge_selection') AS selection FROM study_write_v3 WHERE request_id=?",[str(job.request_id)])?.selection
     : null;
@@ -547,7 +578,13 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
     </div>}
     {outlineId && !outline ? <p role="alert">This outline is unavailable. <Link href="/content?tab=history">Find a saved draft</Link>.</p> : outline ? <section key={outline.id} className="split study-write-split">
       <section className="card stack"><h2>{outline.example.pattern}</h2>
-        {settings?.winnerPostId ? <p><Link href="/content?tab=study&lens=mine&window=all">My winners</Link> · <a href={`https://x.com/VaibhavCreates/status/${settings.winnerPostId}`} target="_blank" rel="noopener noreferrer">Your original post</a> · The Study example supplies craft.</p> : null}
+        {settings?.winnerPostId ? <>
+          <p><Link href="/content?tab=study&lens=mine&window=all">My winners</Link> · <a href={`https://x.com/VaibhavCreates/status/${settings.winnerPostId}`} target="_blank" rel="noopener noreferrer">Your original post</a> · The Study example supplies craft.</p>
+          <details><summary>Measure newsletter signups for this variation</summary>
+            <p className="hint">Use this unique link in a follow-up reply under the published variation if a newsletter invitation fits. ACC counts matching Beehiiv signups separately from views and bookmarks.</p>
+            <CopyButton text={winnerNewsletterLink(outline.id)} label="Copy tagged newsletter link" />
+          </details>
+        </> : null}
         <p>{outline.example.format} · {sourceLabel(outline)} · <a href={outline.example.link} target="_blank" rel="noopener noreferrer">@{outline.example.handle} on X</a></p>
         {(outline.revision || stored || job || history.length) ? <p className="hint">Existing draft #{outline.id}</p> : null}
         {process.env.STUDY_WRITE_LEARNING!=="1" && settings && editorialEnabled(process.env) && !settings.editorial && <p className="hint">This draft uses the earlier writing contract. Sync the existing Study feed and reopen the example to use editorial review.</p>}
@@ -560,7 +597,7 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
         {settings ? <StudyWritingControls evidence={editorialEnabled(process.env) ? readScope(db,outline.example.link) : undefined} original={originalFormat(outline.example.format)} key={outline.id} outline={outline.id} settings={settings} ideas={ideas}
           journals={journal.filter(j=>j.body.trim()).map(j=>({id:j.id,label:j.day+" · "+j.body.slice(0,100)}))}
           pages={knowledge.filter(p=>index.eligible(p.notionId.toLowerCase())).map(p=>({id:p.notionId.toLowerCase(),title:p.title}))}
-          previousRequest={stored?.requestId || ""} pending={Boolean(waitingSample)} recovery={Boolean(job?.note && job.note!==MISSING_LEARNING_SCOPE && job?.request_id && !String(job.note).startsWith("Another Write request"))}
+          previousRequest={stored?.requestId || ""} pending={Boolean(waitingSample)} recovery={Boolean(!invalidRequest && job?.note && job.note!==MISSING_LEARNING_SCOPE && job?.request_id && !String(job.note).startsWith("Another Write request"))}
           supported={process.env.STUDY_WRITE_CONTROLS==="1"} /> : ideas.length > 0 && <form action={patternAction}><input name="link" type="hidden" value={outline.example.link}/>
           <label>Idea for this outline <select name="idea"><option value="">Match my Journal and Idea Bank</option>{ideas.map(item => <option key={item.id} value={item.id}>{item.text}</option>)}</select></label>
           <button className="btn" type="submit">Open outline</button></form>}
@@ -568,7 +605,7 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
         <form action={saveStudyAction.bind(null, outline.id, outline.revision)}>
           <PatternDraft {...learningProps} revision={outline.revision} textCard={textCard} managedGeneration={controls} key={outline.id + ":" + outline.revision} loadHref={`?tab=write&outline=${outline.id}&load=1`} scope={`study:${outline.id}`} initial={outline.body} prefill={!outline.revision && (!outline.body || outline.body === buildStudyOutline(outline.example,outline.material))} steps={patternSteps(outline.example.how)} lines={notes} avatar={avatar}
             newInsight={outline.v3 && process.env.STUDY_WRITE_V === "3" && stored ? newStudyInsightAction.bind(null,outline.id,stored.requestId) : undefined}
-            sample={stored?.sample} sources={builtFrom(stored?.sources || [])} generate={studySampleAction.bind(null, outline.id)} send={sendStudyPost.bind(null,outline.id)}
+            sample={stored?.sample} previousSampleLabel={previousSampleLabel} finalRejection={Boolean(invalidRequest)} sources={builtFrom(stored?.sources || [])} generate={studySampleAction.bind(null, outline.id)} send={sendStudyPost.bind(null,outline.id)}
             requestId={waitingSample?.requestId || str(job?.request_id)} pendingSample={Boolean(waitingSample)} startedAt={waitingSample?.createdAt} note={job?.note===MISSING_LEARNING_SCOPE ? "" : studyWriteNote(db,outline.id)} />
           {details?.acc_supplementary?.notes?.length ? <p className="hint" role="status">{details.acc_supplementary.notes.join(" ")}</p> : null}
           {(details || selection) && <StudyWriteDetails card={textCard} value={details} selection={selection} labels={{

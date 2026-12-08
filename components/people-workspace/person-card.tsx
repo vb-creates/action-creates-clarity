@@ -3,9 +3,10 @@ import Link from "next/link";
 import { Avatar, StagePill } from "./person-bits";
 import { daysAgo, nextLabel } from "./format";
 import { localDay } from "@/lib/people-workspace/dates";
-import { profileUrl, safeSourceUrl } from "@/lib/people-workspace/view";
+import { profileUrl } from "@/lib/people-workspace/view";
 import { GOALS, type PersonView } from "@/lib/people-workspace/types";
 import { peopleReplyEnabled } from "@/lib/people-workspace/reply-writer";
+import { XPost } from "./x-post";
 const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" } as const;
 export function PersonCard({ person, flow }: {
     person: PersonView;
@@ -13,19 +14,28 @@ export function PersonCard({ person, flow }: {
 }) {
     const fields = flow && { personId: String(person.id), postId: flow.postId, revision: flow.revision };
     const canReply = fields && person.state.next === "reply";
+    const target = person.openTarget;
+    const context = target ? person.replyContext : person.recentThread;
     return <article className={person.state.stage === "talking" ? "card card-hot" : "card"}>
    <PersonHeader person={person} wonLabel="Marked subscribed"/>
    <p className="small muted">{person.state.reason}</p>
    <h2 className="card-title">{person.queueKind === "incoming" ? "Reply back" : nextLabel(person.state.next, GOALS.newsletter)}</h2>
-   {person.replyContext?.length ? <details open>
-     <summary>Conversation context</summary>
-     {person.replyContext.map(item => <blockquote key={item.id}>
-       <a href={item.url} {...NEW_TAB}>{item.speaker === "You" ? "Your earlier reply" : "Earlier post from @" + person.handle}</a>
-       <p className="pp-event-text small">{item.text}</p>
-     </blockquote>)}
-   </details> : null}
-   {person.openTarget && <><p className="quote small">{person.openTarget.text}</p>
-   {safeSourceUrl(person.openTarget.url) && <a className="btn" href={person.openTarget.url} {...NEW_TAB} data-hotkey={canReply ? undefined : "o"}>Read original on X</a>}</>}
+   {(target || context?.length) && <section className="stack-sm" aria-label="Public conversation">
+     {context?.length ? <div className="row-between">
+       <h3 className="small">Conversation</h3>
+       {canReply && target && <a className="small" href={"#people-reply-" + target.tweetId}>Jump to reply</a>}
+     </div> : null}
+     <ol className="pp-x-thread">
+       {context?.map(item => <li key={item.id}>
+         <XPost id={item.id} url={item.url} text={item.text} at={item.at}
+           name={item.speaker === "You" ? "You" : undefined} />
+       </li>)}
+       {target && <li key={target.tweetId}>
+         <XPost id={target.tweetId} url={target.url} text={target.text} name={person.name || undefined}
+           at={target.createdAt} hotkey="o" label="Open the post you’re replying to on X" />
+       </li>}
+     </ol>
+   </section>}
    {canReply && <ReplyActions key={fields.personId + ":" + fields.postId} fields={{ ...fields, action: "reply" }}
      suggestions={flow.suggestions} writerEnabled={peopleReplyEnabled()} />}
    {fields && person.state.stage === "new" && person.queueKind === "staged" && <SkipChoices fields={{ ...fields, action: "skip" }} />}

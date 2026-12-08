@@ -28,7 +28,7 @@ export type KnowledgeSelection = {
 export const knowledgeExclusionLabels: Record<Exclusion,string> = {
   writing_guidance: "Writing guidance is available for craft only.",
   no_content: "No usable text was synced.",
-  not_relevant: "No matching terms for the working idea.",
+  not_relevant: "No sufficiently relevant passage matched the working idea.",
   duplicate: "The same passage was already selected.",
   archived: "Archived or superseded knowledge.",
   screened: "Source did not pass credential screening.",
@@ -36,7 +36,7 @@ export const knowledgeExclusionLabels: Record<Exclusion,string> = {
 };
 export type KnowledgeCandidate = {
   id: string; label?: string; body: string; url?: string; role?: string;
-  pinned?: boolean; craft?: boolean; area?: string;
+  pinned?: boolean; craft?: boolean; area?: string; founderExcerpt?: string;
 };
 type Selected = {id:string;label?:string;url?:string;role?:string;text:string;cut?:true};
 

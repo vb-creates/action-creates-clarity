@@ -27,7 +27,7 @@ const HELP: {
 }[] = [
     { keys: ["Ctrl K"], label: "Search local records and pages" },
     { keys: ["J", "K"], label: "Next and previous item" },
-    { keys: ["O"], label: "Open on X" },
+    { keys: ["O"], label: "Open selected post on X" },
     { keys: ["E", "D"], label: "Edit reply, then confirm after sending" },
     { keys: ["A"], label: "Add a discovery to Daily Queue" },
     ...Object.entries(GO).map(([key, go]) => ({ keys: ["G", key.toUpperCase()], label: "Go to " + go.label })),

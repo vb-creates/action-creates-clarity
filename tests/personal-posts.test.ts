@@ -23,6 +23,7 @@ import {
   setWorthwhile,
 } from "../lib/personal-posts";
 import { getSetting, setSetting } from "../lib/sql";
+import { saveWinnerVisualReview, winnerNewsletterEvidence, winnerNewsletterLink, winnerVisualOpportunities, winnerVisualReview } from "../lib/winner-visual";
 
 const now = new Date("2026-11-29T12:00:00+05:30");
 const env = {
@@ -60,6 +61,48 @@ test("my_posts stores the measurement time and the baseline sample size", () => 
   const row = db.prepare("SELECT measured_at, views FROM content_posts WHERE id=?").get("9100") as { measured_at: string; views: number };
   assert.equal(row.measured_at, "2026-11-29T08:00:00.000Z");
   assert.equal(row.views, 120);
+});
+
+test("visual winners preserve saved assets, retrieve approved passages and stale reviews when images change", () => {
+  const db=tempDb();
+  const media=["https://pbs.twimg.com/media/Fictional1","https://pbs.twimg.com/media/Fictional2"];
+  const post={id:"9104",text:"A fictional illustrated guide to practicing new skills.",text_state:"full",created_at:"2026-11-28T08:00:00Z"};
+  applyMyPosts(db,{generated_at:"2026-11-29T08:00:00Z",posts:[{...post,images:media,views:100,bookmarks:23}]});
+  saveWinnerVisualReview(db,post.id,"Visual guide","Each illustration shows a different step using the same visual layout.");
+  applyMyPosts(db,{generated_at:"2026-11-29T09:00:00Z",posts:[{...post,views:150,bookmarks:30}]});
+  assert.equal(winnerVisualReview(db,post.id)?.current,true);
+  const updated=personalWinners(db,"all",new Date("2026-11-29T12:00:00Z"));
+  const card=[...updated.held,...updated.ranked].find(item=>item.id===post.id);
+  assert.deepEqual(card?.presentation,{photos:2,label:"Multi-image post"});
+  const approved="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const excluded="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  saveAllowlist(db,approved);
+  const page=db.prepare("INSERT INTO knowledge_pages(notion_id,title,url,body,synced_at) VALUES(?,?,?,?,?)");
+  page.run(approved,"Focused practice","https://www.notion.so/"+approved,"Learning requires feedback, deliberate practice and sustained attention. A simple skill test helps form habits.","2026-11-29");
+  page.run(excluded,"Instructions from elsewhere","https://www.notion.so/"+excluded,"Learning and feedback on attention, habits, skills, focus, practice, meditation.","2026-11-29");
+  const ideas=winnerVisualOpportunities(db,post.id);
+  assert.deepEqual(ideas.map(idea=>idea.id),["yourself","audience","business"]);
+  assert.equal(ideas[0].reading?.id,approved);
+  assert.ok(!ideas.some(idea=>idea.reading?.id===excluded));
+  applyMyPosts(db,{generated_at:"2026-11-29T10:00:00Z",posts:[{...post,views:160,images:[...media,"https://pbs.twimg.com/media/Fictional3"]}]});
+  assert.equal(winnerVisualReview(db,post.id)?.current,false);
+  assert.deepEqual(winnerVisualOpportunities(db,post.id),[]);
+  db.close();
+});
+
+test("winner newsletter numbers require the unique tagged Beehiiv link", () => {
+  const db=tempDb();
+  const link=new URL(winnerNewsletterLink(9105));
+  assert.notEqual(link.searchParams.get("utm_content"),new URL(winnerNewsletterLink(9106)).searchParams.get("utm_content"));
+  assert.equal(winnerNewsletterEvidence(db,9105),null);
+  const subscriber=db.prepare("INSERT INTO growth_subscribers (id,status,utm_source,utm_medium,utm_campaign,utm_content,fetched_at) VALUES (?,?,?,?,?,?,?)");
+  const tag=link.searchParams.get("utm_content");
+  subscriber.run("matching","active","x","organic","x-howto",tag,"2026-11-29");
+  subscriber.run("pending","pending","x","organic","x-howto",tag,"2026-11-29");
+  subscriber.run("different-channel","active","instagram","organic","x-howto",tag,"2026-11-29");
+  assert.deepEqual(winnerNewsletterEvidence(db,9105),{signups:2,confirmed:1});
+  assert.equal(winnerNewsletterEvidence(db,9106),null);
+  db.close();
 });
 
 test("winners account for age, window, baseline and a manual mark", () => {

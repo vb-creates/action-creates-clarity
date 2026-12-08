@@ -9,6 +9,7 @@ import { SEED_PAGES } from "./seed";
 import { bestPassage, contextualPassage, studyTerms } from "./study-outline";
 import { discoveryEvidence, discoverySignals, type DiscoveryFeeds, type TopicMode } from "./article-discovery";
 import { knowledgeIndex, sourceRole } from "./notion-tree";
+import { confirmedFounderExcerpt, FOUNDER_EXPERIENCE_ROLE } from "./founder-experience";
 import { prepareNotionWrite, PRIVATE_WRITE, readNotionDocument } from "./notion-write";
 import { notionToken } from "./xguard";
 import { writingLearning } from "./writing-learning";
@@ -120,18 +121,27 @@ export function articlePassages(db: DB, projectId: number, query: string, limit:
     const node = index.graph[notionId];
     const storedRole = node?.role || (page.kind === "voice" ? "writing guidance" : discovery ? sourceRole(notionId) : "external knowledge");
     const unlabelled=hasUnlabelledSpeakers(page.body);
-    const role=unlabelled && storedRole==="documented founder experience" ? "external knowledge" : storedRole;
+    const role=unlabelled && storedRole===FOUNDER_EXPERIENCE_ROLE ? "external knowledge" : storedRole;
     if (excludedFromKnowledge(page, role)) continue;
     const passage = topicTerms ? breadth ? contextualPassage(page.body, topicTerms) : bestPassage(page.body, topicTerms) : null;
     const points = (passage?.score ?? score(page.body, needles)) + score(page.title, needles) * 2;
     const id = notionPage ? `notion:${page.notionId}` : `note:${page.id}`;
     if (!breadth && !points && !wants(id)) continue;
+    const text = passage?.text ?? excerpt(page.body, needles, excerptMax);
+    const founder = !discovery && notionPage && role === "external knowledge" && index.eligible(notionId) ?
+      confirmedFounderExcerpt(db,notionId,page.body) : undefined;
+    const coverage=(value:string)=>{
+      const lower=value.toLowerCase();
+      return needles.filter(term=>lower.includes(term)).length;
+    };
+    const founderCoverage = founder ? coverage(founder) : 0;
+    const useFounder = founder && founder.length<=excerptMax && founderCoverage>0 && founderCoverage>=coverage(text);
     const root = node?.root || notionId;
     let branch = notionId;
     if (breadth) for (let parent = node?.parent; parent && parent !== root && index.graph[parent]; parent = index.graph[parent].parent) branch = parent;
     add({
-      id, label: page.title+(unlabelled ? " (unverified transcript, speaker labels unavailable)" : ""), role, url: page.url,
-      text: passage?.text ?? excerpt(page.body, needles, excerptMax), score: points + (wants(id) ? 1_000 : 0) + (discovery ? 0 : 1),
+      id, label: page.title+(unlabelled ? " (unverified transcript, speaker labels unavailable)" : ""), role: useFounder ? FOUNDER_EXPERIENCE_ROLE : role, url: page.url,
+      text: useFounder ? founder : text, score: points + (wants(id) ? 1_000 : 0) + (discovery ? 0 : 1),
     }, "notion:" + root, branch, node?.edited || page.syncedAt);
   }
   for (const idea of all(db, "SELECT id, text, know, reader_problem, next_action, created_at FROM content_ideas ORDER BY id DESC LIMIT ?", [breadth ? -1 : 40])) {

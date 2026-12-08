@@ -174,7 +174,7 @@ test("a discovery-only refresh prevents cached picks and suggestions from return
     { title: "acc-feed/suggested_replies.json", body: JSON.stringify({ generated_at: now.toISOString(), by_post_id: {
       "101": { options: ["Archived suggestion"] }, "102": { options: ["New suggestion"] },
     } }) },
-    { title: "acc-feed/vb_replies_sync.json", body: JSON.stringify({ generated_at: posted, vb_replies: [{ reply_id: "30", reply_created_at: posted }] }) },
+    { number: 24, title: "acc-feed/vb_replies_sync.json", body: JSON.stringify({ generated_at: posted, vb_replies: [{ reply_id: "30", reply_created_at: posted }] }) },
   ], root, db);
   assert.equal(result.applied.length, 3);
   const file = (name: string) => JSON.parse(fs.readFileSync(path.join(root, "data", name), "utf8"));

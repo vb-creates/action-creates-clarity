@@ -140,7 +140,7 @@ export async function requestPeopleDiscovery(db: DB, env: Partial<NodeJS.Process
   if (!reserved.changes || getSetting(db, "network_batch_day") === today) return fail("Today's batch was already requested. Check for results.");
   const result = await openDailyBatch(db, env, fetchImpl, today);
   if (result.sent) {
-    return { ok: true, message: "Discovery requested. Check for results after Business Buddy delivers the feed." };
+    return { ok: true, message: "Discovery requested. New recommendations will appear here when they arrive." };
   }
   return fail(result.note || "Today's batch was already requested. Check for results.");
 }

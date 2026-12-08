@@ -566,6 +566,22 @@ The receiver's Notion tool left a system-owned cached copy of the private replay
 
 V4 now matches a topic-specific review and its preferred draft against the subject actually reviewed or the same Study selection. Wording in a previous correction and incidental words in the full creator post cannot establish topical relevance. General feedback remains available across subjects when its original sources are still permitted. The approved Master Content Creation Prompt and receiver contract are unchanged.
 
+V4 sends `feedback_scope` only on the approval or rejection record. Its paired comparison keeps the before/after excerpts and remains subject to the same local selection rules. The sample displayed while another request is pending or rejected is labeled as a previous sample. A confirmed invalid-request rejection leaves **New sample** available as an explicit action and preserves the earlier sample and edits.
+
+### V4.1 Study pattern and idea
+
+An original V4 brief allowed the writer to return zero creator moves even in the unchanged format. V4.1 anchors the writing to the creator’s central idea and defining moves unless the founder explicitly changes subject or format. Same-format results without evidenced pattern moves fail validation. Explicitly different formats retain the existing adaptation path. This revision keeps the original request and draft validation available for historical contracts. An offline replay packed the revised instructions and the full relevant feedback pair into a 50,952-byte brief, within the existing private Notion limit.
+
+On December 4, Business Buddy verified the same contract hash, tested both the V4.1 pattern rule and earlier V4 compatibility on the deployed receiver, and enabled V4.1 independently of older contracts. Regular ACC then selected V4.1 for new Study requests. The isolated suite passed all 348 tests and the production build. Verification used offline fixtures and the existing saved request without generating copy.
+
+### Dec 5 — Relevant experience in writing briefs
+
+The original short-post brief filled its evidence allowance before two relevant approved pages could be included. Study now uses the explanatory text for search when a creator opens with a short label and gives the most relevant passages from distinct sources a first pass before expanding individual documents. It retains the existing semantic threshold, exact-ID recovery, source restrictions, pinned material and transport budget.
+
+The owner-confirmed firsthand excerpt is verified by position and digest in the existing local settings. It is retrieved as documented founder experience only while the exact wording still matches. The surrounding Notion material retains its existing role. Article writing can use the same verified excerpt when its topic matches. The original request replay surfaced both previously omitted sources and fit below the existing ceiling. The full 350-test suite and TypeScript checks passed. No writer instructions, webhooks, or models were changed or triggered.
+
+After Study imports a batch, **View latest Study results** opens only the posts in that batch. The all-posts library remains accessible. While a search is pending, **Check results** refreshes the status without starting another search.
+
 ### Dec 5 — Topic-scoped feedback and X Spaces
 
 Current Study briefs keep previous draft comparisons and the full reason with their original subject. A review marked reusable across topics contributes only standalone writing advice outside that subject. The complete feedback and the exact historical brief stay in SQLite. Unpinned Study sources share the existing evidence budget, with an individual context cap so one document cannot dominate. The writer contract and publication controls are unchanged.
@@ -616,6 +632,14 @@ My winners uses the same card component and responsive grid as creator Study pos
 
 Verified the live card click, full-text view, metrics, secondary disclosure and return to the list in the browser.
 
+### Dec 6 — Daily Content direction
+
+Content shows one starting point and up to two alternatives for the current India date. It assembles them from the same local evidence used by Article Discovery, My winners, Study and Write. Starting points can come from a saved question, Journal observation, reader reply, educational gap, verified published post, approved Notion discussion or development note, or an existing article interview. Each suggestion links to its evidence and keeps a relevant reading or creator craft example separate. The shortlist refreshes when local inputs change. The recent history records source identifiers and text fingerprints so an earlier idea does not keep returning under a new link.
+
+The morning pass does not run a model, perform another sync, or send a writing request. Its passage matching uses shared, relatively distinctive terms from full eligible documents. It can miss connections expressed in different vocabulary. A reader reply is evidence of what that reader said, and reach is a separate observation. Journal retains its existing editor. Developing a direction uses Article Prep and preserves any existing article attached to the direction. Publishing and generation still use their existing explicit controls.
+
+A replay of November 30 through December 6 against an integrity-checked local SQLite copy produced 21 distinct directions, 18 related readings and 13 creator craft references. The regular localhost browser showed the shortlist, expanded alternatives, preserved the selected direction in Journal and opened a linked Study card. TypeScript and the isolated production build passed.
+
 ### Dec 6 — Conversation-led People discovery
 
 Discover ranks recent posts by what the author contributes to a conversation. A supported topic needs a concrete observation, explanation, distinction or substantive question in the post itself. Follower size, engagement rate and builder labels carry no ranking weight. The existing relationship exclusions, explicit safety blocks, skipped posts, opt-outs, 72-hour window and result limits still apply.
@@ -647,3 +671,33 @@ Business Buddy confirmed that unattended runs now use the updated People scripts
 Discover can record an already-sent reply and start tracking that relationship in one action. Regular People checks the existing deliveries every minute while the page is visible. Verified public replies are matched to their exact parent posts and shown with the earlier conversation in the Daily Queue. Public reciprocation advances the relationship to a public conversation. A DM takes an actual recorded or synced DM. The unified results check no longer advances waiting contacts on a timer.
 
 The first verified thread had not reached the GitHub reply feed. It was imported through the existing sync path using public X permalinks after a checked SQLite backup, with the global sync cursor unchanged. The on-demand suggestion uses a fresh authorised Notion snapshot, the existing Study retrieval and the private Notion writer. Replay, delayed result handling and source validation were exercised with mock deliveries. Live generation remains gated by [the Business Buddy receiver update](people-reply-receiver.md). No generation or X connector query was sent to verify the changes.
+
+### Dec 8 — People receiver compatibility
+
+Business Buddy reported that the December 7 reply reads were skipped before feed assembly. The deployed receiver now incorporates reply sync into the existing daily published-post request as well as the morning discovery request, with the same daily reply-read budget. The local published-post worker was already running independently of discovery. ACC now imports reply deliveries from issue #24 even when the older same-title issue #7 appears first in the GitHub list. The private reply brief uses the receiver's `target_post` and `knowledge_excerpts` names. Rejections with matching identities can include provider error details, which ACC keeps out of the user-facing message.
+
+The isolated suite passed all 388 tests and TypeScript. Regular ACC rendered the enabled suggestion button with the previously verified conversation present. Verification sent no writer request. A new live reply feed delivery remains to be confirmed on the normal daily run.
+
+### Dec 8 — People post cards and reply delivery
+
+The receiver rejected the first contextual reply brief because the target object lacked its own numeric post ID. The reply result was a rejection on the correct saved request's private page with an empty post ID. ACC now sends `target_post.id` and recognizes this specific pre-generation rejection without relaxing the identity checks on completed replies. Rechecking the saved result resolved the waiting state. No draft was generated.
+
+Discover, Daily Queue and relationship details use clickable post cards with exact X permalinks. Verified conversation ancestors appear in order. The reply editor loads a generated suggestion when the editor has no draft, keeps existing edits, and copies the current text for manual posting on X. The shared draft follows the exact target when moving between People views.
+
+Chrome displayed the Discover cards and Will's conversation in order. The selected card opened Will's exact X reply. The live relationship detail rendered the same thread and reply controls. All 390 isolated tests, TypeScript, and the production build passed. Completed suggestions were verified offline. No second request was generated.
+
+### Dec 8 — Manual People replies and delivery status
+
+The corrected People request completed and regular ACC imported the reply from its original private result page. The brief contained three Notion excerpts and one published post. The result reported no cited sources. The sender now records whether the webhook acknowledged a request, alongside private result delivery, and never retries an ambiguous submission automatically. “I replied” opens a separate form for the exact sent text, even when writing is still in progress. The founder's verified public reply was recorded through the regular interface and left the Daily Queue. Issue #24 still had no newer delivery, so automatic X reply sync remains unverified.
+
+### Dec 8 — Visual posts in My Winners
+
+My Winners surfaces bookmarked visual posts while their reach measurements are still too young for ranking. Expanded posts show reviewed visual notes tied to the exact saved image set. The breakout reading guide's 15 images were checked individually against the original post and its public count correction. The confirmed X metrics were recorded as an additional snapshot without changing the full-feed cursor. Sparse metrics refreshes preserve saved images.
+
+Reviewed visuals can seed distinct image drafts across the three pillars, with relevant passages from the existing authorised Notion corpus. Drafts use the existing private writer and confirmed-publication history. Variation results keep reach, bookmarks and reposts separate from newsletter outcomes. An optional unique Beehiiv link can be used in a follow-up under a variation. ACC shows signups only when that tag appears in the existing subscriber data. Per-post follows and untagged newsletter attribution remain unavailable.
+
+Verified the recorded reply and empty Daily Queue, the reviewed post and three Notion-backed opportunities in regular ACC. All 401 tests and the isolated production build passed. No generation or live discovery was started during verification.
+
+### Dec 8 — Discovery without generated suggestions
+
+A valid discovery pool completes the current request in both manual and automatic checks. An empty delivery also completes it. The People refresh no longer looks for the suggestions issue. Local adaptive ranking, supporting posts, existing cached suggestions, and on-demand contextual replies remain available. The request timestamp now records when dispatch starts, so a fast response can satisfy the same request.

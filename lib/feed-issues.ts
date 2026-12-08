@@ -9,9 +9,11 @@ import fs from "node:fs";
 import path from "node:path";
 
 export const FEED_LABEL = "acc-feed";
+export const REPLY_SYNC_ISSUE = "acc-feed/vb_replies_sync.json";
+const REPLY_SYNC_ISSUE_NUMBER = 24; // Issue #7 is a legacy copy with the same title.
 export const FEED_ISSUE_TITLES = [
   "acc-feed/network5_pool.json",
-  "acc-feed/vb_replies_sync.json",
+  REPLY_SYNC_ISSUE,
   "acc-feed/suggested_replies.json",
   "acc-feed/my_post_comments.json",
   "acc-feed/my_posts.json",
@@ -35,14 +37,18 @@ export type WriteSampleBody = {
 
 const PEOPLE_FEED_ISSUES = new Set([
   "acc-feed/network5_pool.json",
-  "acc-feed/vb_replies_sync.json",
+  REPLY_SYNC_ISSUE,
   "acc-feed/suggested_replies.json",
 ]);
 
 const ISSUE_URL = "https://api.github.com/repos/vb-creates/action-creates-clarity/issues?labels=acc-feed&state=open&per_page=20";
 const MAX_BODY = 60000;
 
-export type FeedIssue = { title?: string; body?: string };
+export type FeedIssue = { number?: number; title?: string; body?: string };
+
+function isCurrentFeedIssue(issue: FeedIssue) {
+  return issue.title !== REPLY_SYNC_ISSUE || issue.number === REPLY_SYNC_ISSUE_NUMBER;
+}
 
 export function githubToken(env: Partial<NodeJS.ProcessEnv>, credential: (input: string) => string = gitCredential): string {
   const configured = env.GITHUB_TOKEN?.trim() || "";
@@ -147,7 +153,7 @@ export function applyFeedIssues(issues: FeedIssue[], root: string, db?: DB): { a
   let error = "";
   for (const issue of issues) {
     const title = String(issue.title || "");
-    if (!FEED_ISSUE_TITLES.includes(title as (typeof FEED_ISSUE_TITLES)[number])) continue;
+    if (!isCurrentFeedIssue(issue) || !FEED_ISSUE_TITLES.includes(title as (typeof FEED_ISSUE_TITLES)[number])) continue;
     let parsed: Record<string, unknown>;
     try {
       parsed = JSON.parse(String(issue.body || "").trim()) as Record<string, unknown>;
@@ -285,7 +291,7 @@ export async function pullAccFeed(options: {
       const selected: FeedIssue[] = [];
       function collect(items: FeedIssue[]) {
         for (const issue of items) {
-          if (!issue.title) continue;
+          if (!issue.title || !isCurrentFeedIssue(issue)) continue;
           const expected=remaining.delete(issue.title);
           if (expected || allMyPosts && issue.title===MY_POST_FEED) selected.push(issue);
         }

@@ -12,8 +12,11 @@ import {
   markPostAction,
   revisitPostAction,
   rewritePostAction,
+  saveWinnerVisualAction,
 } from "@/app/content/winner-actions";
 import { syncPostsAction } from "@/app/content/actions";
+import { getDb } from "@/lib/db";
+import { winnerVisualOpportunities, winnerVisualReview } from "@/lib/winner-visual";
 
 function count(value: number | null): string {
   return value == null ? "" : value.toLocaleString("en-US");
@@ -47,6 +50,9 @@ function WinnerFields({card,board}:{card:WinnerCard;board:WinnersBoard}) {
 }
 
 function ExpandedPost({card,board}:{card:WinnerCard;board:WinnersBoard}) {
+  const db = getDb();
+  const visual = card.presentation.photos ? winnerVisualReview(db,card.id,card.media) : undefined;
+  const opportunities = visual?.current ? winnerVisualOpportunities(db,card.id,card.media) : [];
   return (
     <section className="stack winner-card" id="winner-post" aria-label="Your published post">
       <p><a className="text-link" href={winnerHref(board)}>Back to My winners</a></p>
@@ -62,7 +68,7 @@ function ExpandedPost({card,board}:{card:WinnerCard;board:WinnersBoard}) {
         {card.bookmarks == null ? null : <span>{count(card.bookmarks)} bookmarks</span>}
         {card.ratio != null ? <span className="x-badge">{ratioCopy(card.ratio)}</span> : null}
         {card.worthwhile ? <span className="tag">Marked worthwhile</span> : null}
-        {card.signups != null ? <span>{count(card.signups)} recorded signups, not attributed to this reach</span> : null}
+        {card.signups != null ? <span>{count(card.signups)} recorded signups, attribution unverified</span> : null}
       </div>
       <p className="hint">{card.measuredAt ? `Reach measured ${card.measuredAt}.` : "Measurement time was not recorded."} {card.hold ? holdCopy(card.hold) : null}</p>
       {card.revisitOn ? <p className="hint">{card.due ? "Due to revisit" : "Revisit"} {card.revisitOn}. Nothing is generated or posted on that date.</p> : null}
@@ -70,8 +76,43 @@ function ExpandedPost({card,board}:{card:WinnerCard;board:WinnersBoard}) {
       {card.note ? <p role="status">{card.note}</p> : null}
       {card.pending ? <p role="status">{card.pendingLabel} Nothing will be posted.</p> : null}
       {card.variations.length>0 && <details><summary>Published variations ({card.variations.length})</summary>
-        <ul>{card.variations.map(variant=><li key={variant.postId}><a href={`https://x.com/VaibhavCreates/status/${variant.postId}`} target="_blank" rel="noopener noreferrer">X post</a> · <a href={`/content?tab=write&outline=${variant.draftId}#write-editor`}>Draft</a> · {variant.comparison}</li>)}</ul>
+        <ul>{card.variations.map(variant=><li key={variant.postId}><a href={`https://x.com/VaibhavCreates/status/${variant.postId}`} target="_blank" rel="noopener noreferrer">X post</a> · <a href={`/content?tab=write&outline=${variant.draftId}#write-editor`}>Draft</a> · {variant.presentation ? variant.presentation + " · " : ""}{variant.comparison}
+          {variant.measuredAt && <p className="hint">{[
+            variant.reach == null ? "" : count(variant.reach)+" views",
+            variant.bookmarks == null ? "" : count(variant.bookmarks)+" bookmarks",
+            variant.reposts == null ? "" : count(variant.reposts)+" reposts",
+          ].filter(Boolean).join(" · ")} · Measured {variant.measuredAt}</p>}
+          <p className="hint">{variant.newsletter ? `${variant.newsletter.signups} signup(s) via the variation’s tagged link · ${variant.newsletter.confirmed} confirmed` : "No newsletter attribution observed for this variation."}</p></li>)}</ul>
       </details>}
+      {card.presentation.photos > 0 && <section className="stack" aria-label="Learn from the visuals">
+        <h3>What the visuals add</h3>
+        <p className="hint">{card.presentation.label} · {card.presentation.photos} saved {card.presentation.photos === 1 ? "image" : "images"}. {visual?.current ? "Visual observations reviewed." : "The saved images are available for review."}</p>
+        {visual && <div className="stack"><strong>{visual.format}</strong><p className="post-copy">{visual.notes}</p>
+          {!visual.current && <p className="hint">The saved media changed since this review. Review the new images to reuse this evidence.</p>}</div>}
+        <details><summary>{visual ? "Edit visual observations" : "Record visual observations"}</summary>
+          <form action={saveWinnerVisualAction} className="stack">
+            <WinnerFields card={card} board={board} />
+            <label className="field">Reusable format <input className="input" name="format" defaultValue={visual?.format} maxLength={80} required /></label>
+            <label className="field">What appears in the images and how it’s presented
+              <textarea className="textarea" name="notes" rows={4} defaultValue={visual?.notes} maxLength={4000} required />
+            </label>
+            <button className="btn" type="submit">Save visual observations</button>
+          </form>
+        </details>
+        {opportunities.length > 0 && <div className="stack">
+          <h3>Visual ideas to explore</h3>
+          {opportunities.map(idea => <article key={idea.id} className="card stack">
+            <p className="hint">{idea.pillar}</p><strong>{idea.subject}</strong><p>{idea.design}</p>
+            {idea.reading && <details><summary>Relevant Notion reading · {idea.reading.title}</summary>
+              <p className="post-copy">{idea.reading.excerpt}</p>
+              {idea.reading.url && <a href={idea.reading.url} target="_blank" rel="noopener noreferrer">Open source</a>}
+            </details>}
+            <form action={rewritePostAction}><WinnerFields card={card} board={board} />
+              <button className="btn" name="opportunity" value={idea.id} type="submit" disabled={card.textState!=="full"}>Open visual draft</button>
+            </form>
+          </article>)}
+        </div>}
+      </section>}
       {card.rewrites[0] ? <div className="stack">
         <p className="kicker">Rewrite · {card.rewrites[0].angle}</p>
         <p className="post-copy">{card.rewrites[0].text}</p>
@@ -143,6 +184,8 @@ export function MyWinners({ board, feedError="", selected }: { board: WinnersBoa
     return card ? <ExpandedPost card={card} board={board}/> : <p>The saved post is unavailable in this view. <a href={winnerHref(board)}>Back to My winners</a></p>;
   }
   const above = [...board.due, ...board.ranked].some((card) => card.ratio != null && card.ratio >= 1);
+  const visualPosts = [...board.ranked,...board.held,...board.due].filter(card=>card.presentation.photos && card.bookmarks)
+    .sort((a,b)=>(b.bookmarks || 0)-(a.bookmarks || 0)).slice(0,3);
   return (
     <div className="stack">
       {board.pendingRequest ? <RewriteWatch requestId={board.pendingRequest.requestId} status={board.pendingRequest.status} /> : null}
@@ -182,6 +225,7 @@ export function MyWinners({ board, feedError="", selected }: { board: WinnersBoa
         </form>
       ) : null}
       <Group title="Due to revisit" cards={board.due} board={board} />
+      {visualPosts.length > 0 && <Group title="Visual posts readers saved" cards={visualPosts} board={board} />}
       <section className="card stack">
         <h2>What has worked repeatedly</h2>
         <p className="hint">Repeated phrases suggest ideas. Structure labels describe visible features. Comparisons use your own 48-hour or 7-day reach, with at least five posts for each baseline. Group results need at least three posts and two thirds above usual.</p>
