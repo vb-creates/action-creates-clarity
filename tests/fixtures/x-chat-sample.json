@@ -1,0 +1,20 @@
+{
+  "note": "Synthetic test data. Not VB's X Chat inbox.",
+  "synced_at": "2026-11-22T10:00:00+05:30",
+  "owner_user_id": "1841650704361881600",
+  "owner_username": "VaibhavCreates",
+  "conversations": [
+    {
+      "conversation_id": "c1",
+      "participant": { "id": "9", "name": "Nia", "username": "nia", "avatar_url": "", "followers_count": 10 },
+      "unread": false,
+      "last_message_at": "2026-11-22T09:00:00+05:30",
+      "last_sender": "them",
+      "exchange_count": 2,
+      "messages": [
+        { "id": "m1", "sender": "them", "text": "Hey", "created_at": "2026-11-22T08:00:00+05:30" },
+        { "id": "m2", "sender": "vb", "text": "Hey", "created_at": "2026-11-22T09:00:00+05:30" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "name": "acc",
+  "private": true,
+  "scripts": {
+    "predev": "node scripts/check-node.js",
+    "prebuild": "node scripts/check-node.js",
+    "prestart": "node scripts/check-node.js",
+    "pretest": "node scripts/check-node.js",
+    "dev": "node scripts/run.js next dev",
+    "build": "node scripts/run.js next build",
+    "start": "node scripts/run.js next start",
+    "test": "node scripts/run.js tsx --test tests/ai.test.ts tests/discover.test.ts tests/loop.test.ts tests/today.test.ts tests/feed.test.ts tests/handoff.test.ts tests/paper.test.ts tests/reply-log.test.ts tests/cadence.test.ts tests/cadence-screenshot.test.ts tests/import-people.test.ts tests/feed-sync.test.ts tests/networking.test.ts tests/acc-sync.test.ts tests/queues.test.ts tests/dm-cadence.test.ts tests/taps.test.ts tests/local-queue.test.ts tests/to-reply.test.ts tests/undo.test.ts tests/dm-context.test.ts tests/feed-98614ff.test.ts tests/feed-poll.test.ts tests/deck-buttons.test.ts tests/sell-invite.test.ts tests/growth.test.ts tests/dm-card.test.ts tests/dm-brain.test.ts tests/waela-real-brain.test.ts tests/people-buttons.test.ts tests/public-return.test.ts tests/network5.test.ts tests/people-state.test.ts tests/people-v2.test.ts tests/people-workspace.test.ts tests/vb-sync.test.ts tests/feed-issues.test.ts tests/people-tabs.test.ts tests/taste.test.ts tests/content.test.ts tests/journal.test.ts tests/notion-tree.test.ts tests/writing-intelligence.test.ts tests/quote-attribution.test.ts tests/supplementary-split.test.ts tests/brief-relevance.test.ts tests/study-synthesis.test.ts tests/study-master-content.test.ts tests/study-v4-parity.test.ts tests/contract-replay.test.ts tests/article-workflow.test.ts tests/article-contract-gaps.test.ts tests/education-project.test.ts tests/personal-posts.test.ts tests/daily-direction.test.ts tests/discovery.test.ts tests/discovery-focus.test.ts tests/editorial-benchmarks.mjs",
+    "scrub-secrets": "node scripts/run.js tsx scripts/scrub-secrets.ts",
+    "eval": "node scripts/run.js tsx scripts/eval-prompts.ts",
+    "import:people": "node scripts/run.js tsx scripts/import-people.ts",
+    "sync:people": "node scripts/run.js tsx scripts/sync-people.ts",
+    "sync:push": "node scripts/run.js tsx scripts/sync-push.ts",
+    "sync:pull": "node scripts/run.js tsx scripts/sync-pull.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@fontsource/fraunces": "^5.2.9",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/source-sans-3": "^5.2.8",
+    "next": "^15.5.4",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "tesseract.js": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "@types/react": "^19.1.13",
+    "@types/react-dom": "^19.1.9",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2"
+  }
+}

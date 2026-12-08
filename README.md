@@ -1,119 +1,162 @@
-# Action Creates Clarity
+# ACC — Action Creates Clarity
 
-A local daily business copilot for VB: save an unfiltered thought dump, connect it to prior context, and turn it into a reflection, three X post candidates, one real People conversation when configured, and one concrete BUILD action.
+ACC is VB's local daily check-in for posting and reaching people on X. It remembers what he said, drafts in his voice, and keeps the people and replies that would otherwise get lost.
 
-## Launch locally
+ACC never posts, replies, or sends DMs. When a step needs VB (sign in to X, connect Notion, paste a key, Post, Reply, or Follow), ACC prepares it first and shows one Your turn card: a one-line instruction, one button that opens the right place, and I'm done. On return it checks what it can (the OAuth token, or the post via a read-only X lookup) and continues from the same step. Pending handoffs sit at the top of Today's focus.
 
-Requires **Python 3.11 or newer** and a modern browser. The app uses only Python's standard library; there are no packages to install and no frontend build step.
+## Run
 
-In PowerShell:
+Node.js 22 or newer.
 
-```powershell
-cd "C:\Users\Vaibhav\Documents\Codex\2026-09-04\action-creates-clarity-v0"
-python run.py
+```bash
+npm install && npm run dev
 ```
 
-Open **http://127.0.0.1:8000**. Keep the terminal running. Stop with `Ctrl+C`, and use the same command to reopen the app later. If needed, use `py -3 run.py` instead of `python run.py`.
+Open http://localhost:3000. The database is created at `data/acc.sqlite`.
 
-If port 8000 is occupied:
+## Configure
 
-```powershell
-python run.py --port 8001
+Copy `.env.example` to `.env`. Restart after you change it. The routine runs only when VB opens ACC or taps Find more / Refresh comments. See `scripts/network5/README.md` for the POST. With `ACC_ROUTINE_WEBHOOK_URL` or `ACC_ROUTINE_WEBHOOK_KEY` blank, ACC sends nothing and says so on the page. Every feature still works with the keys left blank: type the check-in, paste posts and replies, and write the drafts yourself. The sidebar says when AI or X is off.
+
+### AI
+
+`ACC_AI_BASE_URL`, `ACC_AI_API_KEY`, and `ACC_AI_MODEL` are an OpenAI-compatible chat endpoint. Drafts, the check-in extract, and the memory chat use it. With no key, ACC stays in manual mode and only uses what is already saved.
+
+## How ACC thinks
+
+Four layers, and nothing from the open web:
+
+1. Your words: check-ins, decisions, learnings, and the difference between a draft and what you actually posted.
+2. Connected knowledge: the Notion allowlist, pasted pages, and past posts.
+3. Your X activity, read only: posts and the results you logged, replies, mentions, and people.
+4. A shared method library built from the influences picked in onboarding. It uses public posts only: formats, topics, and principles. Dan Koe is included when he is picked, from that public pattern, never from a paid or private page. With no picked influence, the layer is ACC's own method. The code lives in `lib/method.ts`.
+
+### Notion
+
+`ACC_NOTION_TOKEN` is an integration token that can read the allowlisted pages. Settings starts with:
+
+- the founder voice page
+- Strategy Brain
+- the Publishing Calendar (`e79feee055c848f88d1d368e079bda9b`)
+- Dan Koe Writing Intelligence
+
+Add more page or database ids there when you want them, including transcript pages. With no token, paste a page in Settings. Post slots are the five IST times (7:30–8:30, 10:30, 13:00, 17:00, 19:00). When a token is set, ACC reads and writes those calendar rows. Local slots are the fallback.
+
+### X
+
+`ACC_X_BEARER_TOKEN` is for recent search on Discover.
+
+Connect X in Settings for read-only user context: mentions, your stats. The app requests `tweet.read`, `users.read`, and `offline.access`. It will not store a token that comes back with a write scope.
+
+`ACC_X_CLIENT_ID` and `ACC_X_CLIENT_SECRET` are the OAuth app. Set the redirect to `ACC_X_REDIRECT_URI` (default `http://127.0.0.1:3000/api/x/callback`).
+
+Settings has a monthly spend cap. The default is $5. ACC counts a search as $0.10 and a read as $0.05 locally, and stops calling X when the next call would pass the cap. Set the cap to $0 to block X calls. Pasting still works.
+
+## Daily loop
+
+1. **Today** — Speak to me, or Type to me. ACC greets from its own log. Empty sections stay hidden. Opening the app is counted.
+2. **First run** — eight skippable steps, replayed from Settings. A direction, not a diagnosis. Pace is a preference, not a quota.
+3. **Ready posts** — Get 5 new posts. Each card can be edited, posted through an X intent, or dismissed. ACC does not schedule.
+4. **Discover** — niche posts to join. Reply on X opens a prefilled reply (`in_reply_to`). I sent it saves the person.
+5. **Replies** — mentions you have not answered, pulled read-only or pasted.
+6. **People** — history, follow-ups, and a warm flag when someone replies more than once, DMs, or asks about the build.
+
+Voice rules are seeded from the founder voice page: no "isn't X, it's Y" flips, plain openers, concrete building detail, one-line fragments with blank-line stanzas, and "Anyone else?" only sometimes. Each Post or Reply stores the draft and the text you actually sent.
+
+## Candidates JSON
+
+Find (`/find`) imports a file or pasted JSON. A bare array is also accepted. Missing fields stay empty.
+
+```json
+{
+  "candidates": [
+    {
+      "handle": "someone",
+      "name": "Someone",
+      "post_url": "https://x.com/someone/status/123",
+      "post_text": "The pasted post.",
+      "why": "Why this person fits."
+    }
+  ]
+}
 ```
 
-Open the URL printed in the terminal. Run only one server against a given database.
+Pasting a post link reads the public oEmbed endpoint, then `https://cdn.syndication.twimg.com/tweet-result` if oEmbed is empty. That is not the paid X API and does not use OAuth.
 
-## Your daily flow
+## Relationship cadence
 
-1. Open **Today**, choose a date and title, and paste your thoughts. Multiple sessions on one date are supported.
-2. Click **Process Session**. The raw session is committed to SQLite before generation starts. When People is configured, ACC finds one evidence-backed commenter under Dan Koe's newest usable public post.
-4. Read the reflection, copy a post, consider a genuine conversation, and complete the one BUILD action. Post status and build completion are saved locally; the app does not publish or contact anyone.
-5. Use **History** to reopen original text and outputs, and **Memory** to read personal/business context with source-session links.
+People picked from Find start Active, in public. Two further public touches are dated three days apart. After the third touch with no engagement, the status is Dormant. A saved engagement starts Day 1 the next day and Day 4 four days later. Day 1 and Day 4 drafts are templates filled only from saved context, unless a Content Writer draft is pasted over them. VB copies the text and opens X himself. A reply moves the person to In Conversation. The newsletter invite appears only after "conversation touched a newsletter topic" is on. Themes and the Beehiiv link live in Settings and start empty. Opt-out stops reminders immediately. No reply after both Day 1 and Day 4 are marked sent sets Dormant, and no invite goes out.
 
-Unsaved form drafts are retained in this browser. Processed sessions are stored in the database and survive browser/server restarts. Long inputs are supported up to 100,000 characters. Older sessions with manually supplied networking candidates remain readable.
+## Reply guy feed
 
-## Enable the AI partner
+Reply guy rewrites `data/import/feed/reply_guy_contacts.json` as a full snapshot. On this machine that is `C:\Users\Vaibhav\ACC\data\import\feed\reply_guy_contacts.json`. The file is gitignored. ACC syncs it on startup, from Settings, from a file watcher during `npm run dev`, and from:
 
-Copy the example configuration once (do not overwrite an existing `.env`):
-
-```powershell
-Copy-Item .env.example .env
+```bash
+npm run sync:people
 ```
 
-Edit `.env` locally:
+The laptop also pulls branch `acc-sync` on startup and every 10 minutes. While People is open it pulls again every 5 minutes, and on focus when the last pull is older than that. An unchanged feed file is left as it is. That branch holds `feed/reply_guy_contacts.json`, which is imported through the same path. `data/import/feed/reply_guy_contacts.json` is the fallback. Taps on I replied, They replied, Opt-out, Skip, and the DM buttons go to `data/sync-outbox.jsonl`, then to `sync/events/` on `acc-sync`. `npm run sync:pull` and `npm run sync:push` run those two directions. Settings shows the last times and the outbox count.
 
-```dotenv
-OPENAI_API_KEY=your-key-here
-OPENAI_MODEL=gpt-5.6-terra
-ACC_AI_MODE=auto
+The log is append-only. `action` is `vb_replied`, `they_replied`, `opt_out`, `vb_dm`, `they_replied_dm`, `vb_sent_invite`, `skip`, or `undo`. `vb_sent_invite` means VB sent the newsletter invite: `stage_before` is `sell_due` and `stage_after` is `invited`. A local `vb_sent_invite` keeps that person out of Newsletter invite due even if a later feed still says `sell_due`. Undo does not edit or delete an earlier line. If the original tap is still in the outbox, ACC drops that line. If it was already pushed, ACC appends one compensating line:
+
+```json
+{"event_id":"new-id","handle":"someone","x_user_id":"123","action":"undo","undoes_event_id":"original-id","at":"2026-11-16T08:20:00+05:30","acc_commit":"ca8d79c"}
 ```
 
-Restart the server and refresh the page. The key stays on the server. `gpt-5.6-terra` is the recommended default live model. Its live requests use `reasoning.effort: low` and `max_output_tokens: 3000` to keep experiments bounded. After a provider response, the processed session records and displays API-reported input, cached input, output, reasoning, and total tokens. For Terra, it also shows an estimated USD cost using the configured current token rates; API token counts remain the source of truth. AI processing sends today's text, legacy supplied accounts when present, up to seven preceding sessions (6,000 characters each), source-linked Person and Business Memory, and recorded BUILD-action status to OpenAI. Memory entries distinguish goals, reported behavior, beliefs, hypotheses, decisions, observations, and reported external evidence. The exact context snapshot is retained with each result. The integration uses the [Responses API's structured output format](https://developers.openai.com/api/docs/guides/structured-outputs), with `store: false`, a 60-second request timeout, and local validation of counts, candidate identities, quote provenance, and post length.
+`undoes_event_id` is the `event_id` of the tap that no longer counts. A second undo of the same tap writes nothing. Every ACC reader treats an undone event as if it never happened: the person returns to the queue they were in, and the cadence stage returns to the stage from before the tap. Reply guy should ignore an event once a later line undoes it.
 
-Without a key, or with `ACC_AI_MODE=offline`, the core workflow runs as an **offline preview**. It produces rule-based prompts, standalone drafts assembled from the session, and quoted memory entries. These are not intelligent AI interpretations. Very short input may yield repeated language. An OpenAI provider failure or invalid output falls back to this mode with a visible explanation. People discovery is isolated: its failure never changes Reflection, Posts, BUILD, or Memory.
+The Ledger page tracks subscribe links. Beehiiv needs `BEEHIIV_API_KEY` and `BEEHIIV_PUBLICATION_ID` in `.env.local`. With no key the page says to add the key and still shows the 16 Nov 2026 baseline. ACC does not invent a live count. `GET /api/beehiiv/health` is a read-only check: it returns `ok`, `publication_id`, `active_subscribers`, `fetched_subscriptions`, `with_utm`, and `error` when the call failed. It does not return the key or any subscriber email.
 
-## People discovery
+Day 1 reads `dm_brain`. The shape, the gates, and the events `vb_no_dm`, `vb_remind_later`, and `dm_self_rating` are in `docs/feed-fields.md`. Older `profile`, `fit`, and `dm_drafts_by_option` fields still import. The Day 1 screen does not render them, and Day 1 copy never includes a subscribe link. Day 4 and Day 7 are review dates.
 
-People is provider-independent. It can use the local `fixture` mode for development or SocialData to retrieve public X profiles, posts, and direct comments. People V1 begins with Dan Koe's newest usable original post, reads a small bounded set of direct comments, and selects one commenter whose actual comment adds a specific thought. It does not use popularity, follower count, business keywords, or bio length as a qualification gate.
+Day 1 and Day 4 cards read `dm_context` (`why_dm`, `what_to_send`, `history`) and `dm_drafts.day1` / `day4` when Reply guy sends them. A draft list item keeps its `label` (`V1 · angle`). A missing label is shown as `V1`. Suggestion drafts accept `url` or `intent_url`; the reply link is built from the numeric tweet id, and a compose link without a numeric `in_reply_to` is not opened.
 
-To enable SocialData, add these lines to your uncommitted `.env`, then restart the server:
+Pass another path after `--` when needed. People match on `x_user_id` when it is present, otherwise on the lowercased handle. New people stay Engaging until both sides have one exchange. Then Day 1 is the next day. Opt-Out and Dormant people are not put back into the cadence.
 
-```dotenv
-ACC_SOCIAL_PROVIDER=socialdata
-SOCIALDATA_API_KEY=your-socialdata-key
-# People V1 uses Dan Koe only. It checks up to three recent original posts.
-ACC_SOCIAL_ANCHOR_POST_LIMIT=3
-ACC_SOCIAL_ANCHOR_COMMENT_LIMIT=6
+`next_draft` is optional. An object has `kind` (`public_reply` or `dm`), `text`, `reply_to_url`, `reply_to_tweet_id`, `drafted_at`, and `drafted_by` (`reply_guy` or `content_writer`). A public reply needs the post URL and the tweet id. A DM can leave both empty. A plain string is read as a public reply on the latest them-side exchange link. `suggestions[].drafts[]` are extra replies, each with `text` and `intent_url`. People shows `next_draft` first, then those drafts, each with its own Reply on X link, using `intent_url` as written. Starters stay collapsed, and only when there are no drafts. The person hash includes `next_draft` and `suggestions`. A re-sync applies those drafts even when the rest of the row is unchanged. A later `next_draft` replaces the previous one when `drafted_at` is newer and it has not been marked used. Used drafts stay used.
+
+```json
+{
+  "generated_at": "2026-11-15T10:31:00+05:30",
+  "source": "reply_guy",
+  "people": [
+    {
+      "handle": "@someone",
+      "display_name": "Someone",
+      "profile_url": "https://x.com/someone",
+      "x_user_id": "",
+      "stage": "regular",
+      "first_contact_date": "2026-11-15",
+      "links": ["https://x.com/someone/status/1"],
+      "exchanges": [
+        {"date": "2026-11-15T09:00:00+05:30", "side": "vb", "type": "reply_by_vb", "link": "https://x.com/VaibhavCreates/status/2", "note": ""},
+        {"date": "2026-11-15T09:05:00+05:30", "side": "them", "type": "they_replied_to_vb", "link": "https://x.com/someone/status/1", "note": ""}
+      ],
+      "last_reply_by": "them",
+      "last_reply_at": "2026-11-15T09:05:00+05:30",
+      "dm_happened": false,
+      "notes": "",
+      "next_draft": {
+        "kind": "public_reply",
+        "text": "The invoicing page is the part I would keep.",
+        "reply_to_url": "https://x.com/someone/status/1",
+        "reply_to_tweet_id": "1",
+        "drafted_at": "2026-11-15T10:40:00+05:30",
+        "drafted_by": "reply_guy"
+      }
+    }
+  ]
+}
 ```
 
-ACC never sends the raw session or ACC memory text to SocialData. It stores normalized public profile, post, and direct-comment snapshots locally as provenance. The People card shows Dan's post, the selected actual comment, a short explanation tied to that comment, the commenter's profile, and up to three recent original posts. You write inside ACC, then **Reply on X** opens X's reply composer for the exact post or comment; ACC never publishes, likes, follows, or messages on your behalf. Progress markers are user-reported only. SocialData failures remain isolated to People and do not change Reflection, Posts, BUILD, or Memory.
+## Import people
 
-People V1 does not use broad public search or a configurable anchor list: it uses Dan Koe only. Set `ACC_SOCIAL_PROVIDER=disabled` to hide People, or `fixture` to exercise the clearly labelled local fictional-data preview without a key.
+`npm run import:people` reads `data/import/reply_guy_people.json`. Pass another path after `--` when the file lives somewhere else. Settings has the same import as a button. A second run updates missing ids and new exchanges, and leaves status, notes, and drafts as they are.
 
-Completed outputs are retained as generated; opening or processing a completed session again does not charge for another call. To explore the same thoughts with AI after an offline preview, create a new clearly titled session. An interrupted generation leaves a saved session that can be processed from History after restarting.
+## Test
 
-## Sample workflow
-
-The **September 4 example** button loads the supplied voice sample and explicitly labeled development themes. Nothing is saved until you click Process Session. Loading an example will not replace an existing draft.
-
-Use a separate database for experimentation so examples do not enter your real memory:
-
-```powershell
-python run.py --port 8001 --db data/dev.sqlite3
+```bash
+npm test
 ```
 
-## Persistence and backups
-
-The default database is `data/clarity.sqlite3`, created automatically beside this project. `ACC_DB_PATH` or `--db` overrides it. Keep `data/` when moving the project. Raw-session edits and deletion are blocked by database triggers; outputs and memory are committed in one transaction. Personal and business memory are distinguished by `kind`, evidence type (for example, stated goal, reported behavior, hypothesis, or external evidence), and source references. Changed beliefs are appended rather than replacing earlier statements.
-
-**Export** downloads a readable JSON copy of every session, output and memory entry. JSON import is not included in V0. For a restorable backup, stop the server and copy the entire `data/` directory; restore that copy while the server is stopped. SQLite WAL files may exist while the app is running, so do not copy only the main database during a live session.
-
-This is a single-user laptop app bound to loopback. `.env`, SQLite files and local drafts contain private data; they are excluded from Git where applicable. Static serving is restricted to the UI assets. There is no authentication, billing, cloud deployment, or multi-user support.
-
-## Development and verification
-
-```powershell
-python -m unittest discover -s tests -v
-python tools/check.py
-```
-
-Tests use temporary databases and mock external AI calls. They cover the HTTP daily flow, immutable raw logs, transaction rollback, restart recovery, prior context, output grounding, candidate parsing, status persistence, and long inputs. `tools/check.py` checks Python/JSON syntax and JavaScript syntax when Node.js is available; Node is not needed to run the app. No numeric coverage threshold is configured.
-
-Source changes require a server restart for Python and a browser refresh for HTML/CSS/JavaScript. `.editorconfig` defines indentation and whitespace conventions. There is no dependency lockfile because there are no third-party runtime dependencies.
-
-```text
-run.py                  Local entry point
-src/server.py           Loopback HTTP routes and input validation
-src/db.py               SQLite schema, persistence and source references
-src/processing.py       AI prompt/schema, validation, offline processor and People isolation
-src/config.py           Environment configuration
-src/social_provider.py  Provider-neutral social account and post contracts
-src/social_discovery.py Local discovery, filtering, caching and ranking service
-src/fixture_social_provider.py  Local-only Phase A1 fixture adapter
-src/socialdata_provider.py  SocialData public-X adapter
-src/static/             HTML, JavaScript, CSS and favicon
-data-samples/           Explicit development sample
-tests/                  Standard-library regression and HTTP tests
-tools/check.py          Syntax checks
-data/                   Private local SQLite files (ignored)
-```
+Tests use a temporary database and never call X, Notion, or a model provider.

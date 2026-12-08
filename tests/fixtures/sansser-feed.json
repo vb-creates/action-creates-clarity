@@ -1,0 +1,85 @@
+{
+  "generated_at": "2026-11-15T11:11:41+05:30",
+  "source": "reply_guy",
+  "people": [
+    {
+      "handle": "@heysansser",
+      "display_name": "Sansser",
+      "profile_url": "https://x.com/heysansser",
+      "x_user_id": "2065831130306387968",
+      "stage": "awaiting_vb_reply",
+      "first_contact_date": "2026-11-15T09:48:10+05:30",
+      "links": [
+        "https://x.com/heysansser/status/2121820025267069034"
+      ],
+      "exchanges": [
+        {
+          "date": "2026-11-15T09:48:10+05:30",
+          "side": "them",
+          "type": "they_replied_to_vb",
+          "link": "https://x.com/heysansser/status/2121820025267069034",
+          "note": "Replied under VB's comment on Greg Isenberg (https://x.com/VaibhavCreates/status/2121789739208716415): 'for the weekly loop, keep the scorecard plain: one row per post with views, profile clicks and follows...' VB has not answered as of 2026-11-15T10:33 IST. Drafts were surfaced; not posted."
+        }
+      ],
+      "last_reply_by": "them",
+      "last_reply_at": "2026-11-15T09:48:10+05:30",
+      "dm_happened": false,
+      "notes": null,
+      "updated_at": null,
+      "one_way": true,
+      "source": [
+        "awaiting",
+        "nov15_morning_oneway"
+      ],
+      "suggestions": [
+        {
+          "source": "comments_watch",
+          "kind": "awaiting_reply",
+          "surfaced_at": "2026-11-15T09:48:10+05:30",
+          "post_url": "https://x.com/heysansser/status/2121820025267069034",
+          "found_under": null,
+          "list_file": null,
+          "drafts": [
+            {
+              "n": 1,
+              "situation": "01",
+              "style": "2 Attention + Perspective",
+              "text": "best and worst rows only is the bit i'll take. the middle rows don't teach it much.",
+              "intent_url": "https://x.com/intent/post?in_reply_to=2121820025267069034&text=best%20and%20worst%20rows%20only%20is%20the%20bit%20i%27ll%20take.%20the%20middle%20rows%20don%27t%20teach%20it%20much"
+            },
+            {
+              "n": 2,
+              "situation": "01",
+              "style": "13 Hook, body, conclusion",
+              "text": "keep it plain is right. views, profile clicks, follows. if a row can't show why it won, the bot shouldn't plan off it.",
+              "intent_url": "https://x.com/intent/post?in_reply_to=2121820025267069034&text=keep%20it%20plain%20is%20right.%20views%2C%20profile%20clicks%2C%20follows.%20if%20a%20row%20can%27t%20show%20why%20it%20won%2C%20the%20bot%20shouldn%27t%20plan%20off%20it"
+            },
+            {
+              "n": 3,
+              "situation": "02",
+              "style": "14 Actionable principles",
+              "text": "gonna try this. i'd add one column for what kind of post it was, so it learns the format and not just the number.",
+              "intent_url": "https://x.com/intent/post?in_reply_to=2121820025267069034&text=gonna%20try%20this.%20i%27d%20add%20one%20column%20for%20what%20kind%20of%20post%20it%20was%2C%20so%20it%20learns%20the%20format%20and%20not%20just%20the%20number"
+            },
+            {
+              "n": 4,
+              "situation": "01",
+              "style": "3 Attention + Advantage",
+              "text": "follows is the column i care about most. that's the number that says the post actually did something.",
+              "intent_url": "https://x.com/intent/post?in_reply_to=2121820025267069034&text=follows%20is%20the%20column%20i%20care%20about%20most.%20that%27s%20the%20number%20that%20says%20the%20post%20actually%20did%20something"
+            }
+          ]
+        }
+      ],
+      "pending_vb_reply": true,
+      "next_draft": {
+        "kind": "public_reply",
+        "text": "best and worst rows only makes sense. the middle doesn't teach it much. thanks for this.",
+        "reply_to_url": "https://x.com/heysansser/status/2121820025267069034",
+        "reply_to_tweet_id": "2121820025267069034",
+        "drafted_at": "2026-11-15T11:06:40+05:30",
+        "drafted_by": "reply_guy"
+      }
+    }
+  ]
+}

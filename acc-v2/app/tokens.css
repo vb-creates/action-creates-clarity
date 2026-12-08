@@ -1,0 +1,27 @@
+/* ACC v2 design tokens shared by both application shells. */
+:root {
+  --acc-v2-bg: #0e0e10;
+  --acc-v2-surface: #16161a;
+  --acc-v2-surface-2: #1d1d22;
+  --acc-v2-surface-3: #26262c;
+  --acc-v2-ink: #ededf0;
+  --acc-v2-ink-2: #c4c4cc;
+  --acc-v2-muted: #8b8b96;
+  --acc-v2-line: #26262c;
+  --acc-v2-line-strong: #34343c;
+  --acc-v2-accent: #3ecf7a;
+  --acc-v2-accent-ink: #06180d;
+  --acc-v2-accent-soft: #12261a;
+  --acc-v2-hot: #fb8c4a;
+  --acc-v2-hot-soft: #2c1a10;
+  --acc-v2-blue: #7ea6ff;
+  --acc-v2-blue-soft: #151d33;
+  --acc-v2-danger: #f87171;
+  --acc-v2-shadow: none;
+  --acc-v2-shadow-pop: 0 12px 40px rgba(0, 0, 0, 0.6);
+  --acc-v2-radius: 10px;
+  --acc-v2-radius-sm: 7px;
+  --acc-v2-font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --acc-v2-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  --acc-v2-rail: 224px;
+}

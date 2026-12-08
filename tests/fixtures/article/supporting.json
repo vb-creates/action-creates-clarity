@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "job": "supporting_content",
+  "request_id": "00000000-0000-4000-8000-000000000106",
+  "status": "ok",
+  "generated_at": "2026-11-29T04:50:00.000Z",
+  "script": "Show the three-line paragraph, then the line about stopping. Show the three-line paragraph, then the line about stopping. Show the three-line paragraph, then the line about stopping. Show the three-line paragraph, then the line about stopping. Show the three-line paragraph, then the line about stopping. Show the three-line paragraph, then the line about stopping. Show the three-line paragraph, then the line about stopping.",
+  "cues": [{"at": "open", "show": "The paragraph that names the three lines."}],
+  "x_caption": "A weekly review can stay at three lines.",
+  "posts": [
+    {"angle": "The stall", "text": "A perfect weekly review is how the week disappears."},
+    {"angle": "The stop", "text": "Three lines, then do the first one."}
+  ]
+}

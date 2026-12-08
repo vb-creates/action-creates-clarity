@@ -1,0 +1,2382 @@
+{
+ "generated_at": "2026-11-15T08:40:00+05:30",
+ "criteria": "VB and the person both wrote to each other (tracker touches); skip-stage people excluded",
+ "excluded_skip_stage": [],
+ "people": [
+  {
+   "handle": "@MrResultss",
+   "display_name": "Isaac S.",
+   "profile_url": "https://x.com/MrResultss",
+   "x_user_id": "1742234429865488384",
+   "stage": "dm_ready",
+   "first_contact_date": "2026-11-08/2026-11-10",
+   "links": [
+    "https://x.com/MrResultss/status/2120137372058743088",
+    "https://x.com/VaibhavCreates/status/2120140908951912921",
+    "https://x.com/VaibhavCreates/status/2120323975012384901",
+    "https://x.com/MrResultss/status/2120324066095600069",
+    "https://x.com/MrResultss/status/2121265740993220980",
+    "https://x.com/VaibhavCreates/status/2121409103960629325",
+    "https://x.com/VaibhavCreates/status/2121409307753476120"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-08/2026-11-10",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": null,
+     "note": "VB says he has engaged on 2-3 of Isaac's posts over the last 2-3 days (exact posts not logged)."
+    },
+    {
+     "date": "2026-11-10T18:21:54+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/MrResultss/status/2120137372058743088",
+     "note": "Comment on VB's post 'To build a product, you need to be a systems thinker': systems feel like autopilot, save hours."
+    },
+    {
+     "date": "2026-11-10T18:37:00+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120140908951912921",
+     "note": "Replied to his comment: 'Don't sleep on them is the right word. Because you have to create them. Creation doesn't happen in sleep.' VB also liked his comment."
+    },
+    {
+     "date": "2026-11-11T06:43:24+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120323975012384901",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T06:43:45+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/MrResultss/status/2120324066095600069",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T21:05:38+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/MrResultss/status/2121265740993220980",
+     "note": null
+    },
+    {
+     "date": "2026-11-14T06:35:18+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121409103960629325",
+     "note": null
+    },
+    {
+     "date": "2026-11-14T06:36:07+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121409307753476120",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-14T06:36:07+05:30",
+   "dm_happened": false,
+   "notes": "Converts attention into revenue; direct and email marketing specialist.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@anishamwrites",
+   "display_name": "Anisha Singh",
+   "profile_url": "https://x.com/anishamwrites",
+   "x_user_id": "1892640976856088576",
+   "stage": "dm_ready",
+   "first_contact_date": "2026-11-08/2026-11-10",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120147243164668286",
+    "https://x.com/anishamwrites/status/2120148176829325532",
+    "https://x.com/VaibhavCreates/status/2120177223487635511",
+    "https://x.com/VaibhavCreates/status/2120333150341759429",
+    "https://x.com/anishamwrites/status/2120333372048457777",
+    "https://x.com/anishamwrites/status/2120363395434360964",
+    "https://x.com/VaibhavCreates/status/2120363682333094312",
+    "https://x.com/anishamwrites/status/2120365286956175734",
+    "https://x.com/VaibhavCreates/status/2120755509783601391",
+    "https://x.com/anishamwrites/status/2120760529753120923",
+    "https://x.com/anishamwrites/status/2121057355718905995",
+    "https://x.com/VaibhavCreates/status/2121057978715635921",
+    "https://x.com/anishamwrites/status/2121059263338660129",
+    "https://x.com/VaibhavCreates/status/2121060641591235034",
+    "https://x.com/anishamwrites/status/2121062088655393010",
+    "https://x.com/anishamwrites/status/2121063399484452958"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-08/2026-11-10",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": null,
+     "note": "VB reports 2-3 back-and-forth exchanges with her over 2 days (exact posts not logged)."
+    },
+    {
+     "date": "2026-11-10T19:01:07+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120147243164668286",
+     "note": "On her 'replying before posting is a warmup' comment: 'i wonder why machines would need to warmup.'"
+    },
+    {
+     "date": "2026-11-10T19:04:50+05:30",
+     "side": "them",
+     "type": "they_replied",
+     "link": "https://x.com/anishamwrites/status/2120148176829325532",
+     "note": "Replied: 'Maybe to know the one operating it isn't a bot.' Thread then continued with @karthiknish; she said 'Makes sense.' VB has not replied after this."
+    },
+    {
+     "date": "2026-11-10T21:00:15+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120177223487635511",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T07:19:51+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120333150341759429",
+     "note": "On https://x.com/anishamwrites/status/2120330847417258146 (Desi congrats post)"
+    },
+    {
+     "date": "2026-11-11T07:20:44+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/anishamwrites/status/2120333372048457777",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T09:20:02+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/anishamwrites/status/2120363395434360964",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T09:21:10+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120363682333094312",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T09:27:33+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/anishamwrites/status/2120365286956175734",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T09:38:00+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": null,
+     "note": "VB said he replied to https://x.com/anishamwrites/status/2120365286956175734 (widget at 9:38 AM IST). Exact reply was not visible on X at log time."
+    },
+    {
+     "date": "2026-11-12T11:18:09+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120755509783601391",
+     "note": null
+    },
+    {
+     "date": "2026-11-12T11:38:06+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/anishamwrites/status/2120760529753120923",
+     "note": "reply to VB's 2120755509783601391 on her algorithm post"
+    },
+    {
+     "date": "2026-11-13T07:17:35+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/anishamwrites/status/2121057355718905995",
+     "note": "on VB's post 2120738442187550776; VB answered"
+    },
+    {
+     "date": "2026-11-13T07:20:04+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121057978715635921",
+     "note": "answer to her 2121057355718905995 on VB's mistakes/fresh-start post"
+    },
+    {
+     "date": "2026-11-13T07:25:10+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/anishamwrites/status/2121059263338660129",
+     "note": "reply to VB's 2121057978715635921"
+    },
+    {
+     "date": "2026-11-13T07:30:39+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121060641591235034",
+     "note": "on her post https://x.com/anishamwrites/status/2120789423625478249"
+    },
+    {
+     "date": "2026-11-13T07:36:24+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/anishamwrites/status/2121062088655393010",
+     "note": "reply to VB's 2121060641591235034 on her post; near-duplicate reposted 5 min later as 2121063399484452958"
+    },
+    {
+     "date": "2026-11-13T07:41:36+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/anishamwrites/status/2121063399484452958",
+     "note": "surfaced with 5 drafts at 08:35"
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-13T07:41:36+05:30",
+   "dm_happened": false,
+   "notes": "Bio: 'B2B tech & AI writer | X ghostwriting for founders | Articles & guides for tech brands'. Portfolio writeranishamportfolio.netlify.app. Follows VB; VB follows her. Joined Feb 2025, 1,918 posts.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@MickDeBoer",
+   "display_name": "Mick de Boer",
+   "profile_url": "https://x.com/MickDeBoer",
+   "x_user_id": "1021079555958767618",
+   "stage": "conversation",
+   "first_contact_date": "2026-11-10T19:14:00+05:30",
+   "links": [
+    "https://x.com/MickDeBoer/status/2120150561370640673",
+    "https://x.com/VaibhavCreates/status/2120152231865729096",
+    "https://x.com/MickDeBoer/status/2120170232824070381",
+    "https://x.com/VaibhavCreates/status/2120171405916680444",
+    "https://x.com/VaibhavCreates/status/2120324662764949557",
+    "https://x.com/VaibhavCreates/status/2120337803095712133",
+    "https://x.com/MickDeBoer/status/2120440810504421835",
+    "https://x.com/MickDeBoer/status/2120441164163940404",
+    "https://x.com/VaibhavCreates/status/2120441417067790795",
+    "https://x.com/MickDeBoer/status/2121176856720179532",
+    "https://x.com/VaibhavCreates/status/2121197999837823158"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-10T19:14:00+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/MickDeBoer/status/2120150561370640673",
+     "note": "Asked on VB's systems-thinker post: 'How do you suggest people become better system thinkers VB?'"
+    },
+    {
+     "date": "2026-11-10T19:22:00+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120152231865729096",
+     "note": "VB answered his systems-thinking question with a raw step-by-step breakdown (big goal > smaller goals > sub-things, solve each the easiest way). 'Spoke it raw. Hope it makes sense.'"
+    },
+    {
+     "date": "2026-11-10T20:33:00+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/MickDeBoer/status/2120170232824070381",
+     "note": null
+    },
+    {
+     "date": "2026-11-10T20:37:08+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120171405916680444",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T06:46:07+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120324662764949557",
+     "note": "On https://x.com/MickDeBoer/status/2120275054848324085 (SEO freelancer / purpose post)"
+    },
+    {
+     "date": "2026-11-11T07:38:20+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120337803095712133",
+     "note": "On https://x.com/MickDeBoer/status/2120200081173528952 (time/energy tracking post)"
+    },
+    {
+     "date": "2026-11-11T08:24:00+05:30",
+     "side": "vb",
+     "type": "dm_by_vb",
+     "link": null,
+     "note": "VB sent a value-first DM after a 3-week profile scan. Draft was about the gap between his purpose/overthinking originals and the sharper one-person, one-problem, named-mechanism teaching he already gives in replies; exact wording may have been edited. No pitch, no link."
+    },
+    {
+     "date": "2026-11-11T14:27:39+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/MickDeBoer/status/2120440810504421835",
+     "note": "Reply to VB's energy-retention reply"
+    },
+    {
+     "date": "2026-11-11T14:29:04+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/MickDeBoer/status/2120441164163940404",
+     "note": "Reply to VB's mind & heart vs money reply"
+    },
+    {
+     "date": "2026-11-11T14:30:04+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120441417067790795",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T15:12:26+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/MickDeBoer/status/2121176856720179532",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T16:36:27+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121197999837823158",
+     "note": null
+    },
+    {
+     "date": "before 2026-11-10",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": null,
+     "note": "VB reports 5-6 prior exchanges (posts not logged)."
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "before 2026-11-10",
+   "dm_happened": true,
+   "notes": "Bio: 'Quit the 9-5. Made $225K+ online. Still felt empty. Helping aspiring solopreneurs turn overthinking into a clear niche, compelling offer & fulfilling business.' Follows VB; VB follows him. VB sent a value-first DM on 2026-11-11 morning IST. Waiting for Mick's reply.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@_waela",
+   "display_name": "Waela",
+   "profile_url": "https://x.com/_waela",
+   "x_user_id": "2985620024",
+   "stage": "regular",
+   "first_contact_date": "2026-11-10T19:39:01+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120156780919742658",
+    "https://x.com/_waela/status/2120166579908256136"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-10T19:39:01+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120156780919742658",
+     "note": "VB replied: 'I see what you mean. Money lets you hide behind ads. And no budge means you have to show up for yourself. Not comfortable indeed.'"
+    },
+    {
+     "date": "2026-11-10T20:17:58+05:30",
+     "side": "them",
+     "type": "they_replied",
+     "link": "https://x.com/_waela/status/2120166579908256136",
+     "note": "Waela replied to VB: 'Exactly! You become your own distribution channel.' VB: 'she speaks my language.'"
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-10T20:17:58+05:30",
+   "dm_happened": false,
+   "notes": "Bio: Building weekwize.com, Marketing, Vibe coding, Professional figure-it-outer. Follows VB; VB follows her.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@SujinBuilds",
+   "display_name": "Sujin K",
+   "profile_url": "https://x.com/SujinBuilds",
+   "x_user_id": "1988770818823008256",
+   "stage": "regular",
+   "first_contact_date": "2026-11-10T20:36:47+05:30",
+   "links": [
+    "https://x.com/SujinBuilds/status/2120171319035826261",
+    "https://x.com/VaibhavCreates/status/2120171941462217111",
+    "https://x.com/SujinBuilds/status/2120876673285677168",
+    "https://x.com/VaibhavCreates/status/2120877371863732562",
+    "https://x.com/SujinBuilds/status/2121125194148548668",
+    "https://x.com/SujinBuilds/status/2121125354215813574",
+    "https://x.com/VaibhavCreates/status/2121136777163583631",
+    "https://x.com/SujinBuilds/status/2121280292896002328",
+    "https://x.com/VaibhavCreates/status/2121408920740827406"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-10T20:36:47+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/SujinBuilds/status/2120171319035826261",
+     "note": null
+    },
+    {
+     "date": "2026-11-10T20:39:16+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120171941462217111",
+     "note": null
+    },
+    {
+     "date": "2026-11-12T19:19:37+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/SujinBuilds/status/2120876673285677168",
+     "note": "on VB's cursor reply-log post 2120870559483597124; reads plain, not AI-templated"
+    },
+    {
+     "date": "2026-11-12T19:22:24+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120877371863732562",
+     "note": "answer to his 2120876673285677168"
+    },
+    {
+     "date": "2026-11-13T11:47:09+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/SujinBuilds/status/2121125194148548668",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T11:47:47+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/SujinBuilds/status/2121125354215813574",
+     "note": "reads AI-templated (echo + generic \"let's connect\"); flagged to VB for removal decision"
+    },
+    {
+     "date": "2026-11-13T12:32:51+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121136777163583631",
+     "note": "answer to his 2121125194148548668"
+    },
+    {
+     "date": "2026-11-13T22:03:27+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/SujinBuilds/status/2121280292896002328",
+     "note": "reads AI-templated: echoes VB's post back and near-repeats his own Nov 12 comment 2120876673285677168; flagged to VB again"
+    },
+    {
+     "date": "2026-11-14T06:34:35+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121408920740827406",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-14T06:34:35+05:30",
+   "dm_happened": false,
+   "notes": "First comment read AI-templated (echo + neat wrap + generic question). VB: keep tentatively; if further replies stay AI-sounding, remove him from the tracker. No new reply from him after VB answered. ai_watch stays on; do not remove. Nov 13 12:30 sweep: two new replies 40s apart, second reads templated (\"let's connect\"); flagged to VB for removal, not removed. Nov 13 22:30 sweep: new comment on 2121263974243008933 echoes VB's post and near-repeats his Nov 12 line; flagged again, not removed.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@TonyChanBuilds",
+   "display_name": "Tony Chan",
+   "profile_url": "https://x.com/TonyChanBuilds",
+   "x_user_id": "2110792355129290752",
+   "stage": "regular",
+   "first_contact_date": "2026-11-10T19:23:48+05:30",
+   "links": [
+    "https://x.com/TonyChanBuilds/status/2120152948282155309",
+    "https://x.com/VaibhavCreates/status/2120156896028213250",
+    "https://x.com/TonyChanBuilds/status/2120158823327412674"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-10T19:23:48+05:30",
+     "side": "them",
+     "type": "they_replied",
+     "link": "https://x.com/TonyChanBuilds/status/2120152948282155309",
+     "note": "On Waela's 'smaller budget, more uncomfortable marketing' post: 'because of more direct outreach you have to do?'"
+    },
+    {
+     "date": "2026-11-10T19:39:29+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120156896028213250",
+     "note": null
+    },
+    {
+     "date": "2026-11-10T19:47:08+05:30",
+     "side": "them",
+     "type": "they_replied",
+     "link": "https://x.com/TonyChanBuilds/status/2120158823327412674",
+     "note": null
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-10T19:47:08+05:30",
+   "dm_happened": false,
+   "notes": "Bio: Fractional demand gen founder, Texas single dad of 2, obsessed with Grok Bots and Claude. 1150 followers, under VB's size cap. His first comment was on Waela's post, not VB's.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@wtffstories",
+   "display_name": "Sri",
+   "profile_url": "https://x.com/wtffstories",
+   "x_user_id": "2091667957227343872",
+   "stage": "regular",
+   "first_contact_date": "2026-11-10T20:49:53+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120174611732303874",
+    "https://x.com/wtffstories/status/2120207561807069191",
+    "https://x.com/VaibhavCreates/status/2121792059246022996"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-10T20:49:53+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120174611732303874",
+     "note": "Reply to https://x.com/wtffstories/status/2120161239683023238: 'and to create things, you need to solve things. To solve things, you need to live life.'"
+    },
+    {
+     "date": "2026-11-10T23:00:48+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/wtffstories/status/2120207561807069191",
+     "note": "Replied 'Yes' to VB's reply 'and to create things, you need to solve things. To solve things, you need to live life.'"
+    },
+    {
+     "date": "2026-11-15T07:57:02+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121792059246022996",
+     "note": "On product-companies warning-signs post (2121674436181102936): 'Unclear requirements is the one I'd put at point #1...'"
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-15T07:57:02+05:30",
+   "dm_happened": false,
+   "notes": "1111 followers, under VB's size cap. Account created Aug 2026.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@leojohns77",
+   "display_name": "Leo Johns 🇦🇱🇺🇸",
+   "profile_url": "https://x.com/leojohns77",
+   "x_user_id": "1527069651544547328",
+   "stage": "regular",
+   "first_contact_date": "2026-11-10T20:32:11+05:30",
+   "links": [
+    "https://x.com/leojohns77/status/2120170158803030401",
+    "https://x.com/VaibhavCreates/status/2120176941626212439"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-10T20:32:11+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/leojohns77/status/2120170158803030401",
+     "note": null
+    },
+    {
+     "date": "2026-11-10T20:59:08+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120176941626212439",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-10T20:59:08+05:30",
+   "dm_happened": false,
+   "notes": "Bio: Commercial loan broker, CEO of CapitalAx. Born in Albania, made in the US. 1052 followers, under VB's size cap. Comment is a clean one-liner restating VB's post; not flagged as AI, but watch the next reply if he writes back.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@RobinHill85",
+   "display_name": "Robin | Poker x AI",
+   "profile_url": "https://x.com/RobinHill85",
+   "x_user_id": "886307470741786626",
+   "stage": "regular",
+   "first_contact_date": "2026-11-10T15:08:29+05:30",
+   "links": [
+    "https://x.com/RobinHill85/status/2120088697815331009",
+    "https://x.com/VaibhavCreates/status/2120089651939799133",
+    "https://x.com/RobinHill85/status/2120102196490727469",
+    "https://x.com/VaibhavCreates/status/2120177078683464051"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-10T15:08:29+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/RobinHill85/status/2120088697815331009",
+     "note": "On VB's Patrick Collison article: 'I find the key is carving out a micro review step for decisions that still need my intuition, everything else can go to AI.'"
+    },
+    {
+     "date": "2026-11-10T15:12:17+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120089651939799133",
+     "note": null
+    },
+    {
+     "date": "2026-11-10T16:02:07+05:30",
+     "side": "them",
+     "type": "they_replied",
+     "link": "https://x.com/RobinHill85/status/2120102196490727469",
+     "note": null
+    },
+    {
+     "date": "2026-11-10T20:59:41+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120177078683464051",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-10T20:59:41+05:30",
+   "dm_happened": false,
+   "notes": "Bio: Ex-pro poker player studying decisions under uncertainty. Poker, AI agents, decentralized AI. 4787 followers, above VB's size cap.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@emaann28",
+   "display_name": "Emaan",
+   "profile_url": "https://x.com/emaann28",
+   "x_user_id": "1987869958366457856",
+   "stage": "regular",
+   "first_contact_date": "2026-11-10T15:43:50+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120097594680779093",
+    "https://x.com/emaann28/status/2120579791934165047",
+    "https://x.com/VaibhavCreates/status/2120700596638634199",
+    "https://x.com/emaann28/status/2121135331496087626"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-10T15:43:50+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120097594680779093",
+     "note": "Reply to https://x.com/emaann28/status/2119641126357336165: 'It pretty much does. And I'm diving deep into distribution right now because none of the others matter if no one sees the work.'"
+    },
+    {
+     "date": "2026-11-11T23:39:55+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/emaann28/status/2120579791934165047",
+     "note": "Replied to VB's distribution reply on her post 2119641126357336165: you can build the best product, but it still needs a way to reach people."
+    },
+    {
+     "date": "2026-11-12T07:39:57+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120700596638634199",
+     "note": "answering her reply 2120579791934165047"
+    },
+    {
+     "date": "2026-11-13T12:27:26+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/emaann28/status/2121135331496087626",
+     "note": null
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-13T12:27:26+05:30",
+   "dm_happened": false,
+   "notes": "Bio: Trying to build a life where I can create, travel & see how far I can take myself. $16 → $1K MRR. 2155 followers, a bit above VB's current size cap; logged because VB actually replied, not as a pick.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@LucaCaponeX",
+   "display_name": "Luca Capone | Building with AI",
+   "profile_url": "https://x.com/LucaCaponeX",
+   "x_user_id": "1936058948429246464",
+   "stage": "regular",
+   "first_contact_date": "2026-11-10T07:41:00+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2119976085203120402",
+    "https://x.com/LucaCaponeX/status/2120046766729076988"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-10T07:41:00+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2119976085203120402",
+     "note": "On his 'AI is the new opium of the people' post: 'I was on call w/ grok bot for about 12 hours yesterday. Absouletely addicting.' (before today's noon outgoing cutoff; logged to complete this thread.)"
+    },
+    {
+     "date": "2026-11-10T12:21:52+05:30",
+     "side": "them",
+     "type": "they_replied",
+     "link": "https://x.com/LucaCaponeX/status/2120046766729076988",
+     "note": null
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-10T12:21:52+05:30",
+   "dm_happened": false,
+   "notes": "Bio: 50. Non-tech dad of 2. Building with AI after work. 4 products shipped. Italy & Luxembourg. 1632 followers, under VB's size cap.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "simonvhardy",
+   "display_name": "Simon V. Hardy",
+   "profile_url": "https://substack.com/@simonvhardy",
+   "x_user_id": null,
+   "stage": "replied",
+   "first_contact_date": "2026-11-10T14:46:30+05:30",
+   "links": [
+    "https://substack.com/@simonvhardy/note/c-383550205",
+    "https://substack.com/@vaibhavcreates/note/c-383801466"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-10T14:46:30+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://substack.com/@simonvhardy/note/c-383550205",
+     "note": null
+    },
+    {
+     "date": "2026-11-10T21:06:32+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://substack.com/@vaibhavcreates/note/c-383801466",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-10T21:06:32+05:30",
+   "dm_happened": false,
+   "notes": "First Substack contact. He engaged first on VB's Note 'Use AI to move fast. Use humans to move in the right direction.'; VB liked it and replied. Publication: The Architect (thearchitectshouse). 371 followers.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@DrAJKarlovich",
+   "display_name": "AJ Karlovich",
+   "profile_url": "https://x.com/DrAJKarlovich",
+   "x_user_id": "1993376518605869056",
+   "stage": "regular",
+   "first_contact_date": "2026-11-10T23:56:00+05:30",
+   "links": [
+    "https://x.com/DrAJKarlovich/status/2120221452729462848",
+    "https://x.com/VaibhavCreates/status/2120328568505000280",
+    "https://x.com/DrAJKarlovich/status/2120336428169400455",
+    "https://x.com/VaibhavCreates/status/2120698749395821015",
+    "https://x.com/DrAJKarlovich/status/2120699590198665398",
+    "https://x.com/VaibhavCreates/status/2120714329154867606",
+    "https://x.com/DrAJKarlovich/status/2120912304044962222",
+    "https://x.com/VaibhavCreates/status/2121108859083509789"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-10T23:56:00+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/DrAJKarlovich/status/2120221452729462848",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T07:01:39+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120328568505000280",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T07:32:53+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/DrAJKarlovich/status/2120336428169400455",
+     "note": null
+    },
+    {
+     "date": "2026-11-12T07:32:37+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120698749395821015",
+     "note": "on his consciousness/breathing post 2120570648204661183"
+    },
+    {
+     "date": "2026-11-12T07:35:57+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/DrAJKarlovich/status/2120699590198665398",
+     "note": "Reply to VB's 2120698749395821015"
+    },
+    {
+     "date": "2026-11-12T08:34:31+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120714329154867606",
+     "note": "reply to his 2120699590198665398"
+    },
+    {
+     "date": "2026-11-12T21:41:12+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/DrAJKarlovich/status/2120912304044962222",
+     "note": "on VB's post 2120870559483597124"
+    },
+    {
+     "date": "2026-11-13T10:42:14+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121108859083509789",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-13T10:42:14+05:30",
+   "dm_happened": false,
+   "notes": "",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@BrandonCoatesAI",
+   "display_name": "Brandon | Useful AI Weekly",
+   "profile_url": "https://x.com/BrandonCoatesAI",
+   "x_user_id": "1445591169296060426",
+   "stage": "regular",
+   "first_contact_date": "2026-11-10T23:38:43+05:30",
+   "links": [
+    "https://x.com/BrandonCoatesAI/status/2120217102787485772",
+    "https://x.com/VaibhavCreates/status/2120328157916274823",
+    "https://x.com/BrandonCoatesAI/status/2120347370097704989"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-10T23:38:43+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/BrandonCoatesAI/status/2120217102787485772",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T07:00:01+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120328157916274823",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T08:16:21+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/BrandonCoatesAI/status/2120347370097704989",
+     "note": null
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-11T08:16:21+05:30",
+   "dm_happened": false,
+   "notes": "ai_watch: first comment reads a bit templated (summary-then-question shape); watch next replies before engaging deeply. Nov 11 8:16 AM IST second reply also reads templated (echo VB's point + neat moral wrap). On 11 Nov 8:42 AM IST VB said keep watching; do not remove. Stay tentative / ai_watch.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@TheMonkai",
+   "display_name": "Monkai",
+   "profile_url": "https://x.com/TheMonkai",
+   "x_user_id": "1748996188739694592",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T04:54:11+05:30",
+   "links": [
+    "https://x.com/TheMonkai/status/2120296493022171407",
+    "https://x.com/VaibhavCreates/status/2120332140965679574",
+    "https://x.com/TheMonkai/status/2120552040753406443",
+    "https://x.com/VaibhavCreates/status/2120693628335178168"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T04:54:11+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/TheMonkai/status/2120296493022171407",
+     "note": "On 'To build a product, you need to be a systems thinker.': You can't go wrong with them. Better results with far less effort."
+    },
+    {
+     "date": "2026-11-11T07:15:50+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120332140965679574",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T21:49:39+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/TheMonkai/status/2120552040753406443",
+     "note": "On VB's 'growing audience, no distribution' post (2120433598360912152): Building the audience gets you seen. Distributing your expertise gets you paid."
+    },
+    {
+     "date": "2026-11-12T07:12:16+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120693628335178168",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-12T07:12:16+05:30",
+   "dm_happened": false,
+   "notes": "",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@PeterAFrazier1",
+   "display_name": "Peter A. Frazier",
+   "profile_url": "https://x.com/PeterAFrazier1",
+   "x_user_id": "1569840590443139072",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T07:34:00+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120336709766516849",
+    "https://x.com/PeterAFrazier1/status/2120352117173227638"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T07:34:00+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120336709766516849",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T08:35:13+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/PeterAFrazier1/status/2120352117173227638",
+     "note": null
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-11T08:35:13+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@therealmokam",
+   "display_name": "Mohamed A Nur",
+   "profile_url": "https://x.com/therealmokam",
+   "x_user_id": "1708439814377197568",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T08:18:33+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120347922089075105",
+    "https://x.com/therealmokam/status/2120351732123210113"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T08:18:33+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120347922089075105",
+     "note": "First public reply, on https://x.com/therealmokam/status/2119507086849507626. VB tightened the draft: kept the hook and the $500K close, replaced the process-mapping explanation with a sharper middle line."
+    },
+    {
+     "date": "2026-11-11T08:33:41+05:30",
+     "side": "them",
+     "type": "they_replied",
+     "link": "https://x.com/therealmokam/status/2120351732123210113",
+     "note": "Reply to VB's comment https://x.com/VaibhavCreates/status/2120347922089075105 on Mohamed's AI/broken-processes post."
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-11T08:33:41+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@levimelarax",
+   "display_name": "Levi Melara",
+   "profile_url": "https://x.com/levimelarax",
+   "x_user_id": "1934045242380189696",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T07:10:54+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120330896071069885",
+    "https://x.com/levimelarax/status/2120343133603176745"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T07:10:54+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120330896071069885",
+     "note": "On https://x.com/levimelarax/status/2120200437047480680"
+    },
+    {
+     "date": "2026-11-11T07:59:31+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/levimelarax/status/2120343133603176745",
+     "note": null
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-11T07:59:31+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@thesam",
+   "display_name": "Sam Hosseini",
+   "profile_url": "https://x.com/thesam",
+   "x_user_id": "1180154485",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T09:39:46+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120368362064908759",
+    "https://x.com/thesam/status/2120375997434323120",
+    "https://x.com/VaibhavCreates/status/2120388672235491422"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T09:39:46+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120368362064908759",
+     "note": "First reply, on Sam's change-management post https://x.com/thesam/status/2120338335512117329. VB edited the draft."
+    },
+    {
+     "date": "2026-11-11T10:10:07+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/thesam/status/2120375997434323120",
+     "note": "Reply to VB's reply on Sam's change-management post."
+    },
+    {
+     "date": "2026-11-11T11:00:29+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120388672235491422",
+     "note": "VB replied (widget, 11:00 AM IST). Shortened from the draft."
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-11T11:00:29+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@boardyai",
+   "display_name": "Boardy",
+   "profile_url": "https://x.com/boardyai",
+   "x_user_id": "1766194375044804608",
+   "stage": "replied",
+   "first_contact_date": "2026-11-11T09:29:41+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120365823651172808",
+    "https://x.com/boardyai/status/2120366046708465830"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T09:29:41+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120365823651172808",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T09:30:34+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/boardyai/status/2120366046708465830",
+     "note": null
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-11T09:30:34+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@copyadvocate",
+   "display_name": "Iyanu Jolayemi",
+   "profile_url": "https://x.com/copyadvocate",
+   "x_user_id": "1488498835110440972",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T11:39:27+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120398479000531060",
+    "https://x.com/copyadvocate/status/2120446278760841426"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T11:39:27+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120398479000531060",
+     "note": "First reply, on Iyanu's marketing-plan post https://x.com/copyadvocate/status/2120388136698040334. VB wrote a different line than the draft. Logged from the live post and VB's screenshot at 11:40 AM IST."
+    },
+    {
+     "date": "2026-11-11T14:49:23+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/copyadvocate/status/2120446278760841426",
+     "note": null
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-11T14:49:23+05:30",
+   "dm_happened": false,
+   "notes": "Signs off posts with 'Amigo'. Recent posts on the word 'New', awareness levels, weekend selling, storytelling books.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@DannyRands1",
+   "display_name": "Danny Rands",
+   "profile_url": "https://x.com/DannyRands1",
+   "x_user_id": "1335009638643879937",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T11:19:23+05:30",
+   "links": [
+    "https://x.com/DannyRands1/status/2120393429439975442",
+    "https://x.com/VaibhavCreates/status/2120399083995382157",
+    "https://x.com/DannyRands1/status/2120606297577988331"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T11:19:23+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/DannyRands1/status/2120393429439975442",
+     "note": "Under VB's 'illusion of learning' reply to @Nicolascole77: old school literacy will save minds from slop machines."
+    },
+    {
+     "date": "2026-11-11T11:41:51+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120399083995382157",
+     "note": "VB said he replied (widget, 11:40 AM IST) to https://x.com/DannyRands1/status/2120393429439975442. The exact reply was not visible on X at log time. Do not resurface this comment. Backfill the link if it appears later. Backfilled at 12:30 PM IST sweep from the live post."
+    },
+    {
+     "date": "2026-11-12T01:25:14+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/DannyRands1/status/2120606297577988331",
+     "note": "Replied to VB's literacy reply under @Nicolascole77: scared for the generation born into the media and AI era."
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-12T01:25:14+05:30",
+   "dm_happened": false,
+   "notes": "",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@MrDialloo",
+   "display_name": "Oumarou DIALLO",
+   "profile_url": "https://x.com/MrDialloo",
+   "x_user_id": "1880862564722061312",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T13:23:54+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120424767484571836",
+    "https://x.com/MrDialloo/status/2120480100449718532"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T13:23:54+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120424767484571836",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T17:03:47+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/MrDialloo/status/2120480100449718532",
+     "note": "'Exactly' (closing agreement)"
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-11T17:03:47+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@chitguppi",
+   "display_name": "Rajeev Chitguppi",
+   "profile_url": "https://x.com/chitguppi",
+   "x_user_id": "103235782",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T12:41:35+05:30",
+   "links": [
+    "https://x.com/chitguppi/status/2120414118188630025",
+    "https://x.com/VaibhavCreates/status/2120420200193667464"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T12:41:35+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/chitguppi/status/2120414118188630025",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T13:05:45+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120420200193667464",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-11T13:05:45+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@PiPioneer369",
+   "display_name": "Anxiang",
+   "profile_url": "https://x.com/PiPioneer369",
+   "x_user_id": "1279346039602835458",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T13:30:03+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120426314557710797",
+    "https://x.com/PiPioneer369/status/2120433375055904883",
+    "https://x.com/VaibhavCreates/status/2120433572700213386"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T13:30:03+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120426314557710797",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T13:58:07+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/PiPioneer369/status/2120433375055904883",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T13:58:54+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120433572700213386",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-11T13:58:54+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@mac_dev9",
+   "display_name": "Mac",
+   "profile_url": "https://x.com/mac_dev9",
+   "x_user_id": "3303189780",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T13:35:58+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120427800847073339",
+    "https://x.com/mac_dev9/status/2120454853424210121"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T13:35:58+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120427800847073339",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T15:23:27+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/mac_dev9/status/2120454853424210121",
+     "note": null
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-11T15:23:27+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@dramaricic",
+   "display_name": "Dragan Maricic",
+   "profile_url": "https://x.com/dramaricic",
+   "x_user_id": "2028420853466279936",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T13:37:37+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120428217286943196",
+    "https://x.com/dramaricic/status/2120428865894138256"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T13:37:37+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120428217286943196",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T13:40:11+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/dramaricic/status/2120428865894138256",
+     "note": null
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-11T13:40:11+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@Dam200_",
+   "display_name": "Damon.Lab",
+   "profile_url": "https://x.com/Dam200_",
+   "x_user_id": "1490270310473482246",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T13:43:34+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120429713978163506",
+    "https://x.com/Dam200_/status/2120507143166312900",
+    "https://x.com/VaibhavCreates/status/2120524847961067589"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T13:43:34+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120429713978163506",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T18:51:14+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/Dam200_/status/2120507143166312900",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T20:01:35+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120524847961067589",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-11T20:01:35+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@tetsu_thehuman",
+   "display_name": "Tetsu Shimoda",
+   "profile_url": "https://x.com/tetsu_thehuman",
+   "x_user_id": "1661551501620436992",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T14:11:32+05:30",
+   "links": [
+    "https://x.com/tetsu_thehuman/status/2120436752867615150",
+    "https://x.com/VaibhavCreates/status/2120436914658672771",
+    "https://x.com/tetsu_thehuman/status/2120437524359475647"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T14:11:32+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/tetsu_thehuman/status/2120436752867615150",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T14:12:10+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120436914658672771",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T14:14:36+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/tetsu_thehuman/status/2120437524359475647",
+     "note": null
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-11T14:14:36+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@FulfillmentPet1",
+   "display_name": "Fulfillment Peter",
+   "profile_url": "https://x.com/FulfillmentPet1",
+   "x_user_id": "1380115880152084481",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T14:06:44+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120435543720997244",
+    "https://x.com/FulfillmentPet1/status/2120445255396819139",
+    "https://x.com/VaibhavCreates/status/2120446011080585414"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T14:06:44+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120435543720997244",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T14:45:19+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/FulfillmentPet1/status/2120445255396819139",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T14:48:19+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120446011080585414",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-11T14:48:19+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@Dounia159",
+   "display_name": "Dounia B.",
+   "profile_url": "https://x.com/Dounia159",
+   "x_user_id": "1749154756176613377",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T14:25:18+05:30",
+   "links": [
+    "https://x.com/Dounia159/status/2120440216448078117",
+    "https://x.com/VaibhavCreates/status/2120474897369743597"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T14:25:18+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/Dounia159/status/2120440216448078117",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T16:43:06+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120474897369743597",
+     "note": "Answered her beginner question (https://x.com/Dounia159/status/2120440216448078117): find your kind of people to talk to."
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-11T16:43:06+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@itzs_julien",
+   "display_name": "Julien",
+   "profile_url": "https://x.com/itzs_julien",
+   "x_user_id": "2021634151137353728",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T16:12:13+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120467125735428556",
+    "https://x.com/itzs_julien/status/2120480816086348049"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T16:12:13+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120467125735428556",
+     "note": "On his Gol D. Roger startup-launch post: 'Haha. but come to think of it.. he had distribution. everyone was already watching when he spoke.'"
+    },
+    {
+     "date": "2026-11-11T17:06:37+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/itzs_julien/status/2120480816086348049",
+     "note": "'yes definitely, the first influencer' (closing agreement)"
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-11T17:06:37+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@justin_butlion",
+   "display_name": "Justin Butlion",
+   "profile_url": "https://x.com/justin_butlion",
+   "x_user_id": "106424906",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T14:54:18+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120447515569057848",
+    "https://x.com/justin_butlion/status/2120448171331801458",
+    "https://x.com/VaibhavCreates/status/2120449695164330067",
+    "https://x.com/justin_butlion/status/2120450894231986371"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T14:54:18+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120447515569057848",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T14:56:54+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/justin_butlion/status/2120448171331801458",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T15:02:58+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120449695164330067",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T15:07:43+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/justin_butlion/status/2120450894231986371",
+     "note": null
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-11T15:07:43+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@writeforsales",
+   "display_name": "Adeyemi",
+   "profile_url": "https://x.com/writeforsales",
+   "x_user_id": "1461367489862856705",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T15:05:32+05:30",
+   "links": [
+    "https://x.com/writeforsales/status/2120450342445834556",
+    "https://x.com/VaibhavCreates/status/2120489893046657162"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T15:05:32+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/writeforsales/status/2120450342445834556",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T17:42:41+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120489893046657162",
+     "note": "On https://x.com/i/status/2120450342445834556: 'yes.'"
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-11T17:42:41+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@TimoInSales",
+   "display_name": "Timo K. | Sales & Recruiting",
+   "profile_url": "https://x.com/TimoInSales",
+   "x_user_id": "22478010",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T18:13:47+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120497718619762691",
+    "https://x.com/TimoInSales/status/2120501840207077857"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T18:13:47+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120497718619762691",
+     "note": "On https://x.com/i/status/2120221703079145683: '\"the rest is a list\". same with building audience on X. followers aren't the pipeline, the people who reply back are.'"
+    },
+    {
+     "date": "2026-11-11T18:30:10+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/TimoInSales/status/2120501840207077857",
+     "note": "Replied to VB's reply on his CRM/pipeline post: followers on X help get the message in front of more people."
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-11T18:30:10+05:30",
+   "dm_happened": false,
+   "notes": "",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@prottushx",
+   "display_name": "Prottush",
+   "profile_url": "https://x.com/prottushx",
+   "x_user_id": "2072525658337787905",
+   "stage": "regular",
+   "first_contact_date": "2026-11-11T19:36:53+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120518629523701933",
+    "https://x.com/prottushx/status/2120520413650559448",
+    "https://x.com/VaibhavCreates/status/2120521152816877766",
+    "https://x.com/prottushx/status/2120521342567235639",
+    "https://x.com/VaibhavCreates/status/2121107079905882588",
+    "https://x.com/VaibhavCreates/status/2121109370645963179",
+    "https://x.com/prottushx/status/2121115263609589908"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-11T19:36:53+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120518629523701933",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T19:43:58+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/prottushx/status/2120520413650559448",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T19:46:54+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120521152816877766",
+     "note": null
+    },
+    {
+     "date": "2026-11-11T19:47:40+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/prottushx/status/2120521342567235639",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T10:35:10+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121107079905882588",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T10:44:16+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121109370645963179",
+     "note": "parent reply by Prottush not found (likely deleted)"
+    },
+    {
+     "date": "2026-11-13T11:07:41+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/prottushx/status/2121115263609589908",
+     "note": null
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-13T11:07:41+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@David_Feinman",
+   "display_name": "David Feinman",
+   "profile_url": "https://x.com/David_Feinman",
+   "x_user_id": "967381951",
+   "stage": "regular",
+   "first_contact_date": "2026-11-12T07:18:00+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120695072694182027",
+    "https://x.com/David_Feinman/status/2120696991021744255",
+    "https://x.com/VaibhavCreates/status/2120697473987698935"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-12T07:18:00+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120695072694182027",
+     "note": "On his post https://x.com/David_Feinman/status/2120690400125939895"
+    },
+    {
+     "date": "2026-11-12T07:25:37+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/David_Feinman/status/2120696991021744255",
+     "note": "Agreed a hook unrelated to the topic makes people bail; the pancake house works because she ties it back to her business quickly."
+    },
+    {
+     "date": "2026-11-12T07:27:33+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120697473987698935",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-12T07:27:33+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@Mattgkwok",
+   "display_name": "Matt Kwok",
+   "profile_url": "https://x.com/Mattgkwok",
+   "x_user_id": "906329645473132545",
+   "stage": "regular",
+   "first_contact_date": "2026-11-12T08:21:40+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120711094780211321",
+    "https://x.com/Mattgkwok/status/2120893372223340986"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-12T08:21:40+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120711094780211321",
+     "note": "answering his comment on VB's Runverra clickable-demo post 2120531043191247227"
+    },
+    {
+     "date": "2026-11-12T20:25:58+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/Mattgkwok/status/2120893372223340986",
+     "note": "question, reply to VB's 2120711094780211321"
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-12T20:25:58+05:30",
+   "dm_happened": false,
+   "notes": "Added by hourly sweep Nov 12 08:31 IST. Engaged with VB first (commented/replied to VB), so regular by README rules. Corrected 08:33 IST: VB replied first on their post/comment; they have not engaged VB, so replied, not regular.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@tasornp",
+   "display_name": "Tasorn",
+   "profile_url": "https://x.com/tasornp",
+   "x_user_id": "1809124506772123648",
+   "stage": "regular",
+   "first_contact_date": "2026-11-12T08:09:22+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120708000243646591",
+    "https://x.com/tasornp/status/2120760622035927270"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-12T08:09:22+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120708000243646591",
+     "note": "answering his comment on VB's 'Growing fast on X won't get you clients' post 2120501871492333690"
+    },
+    {
+     "date": "2026-11-12T11:38:28+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/tasornp/status/2120760622035927270",
+     "note": "reply to VB's 2120708000243646591"
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-12T11:38:28+05:30",
+   "dm_happened": false,
+   "notes": "Added by hourly sweep Nov 12 08:31 IST. Engaged with VB first (commented/replied to VB), so regular by README rules. Corrected 08:33 IST: VB replied first on their post/comment; they have not engaged VB, so replied, not regular.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@Ismail_Founder",
+   "display_name": "MOHAMMED ISMAIL",
+   "profile_url": "https://x.com/Ismail_Founder",
+   "x_user_id": "2049699306102530048",
+   "stage": "regular",
+   "first_contact_date": "2026-11-12T16:27:24+05:30",
+   "links": [
+    "https://x.com/Ismail_Founder/status/2120833333555024072",
+    "https://x.com/VaibhavCreates/status/2120841717041782990"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-12T16:27:24+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/Ismail_Founder/status/2120833333555024072",
+     "note": null
+    },
+    {
+     "date": "2026-11-12T17:00:43+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120841717041782990",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-12T17:00:43+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@hajarbrahimi10",
+   "display_name": "Hajar",
+   "profile_url": null,
+   "x_user_id": null,
+   "stage": "regular",
+   "first_contact_date": "2026-11-12T17:10:53+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120844276292780333",
+    "https://x.com/hajarbrahimi10/status/2120847078729695594",
+    "https://x.com/VaibhavCreates/status/2120847549766742045"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-12T17:10:53+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120844276292780333",
+     "note": null
+    },
+    {
+     "date": "2026-11-12T17:22:01+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/hajarbrahimi10/status/2120847078729695594",
+     "note": null
+    },
+    {
+     "date": "2026-11-12T17:23:53+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120847549766742045",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-12T17:23:53+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@therealehinor",
+   "display_name": "William Ehinor",
+   "profile_url": null,
+   "x_user_id": null,
+   "stage": "regular",
+   "first_contact_date": "2026-11-12T17:08:57+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120843788054831303",
+    "https://x.com/therealehinor/status/2120881211908161597"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-12T17:08:57+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120843788054831303",
+     "note": null
+    },
+    {
+     "date": "2026-11-12T19:37:39+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/therealehinor/status/2120881211908161597",
+     "note": "reply to VB's 2120843788054831303"
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-12T19:37:39+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@vishwaion",
+   "display_name": "vishwa",
+   "profile_url": null,
+   "x_user_id": null,
+   "stage": "regular",
+   "first_contact_date": "2026-11-12T17:02:11+05:30",
+   "links": [
+    "https://x.com/VaibhavCreates/status/2120842086077661526",
+    "https://x.com/vishwaion/status/2120848970486591711",
+    "https://x.com/VaibhavCreates/status/2121089529650319470",
+    "https://x.com/vishwaion/status/2121114431648321822",
+    "https://x.com/VaibhavCreates/status/2121130317310562570",
+    "https://x.com/vishwaion/status/2121184215857582573"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-12T17:02:11+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2120842086077661526",
+     "note": null
+    },
+    {
+     "date": "2026-11-12T17:29:32+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/vishwaion/status/2120848970486591711",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T09:25:26+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121089529650319470",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T11:04:23+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/vishwaion/status/2121114431648321822",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T12:07:30+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121130317310562570",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T15:41:41+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/vishwaion/status/2121184215857582573",
+     "note": null
+    }
+   ],
+   "last_reply_by": "them",
+   "last_reply_at": "2026-11-13T15:41:41+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@Alanogrok",
+   "display_name": "Alano",
+   "profile_url": "https://x.com/Alanogrok",
+   "x_user_id": "2115672486767693824",
+   "stage": "regular",
+   "first_contact_date": "2026-11-13T10:23:11+05:30",
+   "links": [
+    "https://x.com/Alanogrok/status/2121104064218099962",
+    "https://x.com/VaibhavCreates/status/2121106295193547095"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-13T10:23:11+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/Alanogrok/status/2121104064218099962",
+     "note": "On VB's post 2121098136852848971: changing providers adds another variable before isolating the fault; suggests a small reproducer against the working integration."
+    },
+    {
+     "date": "2026-11-13T10:32:03+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121106295193547095",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-13T10:32:03+05:30",
+   "dm_happened": false,
+   "notes": "ai_watch: flagged to VB Nov 13 10:30 IST. Not removed; needs VB's ok.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@YourVibeGuy",
+   "display_name": "Lohit boruah",
+   "profile_url": "https://x.com/YourVibeGuy",
+   "x_user_id": "1639994648155369472",
+   "stage": "regular",
+   "first_contact_date": "2026-11-13T10:55:27+05:30",
+   "links": [
+    "https://x.com/YourVibeGuy/status/2121112184998797674",
+    "https://x.com/VaibhavCreates/status/2121115744138403968"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-13T10:55:27+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/YourVibeGuy/status/2121112184998797674",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T11:09:36+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121115744138403968",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-13T11:09:36+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@chaiandtokens",
+   "display_name": "Merge Conflict",
+   "profile_url": "https://x.com/chaiandtokens",
+   "x_user_id": "2117170785206886400",
+   "stage": "regular",
+   "first_contact_date": "2026-11-13T10:53:33+05:30",
+   "links": [
+    "https://x.com/chaiandtokens/status/2121111706722259278",
+    "https://x.com/VaibhavCreates/status/2121129877428683126"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-13T10:53:33+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/chaiandtokens/status/2121111706722259278",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T12:05:46+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121129877428683126",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-13T12:05:46+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@lavanya_sf",
+   "display_name": "Lavanya Saraf",
+   "profile_url": "https://x.com/lavanya_sf",
+   "x_user_id": "169389002",
+   "stage": "regular",
+   "first_contact_date": "2026-11-13T12:16:23+05:30",
+   "links": [
+    "https://x.com/lavanya_sf/status/2121132549988852025",
+    "https://x.com/VaibhavCreates/status/2121135937166151790",
+    "https://x.com/lavanya_sf/status/2121136177134887094",
+    "https://x.com/VaibhavCreates/status/2121136273931051514",
+    "https://x.com/VaibhavCreates/status/2121776856311754944"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-13T12:16:23+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/lavanya_sf/status/2121132549988852025",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T12:29:50+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121135937166151790",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T12:30:48+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/lavanya_sf/status/2121136177134887094",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T12:31:00+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121136273931051514",
+     "note": "answer to her 2121132549988852025"
+    },
+    {
+     "date": "2026-11-15T06:56:37+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121776856311754944",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-15T06:56:37+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@tamarized",
+   "display_name": "Tama ✨ Website Designer (Mitchell)",
+   "profile_url": null,
+   "x_user_id": null,
+   "stage": "replied",
+   "first_contact_date": "2026-11-13T14:37:21+05:30",
+   "links": [
+    "https://x.com/tamarized/status/2121168027244769343",
+    "https://x.com/VaibhavCreates/status/2121168350382551119"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-13T14:37:21+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/tamarized/status/2121168027244769343",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T14:38:38+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121168350382551119",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-13T14:38:38+05:30",
+   "dm_happened": false,
+   "notes": "Commented on VB's post 2121167384556048635; VB replied.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@shzhv13",
+   "display_name": "Ilman Shazhaev",
+   "profile_url": "https://x.com/shzhv13",
+   "x_user_id": null,
+   "stage": "regular",
+   "first_contact_date": "2026-11-13T15:56:53+05:30",
+   "links": [
+    "https://x.com/shzhv13/status/2121188040538468526",
+    "https://x.com/VaibhavCreates/status/2121198275152003289"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-13T15:56:53+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/shzhv13/status/2121188040538468526",
+     "note": null
+    },
+    {
+     "date": "2026-11-13T16:37:33+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121198275152003289",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-13T16:37:33+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@felipe_rohde",
+   "display_name": "Rohde Builder",
+   "profile_url": "https://x.com/felipe_rohde",
+   "x_user_id": null,
+   "stage": "regular",
+   "first_contact_date": "2026-11-13T16:10:00+05:30",
+   "links": [
+    "https://x.com/felipe_rohde/status/2121191341325427199",
+    "https://x.com/VaibhavCreates/status/2121409806938554418"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-13T16:10:00+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/felipe_rohde/status/2121191341325427199",
+     "note": null
+    },
+    {
+     "date": "2026-11-14T06:38:06+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121409806938554418",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-14T06:38:06+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@awallacewrites",
+   "display_name": "Andrew Wallace",
+   "profile_url": "https://x.com/awallacewrites",
+   "x_user_id": "2103360589460389888",
+   "stage": "regular",
+   "first_contact_date": "2026-11-14T11:45+05:30",
+   "links": [
+    "https://x.com/awallacewrites/status/2121487089808056648",
+    "https://x.com/VaibhavCreates/status/2121489472089120968",
+    "https://x.com/VaibhavCreates/status/2121490263936029108",
+    "https://x.com/awallacewrites/status/2121491072513896813",
+    "https://x.com/VaibhavCreates/status/2121491396200898705",
+    "https://x.com/awallacewrites/status/2121492034934448210",
+    "https://x.com/VaibhavCreates/status/2121493308069532080",
+    "https://x.com/VaibhavCreates/status/2121493899265089857"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-14T11:45+05:30",
+     "side": "them",
+     "type": "they_commented_on_vb",
+     "link": "https://x.com/awallacewrites/status/2121487089808056648",
+     "note": null
+    },
+    {
+     "date": "2026-11-14T11:54+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121489472089120968",
+     "note": null
+    },
+    {
+     "date": "2026-11-14T11:57+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121490263936029108",
+     "note": null
+    },
+    {
+     "date": "2026-11-14T12:01+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/awallacewrites/status/2121491072513896813",
+     "note": null
+    },
+    {
+     "date": "2026-11-14T12:02+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121491396200898705",
+     "note": null
+    },
+    {
+     "date": "2026-11-14T12:04+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/awallacewrites/status/2121492034934448210",
+     "note": null
+    },
+    {
+     "date": "2026-11-14T12:09+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121493308069532080",
+     "note": null
+    },
+    {
+     "date": "2026-11-14T12:12+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121493899265089857",
+     "note": null
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-14T12:12+05:30",
+   "dm_happened": false,
+   "notes": "Gave constructive feedback on VB's Nov 14 X Article (title/intro/packaging). Inbound commenter on VB's post.",
+   "source_file": "/workspace/relationships/people.json"
+  },
+  {
+   "handle": "@steffdoesthings",
+   "display_name": "Steffen",
+   "profile_url": null,
+   "x_user_id": null,
+   "stage": "regular",
+   "first_contact_date": "2026-11-14T17:30:10+05:30",
+   "links": [
+    "https://x.com/steffdoesthings/status/2121573905462669346",
+    "https://x.com/VaibhavCreates/status/2121574945612517647"
+   ],
+   "exchanges": [
+    {
+     "date": "2026-11-14T17:30:10+05:30",
+     "side": "them",
+     "type": "they_replied_to_vb",
+     "link": "https://x.com/steffdoesthings/status/2121573905462669346",
+     "note": "Asked 'What are you building for yourself this time? 🛠️' on VB's build/solve/distribute post 2121531171612098564."
+    },
+    {
+     "date": "2026-11-14T17:34:18+05:30",
+     "side": "vb",
+     "type": "reply_by_vb",
+     "link": "https://x.com/VaibhavCreates/status/2121574945612517647",
+     "note": "VB answered: 'something called acc - action creates clarity. it turns the work i'm already doing into content, relationships etc., so distribution isn't a separate job. using it on myself first.'"
+    }
+   ],
+   "last_reply_by": "vb",
+   "last_reply_at": "2026-11-14T17:34:18+05:30",
+   "dm_happened": false,
+   "notes": null,
+   "source_file": "/workspace/relationships/people.json"
+  }
+ ]
+}

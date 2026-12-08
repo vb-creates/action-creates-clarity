@@ -1,0 +1,650 @@
+{
+ "data": [
+  {
+   "author_id": "16248619",
+   "created_at": "2026-11-17T13:37:57.000Z",
+   "edit_history_post_ids": [
+    "2122685678039322942"
+   ],
+   "id": "2122685678039322942",
+   "note_tweet": {
+    "text": "Here’s a weird quirk of rising AI adoption: I’ve suddenly started receiving a lot more queries about sponsoring my newsletter, and I think it’s entirely due to AI chatbots recommending it to marketers as a place to advertise their products. As far as I can tell, a lot of these are genuine sponsorship inquiries from brands that at least somewhat align with my newsletter’s subject matter.\n\nI think it’s because I have a sponsorship page/media kit and all the major LLMs have ingested it. A lot of publishers don’t publicly display their media kits because they want to keep that information close to the chest, but maybe they should now."
+   },
+   "public_metrics": {
+    "bookmark_count": 8,
+    "impression_count": 1957,
+    "like_count": 17,
+    "quote_count": 2,
+    "reply_count": 6,
+    "repost_count": 0
+   },
+   "text": "Here’s a weird quirk of rising AI adoption: I’ve suddenly started receiving a lot more queries about sponsoring my newsletter, and I think it’s entirely due to AI chatbots recommending it to marketers as a place to advertise their products. As far as I can tell, a lot of these",
+   "url": "https://x.com/simonowens/status/2122685678039322942"
+  },
+  {
+   "author_id": "45851500",
+   "created_at": "2026-11-19T21:00:32.000Z",
+   "edit_history_post_ids": [
+    "2123521833618047433"
+   ],
+   "id": "2123521833618047433",
+   "public_metrics": {
+    "bookmark_count": 247,
+    "impression_count": 14107,
+    "like_count": 106,
+    "quote_count": 0,
+    "reply_count": 17,
+    "repost_count": 3
+   },
+   "text": "A guy with under 5k subscribers cold-emailed 10 NYT bestselling authors to participate in his virtual summit—and they all said yes.\n\nHe told me that his formula has a 70% response rate. \n\nHere's how it works:",
+   "url": "https://x.com/jayclouse/status/2123521833618047433"
+  },
+  {
+   "author_id": "1286341463597604864",
+   "created_at": "2026-11-15T13:08:01.000Z",
+   "edit_history_post_ids": [
+    "2121953367320592601"
+   ],
+   "id": "2121953367320592601",
+   "public_metrics": {
+    "bookmark_count": 272,
+    "impression_count": 31612,
+    "like_count": 465,
+    "quote_count": 2,
+    "reply_count": 87,
+    "repost_count": 23
+   },
+   "text": "If you want to completely change your life trajectory, write a weekly newsletter every week for 52 weeks.",
+   "url": "https://x.com/dickiebush/status/2121953367320592601"
+  },
+  {
+   "attachments": {
+    "media_keys": [
+     "3_2123786136522727424"
+    ]
+   },
+   "author_id": "455211228",
+   "created_at": "2026-11-20T14:41:32.000Z",
+   "edit_history_post_ids": [
+    "2123788839990735100"
+   ],
+   "entities": {
+    "urls": [
+     {
+      "display_url": "pic.x.com/5LqLx4Aurt",
+      "end": 313,
+      "expanded_url": "https://x.com/denk_tweets/status/2123788839990735100/photo/1",
+      "media_key": "3_2123786136522727424",
+      "start": 290,
+      "url": "https://t.co/5LqLx4Aurt"
+     }
+    ]
+   },
+   "id": "2123788839990735100",
+   "note_tweet": {
+    "entities": {
+     "mentions": [
+      {
+       "end": 1009,
+       "id": "1352439395903791106",
+       "start": 1001,
+       "username": "beehiiv"
+      }
+     ]
+    },
+    "text": "a brief history of what happens when you get acquired by bending spoons:\n\n> evernote: 129 people cut six weeks after the deal closed. the $130 plan is now $250\n\n> brightcove: 2/3 of the US team cut within a month\n\n> vimeo: layoffs 8 weeks after close. business accounts have since gone from $76 a month to $400\n\n> AOL: 108 people cut six weeks after close. subscription prices went up five months later\n\n> eventbrite: a large portion of the team gone in five weeks. prices haven’t moved (yet)\n\n> airtable: a large part of the team gone in five weeks. prices haven’t moved (yet)\n\nthe playbook: cut costs (R&D, support, services, innovation) + raise costs\n\nsadly, mailchimp is next.\n\nbut you don't have to be stuck on mailchimp\n\nthere are alternative companies in the email space that just launched their own MTA (i.e. better deliverability and speed), have 12 open roles (i.e. aggressively scaling), and ship dozens of updates every single week\n\ndrop a comment and I can introduce you to my contact at @beehiiv 👇"
+   },
+   "public_metrics": {
+    "bookmark_count": 122,
+    "impression_count": 111333,
+    "like_count": 320,
+    "quote_count": 15,
+    "reply_count": 71,
+    "repost_count": 11
+   },
+   "text": "a brief history of what happens when you get acquired by bending spoons:\n\n&gt; evernote: 129 people cut six weeks after the deal closed. the $130 plan is now $250\n\n&gt; brightcove: 2/3 of the US team cut within a month\n\n&gt; vimeo: layoffs 8 weeks after close. business accounts have since https://t.co/5LqLx4Aurt",
+   "url": "https://x.com/denk_tweets/status/2123788839990735100"
+  },
+  {
+   "attachments": {
+    "media_keys": [
+     "3_2123574523098505218",
+     "3_2123574576752001024"
+    ]
+   },
+   "author_id": "16930883",
+   "created_at": "2026-11-20T00:31:36.000Z",
+   "edit_history_post_ids": [
+    "2123574949491433621"
+   ],
+   "entities": {
+    "urls": [
+     {
+      "display_url": "pic.x.com/MR5ZLQN5eI",
+      "end": 298,
+      "expanded_url": "https://x.com/nathanbarry/status/2123574949491433621/photo/1",
+      "media_key": "3_2123574523098505218",
+      "start": 275,
+      "url": "https://t.co/MR5ZLQN5eI"
+     },
+     {
+      "display_url": "pic.x.com/MR5ZLQN5eI",
+      "end": 298,
+      "expanded_url": "https://x.com/nathanbarry/status/2123574949491433621/photo/2",
+      "media_key": "3_2123574576752001024",
+      "start": 275,
+      "url": "https://t.co/MR5ZLQN5eI"
+     }
+    ]
+   },
+   "id": "2123574949491433621",
+   "note_tweet": {
+    "text": "Bending Spoons bought MailChimp for $3.68 billion. That's a 70% reduction over the last sale price, after revenue grew!\n\nI don't understand why Intuit would sell for such a huge loss so quickly.\n\nBut now everyone on MailChimp can get ready for the Bending Spoons playbook of higher prices, team cuts, etc."
+   },
+   "public_metrics": {
+    "bookmark_count": 47,
+    "impression_count": 33554,
+    "like_count": 231,
+    "quote_count": 6,
+    "reply_count": 60,
+    "repost_count": 9
+   },
+   "text": "Bending Spoons bought MailChimp for $3.68 billion. That's a 70% reduction over the last sale price, after revenue grew!\n\nI don't understand why Intuit would sell for such a huge loss so quickly.\n\nBut now everyone on MailChimp can get ready for the Bending Spoons playbook of https://t.co/MR5ZLQN5eI",
+   "url": "https://x.com/nathanbarry/status/2123574949491433621"
+  },
+  {
+   "attachments": {
+    "media_keys": [
+     "13_2120518286223765504"
+    ]
+   },
+   "author_id": "455211228",
+   "created_at": "2026-11-11T14:06:10.000Z",
+   "edit_history_post_ids": [
+    "2120518450959491387"
+   ],
+   "entities": {
+    "mentions": [
+     {
+      "end": 160,
+      "id": "1352439395903791106",
+      "start": 152,
+      "username": "beehiiv"
+     }
+    ],
+    "urls": [
+     {
+      "display_url": "pic.x.com/G5Pc9CAg0m",
+      "end": 313,
+      "expanded_url": "https://x.com/denk_tweets/status/2120518450959491387/video/1",
+      "media_key": "13_2120518286223765504",
+      "start": 290,
+      "url": "https://t.co/G5Pc9CAg0m"
+     }
+    ]
+   },
+   "id": "2120518450959491387",
+   "public_metrics": {
+    "bookmark_count": 47,
+    "impression_count": 24815,
+    "like_count": 205,
+    "quote_count": 15,
+    "reply_count": 51,
+    "repost_count": 17
+   },
+   "text": "most email platforms don't send your email. they outsource it to a third party\n\nso we spent 2 years quietly building our own email infrastructure\n\nmeet @beehiiv Hex: our own MTA and IPs, shared with only the top 1% of senders\n\n&gt; faster sends\n&gt; better deliverability\n&gt; full control https://t.co/G5Pc9CAg0m",
+   "url": "https://x.com/denk_tweets/status/2120518450959491387"
+  },
+  {
+   "attachments": {
+    "media_keys": [
+     "3_2122793854508343296",
+     "3_2122793854692925440",
+     "3_2122793854567100416",
+     "3_2122793854864908288",
+     "3_2122793854818770944",
+     "3_2122793854999080960",
+     "3_2122793855112335360",
+     "3_2122793855187869697",
+     "3_2122793855510884352",
+     "3_2122793855292682240",
+     "3_2122793855405973504"
+    ]
+   },
+   "author_id": "1248810589243072513",
+   "created_at": "2026-11-17T20:47:53.000Z",
+   "edit_history_post_ids": [
+    "2122793870669062451"
+   ],
+   "entities": {
+    "urls": [
+     {
+      "display_url": "pic.x.com/YBMbd4seFw",
+      "end": 76,
+      "expanded_url": "https://x.com/ecomchasedimond/status/2122793870669062451/photo/1",
+      "media_key": "3_2122793854508343296",
+      "start": 53,
+      "url": "https://t.co/YBMbd4seFw"
+     },
+     {
+      "display_url": "pic.x.com/YBMbd4seFw",
+      "end": 76,
+      "expanded_url": "https://x.com/ecomchasedimond/status/2122793870669062451/photo/2",
+      "media_key": "3_2122793854692925440",
+      "start": 53,
+      "url": "https://t.co/YBMbd4seFw"
+     },
+     {
+      "display_url": "pic.x.com/YBMbd4seFw",
+      "end": 76,
+      "expanded_url": "https://x.com/ecomchasedimond/status/2122793870669062451/photo/3",
+      "media_key": "3_2122793854567100416",
+      "start": 53,
+      "url": "https://t.co/YBMbd4seFw"
+     },
+     {
+      "display_url": "pic.x.com/YBMbd4seFw",
+      "end": 76,
+      "expanded_url": "https://x.com/ecomchasedimond/status/2122793870669062451/photo/4",
+      "media_key": "3_2122793854864908288",
+      "start": 53,
+      "url": "https://t.co/YBMbd4seFw"
+     },
+     {
+      "display_url": "pic.x.com/YBMbd4seFw",
+      "end": 76,
+      "expanded_url": "https://x.com/ecomchasedimond/status/2122793870669062451/photo/5",
+      "media_key": "3_2122793854818770944",
+      "start": 53,
+      "url": "https://t.co/YBMbd4seFw"
+     },
+     {
+      "display_url": "pic.x.com/YBMbd4seFw",
+      "end": 76,
+      "expanded_url": "https://x.com/ecomchasedimond/status/2122793870669062451/photo/6",
+      "media_key": "3_2122793854999080960",
+      "start": 53,
+      "url": "https://t.co/YBMbd4seFw"
+     },
+     {
+      "display_url": "pic.x.com/YBMbd4seFw",
+      "end": 76,
+      "expanded_url": "https://x.com/ecomchasedimond/status/2122793870669062451/photo/7",
+      "media_key": "3_2122793855112335360",
+      "start": 53,
+      "url": "https://t.co/YBMbd4seFw"
+     },
+     {
+      "display_url": "pic.x.com/YBMbd4seFw",
+      "end": 76,
+      "expanded_url": "https://x.com/ecomchasedimond/status/2122793870669062451/photo/8",
+      "media_key": "3_2122793855187869697",
+      "start": 53,
+      "url": "https://t.co/YBMbd4seFw"
+     },
+     {
+      "display_url": "pic.x.com/YBMbd4seFw",
+      "end": 76,
+      "expanded_url": "https://x.com/ecomchasedimond/status/2122793870669062451/photo/9",
+      "media_key": "3_2122793855510884352",
+      "start": 53,
+      "url": "https://t.co/YBMbd4seFw"
+     },
+     {
+      "display_url": "pic.x.com/YBMbd4seFw",
+      "end": 76,
+      "expanded_url": "https://x.com/ecomchasedimond/status/2122793870669062451/photo/10",
+      "media_key": "3_2122793855292682240",
+      "start": 53,
+      "url": "https://t.co/YBMbd4seFw"
+     },
+     {
+      "display_url": "pic.x.com/YBMbd4seFw",
+      "end": 76,
+      "expanded_url": "https://x.com/ecomchasedimond/status/2122793870669062451/photo/11",
+      "media_key": "3_2122793855405973504",
+      "start": 53,
+      "url": "https://t.co/YBMbd4seFw"
+     }
+    ]
+   },
+   "id": "2122793870669062451",
+   "public_metrics": {
+    "bookmark_count": 16466,
+    "impression_count": 603768,
+    "like_count": 7773,
+    "quote_count": 53,
+    "reply_count": 97,
+    "repost_count": 931
+   },
+   "text": "80 Storytelling Hooks To Make People Stop Scrolling: https://t.co/YBMbd4seFw",
+   "url": "https://x.com/ecomchasedimond/status/2122793870669062451"
+  },
+  {
+   "author_id": "309705015",
+   "created_at": "2024-07-17T18:04:28.000Z",
+   "edit_history_post_ids": [
+    "1813635897956708804"
+   ],
+   "entities": {
+    "urls": [
+     {
+      "display_url": "x.com/david_perell/s…",
+      "end": 112,
+      "expanded_url": "https://twitter.com/david_perell/status/1813575526100926564",
+      "start": 89,
+      "url": "https://t.co/FD77w8PaUj"
+     }
+    ]
+   },
+   "id": "1813635897956708804",
+   "public_metrics": {
+    "bookmark_count": 571,
+    "impression_count": 177499,
+    "like_count": 777,
+    "quote_count": 14,
+    "reply_count": 107,
+    "repost_count": 28
+   },
+   "referenced_tweets": [
+    {
+     "id": "1813575526100926564",
+     "type": "quoted"
+    }
+   ],
+   "text": "Had a buzz cut. Went on my favourite podcast :)\n\n“Learn Great Copywriting in 76 minutes” https://t.co/FD77w8PaUj",
+   "url": "https://x.com/harrydry/status/1813635897956708804"
+  }
+ ],
+ "includes": {
+  "media": [
+   {
+    "height": 683,
+    "media_key": "3_2123786136522727424",
+    "type": "photo",
+    "url": "https://pbs.twimg.com/media/HXk0PSZWIAAtyeT.jpg",
+    "width": 2048
+   },
+   {
+    "height": 1588,
+    "media_key": "3_2123574523098505218",
+    "type": "photo",
+    "url": "https://pbs.twimg.com/media/HXhzxw9bIAIeThn.jpg",
+    "width": 1094
+   },
+   {
+    "height": 1678,
+    "media_key": "3_2123574576752001024",
+    "type": "photo",
+    "url": "https://pbs.twimg.com/media/HXhz041agAAnQp1.jpg",
+    "width": 1400
+   },
+   {
+    "duration_ms": 18833,
+    "height": 1080,
+    "media_key": "13_2120518286223765504",
+    "preview_image_url": "https://pbs.twimg.com/amplify_video_thumb/2120518286223765504/img/w4S0FdyHBSdIMLTd.jpg",
+    "type": "video",
+    "variants": [
+     {
+      "content_type": "application/x-mpegURL",
+      "url": "https://video.twimg.com/amplify_video/2120518286223765504/pl/77ozEg6ZZHwOTK5N.m3u8?v=cfc"
+     },
+     {
+      "bit_rate": 832000,
+      "content_type": "video/mp4",
+      "url": "https://video.twimg.com/amplify_video/2120518286223765504/vid/avc1/640x360/38pMbJyFdI9dma-Q.mp4"
+     },
+     {
+      "bit_rate": 10368000,
+      "content_type": "video/mp4",
+      "url": "https://video.twimg.com/amplify_video/2120518286223765504/vid/avc1/1920x1080/i4e7pZ7pt-RJ4f6R.mp4"
+     },
+     {
+      "bit_rate": 2176000,
+      "content_type": "video/mp4",
+      "url": "https://video.twimg.com/amplify_video/2120518286223765504/vid/avc1/1280x720/StIJX2-IuU6aWROi.mp4"
+     },
+     {
+      "bit_rate": 256000,
+      "content_type": "video/mp4",
+      "url": "https://video.twimg.com/amplify_video/2120518286223765504/vid/avc1/480x270/VRlpR17cUuSTRmZH.mp4"
+     }
+    ],
+    "width": 1920
+   },
+   {
+    "height": 2048,
+    "media_key": "3_2122793854508343296",
+    "type": "photo",
+    "url": "https://pbs.twimg.com/media/HXWtw31aIAAhNoj.jpg",
+    "width": 1536
+   },
+   {
+    "height": 2048,
+    "media_key": "3_2122793854692925440",
+    "type": "photo",
+    "url": "https://pbs.twimg.com/media/HXWtw4haoAA2qwf.jpg",
+    "width": 1536
+   },
+   {
+    "height": 2048,
+    "media_key": "3_2122793854567100416",
+    "type": "photo",
+    "url": "https://pbs.twimg.com/media/HXWtw4DasAAtUk6.jpg",
+    "width": 1536
+   },
+   {
+    "height": 2048,
+    "media_key": "3_2122793854864908288",
+    "type": "photo",
+    "url": "https://pbs.twimg.com/media/HXWtw5Ka4AAIUh5.jpg",
+    "width": 1536
+   },
+   {
+    "height": 2048,
+    "media_key": "3_2122793854818770944",
+    "type": "photo",
+    "url": "https://pbs.twimg.com/media/HXWtw4_a4AAntR3.jpg",
+    "width": 1536
+   },
+   {
+    "height": 2048,
+    "media_key": "3_2122793854999080960",
+    "type": "photo",
+    "url": "https://pbs.twimg.com/media/HXWtw5qaMAAeffp.jpg",
+    "width": 1536
+   },
+   {
+    "height": 2048,
+    "media_key": "3_2122793855112335360",
+    "type": "photo",
+    "url": "https://pbs.twimg.com/media/HXWtw6FaUAA80jq.jpg",
+    "width": 1536
+   },
+   {
+    "height": 2048,
+    "media_key": "3_2122793855187869697",
+    "type": "photo",
+    "url": "https://pbs.twimg.com/media/HXWtw6Xa4AEH6SM.jpg",
+    "width": 1536
+   },
+   {
+    "height": 2048,
+    "media_key": "3_2122793855510884352",
+    "type": "photo",
+    "url": "https://pbs.twimg.com/media/HXWtw7kbsAAzuBY.jpg",
+    "width": 1536
+   },
+   {
+    "height": 2048,
+    "media_key": "3_2122793855292682240",
+    "type": "photo",
+    "url": "https://pbs.twimg.com/media/HXWtw6waMAAl5O4.jpg",
+    "width": 1536
+   },
+   {
+    "height": 2048,
+    "media_key": "3_2122793855405973504",
+    "type": "photo",
+    "url": "https://pbs.twimg.com/media/HXWtw7La4AAI4XR.jpg",
+    "width": 1536
+   },
+   {
+    "duration_ms": 4565909,
+    "height": 720,
+    "media_key": "13_1813565189985325056",
+    "preview_image_url": "https://pbs.twimg.com/amplify_video_thumb/1813565189985325056/img/k1HY2ba6Wdmdf5Bw.jpg",
+    "type": "video",
+    "variants": [
+     {
+      "bit_rate": 288000,
+      "content_type": "video/mp4",
+      "url": "https://video.twimg.com/amplify_video/1813565189985325056/vid/avc1/480x270/nx_tHACzse8ZXOln.mp4?tag=14"
+     },
+     {
+      "bit_rate": 832000,
+      "content_type": "video/mp4",
+      "url": "https://video.twimg.com/amplify_video/1813565189985325056/vid/avc1/640x360/iF7NC9NiuEwolQTe.mp4?tag=14"
+     },
+     {
+      "bit_rate": 2176000,
+      "content_type": "video/mp4",
+      "url": "https://video.twimg.com/amplify_video/1813565189985325056/vid/avc1/1280x720/xJ2qsJ9JObSJ0vXV.mp4?tag=14"
+     },
+     {
+      "content_type": "application/x-mpegURL",
+      "url": "https://video.twimg.com/amplify_video/1813565189985325056/pl/dPHAW5cJryEPcu-V.m3u8?tag=14&v=b19"
+     }
+    ],
+    "width": 1280
+   }
+  ],
+  "posts": [
+   {
+    "attachments": {
+     "media_keys": [
+      "13_1813565189985325056"
+     ]
+    },
+    "author_id": "240049622",
+    "created_at": "2024-07-17T14:04:34.000Z",
+    "edit_history_post_ids": [
+     "1813575526100926564"
+    ],
+    "entities": {
+     "urls": [
+      {
+       "display_url": "pic.x.com/xHHDyvAtqK",
+       "end": 303,
+       "expanded_url": "https://x.com/david_perell/status/1813575526100926564/video/1",
+       "media_key": "13_1813565189985325056",
+       "start": 280,
+       "url": "https://t.co/xHHDyvAtqK"
+      }
+     ]
+    },
+    "id": "1813575526100926564",
+    "note_tweet": {
+     "entities": {
+      "mentions": [
+       {
+        "end": 2803,
+        "id": "309705015",
+        "start": 2794,
+        "username": "harrydry"
+       }
+      ]
+     },
+     "text": "Harry Dry is the best copywriter I know.\n\nHe's built a 130,000-person newsletter teaching people how to do it, and by the end of this interview, you'll be at least a Green Belt in copywriting. \n\nSome of his rules for writing:\n\n1) A great sentence is a good sentence made shorter.\n\n2) Writing great copy begins with having something to say in the first place.\n\n3) Copy is like food. How it looks matters.\n\n4) Since the look of copy matters so much, don't write copy in Google Docs. Write it in Figma (so you can write and design at the same time).\n\n5) Kaplan's Law of Words: Any word that isn't working for you is working against you.\n\n6) You know a paragraph is ready to ship when there's nothing left to remove. It's like a Jenga tower. The entire thing should collapse if you remove something.\n\n7) Make a promise in the title so the reader knows exactly what they're going to get if they click. Then, deliver on the promise.\n\n8) The three laws of copywriting: (1) Make it concrete, (2) make it visual, and (3) make it falsifiable.\n\n9) Make it concrete: Don't be abstract. For an example, say you're writing about habits. Don't talk about \"productive routines.\" That's abstract. Write about \"waking up at 6am to write\" instead. It's concrete — and much more vibrant.\n\n10) Make it visual: People see in pictures. This is why instead of memorizing card numbers directly, world memory champions memorize cards by turning them into pictures and then back to cards.\n\n11) Make it falsifiable: When you write a sentence that's true or false, you put your head on the chopping block, which makes people sit up in their seat. \n\n12) When has a falsifiable statement resonated? Galileo got sentenced to a decade of house arrest for saying that the earth spins around the sun. That's a falsifiable sentence. But nobody would've done anything if he'd said that the earth has a harmonious connection with a celestial object.\n\n13) Write with the delete key. Using fewer words lets you be more impactful with the words you keep.\n\n14) The job of a sales page is to make a bold claim at the top. Then spend the rest of the page backing up what you've said... with a ridiculous amount of proof.\n\n15) If your competitor could've written the sentence, cut it.\n\n16) Good copy is differentiated. Here's an example: Elon Musk shouldn't write \"The Cybertruck is the world's best truck.\" Ford or Dodge can write that sentence. But only Elon can write: \"The Cybertruck is tougher than an F-150 and faster than a Porsche.\"\n\n17) Some days, the writing comes easily. Some days, it takes sweat. The reader doesn't care if you wrote for two minutes, two hours, or two days. The ink looks the same.\n\n18) Great copy reads like your customer wrote it. Talk to them.\n\nThat's just an introduction to the copywriting philosophy of @harrydry.\n\nI've shared the full interview below. I recommend you watch this one because we pull from so many visual references and do a lot of screen sharing. If you'd rather watch on YouTube, I've shared the link in the reply tweets."
+    },
+    "public_metrics": {
+     "bookmark_count": 7364,
+     "impression_count": 731975,
+     "like_count": 3162,
+     "quote_count": 75,
+     "reply_count": 78,
+     "repost_count": 347
+    },
+    "text": "Harry Dry is the best copywriter I know.\n\nHe's built a 130,000-person newsletter teaching people how to do it, and by the end of this interview, you'll be at least a Green Belt in copywriting. \n\nSome of his rules for writing:\n\n1) A great sentence is a good sentence made shorter. https://t.co/xHHDyvAtqK"
+   }
+  ],
+  "users": [
+   {
+    "id": "16248619",
+    "name": "Simon Owens",
+    "profile_image_url": "https://pbs.twimg.com/profile_images/2073831074199662592/jwreOinL_normal.jpg",
+    "protected": false,
+    "username": "simonowens",
+    "verified": false,
+    "verified_type": "none"
+   },
+   {
+    "id": "45851500",
+    "name": "Jay Clouse",
+    "profile_image_url": "https://pbs.twimg.com/profile_images/1775366114249252865/C6V7H7sO_normal.jpg",
+    "protected": false,
+    "username": "jayclouse",
+    "verified": true,
+    "verified_type": "blue"
+   },
+   {
+    "id": "1286341463597604864",
+    "name": "Dickie Bush",
+    "profile_image_url": "https://pbs.twimg.com/profile_images/1645163605166379011/Wu8UcUGU_normal.jpg",
+    "protected": false,
+    "username": "dickiebush",
+    "verified": true,
+    "verified_type": "blue"
+   },
+   {
+    "id": "455211228",
+    "name": "Tyler Denk 🐝",
+    "profile_image_url": "https://pbs.twimg.com/profile_images/1651013217748148227/zgKywPaN_normal.jpg",
+    "protected": false,
+    "username": "denk_tweets",
+    "verified": true,
+    "verified_type": "blue"
+   },
+   {
+    "id": "16930883",
+    "name": "Nathan Barry",
+    "profile_image_url": "https://pbs.twimg.com/profile_images/1842301175179431936/K2461XvR_normal.jpg",
+    "protected": false,
+    "username": "nathanbarry",
+    "verified": true,
+    "verified_type": "blue"
+   },
+   {
+    "id": "1248810589243072513",
+    "name": "Chase Dimond | Email Marketing Nerd 📧",
+    "profile_image_url": "https://pbs.twimg.com/profile_images/1669746653522264064/7BkzAuBa_normal.jpg",
+    "protected": false,
+    "username": "ecomchasedimond",
+    "verified": true,
+    "verified_type": "blue"
+   },
+   {
+    "id": "309705015",
+    "name": "Harry Dry",
+    "profile_image_url": "https://pbs.twimg.com/profile_images/1870934312935165953/A4yIgYLN_normal.jpg",
+    "protected": false,
+    "username": "harrydry",
+    "verified": true,
+    "verified_type": "blue"
+   },
+   {
+    "id": "240049622",
+    "name": "David Perell",
+    "profile_image_url": "https://pbs.twimg.com/profile_images/1759062533078495232/-79hY8EP_normal.jpg",
+    "protected": false,
+    "username": "david_perell",
+    "verified": true,
+    "verified_type": "blue"
+   }
+  ]
+ },
+ "meta": {
+  "result_count": 8
+ }
+}

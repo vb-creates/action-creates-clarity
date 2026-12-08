@@ -1,0 +1,100 @@
+/* Unified dark theme applied to the server-rendered document. */
+html[data-acc-theme="dark"] {
+  color-scheme: dark;
+  --bg: var(--acc-v2-bg);
+  --surface: var(--acc-v2-surface);
+  --surface-2: var(--acc-v2-surface-2);
+  --surface-3: var(--acc-v2-surface-3);
+  --ink: var(--acc-v2-ink);
+  --ink-2: var(--acc-v2-ink-2);
+  --muted: var(--acc-v2-muted);
+  --line: var(--acc-v2-line);
+  --line-strong: var(--acc-v2-line-strong);
+  --accent: var(--acc-v2-accent);
+  --accent-ink: var(--acc-v2-accent-ink);
+  --accent-soft: var(--acc-v2-accent-soft);
+  --hot: var(--acc-v2-hot);
+  --hot-soft: var(--acc-v2-hot-soft);
+  --blue: var(--acc-v2-blue);
+  --blue-soft: var(--acc-v2-blue-soft);
+  --danger: var(--acc-v2-danger);
+  --shadow: var(--acc-v2-shadow);
+  --shadow-pop: var(--acc-v2-shadow-pop);
+  --radius: var(--acc-v2-radius);
+  --radius-sm: var(--acc-v2-radius-sm);
+  --font: var(--acc-v2-font);
+  --mono: var(--acc-v2-mono);
+  --rail: var(--acc-v2-rail);
+  --cream: var(--bg);
+  --cream-2: var(--surface-3);
+  --white: var(--surface);
+  --terra: var(--accent);
+  --terra-deep: var(--accent);
+  --green: var(--surface);
+  --green-2: var(--surface-2);
+  --chip: var(--surface-2);
+  --serif: var(--font);
+  --sans: var(--font);
+  background: var(--bg);
+}
+
+[data-acc-theme="dark"] :is(body, .people-workspace, .unified-shell) {
+  background: var(--bg);
+  color: var(--ink);
+}
+[data-acc-theme="dark"] .people-workspace { min-height: 100vh; }
+[data-acc-theme="dark"] .unified-shell { max-width: 1320px; margin-inline: auto; }
+[data-acc-theme="dark"] .unified-shell h1 { font-size: 24px; }
+[data-acc-theme="dark"] .unified-shell :is(h2, h3) { font-size: 16px; }
+[data-acc-theme="dark"] .unified-shell :is(.lede, .recap) { color: var(--ink-2); }
+[data-acc-theme="dark"] .unified-shell :is(.card, .pattern-card, .x-compose) {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+[data-acc-theme="dark"] .unified-shell :is(.btn.primary, .tool-row .btn.primary) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+[data-acc-theme="dark"] .unified-shell .tab-row {
+  border-bottom: 1px solid var(--line);
+  gap: 2px;
+}
+[data-acc-theme="dark"] .unified-shell .tab-pill {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 7px 10px;
+}
+[data-acc-theme="dark"] .unified-shell .tab-pill:hover { color: var(--ink); }
+[data-acc-theme="dark"] .unified-shell .tab-pill[aria-current="page"] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+[data-acc-theme="dark"] .unified-shell .content-page .split {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, .8fr);
+}
+@media (max-width: 980px) {
+  [data-acc-theme="dark"] .unified-shell .content-page .split { grid-template-columns: minmax(0, 1fr); }
+}
+/* Card previews and their colour pickers retain the selected export colours. */
+[data-acc-theme="dark"] .unified-shell :is(input:not([type="color"], [type="checkbox"], [type="radio"]), select, textarea) {
+  max-width: 100%;
+  background-color: var(--surface-2);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+[data-acc-theme="dark"] .unified-shell :is(.x-compose textarea, textarea[name="draft"], textarea[aria-label="What's on your mind?"]) {
+  background-color: var(--surface);
+  font-size: 16px;
+  line-height: 1.65;
+}
+[data-acc-theme="dark"] .unified-shell :is(.draft-line, .context-box, .thread, .brain-unknown, .brain-stop, .xchat .theirs, .x-media img, .x-video) {
+  background-color: var(--surface-2);
+}
+[data-acc-theme="dark"] .unified-shell :is(.flash, .brain-inference, .x-badge) { background: var(--hot-soft); color: var(--hot); }
+[data-acc-theme="dark"] .unified-shell :is(.flash.ok, .brain-fact, .xchat .mine) { background: var(--accent-soft); color: var(--ink); }
+[data-acc-theme="dark"] .unified-shell :is(td, th) { border-color: var(--line); }
+[data-acc-theme="dark"] :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

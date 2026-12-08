@@ -1,0 +1,24 @@
+{
+  "data": [
+    {
+      "id": "2123871701561676269",
+      "text": "Ever since we had our first child, there have been significantly more rubber duckies in my life than I expected and I welcome that development.",
+      "author_id": "343990983",
+      "created_at": "2026-11-20T20:10:47.000Z",
+      "public_metrics": { "like_count": 44, "reply_count": 16, "retweet_count": 0, "quote_count": 0, "impression_count": 6955 },
+      "conversation_id": "2123871701561676269",
+      "author_id_note": "real post read from public X"
+    }
+  ],
+  "includes": {
+    "users": [
+      {
+        "id": "343990983",
+        "username": "arvidkahl",
+        "name": "Arvid Kahl",
+        "description": "Building http://podscan.fm at @audiohook in public. Raising all the boats with kindness.",
+        "public_metrics": { "followers_count": 215814 }
+      }
+    ]
+  }
+}
