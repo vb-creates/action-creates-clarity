@@ -377,6 +377,72 @@ test("G2 a v4.1 good result is unchanged", () => {
   assert.equal(checkV3(result, contextFromBrief(fixtures.brief)), "");
 });
 
+const anchorList = [
+  "Creative batch before noon",
+  "Managerial batch after lunch",
+  "Inbox only once",
+  "No meetings in the morning",
+  "One hard problem first",
+  "Admin in a single block",
+  "Phone stays in the other room",
+  "Writing before messages",
+  "Review the list at four",
+  "Stop when the block ends",
+  "Leave the desk clear",
+  "Plan tomorrow before closing",
+].map((item, index) => `${index + 1}. ${item}`).join("\n");
+
+test("relists_anchor_items flags prose that walks the anchor in order and adds nothing", () => {
+  const round2 = [
+    "The creative batch comes before noon.",
+    "The managerial batch starts after lunch.",
+    "The inbox is opened only once.",
+    "No meetings sit in the morning.",
+    "One hard problem comes first.",
+    "Admin stays in a single block.",
+    "The phone stays in the other room.",
+    "Creative batch, managerial batch, inbox, meetings, the hard problem, admin, and the phone.",
+  ].join(" ");
+  const round1 = [
+    "The creative batch comes before noon.",
+    "The managerial batch starts after lunch.",
+    "The inbox is opened only once.",
+    "No meetings sit in the morning.",
+    "One hard problem comes first.",
+    "Admin stays in a single block.",
+    "The phone stays in the other room.",
+    "Writing happens before messages.",
+    "The list is reviewed at four.",
+    "The batches are a decision made in advance, so the afternoon is not renegotiated.",
+  ].join(" ");
+  const earlier = [
+    "The creative batch comes before noon.",
+    "The managerial batch starts after lunch.",
+    "The inbox is opened only once.",
+    "What changed for me was leaving the afternoon unscheduled on purpose.",
+    "That choice made the morning usable.",
+  ].join(" ");
+  const sourced = [
+    "The creative batch comes before noon.",
+    "The managerial batch starts after lunch.",
+    "The inbox is opened only once.",
+    "No meetings sit in the morning.",
+    "Tuesday record shows the plan held through the whole afternoon without a change.",
+  ].join(" ");
+  const source = { id: "journal:9", text: "Tuesday record shows the plan held through the whole afternoon without a change." };
+  const fail = qualityIssues(baseQuality(round2, anchorList));
+  const pass = qualityIssues(baseQuality(round1, anchorList));
+  const before = qualityIssues(baseQuality(earlier, anchorList));
+  const cited = qualityIssues({ ...baseQuality(sourced, anchorList), sourcePassages: [source] });
+  assert.ok(fail.some(issue => issue.code === "relists_anchor_items"));
+  assert.equal(pass.some(issue => issue.code === "relists_anchor_items"), false);
+  assert.equal(before.some(issue => issue.code === "relists_anchor_items"), false);
+  assert.ok(cited.some(issue => issue.code === "relists_anchor_items"));
+  const detail = fail.find(issue => issue.code === "relists_anchor_items")!.detail;
+  assert.match(detail, /\d+ successive sentences/);
+  assert.equal(/creative batch|decision made/i.test(detail), false);
+});
+
 test("relists_anchor_items flags a draft that repeats the anchor list", () => {
   const anchor = "1. Creative batch\n2. Managerial batch\n3. Admin batch";
   const sample = `The list was decided earlier.\n\n1. Creative batch\n2. Managerial batch\n3. Admin batch\n\nThat order is the whole post.`;

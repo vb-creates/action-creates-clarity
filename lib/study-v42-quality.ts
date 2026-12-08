@@ -62,6 +62,55 @@ function sharesRun(sentence: string, passage: string, size = 8) {
   for (let i = 0; i + size <= left.length; i++) if (grams.has(left.slice(i, i + size).join(" "))) return true;
   return false;
 }
+function mapsItem(sentence: Set<string>, marks: Set<string>) {
+  if (!marks.size) return false;
+  const hit = shared(sentence, marks);
+  return hit >= 1 && hit / marks.size >= 0.5;
+}
+function itemMarks(items: string[]) {
+  const sets = items.map(item => contentWords(item));
+  const seen = new Map<string, number>();
+  for (const set of sets) for (const word of set) seen.set(word, (seen.get(word) || 0) + 1);
+  const common = Math.max(2, Math.ceil(sets.length / 2));
+  return sets.map(set => new Set([...set].filter(word => (seen.get(word) || 0) < common)));
+}
+function mapsSource(sentence: Set<string>, passages: {text: string}[]) {
+  return passages.some(source => {
+    const whole = contentWords(source.text);
+    const hit = shared(sentence, whole);
+    return sentence.size >= 3 && hit >= 3 && hit / sentence.size >= 0.5;
+  });
+}
+// Consecutive draft sentences that follow the anchor's items in order, with no sentence left over as a new perspective.
+function proseRelist(sample: string, anchor: string, passages: {text: string}[]) {
+  const items = enumerated(anchor);
+  if (items.length < 4) return;
+  const marks = itemMarks(items);
+  const draft = sentences(sample);
+  if (draft.length < 4) return;
+  const hits = draft.map(sentence => {
+    const words = contentWords(sentence);
+    const matched: number[] = [];
+    marks.forEach((mark, index) => { if (mapsItem(words, mark)) matched.push(index); });
+    return {words, matched, sourced: mapsSource(words, passages)};
+  });
+  let best = 0;
+  for (let start = 0; start < hits.length; start++) {
+    const opening = hits[start].matched[0];
+    if (opening === undefined) continue;
+    let previous = opening;
+    let run = 1;
+    for (let at = start + 1; at < hits.length; at++) {
+      const next = hits[at].matched.find(index => index > previous && index <= previous + 2);
+      if (next === undefined) break;
+      previous = next;
+      run++;
+    }
+    if (run > best) best = run;
+  }
+  const fresh = hits.filter(sentence => !sentence.matched.length && !sentence.sourced).length;
+  if (best >= 4 && fresh === 0) return {run: best, items: items.length, sentences: draft.length, fresh};
+}
 function verbatimSources(sample: string, passages: {id: string; text: string}[]) {
   const found: string[] = [];
   for (const source of passages) {
@@ -133,6 +182,10 @@ export function qualityIssues(q: QualityInput): QualityIssue[] {
   }
   const copied = verbatimSources(sample, q.sourcePassages || []);
   if (copied.length) out.push({ code: "near_verbatim_source", detail: copied.join(", ") });
+  if (!out.some(issue => issue.code === "relists_anchor_items")) {
+    const prose = proseRelist(sample, q.anchor || "", q.sourcePassages || []);
+    if (prose) out.push({ code: "relists_anchor_items", detail: `${prose.run} successive sentences follow anchor items in order, across ${prose.sentences} sentences and ${prose.items} anchor items, and ${prose.fresh} sentences add a perspective beyond the anchor and cited sources.` });
+  }
   // 3. Bullets: product-pitch lead-ins, bullets on non-list ideas, and generic bullets.
   const bullets = ls.filter(l => BULLET.test(l));
   const leadIn = ls.some(l => /\b(?:you get|here'?s what you get|what you get|you'll get|includes?|inside you'll find|bonus(?:es)?)\s*:\s*$/iu.test(l));
