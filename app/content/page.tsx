@@ -493,7 +493,7 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
   const exampleHref = picked?.link || (picked?.postId ? `https://x.com/VaibhavCreates/status/${picked.postId}` : "");
   const textCard=outline?.source.startsWith("settings:controls1:text-card:") ?? false;
   const stored = outline ? cachedSample(db, `study-outline:${outline.id}`) : sampleForDraft(db);
-  const explanation=stored?.requestId && get(db,"SELECT response,json_extract(sent,'$.labels') AS sources,json_extract(sent,'$.knowledge_selection') AS selection,json_extract(sent,'$.writer_contract.id') AS contract FROM study_write_v3 WHERE request_id=?",[stored.requestId]);
+  const explanation=stored?.requestId && get(db,"SELECT response,json_extract(sent,'$.labels') AS sources,json_extract(sent,'$.knowledge_selection') AS selection,json_extract(sent,'$.writer_contract.id') AS contract,json_extract(sent,'$.idea_type') AS idea_type,json_extract(sent,'$.pattern_candidates') AS patterns FROM study_write_v3 WHERE request_id=?",[stored.requestId]);
   const response = explanation ? JSON.parse(String(explanation.response)) : null;
   const details = textCard && response ? cardReport(response) : response;
   const pending = pendingSample(db);
@@ -608,7 +608,7 @@ function Write({ article, outlineId, conflict, examples, draft, choices, avatar,
             sample={stored?.sample} previousSampleLabel={previousSampleLabel} finalRejection={Boolean(invalidRequest)} sources={builtFrom(stored?.sources || [])} generate={studySampleAction.bind(null, outline.id)} send={sendStudyPost.bind(null,outline.id)}
             requestId={waitingSample?.requestId || str(job?.request_id)} pendingSample={Boolean(waitingSample)} startedAt={waitingSample?.createdAt} note={job?.note===MISSING_LEARNING_SCOPE ? "" : studyWriteNote(db,outline.id)} />
           {details?.acc_supplementary?.notes?.length ? <p className="hint" role="status">{details.acc_supplementary.notes.join(" ")}</p> : null}
-          {(details || selection) && <StudyWriteDetails card={textCard} value={details} selection={selection} labels={{
+          {(details || selection) && <StudyWriteDetails card={textCard} value={details} selection={selection} ideaType={str(explanation && explanation.idea_type)} patterns={(()=>{try{const parsed=JSON.parse(str(explanation && explanation.patterns)||"null");return Array.isArray(parsed)?parsed:undefined;}catch{return undefined;}})()} labels={{
             ...Object.fromEntries(knowledge.filter(page=>index.eligible(page.notionId.toLowerCase()))
               .map(page=>["notion:"+page.notionId.toLowerCase(),{label:page.title}])),
             ...JSON.parse(str(explanation && explanation.sources) || "{}"),

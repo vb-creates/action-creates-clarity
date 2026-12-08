@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { hasCredentialMaterial } from "./credential-screen";
 import { FOUNDER_EXPERIENCE_ROLE } from "./founder-experience";
 import { MASTER_STUDY_EVIDENCE_BYTES } from "./study-master-contract";
+import { conceptQueries } from "./study-concepts";
 import { studyTerms } from "./study-outline";
 import type { KnowledgeCandidate, KnowledgeSelection } from "./study-knowledge-selection";
 
@@ -138,10 +139,14 @@ function selectionBody(row:StudyPassage) {
   return row.section ? row.section+"\n"+row.text : row.text;
 }
 
+export type V42RetrievalOptions = {revision?: "v4.2"; anchorText?: string; anchorId?: string; env?: Partial<NodeJS.ProcessEnv>};
+
 export async function selectMasterStudyKnowledge(
   candidates: KnowledgeCandidate[], subject:string, creator:string, idea: {id:string;text:string}|undefined,
-  embed: Scores, budget=MASTER_STUDY_EVIDENCE_BYTES, method:"semantic"|"hybrid"="semantic"
+  embed: Scores, budget=MASTER_STUDY_EVIDENCE_BYTES, method:"semantic"|"hybrid"="semantic",
+  options?: V42RetrievalOptions
 ) {
+  if (options?.revision === "v4.2") return selectV42Knowledge(candidates, subject, creator, idea, embed, budget, method, options);
   const { topic,queries,theme }=anchors(subject,creator,idea);
   if (!topic && !candidates.some(row=>row.pinned)) return null;
   const selection:KnowledgeSelection={topic:topic || "Use the selected material",theme_source:theme,sent:[],excerpted:[],reasons:{},excluded:{},method};
@@ -238,7 +243,161 @@ export async function selectMasterStudyKnowledge(
   return {selection,included,allowed:new Set([...fits,...selected.keys()]),editorialAllowed:new Set(index.keys())};
 }
 
+function v42Queries(subject: string, anchorText: string) {
+  const base=[subject.trim(), anchorText.trim()].filter(Boolean);
+  const concepts=conceptQueries(subject.trim() || anchorText.trim(), 3);
+  return [...base, ...concepts].filter(Boolean).slice(0, 5);
+}
+
+async function selectV42Knowledge(
+  candidates: KnowledgeCandidate[], subject:string, creator:string, idea:{id:string;text:string}|undefined,
+  embed: Scores, budget:number, method:"semantic"|"hybrid", options: V42RetrievalOptions
+) {
+  const anchorText=options.anchorText ?? "";
+  const queries=v42Queries(subject, anchorText);
+  const topic=subject.trim() || anchorText.trim() || creator.trim().split(/\r?\n/u)[0]?.slice(0,300) || "";
+  const theme=subject.trim() ? "founder_subject" as const : idea ? "selected_idea" as const : "creator_idea" as const;
+  if (!topic && !candidates.some(row=>row.pinned)) return null;
+  const selection:KnowledgeSelection={topic:topic || "Use the selected material",theme_source:theme,sent:[],excerpted:[],reasons:{},excluded:{},method};
+  if (idea && !subject.trim()) selection.topic_source=idea.id;
+  const exclude=(id:string, reason:keyof KnowledgeSelection["excluded"])=>{ (selection.excluded[reason] ||= []).push(id); };
+  const eligible=candidates.filter(row=>{
+    if (hasCredentialMaterial(row)) { exclude(row.id,"screened"); return false; }
+    if (row.craft) { exclude(row.id,"writing_guidance"); return false; }
+    if (row.url&&archive.test(row.label || "")&&!row.pinned) { exclude(row.id,"archived"); return false; }
+    if (!row.body.trim()) { exclude(row.id,"no_content"); return false; }
+    return true;
+  });
+  const rows=eligible.filter(row=>!row.pinned).flatMap(studyPassages);
+  const bodies=rows.map(selectionBody);
+  const perQuery:number[][]=[];
+  for (const query of queries) {
+    const scores=bodies.length ? await embed(bodies,[query]) : [];
+    if (scores.length!==bodies.length || scores.some(score=>!Number.isFinite(score))) throw Error("Semantic search did not return a usable index.");
+    perQuery.push(scores);
+  }
+  const maxScores=bodies.map((_,index)=>perQuery.reduce((best,column)=>Math.max(best,column[index] ?? -1),-1));
+  const rankedScores=maxScores.filter(score=>score>=0).sort((a,b)=>b-a);
+  const env=options.env ?? process.env;
+  const floor=Number(env.ACC_STUDY_SEMANTIC_MIN ?? 0.52);
+  const threshold=Math.max(Number.isFinite(floor) ? floor : 0.52, (rankedScores[0] ?? 0) - 0.10);
+  const top_scores=Array.from({length:5},(_,index)=>Number((rankedScores[index] ?? 0).toFixed(2)));
+  selection.retrieval={queries:queries.length,threshold:Number(threshold.toFixed(2)),top_scores};
+  const queryTerms=queries.map(query=>studyTerms(query));
+  const passageTerms=rows.map(row=>studyTerms(row.text+" "+row.section));
+  const exact=new Set(queries.join(" ").match(identifier) ?? []);
+  const founderSource=new Set(rows.filter(row=>row.founder).map(row=>row.source.id));
+  const bestBySource=new Map<string,number>();
+  rows.forEach((row,index)=>bestBySource.set(row.source.id,Math.max(bestBySource.get(row.source.id) ?? -1,maxScores[index] ?? -1)));
+  function tierOf(source:KnowledgeCandidate) {
+    if (source.pinned || source.id===options.anchorId) return 0;
+    if (source.role===FOUNDER_EXPERIENCE_ROLE || founderSource.has(source.id) || /^(?:journal|idea):/u.test(source.id)) return 1;
+    if (source.id.startsWith("post:")) return 2;
+    return 3;
+  }
+  const selected=new Map<string,Choice>();
+  const spans=new Map<string,StudyPassage[]>();
+  const index=new Map(eligible.map(row=>[row.id,row]));
+  const format=(row:KnowledgeCandidate,text:string,founder=false):Choice=>({id:row.id,label:row.label,url:row.url,
+    role:founder ? FOUNDER_EXPERIENCE_ROLE : row.role,text,...(text!==row.body.trim()?{cut:true}:{})});
+  const exceeded=new Set<string>();
+  const duplicates=new Set<string>();
+  const copied=new Set<string>();
+  function offer(row:Choice) {
+    const planned=[...selected.values()].filter(value=>value.id!==row.id).concat(row);
+    if (bytes(JSON.stringify(planned))>budget) { exceeded.add(row.id); return false; }
+    selected.set(row.id,row);
+    return true;
+  }
+  for (const source of eligible.filter(row=>row.pinned)) {
+    if (!offer(format(source,source.body.trim()))) return {tooLarge:true as const};
+    selection.reasons![source.id]={via:idea?.id===source.id ? "selected_idea" : "pinned",matched_terms:[]};
+  }
+  function addPassage(row:StudyPassage, via:NonNullable<KnowledgeSelection["reasons"]>[string]["via"], matched:string[]) {
+    const source=row.source;
+    if (source.pinned) return false;
+    const previous=spans.get(source.id) || [];
+    if (previous.length>=2 || previous.some(part=>part.index===row.index)) return false;
+    if (previous.length && Boolean(previous[0].founder)!==Boolean(row.founder)) return false;
+    const normalized=row.text.replace(/\s+/gu," ").trim().toLowerCase();
+    if (copied.has(normalized)) { duplicates.add(source.id); return false; }
+    if (!selected.has(source.id) && selected.size>=8) return false;
+    const next=[...previous,row].sort((a,b)=>a.index-b.index);
+    let text="";
+    for (const [i,part] of next.entries()) {
+      const prior=next[i-1];
+      text+=prior ? (prior.index+1===part.index ? "\n" : "\n\n[Separate excerpt]\n\n") : "";
+      text+=prior?.index+1===part.index && prior.section===part.section ? part.text : selectionBody(part);
+    }
+    if ((!row.founder && bytes(text)>SOURCE_CONTEXT_BYTES) || !offer(format(source,text,Boolean(row.founder)))) return false;
+    spans.set(source.id,next);
+    copied.add(normalized);
+    selection.reasons![source.id] ||= {via,matched_terms:matched.slice(0,8)};
+    return true;
+  }
+  type Hit={row:StudyPassage;score:number;matched:string[]};
+  function queueFor(tier:number, queryIndex:number):Hit[] {
+    const terms=queryTerms[queryIndex] || new Set<string>();
+    const hits:Hit[]=[];
+    rows.forEach((row,index)=>{
+      if (tierOf(row.source)!==tier || row.source.id===options.anchorId) return;
+      const score=perQuery[queryIndex]?.[index] ?? -1;
+      const matched=[...terms].filter(term=>passageTerms[index].has(term));
+      const direct=[...(row.text.match(identifier) || []),row.source.id].some(word=>exact.has(word));
+      if (score>=threshold || direct) hits.push({row,score,matched});
+    });
+    return hits.sort((a,b)=>Number(b.row.founder)-Number(a.row.founder) || b.score-a.score || a.row.index-b.row.index);
+  }
+  function packTier(tier:number, postCap?:number) {
+    const queues=queries.map((_,queryIndex)=>queueFor(tier,queryIndex));
+    let posts=0;
+    let guard=0;
+    while (queues.some(queue=>queue.length) && guard++<5000) {
+      let progressed=false;
+      for (const queue of queues) {
+        while (queue.length) {
+          const hit=queue.shift()!;
+          const id=hit.row.source.id;
+          if (postCap!==undefined && !selected.has(id) && posts>=postCap) continue;
+          const via=hit.score>=threshold && hit.matched.length>=2 && method==="hybrid" ? "hybrid" : hit.score>=threshold ? "semantic" : "exact";
+          if (addPassage(hit.row,via,hit.matched)) {
+            if (postCap!==undefined && (spans.get(id)?.length || 0)===1) posts++;
+            progressed=true;
+            break;
+          }
+        }
+      }
+      if (!progressed) break;
+    }
+  }
+  if (queries.length) {
+    packTier(1);
+    packTier(2,3);
+    packTier(3);
+  }
+  const included=[...selected.values()];
+  if (!included.length) return null;
+  selection.sent=[...selected.keys()];
+  for (const id of selection.sent) if (selected.get(id)?.cut) selection.excerpted.push(id);
+  for (const source of index.values()) {
+    if (selected.has(source.id)) continue;
+    const best=bestBySource.get(source.id) ?? -1;
+    exclude(source.id, exceeded.has(source.id) ? "byte_budget" : duplicates.has(source.id) ? "duplicate" : best>=0.2 && best<threshold ? "below_threshold" : "not_relevant");
+  }
+  const fits=new Set([...bestBySource].filter(([,score])=>score>=threshold).map(([id])=>id));
+  return {selection,included,allowed:new Set([...fits,...selected.keys()]),editorialAllowed:new Set(index.keys())};
+}
+
 export function masterStudyScores(env:Partial<NodeJS.ProcessEnv>, prune=false):Scores {
+  if (env.ACC_STUDY_LEXICAL_EMBED === "1") {
+    return async (passages, queries) => {
+      const wanted = new Set(queries.join(" ").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(word => word.length > 3));
+      return passages.map(text => {
+        const hit = text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(word => wanted.has(word)).length;
+        return hit ? Math.min(0.93, 0.58 + hit * 0.04) : 0.12;
+      });
+    };
+  }
   return (passages,queries)=>new Promise((resolveScores,reject)=>{
     const root=env.ACC_STUDY_EMBEDDINGS_DIR?.trim();
     if (!root) { reject(Error("The local BGE-small runtime is not configured."));return; }

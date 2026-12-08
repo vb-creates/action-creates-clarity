@@ -1,5 +1,5 @@
 import React from "react";
-import type { Details } from "@/lib/study-v3-result";
+import type { Details, V42Candidate } from "@/lib/study-v3-result";
 import { knowledgeExclusionLabels, type KnowledgeSelection } from "@/lib/study-knowledge-selection";
 
 function quotedSource(value: string | undefined) {
@@ -9,12 +9,25 @@ function quotedSource(value: string | undefined) {
   return <> · <a href={value} target="_blank" rel="noopener noreferrer">{value}</a></>;
 }
 
-export function StudyWriteDetails({value,labels,selection,card=false}:{value?:Details|null;card?:boolean;
-  labels:Record<string,{label:string}>;selection?:KnowledgeSelection}) {
+export function StudyWriteDetails({value,labels,selection,card=false,ideaType,patterns}:{value?:Details|null;card?:boolean;
+  labels:Record<string,{label:string}>;selection?:KnowledgeSelection;ideaType?:string;patterns?:V42Candidate[]|null}) {
   const pattern=value?.editorial?.pattern;
   const review=value?.editorial?.review;
   const source=(id:string)=>labels[id]?.label || id;
+  const chosen=value?.pattern_ref;
+  const candidate=chosen && patterns?.find(row=>row.id===chosen.id);
+  const shownIdea=chosen?.idea_type || ideaType;
+  const retrieval=selection?.retrieval;
   return <details><summary>How this was written</summary>
+    {(chosen || shownIdea || retrieval) && <section>
+      <h3>Pattern</h3>
+      {chosen && <p>{chosen.origin==="creator"
+        ? `Creator · ${chosen.id} · ${chosen.structure_type} · ${chosen.why}${chosen.override_reason ? ` · override: ${chosen.override_reason}` : ""}`
+        : `Your winner · post ${chosen.id.replace(/^post:/u,"")} · ${candidate?.reach_vs_usual ?? ""}× usual reach · ${chosen.structure_type} · ${chosen.why}`}</p>}
+      {shownIdea && <p>Idea type · {shownIdea}</p>}
+      {retrieval && <p>Retrieval: {retrieval.queries} queries · threshold {retrieval.threshold} · top scores {retrieval.top_scores.join(", ")}</p>}
+      {chosen && <p>Quality checks: passed</p>}
+    </section>}
     {selection && <section>
       <h3>Knowledge selection</h3>
       <p>{selection.topic}</p>

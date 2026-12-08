@@ -15,7 +15,8 @@ import { elapsedSeconds, SAMPLE_NOT_READY, SAMPLE_POST_FAILED, SAMPLE_SETUP, SAM
 import { articleRequestOpen } from "./article-store";
 import { all, get, getSetting, run, setSetting, str } from "./sql";
 import { STUDY_PATTERN_CONTRACT, type KnowledgeSelection } from "./study-knowledge-selection";
-import { MASTER_STUDY_BRIEF_BYTES, masterStudyContract } from "./study-master-contract";
+import { MASTER_STUDY_BRIEF_BYTES, masterContractId, masterStudyContract } from "./study-master-contract";
+import type { IdeaType, StructureType } from "./study-v42-quality";
 import { rewriteRepeats } from "./personal-posts";
 import type { MasterStudyGuidance } from "./study-master-guidance";
 
@@ -81,6 +82,8 @@ export type SampleRequest = {
     format: string; creator: string; structure: string; observations: string; example_evidence: string; missing_evidence: string;
     founder_sources: {id: string; label: string; text: string; cut?:true}[]; notion_sources: {id: string; label: string; text: string; url: string; role: string; cut?:true}[];
     instructions: string;
+    idea_type?: IdeaType; anchor_post?: string;
+    pattern_candidates?: {id:string;origin:string;structure_type:StructureType;text:string;rank:number;reach_vs_usual?:number}[];
   }};
 };
 
@@ -446,7 +449,7 @@ export async function requestWriteSample(
       return empty;
     }
     let contract:typeof ACC_WRITER_CONTRACT|ReturnType<typeof masterStudyContract>|undefined;
-    try { contract=master ? masterStudyContract() : env.STUDY_WRITE_ACC_CONTRACT==="1" ? ACC_WRITER_CONTRACT : undefined; }
+    try { contract=master ? masterStudyContract(masterContractId(env)) : env.STUDY_WRITE_ACC_CONTRACT==="1" ? ACC_WRITER_CONTRACT : undefined; }
     catch { failSample(db,"The Master Content writer contract is unavailable on this installation. Nothing was sent.");return empty; }
     const recentSubjects=contract ? recentWritingSubjects(db,new Set(Object.keys(labels))) : undefined;
     const {creator,format,structure,observations,missing_evidence,instructions,founder_sources,notion_sources}=study.brief;
@@ -454,12 +457,17 @@ export async function requestWriteSample(
     // associated with this evidence and the authorized sources themselves.
     const briefSelection=input.knowledgeSelection && (master ? {
       topic:input.knowledgeSelection.topic,theme_source:input.knowledgeSelection.theme_source,
-      sent:input.knowledgeSelection.sent,excerpted:input.knowledgeSelection.excerpted
+      sent:input.knowledgeSelection.sent,excerpted:input.knowledgeSelection.excerpted,
+      ...(input.knowledgeSelection.retrieval ? {retrieval:input.knowledgeSelection.retrieval} : {}),
     } : input.knowledgeSelection);
     const baseDocument={kind:"write_sample",v:3,request_id:requestId,transport:PRIVATE_WRITE,again,
       post_id:v3.post_id,theme:v3.theme,topic:v3.topic,voice:v3.voice,controls,media_basis:v3.mediaBasis,
       ...(briefSelection ? {theme_source:briefSelection.theme_source,knowledge_selection:briefSelection} : {}),
-      creator,format,structure,observations,missing_evidence,instructions,notion_sources,founder_sources,...input.privateContext,
+      creator,format,structure,observations,missing_evidence,instructions,notion_sources,founder_sources,
+      ...(study.brief.idea_type ? {idea_type:study.brief.idea_type} : {}),
+      ...(study.brief.anchor_post ? {anchor_post:study.brief.anchor_post} : {}),
+      ...(study.brief.pattern_candidates?.length ? {pattern_candidates:study.brief.pattern_candidates} : {}),
+      ...input.privateContext,
       ...(contract ? {writer_contract:contract,recent_subjects:recentSubjects}:{})};
     const fromCreator=master && input.knowledgeSelection?.theme_source==="creator_idea";
     const learningLimit=contract ? V3_LEARNING_BRIEF_BYTES : LEARNING_BRIEF_BYTES;
@@ -495,6 +503,8 @@ export async function requestWriteSample(
     const identity={...(learning ? {learning:learning.receipt} : {}),transport:PRIVATE_WRITE,controls,draft_id:study.id,again,creator:v3.creator,post_id:v3.post_id,
       format:v3.format,labels,notion:notionForValidation(v3.notion,study.brief.notion_sources),founder:v3.founder.map(s=>s.id),mediaBasis:v3.mediaBasis,
       ...(winnerOriginal ? {winnerOriginal}:{}),
+      ...(study.brief.idea_type ? {idea_type:study.brief.idea_type} : {}),
+      ...(study.brief.pattern_candidates?.length ? {pattern_candidates:study.brief.pattern_candidates} : {}),
       ...(input.knowledgeSelection ? {knowledge_selection:input.knowledgeSelection} : {}),
       ...(contractIdentity ? {writer_contract:contractIdentity}:{}),
       ...(recentSubjects ? {recent_subject_ids:recentSubjects.map(row=>row.id)}:{}),

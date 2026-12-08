@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { configureStudyAction } from "@/app/content/actions";
 import { scopeLabels, type ScopeEvidence, type Scope } from "@/lib/editorial-scope";
 import type { WritePreferences } from "@/lib/write-controls";
 import type { listIdeas } from "@/lib/content";
 
+import { IDEA_TYPES } from "@/lib/idea-type";
 import { formatIds, studyFormats, type StudyFormat } from "@/lib/study-formats";
 
 const sourceNames = {
@@ -58,6 +59,10 @@ export function StudyWritingControls({outline, settings, evidence, original, ide
         </fieldset>}
       </details>
     </>}
+    <label>Idea type<select name="ideaType" value={prefs.ideaType || "auto"} onChange={e=>setPrefs({...prefs,ideaType:e.target.value==="auto" ? undefined : e.target.value as NonNullable<WritePreferences["ideaType"]>})}>
+      <option value="auto">Automatic</option>
+      {IDEA_TYPES.map(type=><option key={type} value={type}>{type}</option>)}
+    </select></label>
     <label>Output format<select name="format" value={prefs.format || original || ""} onChange={e=>setPrefs({...prefs,format:!prefs.editorial && e.target.value===original && settings.format!==original ? undefined : e.target.value as StudyFormat})}>
       {formatIds.map(id=><option key={id} value={id}>{studyFormats[id].label}</option>)}
     </select></label>

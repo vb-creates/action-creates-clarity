@@ -3,12 +3,14 @@ import { createHash } from "node:crypto";
 import { studyFormats, type StudyFormat } from "./study-formats";
 import type { DB } from "./db";
 import { get, str } from "./sql";
+import { IDEA_TYPES, type IdeaType } from "./idea-type";
 
 export const knowledgeSources = ["auto","all","idea","journal","notion","posts","own"] as const;
 export type KnowledgeSource = typeof knowledgeSources[number];
 export type WritePreferences = {
   editorial?:Editorial; ideaId:number; source:KnowledgeSource; journalId:number; notionId:string; instructions:string; format?:StudyFormat; subject?:string;
   winnerPostId?:string;
+  ideaType?: IdeaType;
 };
 export type WriterControls = {
   editorial?:Editorial; output?: "text_card"; version:1; source:KnowledgeSource; idea?:string; journal?:string; notion?:string;
@@ -28,6 +30,7 @@ export function normalizePreferences(input:Partial<WritePreferences> = {}):Write
     notionId:source==="notion"?(input.notionId || "").replace(/^notion:/,"").toLowerCase():"",
     instructions:input.instructions ?? "", ...(input.format ? {format:input.format}:{}),
     ...(input.winnerPostId && /^\d+$/u.test(input.winnerPostId) ? {winnerPostId:input.winnerPostId}:{}),
+    ...(input.ideaType && (IDEA_TYPES as readonly string[]).includes(input.ideaType) ? {ideaType:input.ideaType}:{}),
     ...(source==="own" || source==="all" && input.subject?.trim() ? {subject:input.subject || ""}:{})};
 }
 export function preferenceKey(prefs:WritePreferences):string {

@@ -1,0 +1,141 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { saveAllowlist } from "../lib/knowledge";
+import { acceptStudyFeed } from "../lib/study-feed";
+import { STUDY_CREATORS } from "../lib/study";
+import { applyMyPosts } from "../lib/content";
+import { CONTENT_MAP_PAGE_ID, STRATEGY_PAGE_ID, VOICE_PAGE_ID, WRITING_PAGE_ID } from "../lib/seed";
+import { WRITE_PARENT } from "../lib/notion-write";
+import { generateStudyDraft, openWinnerVariation, studyWriteNote } from "../lib/study-writer";
+import { loadMasterStudyGuidance } from "../lib/study-master-guidance";
+import { MASTER_STUDY_BRIEF_BYTES, masterContractId, masterFormatShape, masterStudyContract, PATTERN_FIRST_STUDY_CONTRACT, PATTERN_FIT_STUDY_CONTRACT, V42_STUDY_EVIDENCE_BYTES } from "../lib/study-master-contract";
+import { tempDb } from "./helpers";
+
+const V42_SHA = "a314673618798f3bd28662daf96e81aea17a18c29ae0aae205c8d06f17726d70";
+const reflective = "I've been thinking about what it means to keep showing up for the work.";
+const question = "What if the first line asked a smaller question?\n\nWhat would the reader need before they trusted the next sentence?";
+const list = "16 books to reread when a draft goes quiet";
+const product = "The $99 field guide\nYou get:\n- templates\n- office hours";
+const link = "https://x.com/thedankoe/status/7654321";
+const productLink = "https://x.com/AlexFinn/status/9990001";
+
+function wire() {
+  const db = tempDb();
+  const ids = [STRATEGY_PAGE_ID, CONTENT_MAP_PAGE_ID, VOICE_PAGE_ID, WRITING_PAGE_ID];
+  saveAllowlist(db, ids.join("\n"));
+  const put = db.prepare("INSERT INTO knowledge_pages(notion_id,title,kind,body,synced_at) VALUES(?,?,'note',?,'2026-01-01')");
+  for (const [index, id] of ids.entries()) put.run(id, "Synthetic document " + index, "Editorial references for the test " + index + ".");
+  db.prepare("INSERT INTO study_requests(id,state) VALUES(?,'requested')").run("00419828-8eed-485b-b576-8a1fd8d1e012");
+  assert.ok(acceptStudyFeed(db, {schema_version: 2, request_id: "00419828-8eed-485b-b576-8a1fd8d1e012", generated_at: "2026-12-01T00:00:00.000Z",
+    creator_results: STUDY_CREATORS.map(handle => ({handle, status: "ok"})),
+    rows: [
+      {id: "7654321", link, handle: "thedankoe", format: "short_post", text_state: "full", text: "Why does the reader leave?", missing: [],
+        created_at: "2026-12-01T00:00:00.000Z", longpost_rule: 2},
+      {id: "9990001", link: productLink, handle: "AlexFinn", format: "short_post", text_state: "full", text: product, missing: [],
+        created_at: "2026-12-08T00:00:00.000Z", longpost_rule: 2},
+    ],
+  }));
+  const capture = {brief: "", dispatch: 0, pages: 0};
+  const page = (id: string) => Response.json({id, public_url: null, archived: false, parent: {page_id: WRITE_PARENT}});
+  const send: typeof fetch = async (url, init) => {
+    if (String(url) === env.ACC_ROUTINE_WEBHOOK_URL) { capture.dispatch++; return new Response(null, {status: 202}); }
+    const parsed = new URL(String(url));
+    if (parsed.pathname.endsWith("/pages/" + WRITE_PARENT)) return page(WRITE_PARENT);
+    if (parsed.pathname.endsWith("/pages")) return page(++capture.pages === 1 ? "65555555-aaaa-bbbb-cccc-111111111111" : "65555555-aaaa-bbbb-cccc-222222222222");
+    for (const block of JSON.parse(String(init?.body)).children)
+      for (const span of block.code.rich_text) capture.brief += span.text.content;
+    return Response.json({});
+  };
+  return {db, send, capture};
+}
+
+const env = {STUDY_WRITE_V: "3", STUDY_WRITE_CONTROLS: "1", STUDY_WRITE_EDITORIAL: "1", STUDY_WRITE_NOTION: "1",
+  STUDY_WRITE_MASTER_CONTENT: "1", STUDY_WRITE_ACC_CONTRACT: "1", STUDY_WRITE_V42: "1", ACC_STUDY_LEXICAL_EMBED: "1",
+  ACC_ROUTINE_WEBHOOK_URL: "https://example.invalid/no-network", ACC_ROUTINE_WEBHOOK_KEY: "fixture", ACC_NOTION_TOKEN: "mock-notion"};
+
+test("a reflective winner brief is founder-first and skips the product listicle", async () => {
+  const {db, send, capture} = wire();
+  applyMyPosts(db, {generated_at: "2026-12-08T01:00:00.000Z", baseline: 100, baseline_n: 6, posts: [
+    {id: "4242", text: reflective, text_state: "full", created_at: "2026-12-01T00:00:00Z", views: 100},
+    {id: "3001", text: question, text_state: "full", created_at: "2026-12-02T00:00:00Z", views: 300},
+    {id: "6100", text: list, text_state: "full", created_at: "2026-12-03T00:00:00Z", views: 6100},
+  ]});
+  const opened = openWinnerVariation(db, env, "4242");
+  assert.ok(opened.id, opened.message);
+  await generateStudyDraft(db, env, send, opened.id);
+  assert.equal(capture.dispatch, 1, studyWriteNote(db, opened.id));
+  const brief = JSON.parse(capture.brief);
+  assert.equal(brief.writer_contract.id, "acc.study.writer.v4.2");
+  assert.equal(brief.writer_contract.sha256, V42_SHA);
+  assert.equal(Buffer.byteLength(brief.writer_contract.instructions), 15552);
+  assert.equal(brief.idea_type, "reflective");
+  assert.equal(brief.anchor_post, "post:4242");
+  assert.equal(brief.creator_link, link);
+  assert.equal(brief.pattern_candidates[0].id, "post:3001");
+  assert.equal(brief.pattern_candidates[0].origin, "founder_winner");
+  assert.equal(brief.pattern_candidates[0].structure_type, "question_series");
+  assert.equal(brief.pattern_candidates[0].reach_vs_usual, 3);
+  assert.equal(brief.pattern_candidates[1].id, "post:6100");
+  assert.equal(brief.pattern_candidates[1].structure_type, "observation_list");
+  assert.equal(brief.pattern_candidates[1].reach_vs_usual, 61);
+  assert.equal(brief.pattern_candidates.some((row: {structure_type: string}) => row.structure_type === "product_listicle"), false);
+  assert.equal(brief.pattern_candidates.some((row: {id: string}) => row.id === "x:9990001"), false);
+  assert.ok(brief.pattern_candidates.findIndex((row: {origin: string}) => row.origin === "creator") > 1);
+  assert.match(brief.instructions, /chosen pattern candidate supplies structure/);
+  assert.equal(typeof brief.knowledge_selection.retrieval.queries, "number");
+  assert.equal(typeof brief.knowledge_selection.retrieval.threshold, "number");
+  assert.equal(brief.knowledge_selection.retrieval.top_scores.length, 5);
+  assert.ok(Buffer.byteLength(capture.brief) <= MASTER_STUDY_BRIEF_BYTES);
+  assert.equal(V42_STUDY_EVIDENCE_BYTES, 12_000);
+  db.close();
+});
+
+test("the v4.2 flag is the rollback to today's v4.1 short post", () => {
+  assert.equal(masterContractId({}), PATTERN_FIRST_STUDY_CONTRACT);
+  assert.equal(masterContractId({STUDY_WRITE_V42: "1"}), PATTERN_FIT_STUDY_CONTRACT);
+  assert.match(masterFormatShape(PATTERN_FIRST_STUDY_CONTRACT).short_post, /one main point/);
+  assert.doesNotMatch(masterFormatShape(PATTERN_FIRST_STUDY_CONTRACT).short_post, /connected sources/);
+  assert.match(masterFormatShape(PATTERN_FIT_STUDY_CONTRACT).short_post, /Two or three connected sources may develop that point/);
+});
+
+test("a maximal v4.2 brief of evidence, candidates, guidance and instructions stays within 51000 bytes", () => {
+  const contract = masterStudyContract(PATTERN_FIT_STUDY_CONTRACT);
+  assert.equal(contract.sha256, V42_SHA);
+  const evidence = "k".repeat(16_000);
+  const candidates = Array.from({length: 8}, (_, index) => ({
+    id: "post:" + (index + 1), origin: "founder_post", structure_type: "perspective_shift",
+    text: "p".repeat(700), reach_vs_usual: 1.5, rank: index + 1,
+  }));
+  const text = (name: string) => ({id: "notion:" + name, text: "g".repeat(3_000)});
+  const brief = {
+    writer_contract: {id: contract.id, sha256: contract.sha256, instructions: contract.instructions},
+    idea_type: "reflective", anchor_post: "post:1", pattern_candidates: candidates,
+    founder_sources: [{id: "journal:1", text: evidence}],
+    guidance: {brand_strategy: text("brand"), content_strategy: text("content"), founder_voice: text("voice"), writing_system: text("writing")},
+    knowledge_selection: {retrieval: {queries: 5, threshold: 0.52, top_scores: [0.9, 0.8, 0.7, 0.6, 0.5]}},
+  };
+  assert.equal(Buffer.byteLength(evidence), 16_000);
+  assert.equal(candidates.length, 8);
+  assert.ok(candidates.every(row => row.text.length === 700));
+  for (const slot of Object.values(brief.guidance)) assert.equal(Buffer.byteLength(slot.text), 3_000);
+  assert.equal(Buffer.byteLength(contract.instructions), 15_552);
+  const bytes = Buffer.byteLength(JSON.stringify(brief));
+  assert.ok(bytes <= MASTER_STUDY_BRIEF_BYTES, String(bytes));
+});
+
+test("v4.2 guidance excerpts stay within 3000 bytes", () => {
+  const db = tempDb();
+  const ids = [STRATEGY_PAGE_ID, CONTENT_MAP_PAGE_ID, VOICE_PAGE_ID, WRITING_PAGE_ID];
+  saveAllowlist(db, ids.join("\n"));
+  const body = Array.from({length: 40}, (_, index) => `## Section ${index}\nPractice note ${index} about attention and trust. `.repeat(8)).join("\n\n");
+  const put = db.prepare("INSERT INTO knowledge_pages(notion_id,title,kind,body,synced_at) VALUES(?,?,'note',?,'2026-01-01')");
+  for (const [index, id] of ids.entries()) put.run(id, "Large document " + index, body);
+  const guidance = loadMasterStudyGuidance(db, "short_post", "attention trust", 3_000);
+  assert.deepEqual(guidance.unavailable, []);
+  for (const slot of [guidance.brand_strategy, guidance.content_strategy, guidance.founder_voice, guidance.writing_system]) {
+    assert.ok(slot);
+    assert.ok(Buffer.byteLength(slot.text) <= 3_000);
+  }
+  db.close();
+});

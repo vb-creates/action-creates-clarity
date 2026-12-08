@@ -5,13 +5,20 @@ import { finishedCard } from "./text-card";
 import { completeOutput } from "./study-formats";
 import type { WriterControls } from "./write-controls";
 import { STUDY_PATTERN_CONTRACT, STUDY_WRITER_V31, STUDY_WRITER_V32, type KnowledgeSelection } from "./study-knowledge-selection";
-import { isMasterStudyContract, PATTERN_FIRST_STUDY_CONTRACT } from "./study-master-contract";
+import { isMasterStudyContract, PATTERN_FIRST_STUDY_CONTRACT, PATTERN_FIT_STUDY_CONTRACT } from "./study-master-contract";
+import { compatible, IDEA_TYPES, isFounderEvidence, qualityIssues, STRUCTURE_TYPES } from "./study-v42-quality";
 type Obj = Record<string,unknown>;
 const obj=(v:unknown):v is Obj=>!!v && typeof v==="object" && !Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==="string" && !!v.trim();
 const strings=(v:unknown):v is string[]=>Array.isArray(v) && v.every(text);
 const rows=(v:unknown):v is Obj[]=>Array.isArray(v) && v.every(obj);
-export type SentV3={creatorEvidence?:string[];learning?:LearningReceipt;mediaBasis?:string[];controls?:WriterControls;writer_contract?:{id:string};recent_subject_ids?:string[];knowledge_selection?:Pick<KnowledgeSelection,"topic"|"theme_source">;creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string;text?:string}[]};
+export type V42Candidate={id:string;origin:string;structure_type:string;text:string;compatible?:boolean;reach_vs_usual?:number;rank?:number};
+export type V42Brief={
+  writer_contract?:{id?:string};idea_type?:unknown;anchor_post?:unknown;pattern_candidates?:unknown;controls?:WriterControls;
+  posts?:{id?:string;text?:string}[];founder_sources?:{id?:string;text?:string;role?:string}[];notion_sources?:{id?:string;text?:string;role?:string}[];
+  creator_text?:string;topic?:string;
+};
+export type SentV3={creatorEvidence?:string[];learning?:LearningReceipt;mediaBasis?:string[];controls?:WriterControls;writer_contract?:{id:string};recent_subject_ids?:string[];knowledge_selection?:Pick<KnowledgeSelection,"topic"|"theme_source">;creator:string;post_id:string;format:string;founder:string[];notion:{id:string;r:string;text?:string}[];v42Brief?:V42Brief};
 type Ref={id:string;label:string;url?:string;use:string;origin_url?:string};
 const ideaFields=["idea","why_it_works","technique","own_angle"] as const;
 export type Details={
@@ -23,6 +30,7 @@ export type Details={
   claims:{text:string;type:string;by:string[]}[];dropped:string[];
   editorial?:{pattern?:PatternAnalysis;review?:Record<string,string|{outcome:string;reason:string}>};
   acc_supplementary?:{notes:string[];removed:Record<string,unknown>};
+  pattern_ref?:{id:string;origin:string;structure_type:string;idea_type:string;why:string;override_reason?:string};
 };
 const messages:Record<string,string>={
   no_fitting_source:"The writer found no supplied source that fits this post’s idea. Choose related knowledge or a different example.",
@@ -110,9 +118,18 @@ export function contextFromBrief(brief:Record<string,unknown>):SentV3 {
     controls?.editorial?.scope!=="inspected_media" &&
     typeof brief.creator_text==="string" ? (Array.isArray(brief.sequence) ?
       brief.sequence.filter(obj).map(post=>String(post.text||"")) : [brief.creator_text]) : undefined;
+  const v42Brief=contract?.id===PATTERN_FIT_STUDY_CONTRACT ? {
+    writer_contract:contract,idea_type:brief.idea_type,anchor_post:brief.anchor_post,pattern_candidates:brief.pattern_candidates,
+    controls:obj(brief.controls) ? brief.controls as WriterControls : undefined,
+    posts:Array.isArray(brief.posts) ? brief.posts.filter(obj).map(item=>({id:String(item.id||""),text:String(item.text||"")})) : [],
+    founder_sources:founders.map(item=>({id:String(item.id||""),text:String(item.text||""),role:typeof item.role==="string"?item.role:undefined})),
+    notion_sources:pages.map(item=>({id:String(item.id||""),text:typeof item.text==="string"?item.text:"",role:typeof item.role==="string"?item.role:undefined})),
+    creator_text:typeof brief.creator_text==="string"?brief.creator_text:"",topic:typeof brief.topic==="string"?brief.topic:"",
+  } satisfies V42Brief : undefined;
   return {...(creatorEvidence ? {creatorEvidence} : {}),...(learning?{learning}:{}),...(media?{mediaBasis:media}:{}),...(obj(brief.controls)?{controls:brief.controls as SentV3["controls"]}:{}),
     ...(contract ? {writer_contract:contract} : {}),...(supportsWriterV3(contract?.id) ? {recent_subject_ids:recentSubjectIds} : {}),
     ...(patternContract(contract?.id) && knowledge ? {knowledge_selection:knowledge} : {}),
+    ...(v42Brief ? {v42Brief} : {}),
     creator:String(brief.creator||""),post_id:String(brief.post_id||""),format:String(brief.format||""),
     founder:founders.map(item=>String(item.id)),
     notion:pages.map(item=>({id:String(item.id),r:roleLetter(item.role??item.r),...(typeof item.text==="string"&&item.text?{text:item.text}:{})}))};
@@ -152,10 +169,11 @@ function refReason(r:Obj,sent:SentV3):string {
   if(url&&!(url.origin==="https://github.com"&&url.pathname.startsWith("/vb-creates/action-creates-clarity/")))return `ref ${id}: url is not allowed for this ref`;
   return "";
 }
-function claimSupported(type:string,id:string,sources:Set<string>,refs:Obj[],pages:SentV3["notion"],notionInterpretation:boolean) {
+function claimSupported(type:string,id:string,sources:Set<string>,refs:Obj[],pages:SentV3["notion"],notionInterpretation:boolean,journalStory=false) {
   const known=sources.has(id)||refs.some(r=>r.id===id);
   if(!known)return false;
   if(type==="framing")return true;
+  if(journalStory && type==="story" && id.startsWith("journal:") && sources.has(id))return true;
   if(notionInterpretation && type==="interpretation" && id.startsWith("notion:"))return sources.has(id) &&
     pages.some(page=>page.id===id && (page.r==="x" || page.r==="f")) && refs.some(ref=>ref.id===id && ref.use==="insight");
   if(["interpretation","belief","story","decision"].includes(type)&&refs.some(r=>r.id===id&&(r.use==="insight"||r.use==="claim")&&(/^(learning:|signature:|post:)/.test(id)||pages.some(p=>p.id===id&&p.r==="f"))))return true;
@@ -205,10 +223,73 @@ export function dropSupplementary(raw:unknown,sent:SentV3):string[] {
 export function cardReport(row:Obj) {
   return {moves:[],dropped:[],context:{theme:"",topic:"",theme_source:"unspecified",notion_failed:[]},...row};
 }
+const V42_ORIGINS=["founder_winner","founder_post","creator"];
+const v42Words=(value:unknown)=>typeof value==="string" ? value.trim().split(/\s+/u).filter(Boolean).length : 0;
+export function v42Candidates(brief:V42Brief):V42Candidate[] {
+  return (Array.isArray(brief.pattern_candidates) ? brief.pattern_candidates : []).filter(obj) as V42Candidate[];
+}
+export function v42BriefIssue(brief:V42Brief):string {
+  if (!obj(brief.writer_contract) || brief.writer_contract.id!==PATTERN_FIT_STUDY_CONTRACT) return "not an acc.study.writer.v4.2 brief.";
+  if (!(IDEA_TYPES as readonly string[]).includes(String(brief.idea_type))) return "V4.2 brief: idea_type must be one of "+IDEA_TYPES.join(", ")+".";
+  const list=v42Candidates(brief);
+  if (!list.length || list.length>8) return "V4.2 brief: pattern_candidates must have 1 to 8 entries.";
+  const ids=new Set<string>();
+  for (const [i,c] of list.entries()) {
+    if (!text(c.id) || !/^(?:post|x):\d+$/u.test(c.id) || ids.has(c.id)) return `V4.2 brief: pattern_candidates[${i}].id must be a unique post:<id> or x:<id>.`;
+    ids.add(c.id);
+    if (!V42_ORIGINS.includes(c.origin)) return `V4.2 brief: pattern_candidates[${i}].origin must be one of ${V42_ORIGINS.join(", ")}.`;
+    if (c.origin!=="creator" && !c.id.startsWith("post:")) return `V4.2 brief: pattern_candidates[${i}] founder pattern ids use post:<id>.`;
+    if (c.origin==="creator" && !c.id.startsWith("x:")) return `V4.2 brief: pattern_candidates[${i}] creator pattern ids use x:<id>.`;
+    if (!(STRUCTURE_TYPES as readonly string[]).includes(c.structure_type)) return `V4.2 brief: pattern_candidates[${i}].structure_type is not a known structure.`;
+    if (!text(c.text)) return `V4.2 brief: pattern_candidates[${i}].text must be the verified pattern text.`;
+  }
+  if (brief.anchor_post!==undefined && !(text(brief.anchor_post) && /^post:\d+$/u.test(brief.anchor_post))) return "V4.2 brief: anchor_post must be post:<id> when present.";
+  return "";
+}
+export function v42PatternIssue(raw:Obj, brief:V42Brief):{issue:string;chosen?:V42Candidate} {
+  const p=raw.pattern_ref;
+  if (!obj(p)) return {issue:"V4.2: pattern_ref {id,origin,structure_type,idea_type,why} is required on success."};
+  for (const key of ["id","origin","structure_type","idea_type","why"]) if (!text(p[key])) return {issue:`V4.2: pattern_ref.${key} must be a nonblank string.`};
+  const chosen=v42Candidates(brief).find(candidate=>candidate.id===p.id);
+  if (!chosen) return {issue:"V4.2: pattern_ref.id must be one of the delivered pattern_candidates."};
+  if (p.origin!==chosen.origin || p.structure_type!==chosen.structure_type) return {issue:"V4.2: pattern_ref origin and structure_type must match the chosen candidate."};
+  if (p.idea_type!==brief.idea_type) return {issue:"V4.2: pattern_ref.idea_type must echo the brief's idea_type."};
+  if (!compatible(String(brief.idea_type),chosen.structure_type)) return {issue:`V4.2: a ${chosen.structure_type} structure does not fit a ${brief.idea_type} idea. Choose a compatible pattern, ideally the founder's own winner.`};
+  if (v42Words(p.why)<8) return {issue:"V4.2: pattern_ref.why needs at least eight words on why this pattern fits this idea."};
+  const founderFit=v42Candidates(brief).some(candidate=>candidate.origin!=="creator" && compatible(String(brief.idea_type),candidate.structure_type));
+  if (chosen.origin==="creator" && founderFit && v42Words(p.override_reason)<12)
+    return {issue:"V4.2: a compatible founder pattern was delivered; using a creator pattern needs pattern_ref.override_reason (at least twelve words)."};
+  return {issue:"",chosen};
+}
+function v42SourceTexts(brief:V42Brief):string[] {
+  const rows=(key:"founder_sources"|"notion_sources"|"posts"|"pattern_candidates")=>
+    (Array.isArray(brief[key]) ? brief[key].filter(obj).map(row=>String(row.text || "")) : []);
+  const subject=brief.controls?.subject?.text || "";
+  return [subject,String(brief.topic || ""),String(brief.creator_text || ""),...rows("founder_sources"),...rows("notion_sources"),...rows("posts"),...rows("pattern_candidates")];
+}
+export function v42QualityIssue(raw:Obj, brief:V42Brief, chosen?:V42Candidate):string {
+  const subject=brief.controls?.subject?.text || "";
+  const anchorId=typeof brief.anchor_post==="string" ? brief.anchor_post : "";
+  const anchor=anchorId && Array.isArray(brief.posts) ? String((brief.posts.find(post=>obj(post) && post.id===anchorId) || {}).text || "") : "";
+  const sample=typeof raw.sample==="string" ? raw.sample : [raw.card_headline,raw.card_body,raw.caption].filter(text).join("\n");
+  const claims=Array.isArray(raw.claims) ? raw.claims.filter(obj) : [];
+  const storySupported=claims.some(claim=>claim.type!=="framing" && Array.isArray(claim.by) && claim.by.some(id=>typeof id==="string" && isFounderEvidence(id,brief as Obj)));
+  const delivered=[...(Array.isArray(brief.founder_sources) ? brief.founder_sources : []),...(Array.isArray(brief.notion_sources) ? brief.notion_sources : [])]
+    .filter(obj).map(row=>String(row.id || "")).filter(id=>/^(?:journal|idea|notion):/u.test(id));
+  const used=(Array.isArray(raw.sources) ? raw.sources : []).filter((id):id is string=>typeof id==="string" && delivered.includes(id));
+  const issues=qualityIssues({
+    sample,idea_type:String(brief.idea_type || ""),structure_type:chosen?.structure_type,subject,anchor,
+    sourceTexts:v42SourceTexts(brief),storySupported,
+    dropped:(Array.isArray(raw.dropped) ? raw.dropped : []).map(String),deliveredKnowledge:delivered,usedKnowledge:used,
+    usedOwnPosts:(Array.isArray(raw.sources) ? raw.sources : []).filter(id=>typeof id==="string" && id.startsWith("post:") && id!==anchorId).length,
+  });
+  return issues.length ? "V4.2 quality: "+issues.map(issue=>issue.code).join(", ")+". "+issues.map(issue=>issue.code+": "+issue.detail).join(" ") : "";
+}
 export function checkV3(delivery:unknown,sent:SentV3):string {
   const cardRequest=sent.controls?.output==="text_card";
   const raw=cardRequest && obj(delivery) ? cardReport(delivery) : delivery;
   const bad="incompatible writer response";
+  let chosenPattern: V42Candidate | undefined;
   const strict=patternContract(sent.writer_contract?.id);
   const stop=stopContract(sent.writer_contract?.id);
   const master=isMasterStudyContract(sent.writer_contract?.id);
@@ -239,6 +320,21 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   if (!cardRequest && raw.image_kind==="text_card") return bad;
   if ((!cardRequest || raw.pattern!==undefined) && !text(raw.pattern)) return bad;
   if(raw.status!=="ok"||raw.draft_format!==sent.format||(!cardRequest && !text(raw.sample))||!strings(raw.sources))return bad;
+  if (sent.writer_contract?.id===PATTERN_FIT_STUDY_CONTRACT) {
+    const brief=sent.v42Brief || {writer_contract:sent.writer_contract};
+    const briefIssue=v42BriefIssue(brief);
+    if (briefIssue) return briefIssue;
+    const pattern=v42PatternIssue(raw,brief);
+    if (pattern.issue) return pattern.issue;
+    chosenPattern=pattern.chosen;
+    const sameFormat=!(typeof sent.controls?.source_format==="string" && sent.controls.source_format.trim() && sent.controls.source_format!==sent.format);
+    const editorialPattern=obj(raw.editorial) && obj(raw.editorial.pattern) ? raw.editorial.pattern : undefined;
+    if (sameFormat) {
+      if (Array.isArray(raw.moves) && raw.moves.length===0) return "V4.2 same format: moves must be nonempty and quote the chosen pattern.";
+      if (editorialPattern && Array.isArray(editorialPattern.applications) && editorialPattern.applications.length===0) return "V4.2 same format: editorial.pattern.applications must be nonempty.";
+      if (editorialPattern && Object.prototype.hasOwnProperty.call(editorialPattern,"override")) return "V4.2 same format: editorial.pattern.override must be absent.";
+    }
+  }
   const sources=new Set(raw.sources), pages=sent.notion;
   if (ideaCheck) {
     if (!rows(raw.source_fit)) return "source_fit must be an array with one entry for every source.";
@@ -300,10 +396,12 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
       .some(line=>line.length>=25 && line.split(" ").length>=5 && draftParts.some(part=>part.toLowerCase().includes(line)))))
       return "The draft copies a line from the creator example. Use that example for structure only.";
   }
-  if (sent.creatorEvidence) {
-    const texts=sent.creatorEvidence.map(excerptKey);
-    if (raw.moves.some(move=>!texts.some(source=>source.includes(excerptKey(String(move.creator_line))))))
-      issues.push("A quoted creator line is missing from the selected example. Use an exact excerpt or omit that move.");
+  const quoteSources=chosenPattern ? [excerptKey(chosenPattern.text)] : sent.creatorEvidence?.map(excerptKey);
+  if (quoteSources) {
+    if (raw.moves.some(move=>!quoteSources.some(source=>source.includes(excerptKey(String(move.creator_line))))))
+      issues.push(chosenPattern
+        ? "A quoted creator line is missing from the chosen pattern. Use an exact excerpt of that pattern."
+        : "A quoted creator line is missing from the selected example. Use an exact excerpt or omit that move.");
   }
   if(!rows(raw.claims))return issues.join("; ")||bad;
   raw.claims.forEach((claim,index)=>{
@@ -313,7 +411,8 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
       issues.push(`claims[${index}].by cannot use the creator's craft references as evidence.`);return;
     }
     const notionInterpretation=supportsWriterV3(sent.writer_contract?.id);
-    for(const id of claim.by)if(!claimSupported(String(claim.type),id,sources,refs,pages,notionInterpretation)){
+    const journalStory=sent.writer_contract?.id===PATTERN_FIT_STUDY_CONTRACT;
+    for(const id of claim.by)if(!claimSupported(String(claim.type),id,sources,refs,pages,notionInterpretation,journalStory)){
       const external=pages.some(page=>page.id===id&&page.r!=="f");
       issues.push(`claims[${index}] (${claim.type}) by ${id} is not supported${external
         ? ": material from an external-knowledge or guidance Notion page is attributed as framing (a quoted or reference statement, never VB's fact), by that notion: id" +
@@ -342,6 +441,10 @@ export function checkV3(delivery:unknown,sent:SentV3):string {
   if (stop && !master && !cardRequest && (sent.format==="short_post" || sent.format==="long_post")) {
     const lengthIssue=postLengthIssue(String(raw.sample||""), sent.creatorEvidence);
     if (lengthIssue) return lengthIssue;
+  }
+  if (chosenPattern && sent.v42Brief) {
+    const quality=v42QualityIssue(raw,sent.v42Brief,chosenPattern);
+    if (quality) return quality;
   }
   return "";
 }

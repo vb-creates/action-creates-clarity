@@ -126,6 +126,7 @@ export async function configureStudyAction(form: FormData) {
     format:(String(form.get("format") || "") || undefined) as import("@/lib/study-formats").StudyFormat | undefined,
     subject:String(form.get("subject") || "").replace(/\r\n/g,"\n"), ideaId:Number(form.get("ideaId")), source:winnerPostId ? "all" : String(form.get("source") || "auto") as import("@/lib/write-controls").WritePreferences["source"],
     journalId:Number(form.get("journalId")), notionId:String(form.get("notionId") || ""),instructions:String(form.get("instructions") || "").replace(/\r\n/g,"\n"),
+    ideaType:String(form.get("ideaType") || "") as import("@/lib/idea-type").IdeaType,
   });
   if (prefs.editorial && (!editorialEnabled(process.env) || readScope(db,String(draft!.link))?.revision!==prefs.editorial.evidence_rev))
     back(`write&outline=${original}&scopeChanged=1`);

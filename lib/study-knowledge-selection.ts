@@ -1,3 +1,4 @@
+import { STUDY_THEMES } from "./study-concepts";
 import { contextualPassage, studySimilarity, studyTerms } from "./study-outline";
 
 export const FULL_BRIEF_KNOWLEDGE = 10_000;
@@ -13,7 +14,8 @@ const pillars = {
 export const STUDY_PILLAR_QUERY = Object.values(pillars).flatMap(terms=>[...terms]).join(" ");
 const positioning = studyTerms("ideas useful reader audience creator practical repeatable build offer independent");
 type Pillar = keyof typeof pillars;
-type Exclusion = "writing_guidance" | "no_content" | "not_relevant" | "duplicate" | "byte_budget" | "archived" | "screened";
+type Exclusion = "writing_guidance" | "no_content" | "not_relevant" | "below_threshold" | "duplicate" | "byte_budget" | "archived" | "screened";
+export type KnowledgeRetrieval = {queries: number; threshold: number; top_scores: number[]};
 export type KnowledgeSelection = {
   topic: string;
   theme_source: "founder_subject" | "selected_idea" | "authorized_knowledge" | "creator_idea";
@@ -23,12 +25,14 @@ export type KnowledgeSelection = {
   excerpted: string[];
   reasons?: Record<string,{via:"pinned"|"selected_idea"|"idea_terms"|"breadth"|"semantic"|"hybrid"|"keyword"|"exact";matched_terms:string[]}>;
   method?: "semantic"|"hybrid";
+  retrieval?: KnowledgeRetrieval;
   excluded: Partial<Record<Exclusion, string[]>>;
 };
 export const knowledgeExclusionLabels: Record<Exclusion,string> = {
   writing_guidance: "Writing guidance is available for craft only.",
   no_content: "No usable text was synced.",
   not_relevant: "No sufficiently relevant passage matched the working idea.",
+  below_threshold: "Scored below this request's relevance threshold.",
   duplicate: "The same passage was already selected.",
   archived: "Archived or superseded knowledge.",
   screened: "Source did not pass credential screening.",
@@ -43,17 +47,8 @@ type Selected = {id:string;label?:string;url?:string;role?:string;text:string;cu
 export const NO_IDEA_MATCH = "Nothing in your approved knowledge fits this post’s idea yet. Nothing was sent.";
 
 // These theme groups are plain data. Edit them to tune related-word matching.
-const themes = [
-  "want wants wanting desire craving chasing enough contentment satisfied satisfaction scarcity",
-  "poor poverty rich riches wealth money income savings freedom financial accumulation",
-  "attention focus mind awareness meditation mindful stillness distraction concentration",
-  "habit habits incentives incentive behaviour behavior bias motivation impulse",
-  "philosophy meaning values wisdom judgement judgment ethics purpose",
-  "psychology emotion emotions fear anxiety identity belief beliefs",
-  "writing drafts editing revision sentences argument essays storytelling",
-  "distribution audience reach replies published reposts engagement networking",
-  "systems feedback constraints bottleneck loop workflow tradeoffs dependencies",
-].map(studyTerms);
+const themes = STUDY_THEMES;
+export { STUDY_THEMES as themes };
 const framing = new Set("love sentence quote quoted post thread words quote unquote favorite favourite saying says said read reading thought thoughts really just idea here never always people person someone somebody something much little".split(" "));
 const archived = /\b(?:archive|archived|historical|deprecated|superseded)\b/iu;
 const projectOps = /\b(?:checklist|launch|roadmap|sprint|changelog|runbook)\b/iu;
