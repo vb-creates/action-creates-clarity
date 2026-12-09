@@ -34,6 +34,19 @@ function correctReason(reason: unknown): reason is (typeof SKIP_REASONS)[number]
   return typeof reason === "string" && SKIP_REASONS.some(item => item === reason);
 }
 
+/** Same record the Discover "I replied" button writes: track the person, then save the sent text once. */
+export function recordDiscoverReply(db: DB, pool: PoolFile, candidate: { id: number; handle: string; tweetId: string }, text: string, now: Date, outbox?: string, suggestion?: string): Result {
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.length > 10000) return fail("Enter the exact reply you sent.");
+  if (get(db, "SELECT 1 FROM taste_signals WHERE signal='replied' AND post_id=?", [candidate.tweetId]))
+    return { ok: true, message: "This reply is already in your interaction history." };
+  const source = pool.pool[candidate.id - 1];
+  if (!source || !enqueueDiscoveryPick(db, source, istDate(now), "discover_reply")) return stale();
+  const person = get(db, "SELECT id FROM people WHERE lower(handle)=?", [candidate.handle.replace(/^@/, "").toLowerCase()]);
+  const result = markReplied(db, Number(person?.id), trimmed, outbox, now, { suggestion });
+  return result.ok ? { ok: true, message: "Reply recorded. ACC is tracking this conversation.", personId: Number(person?.id) } : stale();
+}
+
 function decideDiscovery(db: DB, command: Extract<PeopleCommand, {batch: string}>, pool: PoolFile | null, now: Date, outbox?: string): Result {
   if (command.action === "discover_reply" && get(db, "SELECT 1 FROM taste_signals WHERE signal='replied' AND post_id=?", [command.postId]))
     return { ok: true, message: "This reply is already in your interaction history." };
@@ -41,15 +54,7 @@ function decideDiscovery(db: DB, command: Extract<PeopleCommand, {batch: string}
   const candidate = discoverSnapshot(db, pool, now).find(row => row.tweetId === command.postId);
   if (!candidate) return stale();
   const today = istDate(now);
-  if (command.action === "discover_reply") {
-    const text = command.text.trim();
-    if (!text || text.length > 10000) return fail("Enter the exact reply you sent.");
-    const source = pool.pool[candidate.id - 1];
-    if (!source || !enqueueDiscoveryPick(db, source, today, "discover_reply")) return stale();
-    const person = get(db, "SELECT id FROM people WHERE lower(handle)=?", [candidate.handle.replace(/^@/, "").toLowerCase()]);
-    const result = markReplied(db, Number(person?.id), text, outbox, now, { suggestion: command.suggestion });
-    return result.ok ? { ok: true, message: "Reply recorded. ACC is tracking this conversation.", personId: Number(person?.id) } : stale();
-  }
+  if (command.action === "discover_reply") return recordDiscoverReply(db, pool, candidate, command.text, now, outbox, command.suggestion);
   if (command.action === "dismiss") {
     if (!correctReason(command.reason)) return fail("Choose a skip reason.");
     captureSignal(db, { signal: "skip", handle: candidate.handle, authorId: candidate.xUserId, postId: candidate.tweetId,
