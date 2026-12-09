@@ -9,6 +9,7 @@ import { lastBatchClock, openDailyBatch, readComments, readPool, visibleComments
 import { advanceWaiting, peopleBoard, syncPicks } from "@/lib/people-flow";
 import { optionsFor, readSuggestions } from "@/lib/suggested-replies";
 import { getSetting, setSetting } from "@/lib/sql";
+import { recordSyncedDiscoverReplies } from "@/lib/people-workspace/discover-replies";
 import { ingestMorningReplies, readVbSync } from "@/lib/vb-sync";
 import { signalCounts } from "@/lib/taste";
 import { cadenceArchived, discoveryHeld } from "@/lib/discovery";
@@ -19,7 +20,12 @@ export const dynamic = "force-dynamic";
 
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<Record<string,string|string[]|undefined>> }) {
   const params = await searchParams;
-  if(process.env.ACC_UNIFIED_SHELL==="1") return readWorkspace(db=>Workspace({db,query:params}));
+  if(process.env.ACC_UNIFIED_SHELL==="1") {
+    const live = getDb();
+    const synced = readVbSync();
+    if (synced) recordSyncedDiscoverReplies(live, synced);
+    return readWorkspace(db=>Workspace({db,query:params}));
+  }
   const queue = typeof params.queue === "string" ? params.queue : "new_today";
   const db = getDb();
   const batch = await openDailyBatch(db, process.env, fetch);
@@ -30,7 +36,9 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const file = readSuggestions();
   const map: Record<string, string[]> = {};
   for (const [id, row] of Object.entries(file.by_post_id || {})) map[id] = optionsFor(id, file, row.options || []);
-  ingestMorningReplies(db, today, readVbSync());
+  const morningReplies = readVbSync();
+  ingestMorningReplies(db, today, morningReplies);
+  if (morningReplies) recordSyncedDiscoverReplies(db, morningReplies);
   const pool = readPool();
   const picked = syncPicks(db, pool?.date === today ? pool.pool : [], today, map, pool?.date === today ? pool.generated_at || "" : "", pool?.discovery_mode);
   ingestChats(db);

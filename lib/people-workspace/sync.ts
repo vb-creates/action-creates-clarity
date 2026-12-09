@@ -7,6 +7,7 @@ import { istDate } from "../ist";
 import { getSetting, setSetting } from "../sql";
 import { applyVbSync, readVbSync } from "../vb-sync";
 import { ingestChats, readChatFile } from "../x-chat";
+import { recordSyncedDiscoverReplies } from "./discover-replies";
 import { cachedDiscoveryPool } from "./store";
 
 const poolIssue = "acc-feed/network5_pool.json";
@@ -45,11 +46,15 @@ export function ingestPeopleConversations(db: DB, options: Pick<SyncOptions, "ro
   const file = readVbSync(repo, root);
   const generatedAt = Date.parse(file?.generated_at || "");
   const lastImported = Date.parse(getSetting(db, "vb_sync_at")) || 0;
+  const pool = cachedDiscoveryPool(root);
   let replies = 0;
-  if (file && generatedAt > lastImported && generatedAt <= now.getTime() && !generatedBeforeReset(db, file.generated_at)) {
-    const imported = applyVbSync(db, file, options.outbox);
+  const importing = Boolean(file && generatedAt > lastImported && generatedAt <= now.getTime() && !generatedBeforeReset(db, file.generated_at));
+  if (file && importing) {
+    const imported = applyVbSync(db, file, options.outbox, { pool, now });
     replies = imported.waiting + imported.marked + imported.kept;
     setSetting(db, "vb_sync_day", istDate(new Date(generatedAt)));
+  } else if (file && generatedAt <= now.getTime() && !generatedBeforeReset(db, file.generated_at)) {
+    recordSyncedDiscoverReplies(db, file, { pool, now, outbox: options.outbox });
   }
   const chats = ingestChats(db, readChatFile(repo, root), today);
   return { file, replies, chats };

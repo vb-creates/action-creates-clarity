@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useRef, useState } from "react";
+import React, { useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { runPeopleAction, suggestDiscoverReply } from "@/app/people/workspace-actions";
 import type { ReplyWriterState } from "@/lib/people-workspace/reply-writer";
 import { SKIP_GROUPS } from "@/lib/taste-shared";
@@ -44,14 +44,18 @@ export function SkipChoices({ fields }: { fields: Record<string, string> }) {
 
 const idleWriter: ReplyWriterState = {phase:"idle"};
 
-export function ReplyActions({ fields, suggestions, writerEnabled }: { fields: Record<string, string>; suggestions: string[]; writerEnabled: boolean }) {
+export function ReplyActions({ fields, suggestions, writerEnabled, initialDraft = "", initialSent, startEditing = false }: {
+  fields: Record<string, string>; suggestions: string[]; writerEnabled: boolean;
+  initialDraft?: string; initialSent?: string; startEditing?: boolean;
+}) {
   const key = "acc.people.reply.draft:" + fields.postId;
   const legacyKey = "acc.people.reply:" + (fields.personId || "discover") + ":" + fields.postId;
-  const [text, setText] = useState("");
+  const sentForm = "reply-sent-" + fields.postId;
+  const [text, setText] = useState(initialDraft);
   const [suggestion, setSuggestion] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
-  const [recording, setRecording] = useState(false);
-  const [sentText, setSentText] = useState("");
+  const [recording, setRecording] = useState(startEditing);
+  const [sentText, setSentText] = useState(initialSent ?? (startEditing ? initialDraft : ""));
   const [sentSuggestion, setSentSuggestion] = useState("");
   const [status, submit, pending] = useActionState(runPeopleAction, initial);
   const [requested, suggest, sending] = useActionState(suggestDiscoverReply, idleWriter);
@@ -169,10 +173,22 @@ export function ReplyActions({ fields, suggestions, writerEnabled }: { fields: R
         <textarea id={"people-reply-" + fields.postId} className="textarea pp-box" ref={ref} data-hotkey="e" value={text} maxLength={10000}
           onChange={event => edit(event.target.value, suggestion)} />
       </label>
+      <form id={sentForm} action={submit} hidden>
+        {Object.entries(fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+        <input type="hidden" name="text" value={text} />
+        <input type="hidden" name="suggestion" value={suggestion} />
+      </form>
       <div className="row">
         <button className="btn btn-primary" type="button" onClick={() => void copyReply()} disabled={!text.trim()}>Copy reply</button>
-        <button className="btn" type="button" data-hotkey="d" aria-expanded={recording} onClick={() => setRecording(!recording)}>
-          I replied
+        <button className="btn" type="submit" form={sentForm} data-hotkey="d" disabled={!text.trim() || pending}>
+          {pending && !recording ? "Recording…" : "I replied"}
+        </button>
+        <button className="btn btn-ghost btn-sm" type="button" aria-expanded={recording} onClick={() => {
+          setSentText(current => current.trim() ? current : text);
+          setSentSuggestion(suggestion);
+          setRecording(true);
+        }}>
+          I changed it on X
         </button>
       </div>
       {copyStatus && <p className="hint" role="status">{copyStatus}</p>}
@@ -183,17 +199,11 @@ export function ReplyActions({ fields, suggestions, writerEnabled }: { fields: R
           <textarea autoFocus className="textarea pp-box" name="text" value={sentText} maxLength={10000}
             onChange={event => setSentText(event.target.value)} required />
         </label>
-        <div className="row">
-          <button className="btn btn-primary" type="submit" disabled={!sentText.trim() || pending}>
-            {pending ? "Recording…" : "Record sent reply"}
-          </button>
-          {text.trim() && !sentText && <button className="btn" type="button" onClick={() => {
-            setSentText(text);
-            setSentSuggestion(suggestion);
-          }}>Use current draft</button>}
-        </div>
+        <button className="btn btn-primary" type="submit" disabled={!sentText.trim() || pending}>
+          {pending ? "Recording…" : "Record sent reply"}
+        </button>
       </form>}
-      <p className="hint">Click the post to open it on X. ACC can record the reply when it syncs, or you can log what you sent here.</p>
+      <p className="hint">Click the post to open it on X. I replied records this draft. ACC also records the reply when it syncs.</p>
       {status.message && <p role="status" className={status.ok ? "hint" : "banner banner-warn"}>{status.message}</p>}
     </div>
   );

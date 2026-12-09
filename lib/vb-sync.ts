@@ -10,6 +10,7 @@ import { emptySkipCounts, generatedBeforeReset, noteResetSkips, tallyResetStamp 
 import { blockedAccounts, rememberVoiceExample } from "./taste";
 import { getSetting, get, run, setSetting, str } from "./sql";
 import { rememberPublicReplies } from "./people-workspace/queue";
+import type { PoolFile } from "./network5";
 
 export type VbSyncFile = {
   note?: string;
@@ -60,7 +61,22 @@ function markSeen(db: DB, id: string): void {
   run(db, "INSERT INTO vb_sync_seen (post_id) VALUES (?) ON CONFLICT(post_id) DO NOTHING", [id]);
 }
 
-export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string, options: { updateCursor?: boolean } = {}): { waiting: number; marked: number; kept: number; skipped: number; excludedBeforeReset: number; excludedMissingTimestamp: number } {
+type DiscoverSettle = (
+  db: DB,
+  file: VbSyncFile,
+  outbox: string | undefined,
+  now: Date | undefined,
+  pool: PoolFile | null | undefined,
+) => number;
+
+let discoverSettle: DiscoverSettle | null = null;
+
+/** Registered by the People workspace so this importer does not import the Discover view. */
+export function registerDiscoverSettle(settle: DiscoverSettle): void {
+  discoverSettle = settle;
+}
+
+export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string, options: { updateCursor?: boolean; pool?: PoolFile | null; now?: Date } = {}): { waiting: number; marked: number; kept: number; skipped: number; excludedBeforeReset: number; excludedMissingTimestamp: number } {
   const result = { waiting: 0, marked: 0, kept: 0, skipped: file.skipped?.length || 0, excludedBeforeReset: 0, excludedMissingTimestamp: 0 };
   const skippedRows = emptySkipCounts();
   if (generatedBeforeReset(db, file.generated_at || "")) {
@@ -70,6 +86,8 @@ export function applyVbSync(db: DB, file: VbSyncFile, outbox?: string, options: 
   }
   const cutoff = getSetting(db, "people_reset_at");
   rememberPublicReplies(db, file, at => !cutoff || Date.parse(at) > Date.parse(cutoff));
+  // A parent-post match on Discover is recorded before the generic import, and a null pool skips it.
+  if (discoverSettle && options.pool !== null) result.marked += discoverSettle(db, file, outbox, options.now, options.pool);
   for (const reply of file.vb_replies || []) {
     const rowKind = tallyResetStamp(db, reply.reply_created_at, skippedRows);
     if (!rowKind) {
